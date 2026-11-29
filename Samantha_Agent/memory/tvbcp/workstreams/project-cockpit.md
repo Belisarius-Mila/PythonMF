@@ -3755,3 +3755,21 @@ Navrhované další kroky: fyzická přejímka podle uloženého testovacího po
 
 Technický důkaz: backend/native zdroj beze změny, navazující brána a release
 jsou v private photos_cockpit_20261129/completion.json.
+
+## 2026-11-29 15:21 CET — Hledání fotek zachová Cockpit v popředí
+
+Hotovo: odstraněno přepínání do aplikace Fotky při hledání. Původní
+uživatelský dotaz doběhl a připravil20 kopií; aplikace jen zakryla Cockpit.
+Oprava je lokálně začleněná, zdroje francouzštiny byly zachované beze změny.
+
+Rozhodnutí: žádná změna rozsahu funkce; pomocník běží na pozadí.
+
+Další krok: potvrdit novou systémovou žádost macOS a po uvolnění hlavní
+kopie dokončit již schválené p+n. Cizí rozpracované změny nyní vydání blokují.
+
+Navrhované další kroky: Mílova fyzická přejímka návratu výsledků v Cockpitu.
+
+Technický důkaz: programová targeted brána137 PASS, přímé testy25 PASS,
+native self-test16. Rebuild vyžádal nový PhotoKit souhlas. Živý výsledek
+a případné vydání jsou v private photos_focus_20261129/completion.json;
+žádná skutečná fotografie nebyla smazaná ani odeslaná.
