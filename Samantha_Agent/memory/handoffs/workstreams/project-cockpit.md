@@ -1,15 +1,31 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
-## Hledání fotek P0 — čtení, iCloud, kopie i nativní dotazy prokázané
+## Fotografie — implementace ověřená, vydání podle přesné účtenky
 
-Měsíční filtr20, moře17 a ptáci14 fotografií; přesné mapování PhotoKit ID.
-19 pracovních kopií s náhledy, včetně13 iCloud načtení,60 kandidátních identit.
-Nativní search uspěl po skutečném otevření okna Fotek. Před produkcí ověřit
-připravenost Fotek, zamčený Mac a lidskou relevanci.14 nativních/48 cílených
-a802 programových PASS, kód b6cc85ea. technical/photo_search_pilot.md.
-Bez AI, push/deploy; jedna původní rezervace zůstává neúplná, limit20 zachovat.
+Knihovna → Fotografie (/photos/) má vlastní párování Mílových zařízení,
+nativní hledání a datum, pracovní JPEG/originály, schránku, kopírování a ZIP.
+Soubory lze předat systémovému sdílení; příjemce a Send patří do WhatsAppu.
+Dvě oddělená mazání mají náhledy, neměnný ticket a přesnou globální brzdu.
+Nejistá mutace se neopakuje; pozdní původní výsledky a další explicitní čtecí
+ověření se bezpečně převezmou. Žádný obraz ani dotaz se neposílá modelu;
+obecná souvětí Terry zatím nejsou zapojená.
 
+Důkaz: programová targeted brána1883 PASS /688,9s, přímý retest45 PASS,
+native self-test16 a guard19 odmítnutí/1 syntetická mutace bez čtení knihovny.
+Podrobnosti technical/photo_library.md. Produkční helper sestaven; při zápisu
+jeho úvodní systémová žádost ještě čekala na člověka. TCC prototypu se nepřenáší.
+Původní prototyp, jeho kopie a limit20 rezervací jsou zachované beze změny.
 
+Míla schválil vývoj i p+n. Konečný commit, integrační kontrolu a skutečný
+výsledek vydání dokládá data/private/photos_cockpit_20261129/completion.json;
+samotná tato poznámka nepotvrzuje nasazení. Nový main5aee67a8 je základ začlenění
+se zachováním změn FR. Nespouštět podruhé nejisté vydání; dohledat přesné job ID.
+
+Další krok podle release účtenky: po úspěchu fyzická přejímka Mac/Mint,
+clipboard/WhatsApp, relevance a zamčený/offline Mac. Při chybě řešit jen přesný
+blokátor původního vydání. Vizuální ovladač byl nedostupný. Reálné soukromé
+mazání ani odesílání nebylo vývojářsky zkoušené. Uživatelský postup je v Downloads
+Samantha_Fotografie_testovani_2026-11-29.txt.
 
 ## Aktuální kalendářová změna — 27. 11. 2026
 

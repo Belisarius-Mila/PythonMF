@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-137 — Registr HTTP akcí musí zůstat staticky čitelný
+
+- Problém: generátor záznamů v COCKPIT_POST_ACTIONS fungoval za běhu, ale bezpečnostní kontrakt vyřazených hlasových rozhraní čte registr přes ast.literal_eval a odmítl Starred uzel.
+- Typ: opakující se
+- Řešení nalezeno: 29112026
+- Řešení: zachovat COCKPIT_POST_ACTIONS jako literální tuple slovníků; negenerovat jeho obsah comprehensionem. Ověřit test_cockpit_voice_frontend_retirement i shodu skutečných POST cest. Cílený retest42 kontrol PASS. Izolované kopii zároveň připravit stejné .venv pro Node testy, které spouštějí .venv/bin/python; lokální symlink nesmí vstoupit do validačních/Git vstupů.
+
+
 ### LL-136 — Tokenová mez sama nezaručuje přípustnou zprávu pro App Server
 
 - Problém: syntetický kontext prošel tokenovou rezervací, ale turn/start jej odmítl kvůli1048576 Unicode znakům.

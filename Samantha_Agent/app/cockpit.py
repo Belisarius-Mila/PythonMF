@@ -55,6 +55,7 @@ from app.cockpit_document_readers import (
     document_reader_page_html,
     purchase_reader_page_html,
 )
+from app.cockpit_photo_library import photo_get_route, photo_post_route
 from app.cockpit_frontend import (
     COCKPIT_HTML,
     EMAIL_AGENT_HTML,
@@ -8736,6 +8737,17 @@ def shell_quote_for_applescript(value: str) -> str:
 
 
 COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
+    {'path': '/api/photos/pair', 'label': 'Soukromé fotografie: pair', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/disconnect', 'label': 'Soukromé fotografie: disconnect', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/pair-code', 'label': 'Soukromé fotografie: pair-code', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/authorize', 'label': 'Soukromé fotografie: authorize', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/search', 'label': 'Soukromé fotografie: search', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/original', 'label': 'Soukromé fotografie: original', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/tray', 'label': 'Soukromé fotografie: tray', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/delete-prepare', 'label': 'Soukromé fotografie: delete-prepare', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/delete-confirm', 'label': 'Soukromé fotografie: delete-confirm', 'risk': 'delete_or_purge', 'confirmation': 'exact_phrase_and_immutable_preview', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/verify', 'label': 'Soukromé fotografie: verify', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/archive', 'label': 'Soukromé fotografie: archive', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {"path": "/api/samantha-chat/action", "label": "Společný rozhovor Samanthy", "risk": "external_ai", "confirmation": "explicit_chat_action", "handler_name": "shared_chat_action", "test_level": "direct"},
     {
         "path": "/api/documents/scans",
@@ -9868,6 +9880,8 @@ class CockpitServer:
             def do_GET(self) -> None:  # noqa: N802
                 self.validate_request_access(require_origin=False)
                 parsed = urlparse(self.path)
+                if photo_get_route(parsed, self):
+                    return
                 if document_lifecycle.dispatch_get(parsed, self):
                     return
                 if parsed.path == "/documents/scans/read":
@@ -10308,6 +10322,42 @@ class CockpitServer:
             def do_POST(self) -> None:  # noqa: N802
                 self.validate_request_access(require_origin=True)
                 parsed = urlparse(self.path)
+                if parsed.path == "/api/photos/pair":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/disconnect":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/pair-code":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/authorize":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/search":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/original":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/tray":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/delete-prepare":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/delete-confirm":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/verify":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/archive":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path.startswith("/api/photos/"):
+                    photo_post_route(parsed, self)
+                    return
                 if parsed.path == "/api/samantha-chat/action":
                     result = shared_chat_action(self.read_json(), peer=self.client_address[0]) if not parsed.query else {"ok": False, "message": "Neplatný požadavek."}
                     self.respond_json(result, status=HTTPStatus.OK if result['ok'] else HTTPStatus.BAD_REQUEST)

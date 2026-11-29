@@ -641,6 +641,8 @@ TEST_MODULES = (
     "tests.test_email_work_repository",
     "tests.test_calendar_access_pilot",
     "tests.test_photo_search_pilot",
+    "tests.test_photo_library",
+    "tests.test_cockpit_photo_library",
     "tests.test_calendar_overview",
     "tests.test_email_calendar_draft",
     "tests.test_email_calendar_assessment",

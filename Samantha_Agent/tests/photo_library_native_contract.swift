@@ -1,0 +1,25 @@
+// Concatenated after the production bridge under PHOTO_BRIDGE_TESTS. No Photos call is made.
+let contractID = "00000000-0000-4000-8000-000000000001"
+let contractItem = ["asset_id":"fixture","fingerprint":String(repeating:"a",count:64),"cloud_id":"cloud-fixture"]
+let contractActual: [String:Any] = ["asset_id":"fixture","fingerprint":contractItem["fingerprint"]!,"cloud_id":"cloud-fixture","can_delete":true]
+let contractRequest: [String:Any] = ["schema":1,"operation":"delete","request_id":contractID,"items":[contractItem],"approval_id":contractID,"confirmation":brake]
+var mutations = 0, refusals = 0
+func expectRefusal(_ request: [String:Any], _ authorization: String = "authorized", _ actual: [[String:Any]] = [contractActual]) throws {
+    let before = mutations
+    do { try guardedDelete(request, authorization:authorization, actual:actual) { mutations += 1 }; throw Failure.source }
+    catch Failure.source { throw Failure.source }
+    catch { guard before == mutations else { throw Failure.source }; refusals += 1 }
+}
+do {
+    try selfTest()
+    for word in ["", "ano", "true", brake + " "] { var r=contractRequest; r["confirmation"]=word; try expectRefusal(r) }
+    for auth in ["denied","limited","not_determined","restricted"] { try expectRefusal(contractRequest,auth) }
+    for field in ["asset_id","fingerprint","cloud_id","can_delete"] { var a=contractActual; a[field] = field == "can_delete" ? false : "changed"; try expectRefusal(contractRequest,"authorized",[a]) }
+    for ids in [[],[contractItem,contractItem],Array(repeating:contractItem,count:21)] { var r=contractRequest; r["items"]=ids; try expectRefusal(r) }
+    for field in ["approval_id","request_id"] { var r=contractRequest; r[field]="bad"; try expectRefusal(r) }
+    var extra=contractRequest; extra["purge"]=true; try expectRefusal(extra)
+    try expectRefusal(contractRequest,"authorized",[])
+    try guardedDelete(contractRequest,authorization:"authorized",actual:[contractActual]) { mutations += 1 }
+    guard mutations == 1, refusals == 19 else { throw Failure.source }
+    print("native_delete_contract_passed refusals=19 synthetic_mutations=1 library_accessed=false")
+} catch { print("native_contract_failed \(error)"); exit(2) }

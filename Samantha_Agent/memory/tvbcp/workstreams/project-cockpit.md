@@ -3701,3 +3701,27 @@ výpadku/offline, vlastní oprávnění fotografického API a až později Terra
 Technický důkaz —14 nativních kontrol,48 cílených a802 programových testů
 PASS pro nezměněný kód; dokumentační delta107 PASS. P0 je pouze na pracovní
 větvi, bez push/deploy. Citlivé snímky, ID a účtenky zůstávají soukromé.
+
+
+## 2026-11-29 13:44 CET — Fotografie v Knihovně
+
+Hotovo: implementované samostatné hledání, schránka, kopírování/ZIP a předání
+souborů do systémového sdílení/WhatsAppu. Originály a pracovní kopie mají dvě
+oddělená potvrzovaná mazání. Pozdní odpověď se převezme bez nového spuštění
+původní operace; opakované explicitní ověření je pouze čtecí.
+
+Rozhodnutí: Míla schválil obě mazání a vývoj včetně p+n. Přístup má pouze
+samostatně párované vlastní zařízení. Žádné obrazy do AI, žádný automatický
+odesílač, žádné opakování nejisté mutace nebo nejistého vydání.
+
+Další krok: schválené registrované p+n podle přesné completion.json; po úspěchu
+fyzická přejímka Mac/Mint. Dokument neprohlašuje vydání za dokončené před účtenkou.
+
+Navrhované další kroky: uživatelské ověření relevance, clipboardu a WhatsAppu;
+zamčený/offline Mac. Obecné dotazy Terry jsou další etapa. Produkční helper má
+vlastní systémový souhlas; při zápisu jeho úvodní žádost ještě čekala na člověka.
+
+Technický důkaz: technical/photo_library.md a private photos_cockpit_20261129/
+completion.json. Targeted1883 PASS /688,9s, přímý retest45 PASS, native self-test16
+a skutečný guard19 odmítnutí/1 syntetická mutace bez přístupu ke knihovně.
+Soukromé mazání/odesílání se nezkoušelo; vizuální ovladač byl nedostupný.

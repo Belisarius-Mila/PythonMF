@@ -364,6 +364,16 @@ WORKFLOW_COMMANDS: tuple[WorkflowCommand, ...] = (
         requires_confirmation=action != "status",
     ) for action in ("status", "refresh", "authorize")),
     *(WorkflowCommand(
+        command_id="photo_library_" + action,
+        title="Fotografie Cockpitu: " + action,
+        purpose="Sestavit ověřený helper nebo vytvořit soukromý jednorázový párovací kód pro Mílu.",
+        aliases=("fotografie " + action,),
+        argv=(str(PYTHON_BIN), str(SAMANTHA_DIR / "scripts/photo_library.py"), action, "--confirmed"),
+        cwd=SAMANTHA_DIR, risk="private_photos_setup",
+        writes="Vlastní pomocník nebo soukromý kód v Downloads; žádné mazání nebo odesílání fotografií.",
+        requires_confirmation=action != "status",
+    ) for action in ("build", "pair", "status", "authorize")),
+    *(WorkflowCommand(
         command_id="photo_search_pilot_" + action,
         title="Čtecí prototyp hledání fotek: " + action,
         purpose="Schválené P0: sestavení nebo stav/oprávnění vlastního pomocníka; žádné změny Fotek, AI ani nasazení.",

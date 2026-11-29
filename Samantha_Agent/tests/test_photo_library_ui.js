@@ -1,0 +1,41 @@
+'use strict';
+const assert = require('assert'),fs = require('fs'),vm = require('vm');
+const {Selection,canConfirm,shareSupported} = require('../app/frontend/photo_library/app.js');
+const s = new Selection(); for (let i=0;i<20;i++) assert(s.toggle(String(i),true)); assert(!s.toggle('21',true));
+const frozen = s.snapshot(); s.reset(); assert.equal(frozen.length,20); assert.equal(s.snapshot().length,0);
+const epoch = s.epoch; s.reset(); assert(!s.current(epoch));
+assert(!canConfirm(null,'a'));assert(!canConfirm({brake:'exact'},'exact '));assert(canConfirm({brake:'exact'},'exact'));
+assert(!shareSupported({},[]));assert(!shareSupported({share(){},canShare(){throw Error('no');}},[]));assert(shareSupported({share(){},canShare(){return true;}},[{}]));
+class El {
+  constructor(){this.listeners={};this.children=[];this.hidden=false;this.value='';this.disabled=false;this.classList={toggle(){}};}
+  addEventListener(k,fn){this.listeners[k]=fn;}setAttribute(){}append(...args){this.children.push(...args);}replaceChildren(...args){this.children=args;}
+  showModal(){this.open=true;}close(){this.open=false;if(this.listeners.close)this.listeners.close();}focus(){}scrollIntoView(){}
+}
+const elements=new Map();const $=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id);};
+const card={id:'00000000-0000-4000-8000-000000000001',ready:true,can_delete:true,created_at:'2026-11-01',original_ready:false};
+let calls=[],confirmResolve;
+const document={getElementById:$,createElement:()=>new El(),addEventListener(){},hidden:false};
+const session=new Map();const context={document,navigator:{},window:{},console,Date,Map,Set,JSON,Promise,Error,setTimeout,URL,
+  crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000099'},setInterval(){},sessionStorage:{getItem:k=>session.get(k)||null,setItem:(k,v)=>session.set(k,v),removeItem:k=>session.delete(k)},
+  fetch:async(url,options={})=>{
+    const path=url.replace('/api/photos/','');const body=options.body?JSON.parse(options.body):null;calls.push({path,body});
+    let value={};
+    if(path==='state')value={paired:true,tray:[card],jobs:[],authorization:'authorized'};
+    if(path==='delete-prepare')value={approval_id:'00000000-0000-4000-8000-000000000088',kind:body.kind,photos:[card],brake:'exact'};
+    if(path==='delete-confirm')await new Promise(r=>{confirmResolve=r;});
+    return {ok:true,status:200,json:async()=>value};
+  }};
+vm.runInNewContext(fs.readFileSync('app/frontend/photo_library/app.js','utf8'),context);
+const tick=()=>new Promise(r=>setImmediate(r));
+(async()=>{
+  await tick();await tick();$('trayTab').onclick();
+  const checkbox=$('grid').children[0].children[0];checkbox.checked=true;checkbox.listeners.change();
+  $('deleteButton').onclick();await tick();await tick();assert($('deleteDialog').open);assert($('confirmDelete').disabled);
+  $('confirmation').value='wrong';$('confirmation').oninput();assert($('confirmDelete').disabled);
+  let prevented=false;$('deleteDialog').listeners.keydown({key:'Enter',preventDefault(){prevented=true;}});assert(prevented);
+  $('cancelDelete').onclick();assert(!calls.some(x=>x.path==='delete-confirm'));
+  $('deleteButton').onclick();await tick();await tick();$('confirmation').value='exact';$('confirmation').oninput();assert(!$('confirmDelete').disabled);
+  $('confirmDelete').onclick();await tick();assert($('confirmDelete').disabled);const sent=calls.find(x=>x.path==='delete-confirm');assert.equal(sent.body.confirmation,'exact');assert.equal(sent.body.approval_id,'00000000-0000-4000-8000-000000000088');
+  confirmResolve();await tick();await tick();assert(!$('deleteDialog').open);
+  assert(!calls.some(x=>x.path.includes('whatsapp')));console.log('photo_ui_contract_passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});

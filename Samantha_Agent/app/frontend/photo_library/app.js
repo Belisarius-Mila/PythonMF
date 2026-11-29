@@ -1,0 +1,188 @@
+(() => {
+'use strict';
+class Selection {
+  constructor() { this.ids = new Set(); this.epoch = 0; }
+  reset() { this.ids.clear(); return ++this.epoch; }
+  toggle(id, checked) { if (checked && this.ids.size >= 20 && !this.ids.has(id)) return false; checked ? this.ids.add(id) : this.ids.delete(id); return true; }
+  snapshot() { return [...this.ids]; }
+  current(epoch) { return epoch === this.epoch; }
+}
+function canConfirm(ticket, value) { return Boolean(ticket && ticket.brake === value); }
+function shareSupported(nav, files) { try { return Boolean(nav.share && nav.canShare && nav.canShare({files})); } catch (_) { return false; } }
+if (typeof module !== 'undefined') module.exports = {Selection, canConfirm, shareSupported};
+if (typeof document === 'undefined') return;
+const $ = id => document.getElementById(id), selection = new Selection();
+let paired = false, tab = 'results', results = [], tray = [], query = null, hasMore = false, offset = 0;
+let ticket = null, deleteRequest = null, preparedShare = null, seenJobs = new Map(), polling = false, searchBusy = false, searchEpoch = 0, rendered = '';
+const jobLabels = {search:'Hledání a příprava náhledů', original:'Příprava originálů',authorize:'Přístup k Fotkám',delete:'Smazání z iCloudu',delete_copies:'Smazání pracovních kopií',verify_delete:'Ověření původního smazání'};
+const statusLabels = {queued:'Čeká',running:'Pracuje na Macu',done:'Hotovo',failed:'Nedokončeno',uncertain:'Výsledek vyžaduje ověření'};
+function message(value) { $('message').textContent = value; }
+async function api(path, data) {
+  const response = await fetch('/api/photos/' + path, {method:data === undefined ? 'GET':'POST',credentials:'same-origin',cache:'no-store',headers:data === undefined ? {}:{'Content-Type':'application/json'},body:data === undefined ? undefined:JSON.stringify(data)});
+  const value = await response.json();
+  if (!response.ok) { if (response.status === 401) { paired = false; showAccess(); } throw new Error(value.message || 'Požadavek se nedokončil.'); }
+  return value;
+}
+function showAccess() { $('pairPanel').hidden = paired; $('workspace').hidden = !paired; if (!paired) $('settingsPanel').hidden = true; }
+function list() { return tab === 'tray' ? tray : results; }
+function selectedCards() { const all = new Map([...tray,...results].map(x => [x.id,x])); return selection.snapshot().map(x => all.get(x)).filter(Boolean); }
+function thumb(card) { const image = document.createElement('img'); image.src = '/api/photos/file/' + card.id + '/thumb'; image.alt = 'Náhled fotografie'; image.loading = 'lazy'; image.referrerPolicy = 'no-referrer'; return image; }
+function selectionChanged() {
+  const cards = selectedCards(), count = cards.length;
+  $('selectionBar').hidden = !count; $('selectionCount').textContent = count + ' vybraných';
+  const ready = count && cards.every(x => x.ready);
+  for (const id of ['trayButton','downloadButton','shareButton','removeButton']) $(id).disabled = !ready;
+  $('copyButton').disabled = count !== 1 || !ready || !navigator.clipboard || !window.ClipboardItem;
+  $('deleteButton').disabled = !count || !cards.every(x => x.can_delete);
+  $('originalButton').disabled = !count || cards.some(x => x.source_deleted);
+  $('downloadOriginalButton').disabled = !count || cards.some(x => !x.original_ready);
+  if (preparedShare && preparedShare.ids.join() !== selection.snapshot().join()) { preparedShare = null; $('sharePanel').hidden = true; }
+}
+function render() {
+  const signature = JSON.stringify([tab,list(),selection.snapshot(),hasMore,searchBusy]);
+  if (signature === rendered) return; rendered = signature;
+  const grid = $('grid'); grid.replaceChildren();
+  for (const card of list()) {
+    const label = document.createElement('label'); label.className = 'photo' + (selection.ids.has(card.id) ? ' selected':'');
+    const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = selection.ids.has(card.id); checkbox.setAttribute('aria-label','Vybrat fotografii');
+    checkbox.addEventListener('change', () => { if (!selection.toggle(card.id,checkbox.checked)) { checkbox.checked = false; message('Najednou můžeš vybrat nejvýše 20 fotografií.'); } label.classList.toggle('selected',checkbox.checked); selectionChanged(); });
+    label.append(checkbox);
+    if (card.ready) label.append(thumb(card)); else { const p = document.createElement('div'); p.className = 'placeholder'; p.textContent = 'Kopie není připravená'; label.append(p); }
+    const caption = document.createElement('span'); caption.className = 'caption'; const d = new Date(card.created_at); caption.textContent = (Number.isNaN(d.getTime()) ? 'Bez data' : d.toLocaleDateString('cs-CZ')) + (card.source_deleted ? ' · originál odebraný':''); label.append(caption); grid.append(label);
+  }
+  $('empty').hidden = list().length > 0; $('empty').textContent = tab === 'tray' ? 'Schránka je prázdná. Přidej vybrané výsledky.':'Zatím žádné výsledky. Zadej klíčová slova nebo datum.';
+  $('trayCount').textContent = tray.length; $('moreButton').hidden = tab !== 'results' || !hasMore; $('moreButton').disabled = searchBusy;
+  $('resultsTab').setAttribute('aria-pressed',String(tab === 'results')); $('trayTab').setAttribute('aria-pressed',String(tab === 'tray')); selectionChanged();
+}
+function renderJobs(jobs) {
+  $('jobs').replaceChildren();
+  for (const job of jobs) {
+    const p = document.createElement('div'); p.className = 'job'; p.textContent = (jobLabels[job.kind] || 'Operace') + ' · ' + (statusLabels[job.status] || job.status) + (job.message ? ' · ' + job.message:'');
+    if (['delete','delete_copies'].includes(job.kind) && job.status === 'uncertain') { const b = document.createElement('button'); b.textContent = 'Ověřit původní smazání'; b.onclick = () => guard(() => api('verify',{source_request_id:job.id})); p.append(b); }
+    $('jobs').append(p);
+  }
+}
+async function refresh() {
+  if (polling || document.hidden || ticket) return;
+  polling = true;
+  try {
+    const state = await api('state'); paired = state.paired; showAccess();
+    if (!paired) return;
+    tray = state.tray; $('authorization').textContent = 'Přístup macOS: ' + ({authorized:'povolený',limited:'omezený výběr',not_determined:'čeká na potvrzení na Macu',denied:'zamítnutý',restricted:'omezený systémem',unknown:'zatím nezjištěný'}[state.authorization] || state.authorization);
+    renderJobs(state.jobs);
+    const pending = JSON.parse(sessionStorage.getItem('samanthaPhotosPending') || 'null');
+    if (pending) await recover(pending);
+    for (const job of state.jobs) {
+      if (seenJobs.get(job.id) !== job.status && ['done','failed','uncertain'].includes(job.status)) {
+        seenJobs.set(job.id,job.status);
+        if (job.kind === 'search' && query && job.id === query.job) await acceptSearch(job.id,query.epoch,query.append);
+        else if (['delete','delete_copies','original','verify_delete'].includes(job.kind)) {
+          const detail = await api('jobs/' + job.id), map = new Map((detail.photos || []).map(x => [x.id,x])); results = results.map(x => map.get(x.id) || x);
+        }
+      }
+    }
+    render();
+  } catch (e) { message(e.message); } finally { polling = false; }
+}
+async function acceptSearch(id, epoch, append) {
+  const detail = await api('jobs/' + id);
+  if (epoch !== searchEpoch) return;
+  searchBusy = false; $('searchButton').disabled = false;
+  if (detail.status !== 'done') { message(detail.message || 'Hledání se nedokončilo.'); return; }
+  const combined = append ? [...results,...detail.photos] : detail.photos;
+  results = [...new Map(combined.map(x => [x.id,x])).values()]; hasMore = detail.has_more; offset = detail.next_offset;
+  message(detail.truncated ? 'Fotky vrátily nejvýše 2000 kandidátů. Upřesni dotaz nebo datum.' : 'Připraveno ' + detail.photos.length + ' fotografií.'); render();
+}
+async function recover(pending) {
+  try {
+    const job = await api('jobs/' + pending.id);
+    if (job.status !== 'queued' && job.status !== 'running') sessionStorage.removeItem('samanthaPhotosPending');
+  } catch (_) { message('Odpověď původní operace chybí. Obnov stránku a ověř průběh; smazání znovu nezadávej.'); }
+}
+async function startJob(action,data,id = crypto.randomUUID()) {
+  sessionStorage.setItem('samanthaPhotosPending',JSON.stringify({id}));
+  try { const r = await api(action,{...data,request_id:id}); sessionStorage.removeItem('samanthaPhotosPending'); return r; }
+  catch (e) { message('Výsledek původního požadavku zatím není potvrzený. Ověř průběh. ' + e.message); throw e; }
+}
+async function search(append = false) {
+  const epoch = append ? searchEpoch : ++searchEpoch;
+  if (!append) selection.reset();
+  if (!append) { results = []; hasMore = false; tab = 'results'; }
+  const data = append && query ? query.data : {query:$('query').value.trim(),start:$('start').value,end:$('end').value,offset:0};
+  const payload = {...data,offset:append ? offset:0}; const id = crypto.randomUUID(); query = {data,job:id,epoch,append};
+  searchBusy = true; $('searchButton').disabled = true; render(); message('Hledám ve Fotkách na Macu. Příprava z iCloudu může chvíli trvat.');
+  try { await startJob('search',payload,id); } catch (_) { searchBusy = false; $('searchButton').disabled = false; }
+  await refresh();
+}
+function saveBlob(blob,name) { const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url),30000); }
+async function download(ids,variant = 'working') {
+  const r = await fetch('/api/photos/archive',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,variant}),cache:'no-store'});
+  if (!r.ok) { const value = await r.json(); throw new Error(value.message || 'Stahování se nedokončilo.'); }
+  saveBlob(await r.blob(),'fotografie.zip'); message('Soubor ZIP je připravený ke stažení.');
+}
+async function copyOne() {
+  const ids = selection.snapshot(); if (ids.length !== 1) return;
+  // Promise is created inside the click handler to preserve Safari clipboard activation.
+  const blobPromise = fetch('/api/photos/file/' + ids[0] + '/working',{cache:'no-store'}).then(async r => {
+    if (!r.ok) throw new Error('Obrázek není dostupný.');
+    const bitmap = await createImageBitmap(await r.blob()), canvas = document.createElement('canvas'); canvas.width = bitmap.width; canvas.height = bitmap.height; canvas.getContext('2d').drawImage(bitmap,0,0); bitmap.close();
+    return new Promise((resolve,reject) => canvas.toBlob(b => b ? resolve(b):reject(new Error('Kopírování obrázku se nezdařilo.')),'image/png'));
+  });
+  await navigator.clipboard.write([new ClipboardItem({'image/png':blobPromise})]); message('Obrázek je ve schránce. Vlož ho do cílové aplikace.');
+}
+async function prepareShare() {
+  const ids = selection.snapshot(), epoch = selection.epoch, files = [];
+  for (let i=0;i<ids.length;i++) {
+    const r = await fetch('/api/photos/file/' + ids[i] + '/working',{cache:'no-store'}); if (!r.ok) throw new Error('Kopie není dostupná.');
+    files.push(new File([await r.blob()],'fotografie-' + (i+1) + '.jpg',{type:'image/jpeg'}));
+  }
+  if (!selection.current(epoch) || ids.join() !== selection.snapshot().join()) return;
+  preparedShare = {ids,files}; $('sharePanel').hidden = false;
+  const supported = shareSupported(navigator,files); $('sendShareButton').hidden = !supported;
+  $('shareInfo').textContent = supported ? files.length + ' souborů připravených. V nabídce vyber WhatsApp, pokud ho systém nabízí.':'Tento prohlížeč neumí systémové sdílení souborů. Stáhni ZIP, rozbal fotografie a přilož je do WhatsAppu.';
+  $('sharePanel').scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function prepareDelete(kind) {
+  const ids = selection.snapshot(); if (!ids.length) return;
+  const approved = await api('delete-prepare',{kind,ids});
+  ticket = approved; deleteRequest = crypto.randomUUID();
+  $('deleteTitle').textContent = kind === 'icloud' ? 'Smazat ' + approved.photos.length + ' originálů z iCloudu?' : 'Smazat ' + approved.photos.length + ' pracovních kopií?';
+  $('deleteWarning').textContent = kind === 'icloud' ? 'Originály zmizí z knihovny Fotek a z iCloudu na všech synchronizovaných zařízeních. Apple je obvykle uchovává 30 dní v Nedávno smazaných; potom budou trvale ztracené. Pracovní kopie ve schránce zůstanou. macOS může vyžádat ještě vlastní potvrzení na Macu.':'Smažou se jen vybrané soubory připravené Samanthou: pracovní JPEG, náhledy a případně stažené originály. Zmizí také ze schránky Cockpitu. Originály v iCloudu a Fotkách zůstanou.';
+  $('deletePreview').replaceChildren(...approved.photos.filter(x => x.ready).map(thumb)); $('brakeText').textContent = approved.brake; $('confirmation').value = ''; $('confirmDelete').disabled = true;
+  $('deleteDialog').showModal(); $('cancelDelete').focus();
+}
+function closeDelete() { ticket = null; deleteRequest = null; $('deleteDialog').close(); }
+async function guard(fn) { try { await fn(); } catch (e) { message(e.message); } }
+$('pairForm').addEventListener('submit',e => { e.preventDefault(); guard(async () => { await api('pair',{code:$('pairCode').value,label:$('deviceLabel').value}); $('pairCode').value = ''; await refresh(); }); });
+$('searchForm').addEventListener('submit',e => { e.preventDefault(); guard(() => search(false)); });
+$('moreButton').onclick = () => guard(() => search(true));
+$('settingsButton').onclick = () => { if (paired) $('settingsPanel').hidden = !$('settingsPanel').hidden; else $('pairPanel').scrollIntoView(); };
+$('authorizeButton').onclick = () => guard(async () => { await startJob('authorize',{}); message('Potvrď případný systémový dialog na Macu.'); await refresh(); });
+$('newCodeButton').onclick = () => guard(async () => { const r = await api('pair-code',{}); $('newCode').textContent = r.code + ' · platí 10 minut'; });
+$('disconnectButton').onclick = () => guard(async () => { await api('disconnect',{}); paired = false; results = []; tray = []; selection.reset(); render(); showAccess(); });
+for (const mode of ['results','tray']) $(mode + 'Tab').onclick = () => { tab = mode; selection.reset(); render(); };
+$('clearSelection').onclick = () => { selection.reset(); render(); };
+$('selectAll').onclick = () => { selection.reset(); list().slice(0,20).forEach(x => selection.toggle(x.id,true)); render(); };
+$('trayButton').onclick = () => guard(async () => { await api('tray',{ids:selection.snapshot()}); message('Výběr je ve schránce.'); await refresh(); });
+$('copyButton').onclick = () => guard(copyOne);
+$('downloadButton').onclick = () => guard(() => download(selection.snapshot()));
+$('downloadOriginalButton').onclick = () => guard(() => download(selection.snapshot(),'original'));
+$('originalButton').onclick = () => guard(async () => { await startJob('original',{ids:selection.snapshot()}); message('Připravuji originály; mohou obsahovat GPS a další původní metadata.'); await refresh(); });
+$('shareButton').onclick = () => guard(prepareShare);
+$('sendShareButton').onclick = () => guard(async () => { const p = preparedShare; if (!p) return; try { await navigator.share({files:p.files}); message('Soubory byly předané nabídce sdílení. Doručení ověř ve WhatsAppu.'); } catch(e) { if (e.name !== 'AbortError') throw e; } });
+$('shareDownload').onclick = () => guard(() => preparedShare && download(preparedShare.ids));
+$('removeButton').onclick = () => guard(() => prepareDelete('copies'));
+$('deleteButton').onclick = () => guard(() => prepareDelete('icloud'));
+$('deleteDialog').addEventListener('close',() => { ticket = null; deleteRequest = null; });
+$('confirmation').oninput = () => { $('confirmDelete').disabled = !canConfirm(ticket,$('confirmation').value); };
+$('deleteDialog').addEventListener('keydown',e => { if (e.key === 'Enter') e.preventDefault(); });
+$('deleteDialog').addEventListener('cancel',() => { ticket = null; deleteRequest = null; });
+$('cancelDelete').onclick = closeDelete;
+$('confirmDelete').onclick = () => guard(async () => {
+  if (!canConfirm(ticket,$('confirmation').value)) return;
+  const current = ticket, id = deleteRequest; $('confirmDelete').disabled = true;
+  try { await startJob('delete-confirm',{approval_id:current.approval_id,confirmation:$('confirmation').value},id); closeDelete(); selection.reset(); await refresh(); }
+  catch (_) { closeDelete(); selection.reset(); await refresh(); }
+});
+setInterval(refresh,1800); document.addEventListener('visibilitychange',refresh); refresh();
+})();
