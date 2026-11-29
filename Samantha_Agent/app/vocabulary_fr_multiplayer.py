@@ -146,7 +146,7 @@ class EclairCatalog:
     PRONOUNS = ("je", "tu", "il", "elle", "nous", "vous", "ils", "elles")
     MEDIA = re.compile(r"[a-f0-9]{64}\.(?:mp3|webp|png|svg)\Z")
 
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, *, prompt_audio: Path | None = None):
         self.directory = Path(directory).resolve()
         for name in ("rounds.json", "manifest.json", "media"):
             if (self.directory / name).is_symlink():
@@ -194,6 +194,43 @@ class EclairCatalog:
             self.items[uid] = item
         if not self.items or len(self.items) != manifest.get("roundCount"):
             raise ValueError("Incomplete Eclair catalog")
+        self.prompt_audio, self.prompt_audio_revision = {}, None
+        if prompt_audio is not None:
+            self._load_prompt_audio(Path(prompt_audio))
+
+    def _load_prompt_audio(self, directory):
+        if directory.is_symlink() or (directory / "manifest.json").is_symlink() or (directory / "media").is_symlink():
+            raise ValueError("Unsafe Czech prompt bundle")
+        directory = directory.resolve()
+        blob = (directory / "manifest.json").read_bytes()
+        manifest = json.loads(blob)
+        records, files = manifest.get("records", {}), manifest.get("files", {})
+        if (not isinstance(records, dict) or not isinstance(files, dict)
+                or manifest.get("kind") != "la-phrase-eclair-czech-audio-v1" or manifest.get("schemaVersion") != 1
+                or manifest.get("catalogRevision") != self.revision or set(records) != set(self.items)
+                or manifest.get("voice") != "cs-CZ-VlastaNeural" or manifest.get("rate") != "-10%"):
+            raise ValueError("Czech audio does not match this Eclair catalog")
+        referenced = set()
+        for uid, record in records.items():
+            name = record.get("audio", "")
+            if (record.get("promptCs") != self.items[uid]["promptCs"] or not isinstance(record.get("spokenCs"), str)
+                    or not record["spokenCs"].strip() or not isinstance(name, str) or not self.MEDIA.fullmatch(name) or not name.endswith(".mp3")
+                    or type(record.get("duration")) not in (int, float) or not 0 < record["duration"] <= 20):
+                raise ValueError("Invalid Czech prompt audio binding")
+            referenced.add("media/" + name)
+        if referenced != set(files):
+            raise ValueError("Incomplete Czech prompt media manifest")
+        for relative, digest in files.items():
+            path = directory / relative
+            name = relative.removeprefix("media/")
+            if (digest != name.split(".")[0] or path.is_symlink() or not path.resolve().is_relative_to(directory)
+                    or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest):
+                raise ValueError("Czech prompt MP3 changed or is unsafe")
+            self.media[name] = path
+        self.prompt_audio, self.prompt_audio_revision = records, hashlib.sha256(blob).hexdigest()
+
+    def prompt_href(self, uid):
+        return self.href(self.prompt_audio.get(uid, {}).get("audio"))
 
     @staticmethod
     def norm(value):
@@ -227,7 +264,8 @@ def load_eclair(directory=None):
         exported = root / "private/vocabulary-fr-eclair"
         directory = exported if exported.is_dir() else root / "Samantha_Agent/data/private/vocabulary-fr-eclair/approved-v1"
     directory = Path(directory)
-    return EclairCatalog(directory) if directory.is_dir() else None
+    supplement = next((p for p in (directory / "prompt-audio", directory.parent / "prompt-audio-v1") if p.is_dir()), None)
+    return EclairCatalog(directory, prompt_audio=supplement) if directory.is_dir() else None
 
 
 class Rooms:
@@ -523,7 +561,7 @@ class Rooms:
             self.shuffle(result)
             return result
         room.update(pronounCards=cards(EclairCatalog.PRONOUNS, "p"), verbCards=cards(item["verbForms"], "v"),
-                    prepared=[], columns=[{c: {"solved": False, "lockUntil": 0, "chosen": None, "wrong": None}
+                    prepared=[], promptReady=[], promptHeard=[], promptAudioRound=False, columns=[{c: {"solved": False, "lockUntil": 0, "chosen": None, "wrong": None}
                                            for c in ("pronoun", "verb")} for _ in self._eclair_players(room)],
                     startAt=None, deadlineAt=None, roundSeconds=room["settings"]["seconds"])
         self._phase(room, "eclair_loading")
@@ -531,11 +569,18 @@ class Rooms:
 
     def _eclair_advance(self, room):
         players = self._eclair_players(room)
-        if room["phase"] == "eclair_loading" and set(room["prepared"]) == set(range(len(players))) and all(self._connected(p) for p in players):
-            now = self.clock()
-            room.update(startAt=now + 2, deadlineAt=now + 2 + self._eclair_round_seconds(room))
-            self._phase(room, "eclair_prepare")
-            room["stage"] += 1
+        members = set(range(len(players)))
+        connected = all(self._connected(p) for p in players)
+        if room["phase"] == "eclair_loading" and set(room["prepared"]) == members and connected:
+            uid = room["plan"][room["question"]]
+            if set(room.get("promptReady", [])) == members and self.eclair.prompt_href(uid):
+                room["promptAudioRound"] = True
+                self._phase(room, "eclair_listen")
+                room["stage"] += 1
+            else:
+                self._eclair_prepare(room)
+        if room["phase"] == "eclair_listen" and set(room.get("promptHeard", [])) == members and connected:
+            self._eclair_prepare(room)
         if room["phase"] == "eclair_prepare" and self.clock() >= room["startAt"]:
             self._phase(room, "eclair_active")
             room["stage"] += 1
@@ -544,6 +589,12 @@ class Rooms:
                 room["scores"][player] += sum(int(v["solved"]) for v in columns.values())
             self._phase(room, "finished" if room["question"] + 1 == room["settings"]["rounds"] else "eclair_result")
             room["stage"] += 1
+
+    def _eclair_prepare(self, room):
+        now = self.clock()
+        room.update(startAt=now + 2, deadlineAt=now + 2 + self._eclair_round_seconds(room))
+        self._phase(room, "eclair_prepare")
+        room["stage"] += 1
 
     def _eclair_next_round(self, room):
         room["round"] += 1
@@ -587,8 +638,18 @@ class Rooms:
         elif action == "prepared":
             if phase != "eclair_loading":
                 raise GameError("Příprava tohoto kola už skončila.", 409)
+            if type(payload.get("promptAudio", False)) is not bool:
+                raise GameError("Neplatné potvrzení českého poslechu.")
             if player not in room["prepared"]:
                 room["prepared"].append(player)
+                if payload.get("promptAudio") is True:
+                    room.setdefault("promptReady", []).append(player)
+        elif action == "heard":
+            if phase != "eclair_listen" or type(payload.get("skip", False)) is not bool:
+                raise GameError("Na potvrzení tohoto českého poslechu se nyní nečeká.", 409)
+            heard = room.setdefault("promptHeard", [])
+            if player not in heard:
+                heard.append(player)
         elif action == "answer":
             now = self.clock()
             if phase != "eclair_active" or not room["startAt"] <= now < room["deadlineAt"]:
@@ -640,6 +701,9 @@ class Rooms:
                  "stage": room["stage"], "phase": phase, "settings": room["settings"], "confirmed": room["confirmed"],
                  "timingControls": True, "roundSeconds": self._eclair_round_seconds(room),
                  "prepared": player in room["prepared"], "serverTime": self.clock(), "startAt": room.get("startAt"),
+                 "promptAudio": self.eclair.prompt_href(item["id"]) if phase in ("eclair_loading", "eclair_listen") else None,
+                 "promptHeard": player in room.get("promptHeard", []),
+                 "promptAudioEnabled": room.get("promptAudioRound", False),
                  "deadlineAt": room.get("deadlineAt"), "scores": room["scores"], "maxScore": 2 * room["settings"]["rounds"],
                  "promptCs": item["promptCs"] if prompt else None, "segments": segments,
                  "pronounCards": room["pronounCards"] if phase == "eclair_active" else [],
@@ -854,6 +918,7 @@ class Handler(BaseHTTPRequestHandler):
                 if eclair:
                     sample = next(iter(catalog.items.values()), {})
                     health["eclair"] = {"catalog": eclair.revision, "roundCount": len(eclair.items), "solo": True,
+                                        "promptAudio": bool(eclair.prompt_audio),
                                         "sampleAudio": "/" + sample["audio"] if sample.get("audio") else None}
                 body = json.dumps(health).encode()
                 self._headers(200, "application/json", len(body))

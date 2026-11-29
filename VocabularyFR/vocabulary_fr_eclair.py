@@ -10,6 +10,63 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import unicodedata
+
+
+def prompt_spoken_text(value: str) -> str:
+    """Read editorial gender alternatives naturally, without saying a slash."""
+    value = unicodedata.normalize("NFC", " ".join(value.split()))
+    value = re.sub(r"\b(On|on)/ona\b", r"\1 nebo ona", value)
+    value = re.sub(r"\b(Oni|oni)/ony\b", r"\1 nebo ony", value)
+    if not value or "/" in value:
+        raise ValueError("Review this Czech speech text before synthesis")
+    return value
+
+
+def seal_prompt_audio(base: Path, bindings: dict, assets: Path, output: Path) -> dict:
+    """Add immutable Czech recordings without changing the base catalog hash."""
+    base, assets, output = Path(base).resolve(), Path(assets).resolve(), Path(output).resolve()
+    if output.exists():
+        raise ValueError("Preserve the existing Czech bundle; use a new directory")
+    blob, sealed = (base / "rounds.json").read_bytes(), (base / "manifest.json").read_bytes()
+    manifest = json.loads(sealed)
+    if manifest["files"]["rounds.json"] != hashlib.sha256(blob).hexdigest():
+        raise ValueError("Base catalog changed")
+    rounds = {row["id"]: row for row in json.loads(blob)["rounds"]}
+    if set(rounds) != set(bindings):
+        raise ValueError("Every Czech prompt needs an exact audio binding")
+    records, media = {}, {}
+    for uid, row in rounds.items():
+        binding = bindings[uid]
+        relative = Path(binding["asset"])
+        path = assets / relative
+        if (relative.is_absolute() or ".." in relative.parts or path.is_symlink()
+                or not path.resolve().is_relative_to(assets) or path.suffix != ".mp3"
+                or binding["promptCs"] != row["promptCs"]
+                or binding["spokenCs"] != prompt_spoken_text(row["promptCs"])
+                or type(binding["duration"]) not in (int, float) or not 0 < binding["duration"] <= 20):
+            raise ValueError("Unsafe or mismatched Czech recording")
+        body = path.read_bytes()
+        digest = hashlib.sha256(body).hexdigest()
+        if digest != binding["sha256"]:
+            raise ValueError("Czech MP3 changed")
+        name = digest + ".mp3"
+        media[name] = body
+        records[uid] = {key: binding[key] for key in ("promptCs", "spokenCs", "duration")}
+        records[uid]["audio"] = name
+    result = {"schemaVersion": 1, "kind": "la-phrase-eclair-czech-audio-v1",
+              "catalogRevision": hashlib.sha256(blob + b"\0" + sealed).hexdigest(),
+              "voice": "cs-CZ-VlastaNeural", "rate": "-10%", "records": records,
+              "files": {"media/" + name: hashlib.sha256(body).hexdigest() for name, body in media.items()}}
+    output.mkdir(mode=0o700, parents=True, exist_ok=False)
+    (output / "media").mkdir(mode=0o700)
+    for name, body in media.items():
+        (output / "media" / name).write_bytes(body)
+    (output / "manifest.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+    for path in output.rglob("*"):
+        if path.is_file():
+            path.chmod(0o600)
+    return result
 
 
 def build(source: Path, output: Path, *, expected_rounds: int = 372) -> dict:

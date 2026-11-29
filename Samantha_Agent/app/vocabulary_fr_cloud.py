@@ -99,8 +99,27 @@ def prepare_release(*, repo: Path, output: Path, expected_head: str, eclair_bund
                 os.chmod(destination, 0o600)
                 stream.write(source.read_bytes())
             files[PRIVATE_ECLAIR + "/" + relative.as_posix()] = _sha(destination)
+        # Czech narration is a separate sealed layer: existing room revisions
+        # and the approved answer key remain unchanged when narration is added.
+        supplement = next((p for p in (bundle / "prompt-audio", bundle.parent / "prompt-audio-v1") if p.exists()), None)
+        if supplement is not None:
+            if supplement.is_symlink():
+                raise ValueError("Unsafe Czech Eclair bundle")
+            _game().EclairCatalog(bundle, prompt_audio=supplement)
+            spoken = json.loads((supplement / "manifest.json").read_text())
+            for name in ["manifest.json", *spoken["files"]]:
+                relative = Path(name)
+                source = supplement / relative
+                if relative.is_absolute() or ".." in relative.parts or source.is_symlink() or not source.is_file():
+                    raise ValueError("Unsafe Czech Eclair file")
+                destination = output / PRIVATE_ECLAIR / "prompt-audio" / relative
+                destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                with destination.open("xb") as stream:
+                    os.chmod(destination, 0o600)
+                    stream.write(source.read_bytes())
+                files[PRIVATE_ECLAIR + "/prompt-audio/" + relative.as_posix()] = _sha(destination)
         # Verify the frozen copy, including protection against source drift.
-        _game().EclairCatalog(output / PRIVATE_ECLAIR)
+        _game().load_eclair(output / PRIVATE_ECLAIR)
     result = {"kind": "vocabulary-fr-cloud-v1", "head": head, "files": files}
     with manifest.open("x") as stream:
         json.dump(result, stream, indent=2)

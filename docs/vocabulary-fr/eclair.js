@@ -2,7 +2,7 @@
   'use strict';
   const API='/api/vocabulary-fr/rooms', KEY='vocabulary-fr.eclair.session.v1';
   const TOKEN=/^[a-f0-9]{64}$/, ROOM=/^[a-f0-9]{24}$/;
-  const PHASES=['waiting','eclair_loading','eclair_prepare','eclair_active','eclair_result','eclair_wait_guest','finished'];
+  const PHASES=['waiting','eclair_loading','eclair_listen','eclair_prepare','eclair_active','eclair_result','eclair_wait_guest','finished'];
   const mediaPath=path=>typeof path==='string'&&/^\/eclair-media\/[a-f0-9]{64}\.(mp3|webp|png|svg)$/.test(path);
   const resultKey=s=>s.room+':'+s.round;
   const random=win=>{const b=new Uint8Array(32);win.crypto.getRandomValues(b);return Array.from(b,n=>n.toString(16).padStart(2,'0')).join('');};
@@ -12,7 +12,7 @@
     return x===y?`Remíza! ${a} i ${b}: ${x} z ${s.maxScore} bodů.`:`Vyhrává ${x>y?a:b}. ${a}: ${x}, ${b}: ${y}. Maximum pro každého: ${s.maxScore} bodů.`;
   }
   function create({doc,win,fetcher=root.fetch.bind(root),AudioClass=root.Audio,ImageClass=root.Image}){
-    const ids=['Back','HeaderMode','SoloLink','DuoLink','ModeRules','Status','Storage','Setup','Name','Options','Rounds','Seconds','Rules','Enter','Room','InvitePanel','Invite','Copy','Scores','Progress','Timer','Timing','TimeLabel','NextSeconds','TimeNotice','Confirm','Start','Resume','Next','Again','Play','Prompt','Pronouns','Verbs','PronounNotice','VerbNotice','Hint','Segments','Feedback','Sentence','Variant','RoundPoints','Repeat','AudioNotice','End','Final'];
+    const ids=['Back','HeaderMode','SoloLink','DuoLink','ModeRules','Status','Storage','Setup','Name','Options','Rounds','Seconds','Rules','Enter','Room','InvitePanel','Invite','Copy','Scores','Progress','Timer','Timing','TimeLabel','NextSeconds','TimeNotice','Confirm','Start','Resume','Next','Again','PromptAudio','PromptNotice','PromptRetry','PromptSkip','Play','Prompt','Pronouns','Verbs','PronounNotice','VerbNotice','Hint','Segments','Feedback','Sentence','Variant','RoundPoints','Repeat','AudioNotice','End','Final'];
     const ui=Object.fromEntries(ids.map(v=>[v,doc.getElementById('eclair'+v)]));
     const pageURL=new URL(win.location.href),soloRoute=pageURL.searchParams.get('solo')==='1',sessionKey=soloRoute?KEY+'.solo':KEY;
     const route=new URLSearchParams(pageURL.hash.slice(1));
@@ -22,6 +22,8 @@
     let pollTimer=null,recoveryTimer=null,recoveryCount=0,recovering=false,epoch=0;
     let clock={server:0,local:0},boardKey='',hintKey='',prepareKey='',playing=0;
     let cancelAudio=null,played=new Set();
+    let promptPlaying='',promptFailed='',promptAck=null;
+    const promptKey=s=>'cs:'+resultKey(s);
     const now=()=>win.performance?.now?.()??Date.now();
     const serverNow=()=>clock.server+now()-clock.local;
     const status=message=>{if(ui.Status.textContent!==message)ui.Status.textContent=message;};
@@ -74,18 +76,19 @@
         Array.isArray(s.pronounCards)&&Array.isArray(s.verbCards)&&s.pronounCards.length<9&&s.verbCards.length<7&&
         [...s.pronounCards,...s.verbCards].every(c=>typeof c.id==='string'&&typeof c.text==='string')&&
         Array.isArray(s.segments)&&s.segments.every(s=>typeof s.text==='string'&&(!s.image||mediaPath(s.image)))&&
-        (!s.result?.audio||mediaPath(s.result.audio));
+        (!s.promptAudio||mediaPath(s.promptAudio))&&(!s.result?.audio||mediaPath(s.result.audio));
     }
     function accept(s){
       if(!valid(s))throw Object.assign(Error('Partie neodpovídá této verzi hry. Ověř novou pozvánku.'),{status:409});
       if(snapshot&&s.revision<snapshot.revision)return;
-      if(snapshot&&snapshot.round!==s.round){stopAudio();prepareKey='';}
+      if(snapshot&&snapshot.round!==s.round){stopAudio();prepareKey='';promptPlaying='';promptFailed='';promptAck=null;}
+      if(snapshot?.phase==='eclair_listen'&&s.phase!=='eclair_listen'){stopAudio();promptPlaying='';}
       snapshot=s;connected=true;render();phaseWork();
     }
     function recoverable(error){return !error.status||error.status===408||error.status===429||error.status>=500;}
     function disconnected(error){
       active=false;connected=false;busy=false;pendingColumns.clear();epoch++;
-      win.clearTimeout(pollTimer);win.clearTimeout(recoveryTimer);stopAudio();
+      win.clearTimeout(pollTimer);win.clearTimeout(recoveryTimer);stopAudio();promptPlaying='';
       recovering=!exited&&recoverable(error);render();status((error.message||'Spojení se přerušilo.')+(recovering?' Obnovuji připojení ke stejné partii.':''));
       if(recovering)scheduleRecovery();
     }
@@ -100,7 +103,7 @@
       try{
         const value=await post('ready');if(turn!==epoch||exited)return;
         active=true;recovering=false;recoveryCount=0;prepareKey='';accept(value);schedule();
-      }catch(error){if(turn===epoch){busy=false;disconnected(error);}}finally{if(turn===epoch){busy=false;render();}}
+      }catch(error){if(turn===epoch){busy=false;disconnected(error);}}finally{if(turn===epoch){busy=false;render();phaseWork();}}
     }
     function schedule(){win.clearTimeout(pollTimer);if(active&&!doc.hidden&&!exited)pollTimer=win.setTimeout(()=>{void poll();},snapshot?.phase==='eclair_active'?250:600);}
     async function poll(){
@@ -127,17 +130,36 @@
       });cachedImages.set(path,task);return task;
     }
     function phaseWork(){
-      if(!active||!snapshot)return;
+      if(!active||!snapshot||doc.hidden)return;
       if(snapshot.phase==='eclair_loading'&&!snapshot.prepared){
         const key=resultKey(snapshot);if(prepareKey===key)return;const turn=epoch;
         void Promise.all(snapshot.segments.filter(s=>s.image).map(s=>imageReady(s.image))).then(()=>{
-          if(turn===epoch&&snapshot?.phase==='eclair_loading'&&!snapshot.prepared&&!exited&&!busy&&prepareKey!==key){prepareKey=key;void mutate('prepared');}
+          if(turn===epoch&&snapshot?.phase==='eclair_loading'&&!snapshot.prepared&&!exited&&!doc.hidden&&!busy&&prepareKey!==key){prepareKey=key;void mutate('prepared',{promptAudio:Boolean(health?.eclair?.promptAudio&&snapshot.promptAudio)});}
         });
+      }
+      if(snapshot.phase==='eclair_listen'&&!snapshot.promptHeard){
+        const key=promptKey(snapshot);
+        if(played.has(key)){
+          if(promptAck?.key!==key)promptAck={key,id:random(win),skip:false,sending:false};
+          if(!busy&&!promptAck.sending){
+            const ack=promptAck;ack.sending=true;
+            void mutate('heard',{requestId:ack.id,skip:ack.skip}).finally(()=>{ack.sending=false;});
+          }
+        }else if(promptPlaying!==key&&promptFailed!==key){void playPrompt();}
       }
       if(snapshot.result){
         const key=resultKey(snapshot);if(played.has(key))return;played.add(key);save();
         void playResult();
       }
+    }
+    async function playPrompt(){
+      const s=snapshot;if(!s||s.phase!=='eclair_listen'||s.promptHeard||!active||doc.hidden)return;
+      const key=promptKey(s),turn=epoch;promptPlaying=key;promptFailed='';render();
+      const ticket=playing+1,ok=await play(s.promptAudio);
+      if(turn!==epoch||exited||snapshot?.round!==s.round||snapshot.phase!=='eclair_listen'||ticket!==playing)return;
+      promptPlaying='';
+      if(ok){played.add(key);save();}else promptFailed=key;
+      render();phaseWork();
     }
     async function playResult(){
       const s=snapshot;if(!s?.result||!active)return;
@@ -218,14 +240,20 @@
       ui.Start.textContent=s.solo?'Spustit první kolo':'Zahájit hru';
       ui.Next.hidden=!(host&&phase==='eclair_result');ui.Next.disabled=!enabled;
       ui.Again.hidden=!(host&&phase==='finished');ui.Again.disabled=!enabled;
-      ui.Play.hidden=!['eclair_loading','eclair_prepare','eclair_active'].includes(phase);
+      const compatibilityNotice=health?.eclair?.promptAudio&&!s.promptAudioEnabled&&['eclair_prepare','eclair_active'].includes(phase);
+      ui.PromptAudio.hidden=phase!=='eclair_listen'&&!compatibilityNotice;
+      const failed=promptFailed===promptKey(s);
+      ui.PromptRetry.hidden=ui.PromptSkip.hidden=phase!=='eclair_listen'||!failed||s.promptHeard;
+      ui.PromptRetry.disabled=ui.PromptSkip.disabled=!enabled;
+      ui.PromptNotice.textContent=compatibilityNotice?'Toto kolo běží bez českého poslechu podle původního nastavení. Pro čtení dalších zadání obnovte stránku u všech hráčů.':s.promptHeard?'České zadání je dočtené. Čekáme na spoluhráče.':failed?'Český zvuk se nepodařilo přehrát. Zkus jej znovu, nebo výslovně pokračuj bez zvuku.':played.has(promptKey(s))?'Zadání dočteno. Potvrzuji poslech…':'Poslech českého zadání. Čas na odpověď ještě neběží.';
+      ui.Play.hidden=!['eclair_loading','eclair_listen','eclair_prepare','eclair_active'].includes(phase);
       ui.Prompt.textContent=s.promptCs||'';renderHints();renderChoices();renderScores();
       ui.Feedback.hidden=!s.result;ui.End.hidden=phase!=='finished';
       if(s.result){ui.Sentence.textContent=s.result.sentenceFr;ui.Variant.hidden=s.result.variantFr===s.result.sentenceFr;ui.Variant.textContent='Tvoje varianta: '+s.result.variantFr;
         ui.RoundPoints.textContent=s.players.map((p,n)=>`${p.name}: +${s.result.points[n]}`).join(' · ');ui.Repeat.disabled=!active||!s.result.audio;}
       if(phase==='finished')ui.Final.textContent=finalText(s);
       if(active){
-        const messages={waiting:s.solo?'Vše je připravené. Spusť první kolo.':s.you===1?(s.confirmed[1]?'Nastavení potvrzené. Hru zahájí zakladatel.':'Potvrď nastavení společné hry.'):(s.players[1]?'Po potvrzení nastavení můžeš zahájit hru.':'Pošli soukromou pozvánku spoluhráči.'),eclair_loading:s.solo?'Připravuji obrázky…':'Připravuji obrázky pro oba hráče…',eclair_prepare:'Přečti si českou větu. Za chvíli se objeví volby.',eclair_active:'Vybírej v libovolném pořadí. Každý sloupec se hodnotí samostatně.',eclair_result:s.solo?'Výsledek kola. Poslechni si vzor a až budeš chtít, spusť další kolo.':host?'Výsledek kola. Až budete připravení, nabídni další kolo.':'Výsledek kola. Čekáme na nabídku dalšího kola.',eclair_wait_guest:host?'Čekáme na potvrzení spoluhráče.':'Potvrď, že jsi připravený pokračovat.',finished:s.solo?'Hra dokončena. Můžeš si zahrát novou partii.':'Hra dokončena. Novou partii můžete začít ve stejné místnosti.'};status(messages[phase]);
+        const messages={waiting:s.solo?'Vše je připravené. Spusť první kolo.':s.you===1?(s.confirmed[1]?'Nastavení potvrzené. Hru zahájí zakladatel.':'Potvrď nastavení společné hry.'):(s.players[1]?'Po potvrzení nastavení můžeš zahájit hru.':'Pošli soukromou pozvánku spoluhráči.'),eclair_loading:s.solo?'Připravuji obrázky…':'Připravuji obrázky pro oba hráče…',eclair_listen:'Poslech českého zadání. Čas na odpověď ještě neběží.',eclair_prepare:'Přečti si českou větu. Za chvíli se objeví volby.',eclair_active:'Vybírej v libovolném pořadí. Každý sloupec se hodnotí samostatně.',eclair_result:s.solo?'Výsledek kola. Poslechni si vzor a až budeš chtít, spusť další kolo.':host?'Výsledek kola. Až budete připravení, nabídni další kolo.':'Výsledek kola. Čekáme na nabídku dalšího kola.',eclair_wait_guest:host?'Čekáme na potvrzení spoluhráče.':'Potvrď, že jsi připravený pokračovat.',finished:s.solo?'Hra dokončena. Můžeš si zahrát novou partii.':'Hra dokončena. Novou partii můžete začít ve stejné místnosti.'};status(messages[phase]);
       }
       tick();
     }
@@ -254,12 +282,12 @@
         if(session.host&&!session.solo){const url=new URL('eclair.html',win.location.href);url.hash=new URLSearchParams({room:session.room,invite:session.invite}).toString();session.inviteUrl=url.toString();}
         save();active=true;connected=true;accept(value);schedule();
       }catch(error){status((error.message||'Vstup se nepodařil.')+' Pokud není jasný výsledek spojení, stejným tlačítkem ověř původní vstup.');ui.Enter.textContent=session?.pending?'Ověřit původní vstup a zapnout zvuk':'Vstoupit a zapnout zvuk';}
-      finally{busy=false;render();}
+      finally{busy=false;render();phaseWork();}
     }
     async function resume(){
       if(busy||!session?.complete||exited)return;busy=true;render();const turn=epoch;
       try{await sample();if(turn!==epoch||exited)return;const s=await post('ready');if(turn!==epoch||exited)return;active=true;recovering=false;recoveryCount=0;prepareKey='';accept(s);schedule();}
-      catch(error){disconnected(error);}finally{busy=false;render();}
+      catch(error){disconnected(error);}finally{busy=false;render();phaseWork();}
     }
     function leave(){
       if(exited)return;exited=true;active=false;recovering=false;epoch++;win.clearTimeout(pollTimer);win.clearTimeout(recoveryTimer);win.clearInterval(ticker);stopAudio();
@@ -269,12 +297,18 @@
     ui.Confirm.addEventListener('click',()=>{void mutate('confirm');});ui.Start.addEventListener('click',()=>{void mutate('start');});
     ui.Next.addEventListener('click',()=>{void mutate('next');});ui.Again.addEventListener('click',()=>{void mutate('rematch');});ui.Repeat.addEventListener('click',()=>{void playResult();});
     ui.NextSeconds.addEventListener('change',()=>{void mutate('timing',{seconds:Number(ui.NextSeconds.value)});});
+    ui.PromptRetry.addEventListener('click',()=>{if(active&&!busy&&snapshot?.phase==='eclair_listen'&&!snapshot.promptHeard){promptFailed='';phaseWork();}});
+    ui.PromptSkip.addEventListener('click',()=>{
+      if(!active||busy||snapshot?.phase!=='eclair_listen'||snapshot.promptHeard||promptFailed!==promptKey(snapshot))return;
+      stopAudio();promptPlaying='';promptFailed='';const key=promptKey(snapshot);played.add(key);save();
+      promptAck={key,id:random(win),skip:true,sending:false};render();phaseWork();
+    });
     ui.Copy.addEventListener('click',()=>{void Promise.resolve().then(()=>win.navigator.clipboard.writeText(ui.Invite.value)).then(()=>status('Pozvánka je zkopírovaná.'),()=>{ui.Invite.focus();ui.Invite.select();status('Vyber a zkopíruj celý odkaz v poli pozvánky.');});});
     ui.Back.addEventListener('click',leave);win.addEventListener('pagehide',leave);
     win.addEventListener('online',()=>{if(recovering)void recover();});
     win.addEventListener('pageshow',event=>{if(event.persisted&&exited){exited=false;epoch++;active=false;connected=false;ticker=win.setInterval(tick,100);render();status('Po návratu do panelu pokračuj a zapni zvuk.');}});
     doc.addEventListener('visibilitychange',()=>{
-      if(doc.hidden){win.clearTimeout(pollTimer);stopAudio();return;}
+      if(doc.hidden){win.clearTimeout(pollTimer);stopAudio();promptPlaying='';return;}
       if(recovering)void recover();else if(active)void poll();
     });
     let ticker=win.setInterval(tick,100);
@@ -289,6 +323,7 @@
         if(!health.eclair||!health.games?.includes('eclair'))throw Error('La phrase éclair na této adrese zatím není připravená. Otevři Francouzštinu Jana z Cockpitu po aktualizaci herní služby.');
         if(soloRoute&&!health.eclair.solo)throw Error('Hra pro jednoho vyžaduje aktualizaci herní služby. Hra pro dva zůstává dostupná.');
         if(session?.pending==='create'){ui.Rounds.value=String(session.rounds);ui.Seconds.value=String(session.seconds);}
+        if(health.eclair.promptAudio)ui.Rules.textContent='Nejdřív uvidíš a uslyšíš české zadání. Po dočtení u všech hráčů následují 2 sekundy přípravy a celý zvolený čas na odpověď. Za správnou volbu získáš bod; po chybě se jen daný sloupec na sekundu zamkne.';
         ui.Rules.textContent+=` K dispozici je ${health.eclair.roundCount} ověřených vět.`;
         render();status(session?.complete?'Pokračuj ve své partii a zapni zvuk.':session?.pending?'Ověř původní vstup. Použijeme stejné jméno, nastavení a přístup.':invitation?'Zadej jméno a připoj se ke společné hře.':soloRoute?'Vyber počet kol a čas pro samostatnou hru.':'Vyber počet kol a čas; po založení pošli spoluhráči pozvánku.');
       }catch(error){ui.Enter.disabled=true;status(error.message);}

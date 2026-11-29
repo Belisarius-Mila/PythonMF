@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {Element,storage,flush}=require('./vocabulary_fr_dom.js');
 const eclair=require('../../../docs/vocabulary-fr/eclair.js');
 const html=fs.readFileSync(path.resolve(__dirname,'../../../docs/vocabulary-fr/eclair.html'),'utf8');
-async function browser(origin,{url=origin+'/vocabulary-fr/eclair.html',session=storage(),name='Jana',imageHold=false,fetcher,blockedStorage=false}={}){
+async function browser(origin,{url=origin+'/vocabulary-fr/eclair.html',session=storage(),name='Jana',imageHold=false,audioHold=false,fetcher,blockedStorage=false}={}){
  class Node extends Element{appendChild(node){this.append(node);return node;}select(){this.selected=true;}}
  const doc=new Node('document');doc.doc=doc;doc.hidden=false;doc.body=doc;
  doc.getElementById=id=>doc.descendants().find(n=>n.id===id);doc.createElement=tag=>new Node(tag,doc);
@@ -17,9 +17,10 @@ async function browser(origin,{url=origin+'/vocabulary-fr/eclair.html',session=s
  win.history={replaceState:(_a,_b,url)=>{win.location.href=new URL(url,win.location.href).toString();}};
  if(blockedStorage)Object.defineProperty(win,'sessionStorage',{get(){throw Error('storage blocked');}});else win.sessionStorage=session;
  class Audio{
-  constructor(){this.handlers={};this.starts=[];this.reject=false;players.push(this);}
+  constructor(){this.handlers={};this.starts=[];this.reject=false;this.hold=audioHold;players.push(this);}
   load(){}pause(){}addEventListener(k,fn){this.handlers[k]=fn;}removeEventListener(k,fn){if(this.handlers[k]===fn)delete this.handlers[k];}
-  play(){this.starts.push(this.src);if(this.reject)return Promise.reject(Error('audio blocked'));queueMicrotask(()=>this.handlers.ended?.());return Promise.resolve();}
+  play(){this.starts.push(this.src);if(this.reject)return Promise.reject(Error('audio blocked'));if(!(this.hold&&new URL(this.src).pathname.startsWith('/eclair-media/')))queueMicrotask(()=>this.handlers.ended?.());return Promise.resolve();}
+  end(){this.handlers.ended?.();}
  }
  class Image{decode(){return imageHold?new Promise(resolve=>pendingImages.push(resolve)):Promise.resolve();}}
  const transport=async (url,options={})=>{

@@ -226,6 +226,102 @@ test('uncertain creation keeps one request identity and leaving cancels late cal
  const before=restored.requests.length;restored.close();restored.advance(30000);await flush();assert.equal(restored.requests.length,before+1);
 });
 
+test('czech solo reads every prompt before preparation and answer time across a complete game',{skip:!origin},async t=>{
+ const a=await browser(origin,{url:origin+'/vocabulary-fr/eclair.html?solo=1',audioHold:true});t.after(()=>a.close());
+ a.element('Rounds').value='10';await a.app.enter();await a.app.mutate('start');await waitPhase('eclair_listen',a);
+ for(let round=1;round<=10;round++){
+  assert.equal(a.element('PromptAudio').hidden,false);assert.match(a.element('Prompt').textContent,/mluví/);
+  assert.equal(a.element('Pronouns').children.length,0);assert.equal(a.app.state.startAt,null);
+  assert.equal(a.app.state.deadlineAt,null);assert.equal(a.app.state.roundIndex,round);
+  a.players[0].end();await waitPhase('eclair_prepare',a);
+  assert.equal(a.app.state.deadlineAt-a.app.state.startAt,6);await advance(2000,a);
+  click(a,'pronoun','elle');click(a,'verb','parle');
+  for(let n=0;n<80&&!(a.app.state.ownColumns.pronoun.solved&&a.app.state.ownColumns.verb.solved);n++){await settle(a);await new Promise(r=>setTimeout(r,2));}
+  a.players[0].hold=false;await advance(6000,a);assert.deepEqual(a.app.state.scores,[2*round]);
+  assert.equal(a.players[0].starts.filter(p=>new URL(p).pathname.startsWith('/eclair-media/')).length,2*round);
+  a.players[0].hold=true;
+  if(round<10){await a.app.mutate('next');await waitPhase('eclair_listen',a);}
+ }
+ assert.equal(a.app.state.phase,'finished');assert.match(a.element('Final').textContent,/100 %/);
+ assert.equal(a.requests.filter(r=>r.url.endsWith('/heard')).length,10);
+});
+
+test('czech duo waits for the slower listener without consuming any answer time',{skip:!origin},async t=>{
+ const [a,b]=await pair(t,{audioHold:true,guest:{audioHold:true}});await start(a,b,false);await waitPhase('eclair_listen',a,b);
+ a.players[0].end();await settle(a,b);assert.equal(a.app.state.promptHeard,true);
+ assert.match(a.element('PromptNotice').textContent,/Čekáme na spoluhráče/);
+ await advance(10000,a,b);assert.equal(a.app.state.phase,'eclair_listen');assert.equal(b.app.state.deadlineAt,null);
+ b.players[0].end();await waitPhase('eclair_prepare',a,b);
+ assert.equal(a.app.state.startAt,a.app.state.serverTime+2);assert.equal(a.app.state.deadlineAt-a.app.state.startAt,6);
+ await advance(2000,a,b);assert.equal(a.element('Pronouns').children.length,8);
+ for(const v of [a,b]){click(v,'pronoun','elle');click(v,'verb','parle');}
+ for(let n=0;n<80&&![a,b].every(v=>v.app.state.ownColumns.pronoun.solved&&v.app.state.ownColumns.verb.solved);n++){await settle(a,b);await new Promise(r=>setTimeout(r,2));}
+ await advance(6000,a,b);assert.deepEqual(a.app.state.scores,[2,2]);
+});
+
+test('czech completion queues behind timing in flight and sends one completion after it',{skip:!origin},async t=>{
+ let release;const held=new Promise(resolve=>{release=resolve;});
+ const [a,b]=await pair(t,{audioHold:true,fetcher:async(url,options,run)=>{if(String(url).endsWith('/timing'))await held;return run();}});
+ await start(a,b,false);await waitPhase('eclair_listen',a,b);
+ const changing=a.app.mutate('timing',{seconds:10});a.players[0].end();await settle(a,b);
+ assert.equal(a.requests.filter(r=>r.url.endsWith('/heard')).length,0);
+ release();await changing;await waitPhase('eclair_prepare',a,b);
+ assert.equal(a.requests.filter(r=>r.url.endsWith('/heard')).length,1);
+ assert.equal(a.app.state.roundSeconds,6);assert.equal(a.app.state.settings.seconds,10);
+});
+
+test('czech playback errors allow retry or explicit skip and never silently start the timer',{skip:!origin},async t=>{
+ const [a,b]=await pair(t,{audioHold:true,guest:{audioHold:true}});await start(a,b,false);await waitPhase('eclair_listen',a,b);
+ a.players[0].handlers.error();await flush();await settle(a,b);
+ assert.equal(a.element('PromptRetry').hidden,false);assert.equal(a.element('PromptSkip').hidden,false);
+ assert.equal(a.requests.filter(r=>r.url.endsWith('/heard')).length,0);assert.equal(a.app.state.deadlineAt,null);
+ a.players[0].hold=false;a.element('PromptRetry').click();await settle(a,b);assert.equal(a.app.state.promptHeard,true);
+ b.advance(20000);await flush();await settle(a,b);
+ assert.equal(b.element('PromptSkip').hidden,false);assert.equal(b.app.state.phase,'eclair_listen');assert.equal(b.app.state.deadlineAt,null);
+ b.element('PromptSkip').click();await waitPhase('eclair_prepare',a,b);
+ assert.equal(b.requests.find(r=>r.url.endsWith('/heard')).payload.skip,true);
+ assert.equal(a.app.state.deadlineAt-a.app.state.startAt,6);
+});
+
+test('czech lost completion response and reload do not repeat an already heard prompt',{skip:!origin},async t=>{
+ let lose=true;const [a,b]=await pair(t,{guest:{audioHold:true},fetcher:async(url,options,run)=>{
+  const result=await run();if(String(url).endsWith('/heard')&&lose){lose=false;throw Error('lost Czech completion');}return result;
+ }});
+ await start(a,b,false);await waitPhase('eclair_listen',a,b);assert.equal(a.element('Resume').hidden,false);
+ a.event('online');for(let n=0;n<80&&!a.element('Resume').hidden;n++){await flush();await new Promise(r=>setTimeout(r,2));}
+ await settle(a,b);assert.equal(a.app.state.promptHeard,true);
+ assert.equal(a.players[0].starts.filter(p=>new URL(p).pathname.startsWith('/eclair-media/')).length,1);
+ assert.equal(a.requests.filter(r=>r.url.endsWith('/heard')).length,1);
+ a.close();const restored=await browser(origin,{session:a.session});t.after(()=>restored.close());await restored.app.resume();
+ assert.equal(restored.app.state.promptHeard,true);assert.equal(restored.players[0].starts.filter(p=>new URL(p).pathname.startsWith('/eclair-media/')).length,0);
+ b.players[0].end();await waitPhase('eclair_prepare',restored,b);
+});
+
+test('czech mixed old and updated clients keep playing and explain how to enable narration',{skip:!origin},async t=>{
+ const [a,b]=await pair(t,{guest:{fetcher:async(url,options,run)=>{
+  const response=await run(),value=await response.json();if(value.eclair)delete value.eclair.promptAudio;
+  return {ok:response.ok,status:response.status,json:async()=>value};
+ }}});
+ await start(a,b);assert.equal(a.app.state.promptAudioEnabled,false);
+ assert.equal(a.element('PromptAudio').hidden,false);assert.match(a.element('PromptNotice').textContent,/obnovte stránku/);
+ assert.equal(a.players[0].starts.filter(p=>new URL(p).pathname.startsWith('/eclair-media/')).length,0);
+ await advance(2000,a,b);assert.equal(a.element('Pronouns').children.length,8);
+});
+
+test('czech interrupted audio resumes after visibility and connection return without a premature completion',{skip:!origin},async t=>{
+ let offline=false;const a=await browser(origin,{url:origin+'/vocabulary-fr/eclair.html?solo=1',audioHold:true,
+  fetcher:async(url,options,run)=>{if(offline)throw Error('offline');return run();}});t.after(()=>a.close());
+ await a.app.enter();await a.app.mutate('start');await waitPhase('eclair_listen',a);
+ a.doc.hidden=true;a.doc.emit('visibilitychange');await flush();
+ a.doc.hidden=false;a.doc.emit('visibilitychange');await settle(a);
+ assert.equal(a.players[0].starts.filter(p=>new URL(p).pathname.startsWith('/eclair-media/')).length,2);
+ offline=true;await a.app.poll();offline=false;a.event('online');
+ for(let n=0;n<80&&!a.element('Resume').hidden;n++){await flush();await new Promise(r=>setTimeout(r,2));}
+ await settle(a);assert.equal(a.app.state.phase,'eclair_listen');assert.equal(a.requests.filter(r=>r.url.endsWith('/heard')).length,0);
+ assert.equal(a.players[0].starts.filter(p=>new URL(p).pathname.startsWith('/eclair-media/')).length,3);
+ a.players[0].end();await waitPhase('eclair_prepare',a);assert.equal(a.requests.filter(r=>r.url.endsWith('/heard')).length,1);
+});
+
 test('malformed invite and unavailable service cannot silently create a different game',async t=>{
  const invalid=await browser(origin||'http://localhost',{url:(origin||'http://localhost')+'/vocabulary-fr/eclair.html#room=bad&invite=bad'});t.after(()=>invalid.close());
  assert.equal(invalid.element('Enter').disabled,true);assert.match(invalid.element('Status').textContent,/Pozvánka/);assert.equal(invalid.requests.length,0);
