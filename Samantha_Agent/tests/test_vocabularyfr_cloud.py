@@ -67,6 +67,19 @@ class ExportTests(unittest.TestCase):
         (exported/'rounds.json').write_text('changed')
         with self.assertRaises(ValueError):self.prepare()
 
+    def test_czech_narration_is_frozen_privately_without_changing_existing_catalog_revision(self):
+        from tests.test_vocabularyfr_multiplayer import eclair_fixture,eclair_prompt_fixture
+        private=self.repo/'Samantha_Agent/data/private/vocabulary-fr-eclair/approved-v1'
+        private.parent.mkdir(parents=True);catalog=eclair_fixture(private)
+        narrated=eclair_prompt_fixture(catalog,private.parent/'prompt-audio-v1')
+        result=self.prepare();exported=self.output/cloud.PRIVATE_ECLAIR
+        loaded=cloud._game().load_eclair(exported)
+        self.assertEqual(loaded.revision,catalog.revision);self.assertTrue(loaded.prompt_audio)
+        self.assertEqual(loaded.prompt_audio_revision,narrated.prompt_audio_revision)
+        self.assertIn(cloud.PRIVATE_ECLAIR+'/prompt-audio/manifest.json',result['files'])
+        self.assertEqual((exported/'prompt-audio/manifest.json').stat().st_mode&0o777,0o600)
+        self.assertFalse((self.output/'docs/prompt-audio').exists());self.assertEqual(self.prepare(),result)
+
     def test_unapproved_head_modified_release_and_git_metadata_destination_are_rejected(self):
         with self.assertRaises(ValueError):cloud.prepare_release(repo=self.repo, output=self.output, expected_head="a" * 40)
         with self.assertRaises(ValueError):cloud.prepare_release(repo=self.repo, output=self.repo / ".git/export", expected_head=self.head)

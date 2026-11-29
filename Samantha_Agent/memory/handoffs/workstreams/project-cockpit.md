@@ -5,6 +5,8 @@
 Knihovna → Fotografie (/photos/) má vlastní párování Mílových zařízení,
 nativní hledání a datum, pracovní JPEG/originály, schránku, kopírování a ZIP.
 Soubory lze předat systémovému sdílení; příjemce a Send patří do WhatsAppu.
+Exporty obsahují pouze obrazovou část Live Photo; smazání v iCloudu odstraní
+celý asset včetně pohybu. Rozhraní to výslovně vysvětluje před potvrzením.
 Dvě oddělená mazání mají náhledy, neměnný ticket a přesnou globální brzdu.
 Nejistá mutace se neopakuje; pozdní původní výsledky a další explicitní čtecí
 ověření se bezpečně převezmou. Žádný obraz ani dotaz se neposílá modelu;

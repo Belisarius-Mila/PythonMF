@@ -880,6 +880,18 @@ def eclair_fixture(directory, count=60, overrides=None):
     return EclairCatalog(directory)
 
 
+def eclair_prompt_fixture(catalog, directory):
+    directory.mkdir();(directory/'media').mkdir()
+    body=b'synthetic Czech prompt audio';name=hashlib.sha256(body).hexdigest()+'.mp3'
+    (directory/'media'/name).write_bytes(body)
+    manifest={'schemaVersion':1,'kind':'la-phrase-eclair-czech-audio-v1','catalogRevision':catalog.revision,
+              'voice':'cs-CZ-VlastaNeural','rate':'-10%','files':{'media/'+name:name.split('.')[0]},
+              'records':{uid:{'promptCs':item['promptCs'],'spokenCs':'On nebo ona mluví.','duration':3,'audio':name}
+                         for uid,item in catalog.items.items()}}
+    (directory/'manifest.json').write_text(json.dumps(manifest))
+    return EclairCatalog(catalog.directory,prompt_audio=directory)
+
+
 class EclairTests(unittest.TestCase):
     def setUp(self):
         self.temp=TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.root=Path(self.temp.name)
@@ -914,6 +926,88 @@ class EclairTests(unittest.TestCase):
         self.solo_payload={**self.payload,'solo':True,'rounds':rounds,'requestId':'f'*64}
         self.initial=self.rooms.create(self.solo_payload);self.room=self.initial['room']
         return self.initial
+
+    def czech_audio(self):
+        previous=self.eclair.revision
+        self.eclair=eclair_prompt_fixture(self.eclair,self.root/'czech')
+        self.assertEqual(self.eclair.revision,previous)
+        self.rooms=Rooms(self.path,self.catalog,clock=self.clock,shuffle=lambda _:None,eclair=self.eclair)
+
+    def listening(self):
+        self.czech_audio();self.call('confirm',self.guest);self.call('start')
+        self.call('prepared',promptAudio=True);return self.call('prepared',self.guest,promptAudio=True)
+
+    def test_czech_prompt_waits_for_both_actual_completions_then_gives_full_preparation_and_answer_time(self):
+        state=self.listening();self.assertEqual(state['phase'],'eclair_listen')
+        self.assertIsNone(state['startAt']);self.assertIsNone(state['deadlineAt'])
+        self.assertTrue(state['promptAudio'].startswith('/eclair-media/'));self.assertEqual(state['pronounCards'],[])
+        self.clock.advance(12);self.assertEqual(self.call('sync')['phase'],'eclair_listen')
+        self.assertTrue(self.call('heard')['promptHeard'])
+        self.assertFalse(self.call('sync',self.guest)['promptHeard'])
+        with self.assertRaises(GameError):self.answer('pronoun','elle')
+        state=self.call('heard',self.guest);self.assertEqual(state['phase'],'eclair_prepare')
+        self.assertEqual(state['startAt']-self.clock(),2);self.assertEqual(state['deadlineAt']-state['startAt'],6)
+        self.clock.advance(2);self.assertEqual(self.call('sync')['phase'],'eclair_active')
+
+    def test_czech_prompt_solo_skip_is_explicit_idempotent_and_stale_heard_cannot_skip_next_round(self):
+        self.czech_audio();self.solo();self.call('start');self.call('prepared',promptAudio=True)
+        self.clock.advance(20);state=self.call('sync');self.assertEqual(state['phase'],'eclair_listen')
+        event={'requestId':'e'*64,'expectedRound':state['round'],'expectedStage':state['stage'],'skip':True}
+        state=self.rooms.act(self.room,self.host,'heard',event);self.assertEqual(state['phase'],'eclair_prepare')
+        self.assertEqual(self.rooms.act(self.room,self.host,'heard',event)['startAt'],state['startAt'])
+        self.finish_round();self.call('next');self.call('prepared',promptAudio=True)
+        with self.assertRaises(GameError):self.call('heard',expectedRound=event['expectedRound'],expectedStage=event['expectedStage'])
+        self.assertEqual(self.call('sync')['phase'],'eclair_listen');self.assertEqual(self.raw()['promptHeard'],[])
+
+    def test_czech_audio_layer_preserves_legacy_rooms_and_mixed_clients_keep_original_preparation(self):
+        self.czech_audio();self.call('confirm',self.guest);self.call('start')
+        self.call('prepared');state=self.call('prepared',self.guest,promptAudio=True)
+        self.assertEqual(state['phase'],'eclair_prepare');self.assertEqual(state['eclairCatalog'],self.initial['eclairCatalog'])
+        with self.assertRaises(GameError):self.call('heard')
+        self.finish_round();self.call('next');self.call('confirm',self.guest)
+        self.call('prepared',promptAudio=True);self.assertEqual(self.call('prepared',self.guest,promptAudio=True)['phase'],'eclair_listen')
+
+    def test_czech_prompt_reconnect_and_timing_keep_heard_state_without_shortening_current_round(self):
+        self.listening();self.call('heard');self.call('timing',seconds=10);self.call('leave',self.guest)
+        self.rooms=Rooms(self.path,self.catalog,clock=self.clock,shuffle=lambda _:None,eclair=self.eclair)
+        state=self.call('ready');self.assertTrue(state['promptHeard']);self.assertEqual(state['phase'],'eclair_listen')
+        self.call('ready',self.guest);state=self.call('heard',self.guest)
+        self.assertEqual(state['roundSeconds'],6);self.assertEqual(state['deadlineAt']-state['startAt'],6)
+
+    def test_czech_prompt_can_finish_in_an_old_room_already_loading_when_service_is_updated(self):
+        self.czech_audio();self.call('confirm',self.guest);self.call('start');old=self.raw()
+        for field in ('promptReady','promptHeard','promptAudioRound'):old.pop(field,None)
+        with sqlite3.connect(self.path) as conn:
+            conn.execute('UPDATE rooms SET body=? WHERE id=?',(json.dumps(old),self.room))
+        self.call('prepared',promptAudio=True)
+        self.assertEqual(self.call('prepared',self.guest,promptAudio=True)['phase'],'eclair_listen')
+        self.assertTrue(self.call('heard')['promptHeard'])
+        self.assertEqual(self.call('heard',self.guest)['phase'],'eclair_prepare')
+
+    def test_czech_bundle_rejects_wrong_text_tampering_and_unsealed_media(self):
+        self.czech_audio();directory=self.root/'czech';path=directory/'manifest.json';manifest=json.loads(path.read_text())
+        uid=next(iter(manifest['records']));manifest['records'][uid]['promptCs']='jiné zadání';path.write_text(json.dumps(manifest))
+        with self.assertRaises(ValueError):EclairCatalog(self.eclair.directory,prompt_audio=directory)
+        manifest['records'][uid]['promptCs']=self.eclair.items[uid]['promptCs'];path.write_text(json.dumps(manifest))
+        media=directory/next(iter(manifest['files']));media.write_bytes(b'changed')
+        with self.assertRaises(ValueError):EclairCatalog(self.eclair.directory,prompt_audio=directory)
+        self.assertEqual(EclairCatalog(self.eclair.directory).revision,self.eclair.revision)
+
+    def test_czech_sealer_normalizes_only_gender_alternatives_and_preserves_base(self):
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('eclair_sealer',Path(__file__).resolve().parents[2]/'VocabularyFR/vocabulary_fr_eclair.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        self.assertEqual(module.prompt_spoken_text('Oni/ony zpívají.'),'Oni nebo ony zpívají.')
+        self.assertEqual(module.prompt_spoken_text('On/ona zpívá.'),'On nebo ona zpívá.')
+        with self.assertRaises(ValueError):module.prompt_spoken_text('24/7')
+        assets=self.root/'assets';assets.mkdir();body=b'synthetic Czech audio';(assets/'prompt.mp3').write_bytes(body)
+        bindings={uid:{'promptCs':item['promptCs'],'spokenCs':module.prompt_spoken_text(item['promptCs']),
+                      'asset':'prompt.mp3','sha256':hashlib.sha256(body).hexdigest(),'duration':1.2} for uid,item in self.eclair.items.items()}
+        output=self.root/'built';module.seal_prompt_audio(self.eclair.directory,bindings,assets,output)
+        self.assertEqual(EclairCatalog(self.eclair.directory,prompt_audio=output).revision,self.eclair.revision)
+        with self.assertRaises(ValueError):module.seal_prompt_audio(self.eclair.directory,bindings,assets,output)
+        bindings.pop(next(iter(bindings)))
+        with self.assertRaises(ValueError):module.seal_prompt_audio(self.eclair.directory,bindings,assets,self.root/'incomplete')
 
     def test_solo_has_one_real_player_and_starts_after_only_own_preparation(self):
         state=self.solo();self.assertTrue(state['solo']);self.assertEqual(len(state['players']),1)
@@ -1208,13 +1302,14 @@ class ClientTests(unittest.TestCase):
         # Independent scenarios need independent rate-limit windows. Keep the real
         # HTTP admission guard intact; each group gets a fresh service/database.
         timing='(?:host changes shared time|finishing image preload|lost timing response|new controls stay unavailable)'
-        for option,pattern in (('--test-skip-pattern',timing+'|^solo '), ('--test-name-pattern','^'+timing),
-                               ('--test-name-pattern','^solo ')):
+        for option,pattern in (('--test-skip-pattern',timing+'|^solo |^czech '), ('--test-name-pattern','^'+timing),
+                               ('--test-name-pattern','^solo '), ('--test-name-pattern','^czech ')):
             with self.subTest(option=option,pattern=pattern):
                 with TemporaryDirectory() as directory:
                     root=Path(directory);clock=Clock()
-                    rooms=Rooms(root/'rooms.sqlite3',Catalog(),clock=clock,shuffle=lambda _:None,
-                                eclair=eclair_fixture(root/'sentences'))
+                    eclair=eclair_fixture(root/'sentences')
+                    if pattern=='^czech ':eclair=eclair_prompt_fixture(eclair,root/'czech')
+                    rooms=Rooms(root/'rooms.sqlite3',Catalog(),clock=clock,shuffle=lambda _:None,eclair=eclair)
                     server=GameServer(('127.0.0.1',0),rooms)
                     class ControlledHandler(Handler):
                         def do_POST(self):

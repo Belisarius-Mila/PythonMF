@@ -147,7 +147,7 @@ async function prepareDelete(kind) {
   const approved = await api('delete-prepare',{kind,ids});
   ticket = approved; deleteRequest = crypto.randomUUID();
   $('deleteTitle').textContent = kind === 'icloud' ? 'Smazat ' + approved.photos.length + ' originálů z iCloudu?' : 'Smazat ' + approved.photos.length + ' pracovních kopií?';
-  $('deleteWarning').textContent = kind === 'icloud' ? 'Originály zmizí z knihovny Fotek a z iCloudu na všech synchronizovaných zařízeních. Apple je obvykle uchovává 30 dní v Nedávno smazaných; potom budou trvale ztracené. Pracovní kopie ve schránce zůstanou. macOS může vyžádat ještě vlastní potvrzení na Macu.':'Smažou se jen vybrané soubory připravené Samanthou: pracovní JPEG, náhledy a případně stažené originály. Zmizí také ze schránky Cockpitu. Originály v iCloudu a Fotkách zůstanou.';
+  $('deleteWarning').textContent = kind === 'icloud' ? 'Originály zmizí z knihovny Fotek a z iCloudu na všech synchronizovaných zařízeních. Apple je obvykle uchovává 30 dní v Nedávno smazaných; potom budou trvale ztracené. Pracovní kopie ve schránce zůstanou. Smazání Live Photo odstraní i jeho pohybovou část; zdejší exporty uchovávají pouze fotografii. macOS může vyžádat ještě vlastní potvrzení na Macu.':'Smažou se jen vybrané soubory připravené Samanthou: pracovní JPEG, náhledy a případně stažené originály. Zmizí také ze schránky Cockpitu. Originály v iCloudu a Fotkách zůstanou.';
   $('deletePreview').replaceChildren(...approved.photos.filter(x => x.ready).map(thumb)); $('brakeText').textContent = approved.brake; $('confirmation').value = ''; $('confirmDelete').disabled = true;
   $('deleteDialog').showModal(); $('cancelDelete').focus();
 }
@@ -167,7 +167,7 @@ $('trayButton').onclick = () => guard(async () => { await api('tray',{ids:select
 $('copyButton').onclick = () => guard(copyOne);
 $('downloadButton').onclick = () => guard(() => download(selection.snapshot()));
 $('downloadOriginalButton').onclick = () => guard(() => download(selection.snapshot(),'original'));
-$('originalButton').onclick = () => guard(async () => { await startJob('original',{ids:selection.snapshot()}); message('Připravuji originály; mohou obsahovat GPS a další původní metadata.'); await refresh(); });
+$('originalButton').onclick = () => guard(async () => { await startJob('original',{ids:selection.snapshot()}); message('Připravuji obrazové originály; mohou obsahovat GPS a další původní metadata. U Live Photo se připraví fotografie bez pohybové části.'); await refresh(); });
 $('shareButton').onclick = () => guard(prepareShare);
 $('sendShareButton').onclick = () => guard(async () => { const p = preparedShare; if (!p) return; try { await navigator.share({files:p.files}); message('Soubory byly předané nabídce sdílení. Doručení ověř ve WhatsAppu.'); } catch(e) { if (e.name !== 'AbortError') throw e; } });
 $('shareDownload').onclick = () => guard(() => preparedShare && download(preparedShare.ids));

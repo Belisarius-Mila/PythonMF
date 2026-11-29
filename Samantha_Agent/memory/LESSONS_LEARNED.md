@@ -3069,3 +3069,10 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Problém: Sdílená serverová hra má pevné čekání na dva lidi; samostatná varianta by bez úpravy účastníků zůstala v přípravě nebo mezi koly.
 - Řešení: Ukládat výslovný neměnný solo režim a vyhodnocovat jen jeho skutečné účastníky. Samostatná hra má vlastní skóre, jediný preload ACK a přímé Další kolo/rematch; připojení dalšího hráče odmítat. Oddělit browser session klíče solo/duo a zahrnout režim do identity create, při zachování původního otisku pro staré duo retry.
 - Ověření:30 cílených Python testů,17 klientských scénářů přes HTTP a nativní Safari. Celá solo10kolová hra/rematch, obě oddělené session, nejisté vytvoření/odpověď bez replay a nezměněný dvouhráčový handshake PASS. Finální brána viz private la_phrase_eclair_solo_20261129/completion.json.
+
+
+### 2026-11-29 13:09 CET — Nová zvuková vrstva nesmí zneplatnit rozehrané místnosti
+
+- Problém: Přidání audioCs do zapečetěného katalogu mění jeho revizi a odmítne existující místnosti; odeslání ACK během timing požadavku se může zahodit.
+- Řešení: Český poslech jako samostatný hashově ověřený soukromý manifest s přesným promptCs a původní revizí. Každý aktualizovaný účastník nabídne podporu v prepared; společná fáze listen čeká na skutečné ended, pak teprve2s příprava a plný čas. Potvrzení má stabilní ID a čeká na uvolnění požadavku, chyba žádá retry nebo explicitní skip. Staré/smíšené klienty dál hrají původním způsobem s vysvětlením pro aktualizovaného hráče. U už načítaného starého kola doplnit chybějící pole promptHeard při prvním ACK; staré tělo se předem nepřepisuje.
+- Ověření:49 cílených Python/24 HTTP-JS scénářů, skutečné MP3 a dva poslechy v nativním Safari. Doplněk zmrazený v privátním exportu, základní revize zachovaná; finální důkaz private la_phrase_eclair_czech_audio_20261129/completion.json.

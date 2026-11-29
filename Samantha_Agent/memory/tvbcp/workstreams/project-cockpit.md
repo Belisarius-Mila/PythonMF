@@ -3725,3 +3725,19 @@ Technický důkaz: technical/photo_library.md a private photos_cockpit_20261129/
 completion.json. Targeted1883 PASS /688,9s, přímý retest45 PASS, native self-test16
 a skutečný guard19 odmítnutí/1 syntetická mutace bez přístupu ke knihovně.
 Soukromé mazání/odesílání se nezkoušelo; vizuální ovladač byl nedostupný.
+
+
+## 2026-11-29 14:04 CET — Rozsah obrazových kopií a iCloud mazání
+
+Hotovo: rozhraní výslovně uvádí, že JPEG i obrazový originál Live Photo obsahují
+jen fotografii; smazání v iCloudu odstraní také jeho pohybovou část. Informace
+je v hledání, u přípravy originálů a před konečným potvrzením iCloud mazání.
+
+Rozhodnutí: rozsah první verze zůstává fotografický; žádná nová práce s videem.
+
+Další krok: dokončit společné ověření a schválené registrované p+n.
+
+Navrhované další kroky: fyzická přejímka podle uloženého testovacího postupu.
+
+Technický důkaz: backend/native zdroj beze změny, navazující brána a release
+jsou v private photos_cockpit_20261129/completion.json.

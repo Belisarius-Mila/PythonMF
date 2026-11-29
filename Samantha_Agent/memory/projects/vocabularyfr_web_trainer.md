@@ -2,6 +2,14 @@
 
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-11-29 13:09 CET — Místně připravené čtení českého zadání
+
+- V obou režimech se zadání zobrazí a přehraje českou MP3; až po skutečném dočtení všech hráčů následuje2s příprava a celý čas odpovědi. Při chybě opakování nebo výslovné pokračování bez zvuku; obnova nezahodí potvrzení poslechu.
+-372 českých MP3 (367 nových,5 ověřených reuse), VlastaNeural/-10%, plné dekódování OK. Samostatný soukromý prompt-audio-v1; původní katalog i550 médií zachované a revize katalogu nezměněná. Výrobní odhad0,298245USD bez daně,19883 rezervovaných znaků, limit0,50USD.
+-49 cílených Python kontrol včetně24 JS/HTTP scénářů PASS. Nativní Safari dvě skutečné MP3, automatické ended bez přeskočení a příprava nejméně2s; panel i vlastní testovací služba uzavřené. Finální brána/SHA: private la_phrase_eclair_czech_audio_20261129/completion.json.
+- Nové p+n/aktivace nebyly zadány. Živá služba při čtecím auditu zůstává90a6297f; po vydání obnovit stránky obou hráčů. Staré/smíšené klienty zachovají původní průběh a aktualizovaný klient vysvětlí nutnost obnovení pro český poslech.
+
+
 ## Aktuální stav — La phrase éclair pro jednoho i dva, nasazeno29.11.
 
 - Herní kód90a6297f je na Pages i v běžící soukromé službě. Původní adresa zachovaná. Režim „Pro jednoho“ nemá pozvánku/spoluhráče; vlastní body/procenta, ruční další kolo a rematch. Solo a duo mají oddělené browser session.
@@ -1220,3 +1228,30 @@ zachováno (kromě přítomnosti). Živé HTTPS solo2 a duo2:2, obě hry2.kolo,4
 MP3 Range206 a klíč HTTP404. Herní kód90a6297f, finální dokumentační SHA/p+n
 a soukromé důkazy: private la_phrase_eclair_solo_release_20261129/completion.json.
 Fyzický poslech a Janino zařízení otevřené; zápis nevyžaduje nový restart.
+
+
+## 2026-11-29 13:09 CET — České zadání nahlas v obou režimech La phrase éclair
+
+Hotovo místně: Každé české zadání se nejdřív zobrazí a přečte MP3. Ve hře
+pro jednoho i pro dva začne2s příprava a celý čas odpovědi až po dočtení
+u všech skutečných hráčů. Chyba zvuku nabízí opakování či výslovné přeskočení;
+obnova po odpojení ani souběžná změna času nezahodí potvrzení poslechu.
+
+Rozhodnutí: Míla požádal o předčítání každé české věty v obou verzích a výrobu
+chybějících MP3. Zachované jsou dosavadní český hlas Vlasta a tempo-10%.
+Zápis On/ona a Oni/ony hlas přirozeně přečte s „nebo“, zobrazení a hodnocení stejné.
+
+Další krok: Samostatné p+n a potvrzená aktualizace soukromé služby.
+Navrhované další kroky: Po vydání obnovit obě stránky a Janina přejímka poslechu.
+
+Technický důkaz:372 ověřených MP3,367 nových/5 reuse,19883 účtovaných znaků
+v2 omezených bězích, odhad0,298245USD bez daně (strop0,50USD), bez retry.
+Délky1,896–4,416s a úplné dekódování OK.49 cílených Python kontrol včetně24
+klientských HTTP/JS scénářů PASS, celá solo10kolová hra se čtením, pomalejší
+spoluhráč, timing/ACK, retry/skip, reload/visibility/reconnect a staré klienty.
+Nativní Safari potvrdil dva skutečné poslechy bez skipu (3,48 a2,736s), následnou
+přípravu nejméně2s a další kolo. Samostatná vrstva:
+data/private/vocabulary-fr-eclair/prompt-audio-v1; primární approved-v1 ani jeho
+revize se nemění, žádný klíč odpovědí nepatří do Git/docs. Finální brána, export
+a SHA: private la_phrase_eclair_czech_audio_20261129/completion.json. Nasazení
+ani skutečný poslech na Janině zařízení v tomto kroku nepotvrzené.
