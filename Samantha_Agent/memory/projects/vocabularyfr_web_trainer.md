@@ -2,6 +2,14 @@
 
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-11-29 15:24 CET — Sjednocené třetí osoby před aktualizací služby
+
+- Sólo i hra pro dva mají šest voleb: je, tu, il / elle, nous, vous, ils / elles. Každá dvojice je jediné tlačítko. Správná věta zachovává konkrétní rod a úplnou shodu; 372 českých MP3 ani původní katalog se nemění.
+- Starší osmipoložková kola se zobrazí jako šest voleb bez resetu času, skóre, uložených odpovědí nebo přístupů. Dříve odeslaná ID zůstávají platná; uložené elle/elles označí společnou kartu.
+-40 cílených Python testů včetně25 skutečných HTTP/JS scénářů PASS. Nativní Safari pro tuto změnu neověřeno, jeho okno používá jiná práce. Finální brána, SHA a navazující vydání: private la_phrase_eclair_pronouns_20261129/completion.json.
+- Předchozí české audio je pushnuté a Pages vydané ve f9b14429 (job afb2a0493b9917334dadd5f42f8309f5). Soukromá služba zůstala90a6297f. Původní připravený instalační plán byl odložen na Mílův pokyn a nesmí se aktivovat; po tomto commitu vznikne nový plán. Navazující p+n je již zadané, systémová aktivace vyžaduje potvrzení nového konkrétního plánu.
+
+
 ## 2026-11-29 13:09 CET — Místně připravené čtení českého zadání
 
 - V obou režimech se zadání zobrazí a přehraje českou MP3; až po skutečném dočtení všech hráčů následuje2s příprava a celý čas odpovědi. Při chybě opakování nebo výslovné pokračování bez zvuku; obnova nezahodí potvrzení poslechu.
@@ -1255,3 +1263,16 @@ data/private/vocabulary-fr-eclair/prompt-audio-v1; primární approved-v1 ani je
 revize se nemění, žádný klíč odpovědí nepatří do Git/docs. Finální brána, export
 a SHA: private la_phrase_eclair_czech_audio_20261129/completion.json. Nasazení
 ani skutečný poslech na Janině zařízení v tomto kroku nepotvrzené.
+
+
+## 2026-11-29 15:24 CET — Šest společných voleb zájmen
+
+**Hotovo:** V obou hrách jsou il / elle a ils / elles po jednom tlačítku. Výsledná francouzská věta zachovává správný rod; český poslech a herní pravidla zůstávají. Starší partie se přizpůsobí bez ztráty stavu.
+
+**Rozhodnutí:** Míla požádal o sjednocení před nasazením. Ukládá se dál konkrétní schválené zájmeno; společná karta je zobrazovací a vstupní skupina. Původní katalogová revize se nemění. Starý instalační plán se neaktivuje.
+
+**Další krok:** Dokončit programovou bránu, lokální commit a již zadané p+n. Připravit nový export služby a požádat o přesnou globální větu pro tento plán.
+
+**Navrhované další kroky:** Po aktivaci obnovit stránky obou hráčů a provést Janinu vizuální/poslechovou přejímku.
+
+**Technický důkaz:**40 cílených Python testů včetně25 HTTP/JS scénářů PASS (nová i starší kola, kanonické il/elle/ils/elles, zvýraznění obnovené ženské odpovědi). Nativní Safari aktuálně neověřeno. Konečnou bránu/SHA/účtenku určuje private la_phrase_eclair_pronouns_20261129/completion.json; starý plán je označen doNotActivateOldPlan=true v private la_phrase_eclair_czech_audio_release_20261129/completion.json.

@@ -196,7 +196,7 @@
       for(const [column,container,notice] of [['pronoun',ui.Pronouns,ui.PronounNotice],['verb',ui.Verbs,ui.VerbNotice]]){
         const own=s?.ownColumns?.[column],locked=Boolean(own&&serverNow()<own.lockUntil*1000),solved=Boolean(own?.solved);
         for(const button of container.children){
-          const chosen=solved&&button.dataset.text===own.chosen,wrong=locked&&button.dataset.card===own.wrong;
+          const chosen=solved&&(button.dataset.text===own.chosen||(column==='pronoun'&&button.dataset.text.split(' / ').includes(own.chosen))),wrong=locked&&button.dataset.card===own.wrong;
           button.disabled=!active||!connected||!on||solved||locked||pendingColumns.has(column)||serverNow()>=s.deadlineAt*1000;
           button.className='eclair-card'+(chosen?' solved':wrong?' wrong':button.disabled?' locked':'');
           button.textContent=(chosen?'✓ ':wrong?'✕ ':'')+button.dataset.text;button.setAttribute('aria-pressed',chosen?'true':'false');

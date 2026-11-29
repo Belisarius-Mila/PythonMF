@@ -917,7 +917,8 @@ class EclairTests(unittest.TestCase):
 
     def answer(self,column,text,who=None):
         cards=self.raw()['pronounCards' if column=='pronoun' else 'verbCards']
-        return self.call('answer',who,column=column,cardId=next(v['id'] for v in cards if v['text']==text))
+        return self.call('answer',who,column=column,cardId=next(v['id'] for v in cards if v['text']==text
+                         or (column=='pronoun' and text in EclairCatalog.pronoun_members(v['text']))))
 
     def finish_round(self):
         self.clock.now=self.raw()['deadlineAt'];return self.call('sync')
@@ -1017,7 +1018,7 @@ class EclairTests(unittest.TestCase):
         state=self.call('prepared');self.assertEqual(state['phase'],'eclair_prepare')
         self.assertEqual(state['startAt']-self.clock(),2);self.assertEqual(state['deadlineAt']-state['startAt'],6)
         self.clock.advance(2);state=self.call('sync');self.assertEqual(state['phase'],'eclair_active')
-        self.assertEqual(len(state['pronounCards']),8);self.assertEqual(len(state['verbCards']),6)
+        self.assertEqual(len(state['pronounCards']),6);self.assertEqual(len(state['verbCards']),6)
         for key in ('acceptedPronouns','acceptedVerb','variants','plan','sentenceFr','tokenHash','inviteHash'):
             self.assertNotIn(key,json.dumps(state))
 
@@ -1145,7 +1146,7 @@ class EclairTests(unittest.TestCase):
             self.assertNotIn(key,json.dumps(state))
         self.clock.advance(1.999);self.assertEqual(self.call('sync')['phase'],'eclair_prepare')
         self.clock.advance(.001);a=self.call('sync');b=self.call('sync',self.guest)
-        self.assertEqual(a['phase'],'eclair_active');self.assertEqual(len(a['pronounCards']),8);self.assertEqual(len(a['verbCards']),6)
+        self.assertEqual(a['phase'],'eclair_active');self.assertEqual(len(a['pronounCards']),6);self.assertEqual(len(a['verbCards']),6)
         self.assertEqual(a['pronounCards'],b['pronounCards']);self.assertEqual(a['verbCards'],b['verbCards'])
         self.assertEqual(len({v['id'] for v in a['verbCards']}),6)
 
@@ -1156,7 +1157,7 @@ class EclairTests(unittest.TestCase):
         self.assertEqual(s['phase'],'eclair_active');self.assertEqual(s['scores'],[0,0])
         self.assertNotIn('result',s)
         result=self.finish_round();self.assertEqual(result['scores'],[2,2]);self.assertEqual(result['result']['points'],[2,2])
-        self.assertEqual(result['result']['variantFr'],'Elle parle.');self.assertEqual(result['result']['sentenceFr'],'Il parle.')
+        self.assertEqual(result['result']['variantFr'],'Il parle.');self.assertEqual(result['result']['sentenceFr'],'Il parle.')
         self.assertEqual(result['result']['audioLabel'],'Vzor');self.assertEqual(self.call('sync')['scores'],[2,2])
 
     def test_zero_and_one_point_independent_of_opponent(self):
@@ -1259,9 +1260,54 @@ class EclairTests(unittest.TestCase):
                 self.room=self.rooms.create(self.payload)['room'];self.rooms.join(self.room,{'name':'B','playerToken':self.guest,'invite':self.invite})
                 self.active()
                 if pronoun=='elle':
-                    self.answer('pronoun','il');self.clock.advance(1)
+                    wrong=self.answer('pronoun','ils');self.assertFalse(wrong['ownColumns']['pronoun']['solved']);self.clock.advance(1)
                 self.answer('pronoun',pronoun);self.answer('verb',verb)
                 result=self.finish_round();self.assertEqual(result['scores'],[2,0]);self.assertEqual(result['result']['variantFr'],sentence)
+
+    def test_six_pronoun_cards_merge_both_third_person_pairs_in_solo_and_duo(self):
+        duo=self.active()
+        self.solo();self.call('start');self.call('prepared');self.clock.advance(2);solo=self.call('sync')
+        expected={'je','tu','il / elle','nous','vous','ils / elles'}
+        for state in (duo,solo):
+            self.assertEqual(len(state['pronounCards']),6)
+            self.assertEqual({c['text'] for c in state['pronounCards']},expected)
+        chosen=self.answer('pronoun','il / elle')
+        self.assertTrue(chosen['ownColumns']['pronoun']['solved'])
+        self.assertEqual(chosen['ownColumns']['pronoun']['chosen'],'il')
+
+    def test_grouped_cards_resolve_exact_gender_and_complete_french_agreement(self):
+        forms=['suis','es','est','sommes','êtes','sont']
+        for index,(pronoun,verb,sentence) in enumerate([
+            ('il','est','Il est content.'),('elle','est','Elle est contente.'),
+            ('ils','sont','Ils sont prêts.'),('elles','sont','Elles sont prêtes.')]):
+            with self.subTest(pronoun=pronoun):
+                e=eclair_fixture(self.root/f'gender-{index}',overrides={'canonicalPronoun':pronoun,'acceptedPronouns':[pronoun],
+                    'acceptedVerb':verb,'verbForms':forms,'sentenceFr':sentence,'variants':{pronoun:sentence}})
+                self.path=self.root/f'gender-{index}.sqlite3';self.rooms=Rooms(self.path,self.catalog,clock=self.clock,eclair=e)
+                self.room=self.rooms.create(self.payload)['room'];self.rooms.join(self.room,{'name':'B','playerToken':self.guest,'invite':self.invite})
+                self.active();state=self.answer('pronoun',pronoun)
+                self.assertEqual(state['ownColumns']['pronoun']['chosen'],pronoun)
+                self.answer('verb',verb);result=self.finish_round()
+                self.assertEqual(result['scores'],[2,0]);self.assertEqual(result['result']['variantFr'],sentence)
+
+    def test_legacy_eight_card_round_projects_six_without_reset_and_keeps_old_answers_and_ids(self):
+        self.active();legacy=self.raw()
+        legacy['pronounCards']=[{'id':'legacy-'+p,'text':p} for p in EclairCatalog.PRONOUNS]
+        legacy['columns'][0]['pronoun'].update(solved=True,chosen='elle')
+        legacy['columns'][1]['pronoun'].update(wrong='legacy-elles',lockUntil=self.clock()+1)
+        with sqlite3.connect(self.path) as conn:
+            conn.execute('UPDATE rooms SET body=? WHERE id=?',(json.dumps(legacy),self.room))
+        state=self.call('sync');guest=self.call('sync',self.guest)
+        self.assertEqual(len(state['pronounCards']),6);self.assertEqual(state['pronounCards'],guest['pronounCards'])
+        self.assertEqual(guest['ownColumns']['pronoun']['wrong'],'legacy-ils')
+        for key in ('pronounCards','columns','startAt','deadlineAt','round','stage','scores'):
+            self.assertEqual(self.raw()[key],legacy[key],key)
+        identity=lambda players:[{k:v for k,v in p.items() if k!='seen'} for p in players]
+        self.assertEqual(identity(self.raw()['players']),identity(legacy['players']))
+        self.clock.advance(1)
+        accepted=self.call('answer',self.guest,column='pronoun',cardId='legacy-elle')
+        self.assertTrue(accepted['ownColumns']['pronoun']['solved'])
+        result=self.finish_round();self.assertEqual(result['scores'],[1,1]);self.assertEqual(result['result']['variantFr'],'Elle parle.')
 
     def test_unavailable_small_catalog_invalid_settings_and_catalog_drift(self):
         plain=Rooms(self.root/'plain.sqlite3',self.catalog)

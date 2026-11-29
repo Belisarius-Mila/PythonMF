@@ -144,6 +144,7 @@ class Catalog:
 class EclairCatalog:
     """Private answer key and opaque media; never expose this catalog via HTTP."""
     PRONOUNS = ("je", "tu", "il", "elle", "nous", "vous", "ils", "elles")
+    PRONOUN_GROUPS = (("je",), ("tu",), ("il", "elle"), ("nous",), ("vous",), ("ils", "elles"))
     MEDIA = re.compile(r"[a-f0-9]{64}\.(?:mp3|webp|png|svg)\Z")
 
     def __init__(self, directory: Path, *, prompt_audio: Path | None = None):
@@ -235,6 +236,10 @@ class EclairCatalog:
     @staticmethod
     def norm(value):
         return " ".join(unicodedata.normalize("NFC", value).replace("’", "'").split())
+
+    @classmethod
+    def pronoun_members(cls, text):
+        return next((group for group in cls.PRONOUN_GROUPS if text in group or text == " / ".join(group)), ())
 
     def select(self, count, shuffle):
         if count > len(self.items):
@@ -560,7 +565,8 @@ class Rooms:
             result = [{"id": prefix + secrets.token_hex(8), "text": v} for v in values]
             self.shuffle(result)
             return result
-        room.update(pronounCards=cards(EclairCatalog.PRONOUNS, "p"), verbCards=cards(item["verbForms"], "v"),
+        room.update(pronounCards=cards([" / ".join(group) for group in EclairCatalog.PRONOUN_GROUPS], "p"),
+                    verbCards=cards(item["verbForms"], "v"),
                     prepared=[], promptReady=[], promptHeard=[], promptAudioRound=False, columns=[{c: {"solved": False, "lockUntil": 0, "chosen": None, "wrong": None}
                                            for c in ("pronoun", "verb")} for _ in self._eclair_players(room)],
                     startAt=None, deadlineAt=None, roundSeconds=room["settings"]["seconds"])
@@ -665,10 +671,15 @@ class Rooms:
             if state["solved"] or now < state["lockUntil"]:
                 return  # Ignore blocked clicks without extending the penalty.
             item = self.eclair.items[room["plan"][room["question"]]]
-            correct = (card["text"] in item["acceptedPronouns"] if column == "pronoun"
-                       else EclairCatalog.norm(card["text"]) == EclairCatalog.norm(item["acceptedVerb"]))
+            chosen = card["text"]
+            if column == "pronoun":
+                members = EclairCatalog.pronoun_members(card["text"])
+                chosen = next((p for p in (item["canonicalPronoun"], *item["acceptedPronouns"]) if p in members), None)
+                correct = chosen is not None
+            else:
+                correct = EclairCatalog.norm(card["text"]) == EclairCatalog.norm(item["acceptedVerb"])
             if correct:
-                state.update(solved=True, chosen=card["text"], wrong=None)
+                state.update(solved=True, chosen=chosen, wrong=None)
             else:
                 state.update(lockUntil=now + 1, wrong=card_id)
         elif action in ("next", "rematch"):
@@ -689,7 +700,18 @@ class Rooms:
         item = self.eclair.items[room["plan"][room["question"]]]
         result = phase in ("eclair_result", "eclair_wait_guest", "finished")
         prompt = phase != "waiting"
-        own = room["columns"][player] if room["started"] else {}
+        own = {key: dict(value) for key, value in room["columns"][player].items()} if room["started"] else {}
+        # Project already-loaded eight-card rounds too, keeping every original
+        # ID valid for in-flight requests and preserving stored concrete choices.
+        pronouns, representatives, aliases = [], {}, {}
+        for card in room.get("pronounCards", []):
+            label = " / ".join(EclairCatalog.pronoun_members(card["text"])) or card["text"]
+            if label not in representatives:
+                representatives[label] = card["id"]
+                pronouns.append({"id": card["id"], "text": label})
+            aliases[card["id"]] = representatives[label]
+        if own.get("pronoun", {}).get("wrong") in aliases:
+            own["pronoun"]["wrong"] = aliases[own["pronoun"]["wrong"]]
         segments = [{**{k: v for k, v in s.items() if k != "image"},
                      **({"image": self.eclair.href(s["image"])} if s.get("image") else {})}
                     for s in item["segments"]] if prompt else []
@@ -706,7 +728,7 @@ class Rooms:
                  "promptAudioEnabled": room.get("promptAudioRound", False),
                  "deadlineAt": room.get("deadlineAt"), "scores": room["scores"], "maxScore": 2 * room["settings"]["rounds"],
                  "promptCs": item["promptCs"] if prompt else None, "segments": segments,
-                 "pronounCards": room["pronounCards"] if phase == "eclair_active" else [],
+                 "pronounCards": pronouns if phase == "eclair_active" else [],
                  "verbCards": room["verbCards"] if phase == "eclair_active" else [],
                  "ownColumns": own, "paused": False, "expires": room["expires"]}
         if result:

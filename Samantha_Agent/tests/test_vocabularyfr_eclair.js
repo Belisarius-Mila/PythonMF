@@ -11,7 +11,7 @@ async function pair(t,options={}){
  const b=await browser(origin,{url:a.element('Invite').value,name:'Míla',...options.guest});t.after(()=>b.close());await b.app.enter();await settle(a,b);return [a,b];
 }
 async function start(a,b,waitPrepare=true){await b.app.mutate('confirm');await settle(a,b);assert.equal(a.app.state.confirmed[1],true,b.element('Status').textContent);await a.app.mutate('start');await settle(a,b);assert.notEqual(a.app.state.phase,'waiting',a.element('Status').textContent);if(waitPrepare)await waitPhase('eclair_prepare',a,b);}
-function click(view,column,text){const button=view.element(column==='pronoun'?'Pronouns':'Verbs').children.find(n=>n.dataset.text===text);assert.ok(button,text);button.click();return button;}
+function click(view,column,text){const button=view.element(column==='pronoun'?'Pronouns':'Verbs').children.find(n=>(n.dataset.text===text||(column==='pronoun'&&n.dataset.text.split(' / ').includes(text))));assert.ok(button,text);button.click();return button;}
 
 test('pure presentation helpers keep opaque assets and tied maximum scores',()=>{
  assert.equal(mediaPath('/eclair-media/'+'a'.repeat(64)+'.mp3'),true);
@@ -32,8 +32,10 @@ test('solo plays a complete ten-round game and rematch without join, guest confi
  assert.equal(a.element('InvitePanel').hidden,true);assert.equal(a.element('Confirm').hidden,true);assert.equal(a.element('Start').disabled,false);
  assert.equal(a.app.session.inviteUrl,undefined);await a.app.mutate('start');await waitPhase('eclair_prepare',a);
  for(let round=1;round<=10;round++){
-  await advance(2000,a);click(a,'pronoun','elle');click(a,'verb','parle');
+  await advance(2000,a);assert.equal(a.element('Pronouns').children.length,6);click(a,'pronoun','elle');click(a,'verb','parle');
   for(let n=0;n<80&&!(a.app.state.ownColumns.pronoun.solved&&a.app.state.ownColumns.verb.solved);n++){await settle(a);await new Promise(r=>setTimeout(r,2));}
+  assert.equal(a.element('Pronouns').children.filter(n=>n.classList.contains('solved')).length,1);
+  assert.equal(a.element('Pronouns').children.find(n=>n.classList.contains('solved')).dataset.text,'il / elle');
   await advance(4000,a);assert.deepEqual(a.app.state.scores,[2*round]);assert.equal(a.app.state.roundIndex,round);
   assert.equal(a.element('Confirm').hidden,true);assert.equal(a.app.state.players.length,1);
   if(round<10){assert.equal(a.element('Next').disabled,false);await a.app.mutate('next');await waitPhase('eclair_prepare',a);}
@@ -63,6 +65,19 @@ test('solo and duo keep separate saved games, with reload, result sound and timi
  assert.equal(guest.app.state.room,duoRoom);
 });
 
+test('solo merged card keeps a feminine restored answer visibly selected',{skip:!origin},async t=>{
+ const a=await browser(origin,{url:origin+'/vocabulary-fr/eclair.html?solo=1',fetcher:async(url,options,run)=>{
+  const response=await run(),value=await response.json();
+  if(value.ownColumns?.pronoun?.solved)value.ownColumns.pronoun.chosen='elle';
+  return {ok:response.ok,status:response.status,json:async()=>value};
+ }});t.after(()=>a.close());await a.app.enter();await a.app.mutate('start');await waitPhase('eclair_prepare',a);
+ await advance(2000,a);click(a,'pronoun','il');
+ for(let n=0;n<80&&!a.app.state.ownColumns.pronoun.solved;n++){await settle(a);await new Promise(r=>setTimeout(r,2));}
+ assert.equal(a.app.state.ownColumns.pronoun.chosen,'elle');
+ const selected=a.element('Pronouns').children.filter(n=>n.classList.contains('solved'));
+ assert.equal(selected.length,1);assert.equal(selected[0].dataset.text,'il / elle');assert.equal(selected[0].getAttribute('aria-pressed'),'true');
+});
+
 test('solo uncertain creation and answer recovery keep one access and never resend the answer',{skip:!origin},async t=>{
  let loseCreate=true,loseAnswer=true;
  const options={url:origin+'/vocabulary-fr/eclair.html?solo=1',fetcher:async(url,request,run)=>{
@@ -74,7 +89,7 @@ test('solo uncertain creation and answer recovery keep one access and never rese
  const creates=[...a.requests,...b.requests].filter(r=>r.url==='/api/vocabulary-fr/rooms');
  assert.equal(creates.length,2);assert.equal(creates[0].payload.requestId,creates[1].payload.requestId);assert.equal(creates[1].payload.solo,true);
  await b.app.mutate('start');await waitPhase('eclair_prepare',b);await advance(2000,b);
- await b.app.mutate('answer',{column:'pronoun',cardId:b.app.state.pronounCards.find(c=>c.text==='elle').id},'pronoun');
+ await b.app.mutate('answer',{column:'pronoun',cardId:b.app.state.pronounCards.find(c=>c.text==='il / elle').id},'pronoun');
  b.event('online');for(let n=0;n<80&&!b.element('Resume').hidden;n++){await flush();await new Promise(r=>setTimeout(r,2));}
  await settle(b);assert.equal(b.app.state.ownColumns.pronoun.solved,true);assert.equal(b.requests.filter(r=>r.url.endsWith('/answer')).length,1);
  await advance(6000,b);assert.deepEqual(b.app.state.scores,[1]);assert.equal(b.element('Next').disabled,false);
@@ -96,14 +111,16 @@ test('two real HTTP clients play all20 rounds, two columns, result audio, handsh
  assert.equal(a.app.state.phase,'eclair_prepare');assert.equal(a.element('Pronouns').children.length,0);assert.match(a.element('Prompt').textContent,/mluví/);
  assert.equal(a.doc.body.classList.contains('eclair-in-game'),true);assert.equal(a.element('InvitePanel').hidden,true);
  for(let round=1;round<=20;round++){
-  await advance(2000,a,b);assert.equal(a.app.state.phase,'eclair_active');assert.equal(a.element('Pronouns').children.length,8);assert.equal(a.element('Verbs').children.length,6);
+  await advance(2000,a,b);assert.equal(a.app.state.phase,'eclair_active');assert.equal(a.element('Pronouns').children.length,6);assert.equal(a.element('Verbs').children.length,6);
   assert.deepEqual(a.app.state.verbCards,b.app.state.verbCards);
+  assert.deepEqual(new Set(a.app.state.pronounCards.map(c=>c.text)),new Set(['je','tu','il / elle','nous','vous','ils / elles']));
   for(const v of [a,b]){click(v,'pronoun','elle');click(v,'verb','parle');}
   for(let n=0;n<30&&![a,b].every(v=>v.app.state.ownColumns.pronoun.solved&&v.app.state.ownColumns.verb.solved);n++){await settle(a,b);await new Promise(r=>setTimeout(r,2));}
   assert.ok([a,b].every(v=>v.app.state.ownColumns.pronoun.solved&&v.app.state.ownColumns.verb.solved),JSON.stringify([a,b].map(v=>({own:v.app.state.ownColumns,status:v.element('Status').textContent,answers:v.requests.filter(r=>r.url.endsWith('/answer')).map(r=>r.payload)}))));assert.equal(a.element('PronounNotice').textContent,'✓ Správně · +1 bod');
+  for(const v of [a,b])assert.equal(v.element('Pronouns').children.filter(n=>n.classList.contains('solved')).length,1);
   assert.equal(a.app.state.phase,'eclair_active');await advance(6000,a,b);
   assert.equal(a.app.state.scores[0],round*2);assert.equal(a.app.state.scores[1],round*2);
-  assert.equal(a.element('Sentence').textContent,'Il parle.');assert.match(a.element('Variant').textContent,/Elle parle/);
+  assert.equal(a.element('Sentence').textContent,'Il parle.');assert.equal(a.element('Variant').hidden,true);
   if(round<20){await a.app.mutate('next');await settle(a,b);assert.equal(a.app.state.phase,'eclair_wait_guest');assert.equal(b.element('Confirm').hidden,false);await b.app.mutate('confirm');await waitPhase('eclair_prepare',a,b);}
  }
  assert.equal(a.app.state.phase,'finished');assert.match(a.element('Final').textContent,/Remíza/);
@@ -253,7 +270,7 @@ test('czech duo waits for the slower listener without consuming any answer time'
  await advance(10000,a,b);assert.equal(a.app.state.phase,'eclair_listen');assert.equal(b.app.state.deadlineAt,null);
  b.players[0].end();await waitPhase('eclair_prepare',a,b);
  assert.equal(a.app.state.startAt,a.app.state.serverTime+2);assert.equal(a.app.state.deadlineAt-a.app.state.startAt,6);
- await advance(2000,a,b);assert.equal(a.element('Pronouns').children.length,8);
+ await advance(2000,a,b);assert.equal(a.element('Pronouns').children.length,6);
  for(const v of [a,b]){click(v,'pronoun','elle');click(v,'verb','parle');}
  for(let n=0;n<80&&![a,b].every(v=>v.app.state.ownColumns.pronoun.solved&&v.app.state.ownColumns.verb.solved);n++){await settle(a,b);await new Promise(r=>setTimeout(r,2));}
  await advance(6000,a,b);assert.deepEqual(a.app.state.scores,[2,2]);
@@ -305,7 +322,7 @@ test('czech mixed old and updated clients keep playing and explain how to enable
  await start(a,b);assert.equal(a.app.state.promptAudioEnabled,false);
  assert.equal(a.element('PromptAudio').hidden,false);assert.match(a.element('PromptNotice').textContent,/obnovte stránku/);
  assert.equal(a.players[0].starts.filter(p=>new URL(p).pathname.startsWith('/eclair-media/')).length,0);
- await advance(2000,a,b);assert.equal(a.element('Pronouns').children.length,8);
+ await advance(2000,a,b);assert.equal(a.element('Pronouns').children.length,6);
 });
 
 test('czech interrupted audio resumes after visibility and connection return without a premature completion',{skip:!origin},async t=>{
