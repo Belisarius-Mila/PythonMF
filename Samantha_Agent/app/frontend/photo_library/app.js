@@ -9,10 +9,25 @@ class Selection {
 }
 function canConfirm(ticket, value) { return Boolean(ticket && ticket.brake === value); }
 function shareSupported(nav, files) { try { return Boolean(nav.share && nav.canShare && nav.canShare({files})); } catch (_) { return false; } }
-if (typeof module !== 'undefined') module.exports = {Selection, canConfirm, shareSupported};
+function periodBounds(startMonth, startYear, endMonth, endYear) {
+  function bound(month, year, last) {
+    if (!/^(0[1-9]|1[0-2])$/.test(month) || !/^[0-9]{4}$/.test(year) || Number(year) < 1) throw new Error('Vyber měsíc a zadej čtyřmístný rok.');
+    const y = Number(year), m = Number(month), leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+    const days = [31,leap ? 29:28,31,30,31,30,31,31,30,31,30,31];
+    return year + '-' + month + '-' + (last ? String(days[m-1]).padStart(2,'0'):'01');
+  }
+  const start = bound(startMonth,startYear,false), end = bound(endMonth,endYear,true);
+  if (start > end) throw new Error('Začátek období je za jeho koncem.');
+  return {start,end};
+}
+if (typeof module !== 'undefined') module.exports = {Selection, canConfirm, shareSupported, periodBounds};
 if (typeof document === 'undefined') return;
 const $ = id => document.getElementById(id), selection = new Selection();
-let paired = false, tab = 'results', results = [], tray = [], query = null, hasMore = false, offset = 0;
+const currentMonth = new Date();
+$('startMonth').value = '01'; $('startYear').value = '2000';
+$('endMonth').value = String(currentMonth.getMonth()+1).padStart(2,'0'); $('endYear').value = String(currentMonth.getFullYear());
+
+let tab = 'results', results = [], tray = [], query = null, hasMore = false, offset = 0;
 let ticket = null, deleteRequest = null, preparedShare = null, seenJobs = new Map(), polling = false, searchBusy = false, searchEpoch = 0, rendered = '';
 const jobLabels = {search:'Hledání a příprava náhledů', original:'Příprava originálů',authorize:'Přístup k Fotkám',delete:'Smazání z iCloudu',delete_copies:'Smazání pracovních kopií',verify_delete:'Ověření původního smazání'};
 const statusLabels = {queued:'Čeká',running:'Pracuje na Macu',done:'Hotovo',failed:'Nedokončeno',uncertain:'Výsledek vyžaduje ověření'};
@@ -20,10 +35,9 @@ function message(value) { $('message').textContent = value; }
 async function api(path, data) {
   const response = await fetch('/api/photos/' + path, {method:data === undefined ? 'GET':'POST',credentials:'same-origin',cache:'no-store',headers:data === undefined ? {}:{'Content-Type':'application/json'},body:data === undefined ? undefined:JSON.stringify(data)});
   const value = await response.json();
-  if (!response.ok) { if (response.status === 401) { paired = false; showAccess(); } throw new Error(value.message || 'Požadavek se nedokončil.'); }
+  if (!response.ok) { throw new Error(value.message || 'Požadavek se nedokončil.'); }
   return value;
 }
-function showAccess() { $('pairPanel').hidden = paired; $('workspace').hidden = !paired; if (!paired) $('settingsPanel').hidden = true; }
 function list() { return tab === 'tray' ? tray : results; }
 function selectedCards() { const all = new Map([...tray,...results].map(x => [x.id,x])); return selection.snapshot().map(x => all.get(x)).filter(Boolean); }
 function thumb(card) { const image = document.createElement('img'); image.src = '/api/photos/file/' + card.id + '/thumb'; image.alt = 'Náhled fotografie'; image.loading = 'lazy'; image.referrerPolicy = 'no-referrer'; return image; }
@@ -39,8 +53,13 @@ function selectionChanged() {
   if (preparedShare && preparedShare.ids.join() !== selection.snapshot().join()) { preparedShare = null; $('sharePanel').hidden = true; }
 }
 function render() {
-  const signature = JSON.stringify([tab,list(),selection.snapshot(),hasMore,searchBusy]);
+  const signature = JSON.stringify([tab,list(),selection.snapshot(),hasMore,searchBusy,query && query.status]);
   if (signature === rendered) return; rendered = signature;
+  $('resultPeriod').hidden = !query;
+  if (query) {
+    const show = value => value ? value.split('-').reverse().join('.'):'bez omezení';
+    $('resultPeriod').textContent = 'Období zobrazeného hledání: ' + show(query.data.start) + ' až ' + show(query.data.end) + ' (včetně).';
+  }
   const grid = $('grid'); grid.replaceChildren();
   for (const card of list()) {
     const label = document.createElement('label'); label.className = 'photo' + (selection.ids.has(card.id) ? ' selected':'');
@@ -50,7 +69,7 @@ function render() {
     if (card.ready) label.append(thumb(card)); else { const p = document.createElement('div'); p.className = 'placeholder'; p.textContent = 'Kopie není připravená'; label.append(p); }
     const caption = document.createElement('span'); caption.className = 'caption'; const d = new Date(card.created_at); caption.textContent = (Number.isNaN(d.getTime()) ? 'Bez data' : d.toLocaleDateString('cs-CZ')) + (card.source_deleted ? ' · originál odebraný':''); label.append(caption); grid.append(label);
   }
-  $('empty').hidden = list().length > 0; $('empty').textContent = tab === 'tray' ? 'Schránka je prázdná. Přidej vybrané výsledky.':'Zatím žádné výsledky. Zadej klíčová slova nebo datum.';
+  $('empty').hidden = list().length > 0; $('empty').textContent = tab === 'tray' ? 'Schránka je prázdná. Přidej vybrané výsledky.':(searchBusy ? 'Hledám fotografie a připravuji náhledy…':query && query.status === 'done' ? 'Pro tento dotaz a období nebyly nalezeny žádné fotografie. Zkus kratší klíčové slovo nebo rozšiř období.':query ? 'Hledání se nedokončilo. Podrobnosti najdeš v přehledu Průběh.':'Zatím žádné výsledky. Zadej klíčová slova nebo období.');
   $('trayCount').textContent = tray.length; $('moreButton').hidden = tab !== 'results' || !hasMore; $('moreButton').disabled = searchBusy;
   $('resultsTab').setAttribute('aria-pressed',String(tab === 'results')); $('trayTab').setAttribute('aria-pressed',String(tab === 'tray')); selectionChanged();
 }
@@ -66,19 +85,25 @@ async function refresh() {
   if (polling || document.hidden || ticket) return;
   polling = true;
   try {
-    const state = await api('state'); paired = state.paired; showAccess();
-    if (!paired) return;
+    const state = await api('state');
     tray = state.tray; $('authorization').textContent = 'Přístup macOS: ' + ({authorized:'povolený',limited:'omezený výběr',not_determined:'čeká na potvrzení na Macu',denied:'zamítnutý',restricted:'omezený systémem',unknown:'zatím nezjištěný'}[state.authorization] || state.authorization);
     renderJobs(state.jobs);
+    if (!query && state.latest_search) {
+      const latest = state.latest_search, epoch = ++searchEpoch;
+      query = {data:latest.query,job:latest.id,epoch,append:false};
+      $('query').value = latest.query.query;
+      searchBusy = ['queued','running'].includes(latest.status); $('searchButton').disabled = searchBusy;
+      if (!searchBusy) { await acceptSearch(latest.id,epoch,false); seenJobs.set(latest.id,latest.status); }
+    }
     const pending = JSON.parse(sessionStorage.getItem('samanthaPhotosPending') || 'null');
     if (pending) await recover(pending);
     for (const job of state.jobs) {
       if (seenJobs.get(job.id) !== job.status && ['done','failed','uncertain'].includes(job.status)) {
-        seenJobs.set(job.id,job.status);
         if (job.kind === 'search' && query && job.id === query.job) await acceptSearch(job.id,query.epoch,query.append);
         else if (['delete','delete_copies','original','verify_delete'].includes(job.kind)) {
           const detail = await api('jobs/' + job.id), map = new Map((detail.photos || []).map(x => [x.id,x])); results = results.map(x => map.get(x.id) || x);
         }
+        seenJobs.set(job.id,job.status);
       }
     }
     render();
@@ -87,7 +112,7 @@ async function refresh() {
 async function acceptSearch(id, epoch, append) {
   const detail = await api('jobs/' + id);
   if (epoch !== searchEpoch) return;
-  searchBusy = false; $('searchButton').disabled = false;
+  query.status = detail.status; searchBusy = false; $('searchButton').disabled = false;
   if (detail.status !== 'done') { message(detail.message || 'Hledání se nedokončilo.'); return; }
   const combined = append ? [...results,...detail.photos] : detail.photos;
   results = [...new Map(combined.map(x => [x.id,x])).values()]; hasMore = detail.has_more; offset = detail.next_offset;
@@ -105,10 +130,11 @@ async function startJob(action,data,id = crypto.randomUUID()) {
   catch (e) { message('Výsledek původního požadavku zatím není potvrzený. Ověř průběh. ' + e.message); throw e; }
 }
 async function search(append = false) {
+  const data = append && query ? query.data : {query:$('query').value.trim(),...periodBounds($('startMonth').value,$('startYear').value,$('endMonth').value,$('endYear').value),offset:0};
   const epoch = append ? searchEpoch : ++searchEpoch;
   if (!append) selection.reset();
   if (!append) { results = []; hasMore = false; tab = 'results'; }
-  const data = append && query ? query.data : {query:$('query').value.trim(),start:$('start').value,end:$('end').value,offset:0};
+
   const payload = {...data,offset:append ? offset:0}; const id = crypto.randomUUID(); query = {data,job:id,epoch,append};
   searchBusy = true; $('searchButton').disabled = true; render(); message('Hledám ve Fotkách na Macu. Příprava z iCloudu může chvíli trvat.');
   try { await startJob('search',payload,id); } catch (_) { searchBusy = false; $('searchButton').disabled = false; }
@@ -153,13 +179,10 @@ async function prepareDelete(kind) {
 }
 function closeDelete() { ticket = null; deleteRequest = null; $('deleteDialog').close(); }
 async function guard(fn) { try { await fn(); } catch (e) { message(e.message); } }
-$('pairForm').addEventListener('submit',e => { e.preventDefault(); guard(async () => { await api('pair',{code:$('pairCode').value,label:$('deviceLabel').value}); $('pairCode').value = ''; await refresh(); }); });
 $('searchForm').addEventListener('submit',e => { e.preventDefault(); guard(() => search(false)); });
 $('moreButton').onclick = () => guard(() => search(true));
-$('settingsButton').onclick = () => { if (paired) $('settingsPanel').hidden = !$('settingsPanel').hidden; else $('pairPanel').scrollIntoView(); };
+$('settingsButton').onclick = () => { $('settingsPanel').hidden = !$('settingsPanel').hidden; };
 $('authorizeButton').onclick = () => guard(async () => { await startJob('authorize',{}); message('Potvrď případný systémový dialog na Macu.'); await refresh(); });
-$('newCodeButton').onclick = () => guard(async () => { const r = await api('pair-code',{}); $('newCode').textContent = r.code + ' · platí 10 minut'; });
-$('disconnectButton').onclick = () => guard(async () => { await api('disconnect',{}); paired = false; results = []; tray = []; selection.reset(); render(); showAccess(); });
 for (const mode of ['results','tray']) $(mode + 'Tab').onclick = () => { tab = mode; selection.reset(); render(); };
 $('clearSelection').onclick = () => { selection.reset(); render(); };
 $('selectAll').onclick = () => { selection.reset(); list().slice(0,20).forEach(x => selection.toggle(x.id,true)); render(); };

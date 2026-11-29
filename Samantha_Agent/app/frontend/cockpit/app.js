@@ -6986,6 +6986,7 @@ ${item.context || ""}`);
       select.addEventListener("change", renderLibraryBookOverviewItems);
     });
     libraryBookClearFiltersBtn.addEventListener("click", clearLibraryBookOverviewFilters);
+    document.getElementById("photoLibraryBtn").addEventListener("click", () => window.location.assign("/photos/"));
     document.querySelectorAll("[data-library-category]").forEach((button) => {
       button.addEventListener("click", () => loadLibraryCategory(button.dataset.libraryCategory || "other", button.dataset.libraryReadState || ""));
     });

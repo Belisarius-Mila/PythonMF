@@ -1,15 +1,13 @@
-"""Private owner-only Photos workspace; durable jobs never repeat uncertain mutations."""
+"""Photos workspace sharing Cockpit access; durable jobs never repeat uncertain mutations."""
 from __future__ import annotations
 
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, time as datetime_time
 from zoneinfo import ZoneInfo
 import hashlib
-import hmac
 import io
 import json
 from pathlib import Path
-import secrets
 import shutil
 import sqlite3
 import threading
@@ -27,10 +25,6 @@ QUOTA = 500*1024*1024
 
 class PhotoError(ValueError):
     pass
-
-
-def digest(value):
-    return hashlib.sha256(value.encode()).hexdigest()
 
 
 def encode(value):
@@ -52,7 +46,6 @@ class PhotoLibrary:
         with self.connect() as db:
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS clients(id TEXT PRIMARY KEY,token_hash TEXT UNIQUE NOT NULL,label TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY,asset_id TEXT UNIQUE NOT NULL,snapshot TEXT NOT NULL,
                     working TEXT,thumb TEXT,original TEXT,tray INTEGER NOT NULL DEFAULT 0,source_deleted INTEGER NOT NULL DEFAULT 0);
                 CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,kind TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL,
@@ -77,42 +70,6 @@ class PhotoLibrary:
     def set_setting(self, db, key, value):
         db.execute('INSERT OR REPLACE INTO settings VALUES(?,?)',(key,encode(value)))
 
-    def pairing_code(self):
-        code = secrets.token_hex(6).upper()
-        with self.connect() as db:
-            self.set_setting(db,'pairing',{'hash':digest(code),'expires':self.clock()+600})
-        return code
-
-    def pair(self, code, label):
-        if not isinstance(code,str) or len(code)>30 or not isinstance(label,str) or not 1<=len(label.strip())<=60:
-            raise PhotoError('Zkontroluj kód a název zařízení.')
-        now = self.clock()
-        with self.connect() as db:
-            db.execute('BEGIN IMMEDIATE')
-            attempts = self.setting(db,'attempts',[])
-            attempts = [x for x in attempts if x>now-600]
-            if len(attempts)>=10: raise PhotoError('Příliš mnoho pokusů. Počkej deset minut.')
-            attempts.append(now); self.set_setting(db,'attempts',attempts)
-            pairing = self.setting(db,'pairing',{})
-            valid = pairing.get('expires',0)>now and hmac.compare_digest(pairing.get('hash',''),digest(code.strip().upper()))
-            if valid:
-                token = secrets.token_hex(32)
-                db.execute('INSERT INTO clients VALUES(?,?,?)',(str(uuid4()),digest(token),label.strip()))
-                self.set_setting(db,'pairing',{})
-        if not valid: raise PhotoError('Kód je neplatný, spotřebovaný nebo vypršel.')
-        return token
-
-    def owner(self, token):
-        if not isinstance(token,str) or len(token)!=64: raise PermissionError('Připoj své zařízení pomocí párovacího kódu.')
-        with self.connect() as db:
-            r=db.execute('SELECT id FROM clients WHERE token_hash=?',(digest(token),)).fetchone()
-        if not r: raise PermissionError('Připoj své zařízení pomocí párovacího kódu.')
-        return r[0]
-
-    def disconnect(self, token):
-        self.owner(token)
-        with self.connect() as db: db.execute('DELETE FROM clients WHERE token_hash=?',(digest(token),))
-
     def selection(self, db, ids):
         if not isinstance(ids,list) or not 1<=len(ids)<=20 or any(not isinstance(x,str) for x in ids) or len(set(ids))!=len(ids):
             raise PhotoError('Vyber jednu až dvacet fotografií.')
@@ -130,13 +87,18 @@ class PhotoLibrary:
                 'ready':bool(row['working'] and row['thumb']),'original_ready':bool(row['original']),
                 'can_delete':bool(s.get('can_delete') and not row['source_deleted']), 'source_deleted':bool(row['source_deleted'])}
 
-    def state(self, token):
-        self.owner(token); self.kick()
+    def state(self):
+        self.kick()
         with self.connect() as db:
             tray=[self.card(r) for r in db.execute('SELECT * FROM photos WHERE tray=1 ORDER BY rowid DESC LIMIT 200')]
             jobs=[self.public_job(r) for r in db.execute('SELECT * FROM jobs ORDER BY created DESC LIMIT 10')]
             authorization=self.setting(db,'authorization','unknown')
-        return {'paired':True,'tray':tray,'jobs':jobs,'authorization':authorization,'brake':BRAKE,'max_selection':20}
+            row=db.execute("SELECT * FROM jobs WHERE kind='search' ORDER BY created DESC,rowid DESC LIMIT 1").fetchone()
+            latest=None
+            if row:
+                payload=json.loads(row['payload'])
+                latest={**self.public_job(row),'query':{k:payload[k] for k in ('query','start','end','offset')}}
+        return {'tray':tray,'jobs':jobs,'authorization':authorization,'brake':BRAKE,'max_selection':20,'latest_search':latest}
 
     def public_job(self,r):
         value={'id':r['id'],'kind':r['kind'],'status':r['status'],'message':r['message']}
@@ -145,8 +107,8 @@ class PhotoLibrary:
             if k in result: value[k]=result[k]
         return value
 
-    def job(self, token, ident):
-        self.owner(token); request_id(ident); self.kick()
+    def job(self, ident):
+        request_id(ident); self.kick()
         with self.connect() as db:
             r=db.execute('SELECT * FROM jobs WHERE id=?',(ident,)).fetchone()
             if not r: raise PhotoError('Operace neexistuje.')
@@ -166,8 +128,7 @@ class PhotoLibrary:
                    (ident,kind,encode({**payload,'_request':payload}),'queued',kind,ident,self.clock()))
         return {'id':ident,'kind':kind,'status':'queued'}
 
-    def queue(self,token,ident,kind,data):
-        self.owner(token)
+    def queue(self,ident,kind,data):
         if not isinstance(data,dict): raise PhotoError('Neplatný požadavek.')
         if kind=='search':
             if set(data)!={'query','start','end','offset'}: raise PhotoError('Neplatné hledání.')
@@ -197,8 +158,7 @@ class PhotoLibrary:
     def snapshots(self,rows):
         return [{k:json.loads(r['snapshot'])[k] for k in ('asset_id','fingerprint','cloud_id')} for r in rows]
 
-    def tray(self,token,ids):
-        self.owner(token)
+    def tray(self,ids):
         with self.connect() as db:
             rows=self.selection(db,ids)
             if any(not r['working'] for r in rows): raise PhotoError('Nejdřív počkej na přípravu kopií.')
@@ -215,8 +175,7 @@ class PhotoLibrary:
                 stamps[key]=[stat.st_ino,stat.st_size,stat.st_mtime_ns]
         return stamps
 
-    def prepare_delete(self,token,kind,ids):
-        self.owner(token)
+    def prepare_delete(self,kind,ids):
         if kind not in {'copies','icloud'}: raise PhotoError('Neplatný druh mazání.')
         with self.connect() as db:
             rows=self.selection(db,ids)
@@ -230,8 +189,8 @@ class PhotoLibrary:
             db.execute('INSERT INTO approvals VALUES(?,?,?,?,NULL)',(ident,kind,encode(rows),self.clock()+300))
         return {'approval_id':ident,'kind':kind,'photos':[self.card(r) for r in rows],'brake':BRAKE,'expires_in':300}
 
-    def confirm_delete(self,token,ident,approval,phrase):
-        self.owner(token); request_id(ident); request_id(approval)
+    def confirm_delete(self,ident,approval,phrase):
+        request_id(ident); request_id(approval)
         if phrase!=BRAKE: raise PhotoError('Přepiš přesnou potvrzovací větu.')
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -251,8 +210,8 @@ class PhotoLibrary:
             db.execute('UPDATE approvals SET used_job=? WHERE id=?',(ident,approval))
         self.kick(); return result
 
-    def verify(self,token,source):
-        self.owner(token); request_id(source)
+    def verify(self,source):
+        request_id(source)
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             row=db.execute('SELECT * FROM jobs WHERE id=?',(source,)).fetchone()
@@ -272,8 +231,7 @@ class PhotoLibrary:
             value=self._insert_job(db,ident,'verify_delete',data)
         self.kick(); return value
 
-    def file(self,token,ident,variant):
-        self.owner(token)
+    def file(self,ident,variant):
         if variant not in {'working','thumb','original'}: raise PhotoError('Neplatný druh souboru.')
         with self.connect() as db: r=self.selection(db,[ident])[0]
         if not r[variant]: raise PhotoError('Soubor ještě není připravený.')
@@ -281,14 +239,13 @@ class PhotoLibrary:
         if not path.is_file() or path.stat().st_size>128*1024*1024: raise PhotoError('Soubor není dostupný.')
         return path
 
-    def archive(self,token,ids,variant='working'):
-        self.owner(token)
+    def archive(self,ids,variant='working'):
         if variant not in {'working','original'}: raise PhotoError('Neplatný druh souboru.')
         with self.connect() as db: self.selection(db,ids)
         stream=io.BytesIO(); total=0
         with zipfile.ZipFile(stream,'w',zipfile.ZIP_STORED) as out:
             for i,ident in enumerate(ids):
-                path=self.file(token,ident,variant); total+=path.stat().st_size
+                path=self.file(ident,variant); total+=path.stat().st_size
                 if total>128*1024*1024: raise PhotoError('Stahuj nejvýše 128 MiB najednou; zmenši výběr.')
                 out.write(path,f'fotografie-{i+1:02}{path.suffix}')
         return stream.getvalue()

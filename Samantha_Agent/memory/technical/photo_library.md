@@ -7,8 +7,11 @@ Linux Mint jsou hlavní ovládací prostředí. Nový TVBCP se nezakládá.
 
 ## Uživatelský tok
 
-Samostatná stránka /photos/ nabízí klíčová slova a volitelný interval včetně
-koncového dne (Europe/Prague), dvacítkové stránky, zaškrtávání a schránku.
+Samostatná stránka /photos/ nabízí klíčová slova a období pouze přes měsíc
+a čtyřmístný rok. Nové otevření předvyplní začátek leden2000 a konec aktuální
+měsíc. Oba měsíce se zahrnou celé v Europe/Prague; únor respektuje přestupný rok.
+Den se nevolí. Poslední obnovené výsledky mají vlastní viditelný popisek období;
+předvyplněný formulář se tím nepřepíše. Dvacítkové stránky, zaškrtávání a schránka.
 Pracovní JPEG má nejvýše1600px, náhled320px, každý nejvýše600KiB; export z iCloudu
 povoluje síť. Jeden obrázek jde přes Clipboard API převést do PNG a kopírovat.
 Více obrázků jde stáhnout jako ZIP. Stažení originálů je výslovná samostatná
@@ -20,7 +23,8 @@ mají také stažení ZIP a ruční přiložení v aplikaci či WhatsApp Web. P�
 systémové nabídce není důkaz doručení; žádný automatický odesílač ani veřejné URL.
 
 Používá se nativní search Fotek a PhotoKit. Dotaz je parametr pevného AppleEvent
-handleru, nikoli vložený kód. Pomocník se spouští na pozadí (open -g) a AppleScript neaktivuje Fotky.
+handleru, nikoli vložený kód. Pomocník i příprava aplikace Fotky se spouštějí na pozadí (open -g);
+AppleScript neaktivuje Fotky.
 Cockpit si zachová popředí; případný systémový souhlas macOS potvrzuje člověk.
 Nečte se interní DB.
 Hledání nyní přijímá klíčová slova a datum, ne obecné souvětí od Terry; žádný
@@ -29,18 +33,13 @@ nejvýše2000 nativních kandidátů; uživatel může upřesnit dotaz/interval.
 
 ## Přístup a soukromí
 
-Samotný přístup do Tailscale, Cockpitu nebo společného rozhovoru nedává přístup
-k fotografiím. Míla páruje pouze vlastní zařízení jednorázovým48bit kódem,
-platnost10min, nejvýše10 pokusů za10min. První kód vytváří místní registrovaný
-workflow photo_library_pair do souboru Samantha_Fotografie_pripojeni.txt v
-Downloads, práva0600. Další kód může vytvořit již připojené vlastní zařízení.
-
-Cookie má HttpOnly, SameSite=Strict, Path=/api/photos a Secure mimo loopback;
-server ukládá pouze hash náhodného256bit tokenu. HTTP POST navíc vyžaduje
-přesný Origin a HTTPS mimo loopback. Všechny soubory, stav, joby a akce ověřují
-toto samostatné párování. Nepřipojený stav obsahuje pouze paired=false.
-Soukromé odpovědi mají no-store, žádná původní PhotoKit/cloud ID nejsou v UI.
-Párovaná vlastní zařízení sdílejí jednu Mílovu knihovnu a schránku.
+Rozhodnutí Míly 29.11.2026: kdo může používat Cockpit, může používat i Fotografie.
+Samostatné párování zařízení, kódy, cookies a owner kontrola byly z kódu odstraněné.
+Platí stejné serverové hranice Host/Origin jako pro ostatní Cockpit. HTTP POST
+nadále vyžaduje stejný Origin a HTTPS mimo loopback; soubory mají private/no-store.
+Potvrzení konkrétního mazání ani systémová oprávnění macOS se tím neruší.
+Staré lokální záznamy klientů a soubor dřívějšího kódu se nemažou, jsou neúčinné.
+CLI a registr workflow už akci pair nenabízejí. Vstup Fotografie v Knihovně je tlačítko.
 
 Produkční stav je mimo Git i release kopie, v Library/Application Support/
 SamanthaPhotoLibrary: native pro podepsaného pomocníka a účtenky, state pro
@@ -128,3 +127,30 @@ před/po; nevynucovat aktivaci jiné aplikace. Nový ad-hoc podpis může vyžá
 souhlas macOS. Výsledek opravy a vydání je v soukromé účtence
 `data/private/photos_focus_20261129/completion.json`; fyzická přejímka Mac/Mint
 zůstává odlišná od automatického důkazu. Žádné mazání či odeslání.
+
+## Převzetí výsledků a prázdné hledání — 29.11.2026
+
+Poslední dva uživatelské dotazy skončily read_verified s nulou shod, nikoli chybou
+oprávnění. UI výslovně vysvětlí nulu shod a doporučí kratší klíčové slovo či
+širší datum. Poslední serverový search včetně stavu a filtrů se obnoví při
+novém otevření stránky; výsledky se načtou podle původního ID bez nového
+hledání. visibilitychange dál obnovuje polling po návratu z jiné aplikace.
+Před textovým dotazem spustí bridge Fotky přes open -g -b com.apple.Photos,
+aby je nemusel AppleScript otevírat implicitně v popředí. Nativní Swift ani
+podpis se nemění, takže tato úprava nevyžaduje rebuild a nový TCC grant.
+
+Důkaz: syntetické HTTP testy bez cookies včetně souboru/ZIP a zachovaného
+potvrzení mazání; JS návrat ze skryté stránky, obnova posledních výsledků
+bez POST/search a srozumitelných nulových shod. Programová brána, živý čtecí
+důkaz a případné p+n jsou v private photos_access_20261129/completion.json.
+Fyzický Mac/Mint potvrzuje Míla; bez skutečného mazání a odesílání.
+
+## Období po měsících — 29.11.2026
+
+Výslovné doplnění Míly: začátek implicitně leden2000, začátek i konec jen
+Měsíc (Leden–Prosinec) a Rok (čtyři číslice), oba krajní měsíce celé včetně.
+Konec je předvyplněný na aktuální měsíc. UI převádí období na první den
+počátečního a poslední den koncového měsíce; stávající backend pak na místní
+půlnoc následujícího dne jako výlučnou nativní mez. Ověřeno i únor2024/2100
+a prosinec–leden, neplatný rok a obrácené období. HTTP kontrakt pro únor2024
+kontroluje nativní mez1.3.2024. Chyba hledání se nezaměňuje s nulou shod.

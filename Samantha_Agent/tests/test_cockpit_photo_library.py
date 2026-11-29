@@ -41,30 +41,50 @@ class PhotoHttpTests(unittest.TestCase):
         conn.request('POST' if body is not None else 'GET',path,None if body is None else json.dumps(body),headers=h)
         r=conn.getresponse(); raw=r.read(); headers=dict(r.getheaders());status=r.status;conn.close()
         return status,headers,raw
-    def pair(self):
-        code=self.service.pairing_code();status,headers,_=self.call('/api/photos/pair',{'code':code,'label':'fixture'})
-        self.assertEqual(status,200);self.cookie=headers['Set-Cookie'].split(';')[0]
-    def test_shell_and_anonymous_state_no_private_details(self):
+    def test_cockpit_access_needs_no_photo_pairing(self):
         status,_,raw=self.call('/photos/');self.assertEqual(status,200);self.assertIn('Fotografie'.encode(),raw)
-        status,_,raw=self.call('/api/photos/state');self.assertEqual(json.loads(raw),{'paired':False})
-        status,_,_=self.call('/api/photos/jobs/00000000-0000-4000-8000-000000000001');self.assertEqual(status,401)
-    def test_pairing_cookie_and_rejected_origins(self):
-        code=self.service.pairing_code()
+        self.assertNotIn(b'pairPanel',raw);self.assertNotIn(b'pairForm',raw)
+        status,headers,raw=self.call('/api/photos/state');self.assertEqual(status,200)
+        self.assertEqual(json.loads(raw)['tray'],[]);self.assertNotIn('Set-Cookie',headers)
+        for removed in ['pair','pair-code','disconnect']:
+            status,_,_=self.call('/api/photos/'+removed,{})
+            self.assertEqual(status,400)
+    def test_rejected_origins_without_extra_authentication(self):
+        body={'request_id':'00000000-0000-4000-8000-000000000001','query':'fixture','start':'','end':'','offset':0}
         for origin in [None,'https://evil.invalid','http://'+self.host+'/x','http://'+self.host+'?bad']:
-            status,_,_=self.call('/api/photos/pair',{'code':code,'label':'fixture'},Origin=origin);self.assertEqual(status,401)
-        status,headers,_=self.call('/api/photos/pair',{'code':code,'label':'fixture'});self.assertEqual(status,200)
-        cookie=headers['Set-Cookie'];self.assertIn('HttpOnly',cookie);self.assertIn('SameSite=Strict',cookie);self.assertIn('Path=/api/photos',cookie)
-    def test_authenticated_files_and_archive_are_private(self):
-        self.pair();token=self.cookie.split('=',1)[1]
+            status,_,_=self.call('/api/photos/search',body,Origin=origin);self.assertEqual(status,401)
+        status,headers,_=self.call('/api/photos/search',body);self.assertEqual(status,200)
+        self.assertNotIn('Set-Cookie',headers)
+    def test_files_and_archive_use_cockpit_access_and_remain_no_store(self):
         from uuid import uuid4
-        ident=str(uuid4());self.service.queue(token,ident,'search',{'query':'fixture','start':'','end':'','offset':0});self.service.drain()
-        pid=self.service.job(token,ident)['photos'][0]['id']
+        ident=str(uuid4());self.service.queue(ident,'search',{'query':'fixture','start':'','end':'','offset':0});self.service.drain()
+        pid=self.service.job(ident)['photos'][0]['id']
         status,headers,raw=self.call('/api/photos/file/'+pid+'/working');self.assertEqual(status,200);self.assertEqual(raw,b'fixture-jpeg');self.assertIn('no-store',headers['Cache-Control'])
-        self.cookie='';status,_,raw=self.call('/api/photos/file/'+pid+'/working');self.assertEqual(status,401);self.assertNotIn(b'fixture-jpeg',raw)
-    def test_post_requires_owner_and_strict_fields(self):
-        status,_,_=self.call('/api/photos/search',{'request_id':'bad','query':'fixture','start':'','end':'','offset':0});self.assertEqual(status,401)
-        self.pair();status,_,_=self.call('/api/photos/tray',{'ids':[],'confirmed':True});self.assertEqual(status,400)
+        status,headers,raw=self.call('/api/photos/archive',{'ids':[pid],'variant':'working'})
+        self.assertEqual(status,200);self.assertEqual(headers['Content-Type'],'application/zip')
+    def test_strict_fields_and_delete_confirmation_still_required(self):
+        status,_,_=self.call('/api/photos/tray',{'ids':[],'confirmed':True});self.assertEqual(status,400)
         status,_,_=self.call('/api/photos/state?token=secret');self.assertEqual(status,400)
+        from uuid import uuid4
+        ident=str(uuid4());self.service.queue(ident,'search',{'query':'fixture','start':'','end':'','offset':0});self.service.drain()
+        pid=self.service.job(ident)['photos'][0]['id']
+        status,_,raw=self.call('/api/photos/delete-prepare',{'kind':'icloud','ids':[pid]});self.assertEqual(status,200)
+        ticket=json.loads(raw)
+        status,_,_=self.call('/api/photos/delete-confirm',{'request_id':str(uuid4()),'approval_id':ticket['approval_id'],'confirmation':'ano'})
+        self.assertEqual(status,400);self.assertFalse(any(x[0]=='delete' for x in self.service.bridge.calls))
+    def test_whole_leap_month_uses_exclusive_next_month_native_boundary(self):
+        from uuid import uuid4
+        status,_,_=self.call('/api/photos/search',{'request_id':str(uuid4()),'query':'fixture','start':'2000-01-01','end':'2024-02-29','offset':0})
+        self.assertEqual(status,200);self.service.drain()
+        request=self.service.bridge.calls[0][2]
+        self.assertEqual(request['start'],'2000-01-01T00:00:00+01:00')
+        self.assertEqual(request['end'],'2024-03-01T00:00:00+01:00')
+
+    def test_library_entry_is_a_button(self):
+        from app.cockpit_frontend import load_frontend_page
+        page=load_frontend_page('cockpit')
+        self.assertIn('<button class="secondary library-tab" id="photoLibraryBtn" type="button">Fotografie</button>',page)
+        self.assertIn('document.getElementById("photoLibraryBtn").addEventListener("click", () => window.location.assign("/photos/"))',page)
     @unittest.skipUnless(shutil.which('node'),'Node required')
     def test_selection_confirmation_and_sharing_browser_contract(self):
         root=Path(__file__).resolve().parents[1]

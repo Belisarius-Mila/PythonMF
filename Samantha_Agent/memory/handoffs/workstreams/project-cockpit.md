@@ -1,5 +1,20 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Fotografie — společný přístup s Cockpitem, 29.11.2026
+
+Období se volí pouze měsícem a čtyřmístným rokem, nové otevření: leden2000
+až aktuální měsíc, oba krajní měsíce celé včetně.
+Na výslovný pokyn Míly odstraněno samostatné párování, kódy, cookie a owner
+kontroly. Kdo má přístup do Cockpitu, má přístup k Fotografiím. Zůstávají
+serverové Host/Origin hranice, konkrétní potvrzení mazání a systémová macOS
+oprávnění. Vstup Fotografie je skutečné tlačítko. Poslední hledání se obnoví
+po novém otevření stránky bez opakování dotazu, nula shod má jasné vysvětlení.
+Fotky se pro textový dotaz připraví na pozadí; Swift/podpis se nemění.
+Důkaz, programová brána a skutečné vydání: private photos_access_20261129/
+completion.json. Další krok: dokončit ověření a schválené p+n, potom fyzická
+přejímka Mac/Mint. Bez skutečného mazání/odesílání.
+
+
 ## Fotografie — oprava přepnutí do aplikace Fotky, 29.11.2026
 
 Poslední uživatelský textový dotaz s datumem skutečně dokončil20 kopií.
@@ -3567,3 +3582,35 @@ Další krok: Dokončit toto autorizované nasazení a fyzicky přejmout Cockpit
 Navrhované další kroky: Mílova přejímka na Macu/Mintu.
 
 Technický důkaz:334testová platná účtenka pro společný zdroj; nativní read_verified/authorized/20 výsledků a foreground_preserved doložené Datovým private photos_focus_20261129/completion.json. Finální Cockpit job/head/smoke budou v private la_phrase_eclair_pronouns_20261129/completion.json; tento zápis sám ještě nepotvrzuje restart Cockpitu.
+
+## 2026-11-29 16:42 CET — Fotografie bez samostatného párování
+
+Hotovo: odstraněný vlastní přístupový kód Fotografií, nové tlačítko v Knihovně,
+obnova posledního hledání a vysvětlení nuly shod. Native start Fotek na pozadí.
+
+Rozhodnutí: Míla výslovně určil stejný přístup do Cockpitu i Fotografií.
+Potvrzení mazání a oprávnění macOS zůstávají. Historická soukromá data zachovat.
+
+Další krok: ověřit a vydat v již autorizovaném p+n, fyzicky přejmout na Macu.
+
+Navrhované další kroky: přejímka Mint, clipboard a WhatsApp podle postupu.
+
+Technický důkaz: přímé Python/HTTP/JS testy31 PASS; konečná programová brána,
+živé čtecí výsledky a release v private photos_access_20261129/completion.json.
+Poslední dvě původní hledání vrátila0 shod; fotografie se nemazaly/odesílaly.
+
+## 2026-11-29 16:48 CET — Výběr celých měsíců v hledání fotografií
+
+Hotovo: období má dvě dvojice Měsíc/Rok; nový formulář začíná lednem2000
+a končí aktuálním měsícem. Oba krajní měsíce se zahrnou celé včetně.
+
+Rozhodnutí: výslovné zadání Míly; dny se už nevolí. Historické výsledky
+mají popisek svého původního období, nové výchozí hodnoty nepřepisují.
+
+Další krok: dokončit cílené ověření a schválené p+n tohoto společného kroku.
+
+Navrhované další kroky: fyzická přejímka výběru měsíců na Macu/Mintu.
+
+Technický důkaz: JS hranice měsíců včetně přestupných let a přelomu roku,
+HTTP mez1.3.2024 za celým únorem. Účtenka private photos_access_20261129/
+completion.json. Bez skutečného mazání a odesílání.

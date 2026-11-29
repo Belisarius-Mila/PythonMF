@@ -8737,17 +8737,14 @@ def shell_quote_for_applescript(value: str) -> str:
 
 
 COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
-    {'path': '/api/photos/pair', 'label': 'Soukromé fotografie: pair', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
-    {'path': '/api/photos/disconnect', 'label': 'Soukromé fotografie: disconnect', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
-    {'path': '/api/photos/pair-code', 'label': 'Soukromé fotografie: pair-code', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
-    {'path': '/api/photos/authorize', 'label': 'Soukromé fotografie: authorize', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
-    {'path': '/api/photos/search', 'label': 'Soukromé fotografie: search', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
-    {'path': '/api/photos/original', 'label': 'Soukromé fotografie: original', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
-    {'path': '/api/photos/tray', 'label': 'Soukromé fotografie: tray', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
-    {'path': '/api/photos/delete-prepare', 'label': 'Soukromé fotografie: delete-prepare', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/authorize', 'label': 'Soukromé fotografie: authorize', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/search', 'label': 'Soukromé fotografie: search', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/original', 'label': 'Soukromé fotografie: original', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/tray', 'label': 'Soukromé fotografie: tray', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/delete-prepare', 'label': 'Soukromé fotografie: delete-prepare', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/delete-confirm', 'label': 'Soukromé fotografie: delete-confirm', 'risk': 'delete_or_purge', 'confirmation': 'exact_phrase_and_immutable_preview', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
-    {'path': '/api/photos/verify', 'label': 'Soukromé fotografie: verify', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
-    {'path': '/api/photos/archive', 'label': 'Soukromé fotografie: archive', 'risk': 'private_write', 'confirmation': 'owner_pairing_and_explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/verify', 'label': 'Soukromé fotografie: verify', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/archive', 'label': 'Soukromé fotografie: archive', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {"path": "/api/samantha-chat/action", "label": "Společný rozhovor Samanthy", "risk": "external_ai", "confirmation": "explicit_chat_action", "handler_name": "shared_chat_action", "test_level": "direct"},
     {
         "path": "/api/documents/scans",
@@ -10322,15 +10319,6 @@ class CockpitServer:
             def do_POST(self) -> None:  # noqa: N802
                 self.validate_request_access(require_origin=True)
                 parsed = urlparse(self.path)
-                if parsed.path == "/api/photos/pair":
-                    photo_post_route(parsed, self)
-                    return
-                if parsed.path == "/api/photos/disconnect":
-                    photo_post_route(parsed, self)
-                    return
-                if parsed.path == "/api/photos/pair-code":
-                    photo_post_route(parsed, self)
-                    return
                 if parsed.path == "/api/photos/authorize":
                     photo_post_route(parsed, self)
                     return
