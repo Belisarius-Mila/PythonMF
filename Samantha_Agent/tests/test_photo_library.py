@@ -47,7 +47,7 @@ class PhotoLibraryTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup); root=Path(self.tmp.name).resolve()
         self.bridge=FakeBridge(root/'exports'); self.now=100000
-        self.svc=PhotoLibrary(root/'state',bridge=self.bridge,clock=lambda:self.now,disk=lambda _:SimpleNamespace(free=5*1024**3),background=False)
+        self.svc=PhotoLibrary(root/'state',bridge=self.bridge,clock=lambda:self.now,disk=lambda _:SimpleNamespace(free=5*1024**3),background=False,vision_driver=False)
     def search(self,**options):
         ident=str(uuid4()); self.svc.queue(ident,'search',{'query':'fixture','start':'','end':'','offset':0,**options}); self.svc.drain()
         result=self.svc.job(ident); return ident,result
@@ -103,7 +103,7 @@ class PhotoLibraryTests(unittest.TestCase):
     def test_uncertain_delete_restart_readonly_verification(self):
         pid=self.photo(); t=self.svc.prepare_delete('icloud',[pid]); ident=str(uuid4()); self.bridge.defer=True
         self.svc.confirm_delete(ident,t['approval_id'],BRAKE); self.svc.drain(); self.now+=301
-        recovered=PhotoLibrary(self.svc.root,bridge=self.bridge,clock=lambda:self.now,background=False); recovered.drain()
+        recovered=PhotoLibrary(self.svc.root,bridge=self.bridge,clock=lambda:self.now,background=False,vision_driver=False); recovered.drain()
         self.assertEqual(recovered.job(ident)['status'],'uncertain'); self.assertEqual(len([x for x in self.bridge.calls if x[0]=='delete']),1)
         self.bridge.defer=False; verify=recovered.verify(ident); recovered.drain()
         self.assertEqual(recovered.job(verify['id'])['status'],'done'); self.assertEqual(len([x for x in self.bridge.calls if x[0]=='delete']),1)
@@ -213,3 +213,171 @@ class NativeContractTests(unittest.TestCase):
             self.assertEqual(r.returncode,0,r.stderr)
             r=subprocess.run([str(binary)],capture_output=True,text=True,timeout=30)
             self.assertEqual(r.returncode,0,r.stdout+r.stderr); self.assertIn('library_accessed=false',r.stdout)
+
+class VisionFakeBridge(FakeBridge):
+    def __init__(self,root,count):
+        super().__init__(root);self.count=count;self.missing=set()
+    def catalog(self,response):
+        return [{**self.snapshot,'asset_id':str(i),'fingerprint':f'{i:064x}'} for i in range(self.count)]
+    def inspection_file(self,relative):return self.root/'inspection'/relative
+    def respond(self,op,ident,data):
+        if op=='catalog':r={'status':'catalog_ready','catalog':'fixture','sha256':'a'*64,'total':self.count}
+        elif op=='preview':
+            rows=[]
+            for i,x in enumerate(data['items']):
+                if x['asset_id'] in self.missing:rows.append({'asset_id':x['asset_id'],'unavailable':True});continue
+                rel=data['scan_id']+'/slot'+str(i)+'.jpg';p=self.inspection_file(rel);p.parent.mkdir(parents=True,exist_ok=True);p.write_text(x['asset_id'])
+                rows.append({**self.snapshot,**x,'file':rel,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()})
+            r={'status':'preview_ready','items':rows}
+        elif op=='export':
+            rows=[]
+            for item in data['items']:
+                rel=ident+'/'+item['asset_id']+'.jpg';p=self.file(rel);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b'jpeg-'+item['asset_id'].encode())
+                small=self.file(ident+'/'+item['asset_id']+'.thumb.jpg');small.write_bytes(b'thumb')
+                rows.append({'asset_id':item['asset_id'],'file':rel,'thumb':str(small.relative_to(self.root)),'sha256':hashlib.sha256(p.read_bytes()).hexdigest()})
+            r={'status':'export_finished','items':rows}
+        else:return super().respond(op,ident,data)
+        self.responses[ident]=r;return r
+
+class VisionFakeDriver:
+    def __init__(self):self.seen=[];self.defer=False;self.pending=None;self.after=None
+    def policy(self):return {'policy_digest':'fixture-policy','credits_per_image':.01}
+    def run(self,folder,query,paths,selected):
+        folder.mkdir(parents=True,exist_ok=True);(folder/'intent.json').write_text('{}')
+        numbers=[int(p.read_text()) for p in paths];self.seen.extend(numbers)
+        result={'items':[{'number':i+1,'verdict':'match' if n<61 or n==2200 else 'no','score':100 if n==2200 else n%90,'reason':str(n)} for i,n in enumerate(numbers)],'credits':.01}
+        if self.after:self.after()
+        if self.defer:self.pending=result;raise RuntimeError('uncertain paid transport')
+        return result
+    def recover(self,folder):return self.pending
+
+class VisionScanTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name).resolve()
+        self.bridge=VisionFakeBridge(self.root/'native',2201);self.driver=VisionFakeDriver()
+        self.svc=PhotoLibrary(self.root/'state',bridge=self.bridge,vision_driver=self.driver,background=False)
+    def quote(self):
+        ident=str(uuid4());self.svc.queue(ident,'search',{'query':'bílý pták','start':'2000-01-01','end':'2026-11-30','offset':0});self.svc.drain();j=self.svc.job(ident)
+        self.assertEqual(j['status'],'awaiting_start');return ident,j
+    def start(self,ident,j):self.svc.vision.control(ident,'start',j['quote']);self.svc.drain();return self.svc.job(ident)
+    def test_scans_beyond_2000_and_keeps_best_50_after_all_images(self):
+        ident,j=self.quote();self.assertEqual(j['total'],2201);self.assertFalse(self.driver.seen)
+        with self.assertRaises(Exception):self.svc.vision.control(ident,'start','stale quote')
+        result=self.start(ident,j);self.assertEqual(result['status'],'done');self.assertEqual(result['processed'],2201);self.assertEqual(self.driver.seen,list(range(2201)))
+        self.assertEqual(len(result['photos']),50);self.assertEqual(result['photos'][0]['reason'],'2200');self.assertTrue(all(p['ready'] for p in result['photos']))
+        self.assertNotIn('search',[x[0] for x in self.bridge.calls])
+        self.assertTrue(all(x[2].get('query','')=='' for x in self.bridge.calls))
+        calls=len(self.driver.seen);ident2,j2=self.quote();cached=self.start(ident2,j2)
+        self.assertEqual(cached['cached'],2201);self.assertEqual(len(self.driver.seen),calls)
+    def test_stop_and_resume_preserve_exact_snapshot(self):
+        self.bridge.count=17;ident,j=self.quote()
+        self.driver.after=lambda:self.svc.vision.control(ident,'stop','')
+        stopped=self.start(ident,j);self.assertEqual(stopped['status'],'paused');self.assertEqual(len(self.driver.seen),8)
+        self.driver.after=None;self.svc.vision.control(ident,'resume','');self.svc.drain()
+        self.assertEqual(self.svc.job(ident)['status'],'done');self.assertEqual(self.driver.seen,list(range(17)))
+    def test_uncertain_paid_result_is_read_back_without_second_call(self):
+        self.bridge.count=3;self.driver.defer=True;ident,j=self.quote();result=self.start(ident,j)
+        self.assertEqual(result['status'],'uncertain');self.assertEqual(len(self.driver.seen),3)
+        self.svc.vision.control(ident,'resume','');self.svc.drain()
+        result=self.svc.job(ident);self.assertEqual(result['status'],'done');self.assertEqual(result['processed'],3);self.assertEqual(len(self.driver.seen),3)
+    def test_missing_photo_is_partial_not_successful_empty_search(self):
+        self.bridge.count=5;self.bridge.missing={'2'};ident,j=self.quote();result=self.start(ident,j)
+        self.assertEqual(result['status'],'partial');self.assertEqual(result['unavailable'],1);self.assertEqual(result['processed'],4)
+    def test_same_batch_reconciliation_does_not_double_charge_or_duplicate_results(self):
+        self.bridge.count=3;ident,j=self.quote();self.start(ident,j)
+        with self.svc.connect() as db:
+            row=dict(db.execute('SELECT * FROM jobs WHERE id=?',(ident,)).fetchone())
+        # Reconcile a final native result again, as after a crash before phase advancement.
+        row['phase']='vision_final';row['payload']=json.dumps({**json.loads(row['payload']),'_exported':0});row['native_id']=str(__import__('uuid').uuid5(__import__('uuid').UUID(ident),'final'));row['launched']=1
+        self.svc.vision.step(row);self.svc.drain();result=self.svc.job(ident)
+        self.assertEqual(len(result['photos']),3);self.assertEqual(len(set(p['id'] for p in result['photos'])),3)
+
+class VisionOutputTests(unittest.TestCase):
+    def test_incomplete_duplicate_or_unbounded_model_answers_are_rejected(self):
+        from app.photo_library_vision import parse
+        valid={'number':1,'verdict':'match','score':90,'reason':'Bílý pták na vodě.'}
+        self.assertEqual(parse(json.dumps({'items':[valid]}),1),[valid])
+        for rows,count in [([valid,valid],2),([],1),([{**valid,'score':True}],1),([{**valid,'reason':'x'*241}],1),([{**valid,'number':2}],1)]:
+            with self.assertRaises(ValueError):parse(json.dumps({'items':rows}),count)
+
+class TerraDriverProtocolTests(unittest.TestCase):
+    def test_one_paid_turn_and_read_only_recovery_with_original_identity(self):
+        from app.photo_library_vision import TerraDriver
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup);root=Path(tmp.name).resolve();image=root/'input.jpg';image.write_bytes(b'fixture')
+        selected={'role':'photo_search','model':'fixture','reasoning_effort':'medium','policy_digest':'a'*64}
+        calls=[];answer=json.dumps({'items':[{'number':1,'verdict':'match','score':90,'reason':'Bílý pták.'}]})
+        class Client:
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def read_effective_config(self,**kw):return {'mcp_servers':{'private':{}},'permissions':{}}
+            def start_thread(self,**kw):
+                calls.append(('thread',kw));self.assert_options=kw;return 'original-thread'
+            def send_text(self,**kw):
+                calls.append(('turn',kw));kw['on_turn_accepted']('original-turn');raise OSError('lost response')
+            @property
+            def transport(self):return self
+            def request(self,method,args):
+                calls.append((method,args));return {'thread':{'id':'original-thread','turns':[{'id':'original-turn','status':'completed','items':[{'type':'userMessage','clientId':'photo-batch'},{'type':'agentMessage','phase':'final_answer','text':answer}]}]}}
+        driver=TerraDriver(client_factory=Client);folder=root/'batch'
+        with patch('app.photo_library_vision.agent_roles.assert_current',return_value=selected):
+            with self.assertRaises(OSError):driver.run(folder,'bílý pták',[image],selected)
+            with self.assertRaises(ValueError):driver.run(folder,'bílý pták',[image],selected)
+        result=driver.recover(folder);self.assertEqual(result['items'][0]['verdict'],'match')
+        self.assertEqual([x[0] for x in calls],['thread','turn','thread/read'])
+        options=calls[0][1];self.assertFalse(options['config_overrides']['features']['shell_tool']);self.assertFalse(options['config_overrides']['mcp_servers']['private']['enabled'])
+        self.assertTrue((folder/'intent.json').exists())
+
+    def test_committed_batch_is_not_charged_twice_after_progress_failure(self):
+        t=VisionScanTests();t.setUp();self.addCleanup(t.doCleanups);t.bridge.count=3;ident,j=t.quote()
+        original=t.svc.vision.progress;failed=[False]
+        def interrupted(job,**kw):
+            with t.svc.connect() as db:applied=db.execute('SELECT count(*) FROM vision_applied').fetchone()[0]
+            if applied and not failed[0]:failed[0]=True;raise OSError('crash after atomic batch commit')
+            return original(job,**kw)
+        t.svc.vision.progress=interrupted;t.start(ident,j);t.svc.vision.progress=original
+        t.svc.vision.control(ident,'resume','');t.svc.drain();result=t.svc.job(ident)
+        self.assertEqual(result['status'],'done');self.assertEqual(result['spent_credits'],.01);self.assertEqual(t.driver.seen,[0,1,2])
+
+
+class VisionActivationRecoveryTests(unittest.TestCase):
+    def test_copied_accepted_probe_never_creates_a_new_paid_trial(self):
+        from app.photo_library_vision import probe_photo_role,PROTOCOL
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup);root=Path(tmp.name).resolve()
+        source=Path(__file__).resolve().parents[1]/'config/agent_roles.json';config=root/'config/agent_roles.json';config.parent.mkdir();config.write_bytes(source.read_bytes())
+        from app.communication import agent_roles
+        policy=agent_roles.load_role(config,role=agent_roles.PHOTO_ROLE)
+        selected={'role':'photo_search','model':policy['preferred_model'],'reasoning_effort':'medium','policy_digest':policy['policy_digest'],'fallback':False}
+        target=root/policy['approved_models'][0]['dry_run_evidence'];target.parent.mkdir(parents=True)
+        proof={'accepted':True,'protocol':PROTOCOL,'selection':selected,'credits_per_image':.1};target.write_text(json.dumps(proof))
+        with patch('app.photo_library_vision.TerraDriver.policy',return_value=selected),patch('app.photo_library_vision.TerraDriver.run') as paid:
+            self.assertEqual(probe_photo_role(confirmed=True,roles_path=config),proof);paid.assert_not_called()
+    def test_stop_and_resume_catalog_before_paid_scope_approval(self):
+        t=VisionScanTests();t.setUp();self.addCleanup(t.doCleanups);t.bridge.count=3;t.bridge.defer=True
+        ident=str(uuid4());t.svc.queue(ident,'search',{'query':'pták','start':'2000-01-01','end':'2026-11-30','offset':0});t.svc.drain()
+        op,native,request=t.bridge.calls[-1];t.svc.vision.control(ident,'stop','');t.svc.drain();self.assertEqual(t.svc.job(ident)['status'],'paused')
+        t.bridge.defer=False;t.bridge.respond(op,native,request);t.svc.vision.control(ident,'resume','');t.svc.drain()
+        self.assertEqual(t.svc.job(ident)['status'],'awaiting_start');self.assertEqual(t.driver.seen,[])
+
+class VisionNativeAuthorizationTests(unittest.TestCase):
+    def test_native_catalog_authorization_refreshes_ui_state(self):
+        t=VisionScanTests();t.setUp();self.addCleanup(t.doCleanups)
+        original=t.bridge.respond
+        def denied(op,ident,data):
+            if op=='catalog':
+                r={'status':'authorization_required','authorization':'not_determined'};t.bridge.responses[ident]=r;return r
+            return original(op,ident,data)
+        t.bridge.respond=denied
+        ident=str(uuid4());t.svc.queue(ident,'search',{'query':'pták','start':'2000-01-01','end':'2026-11-30','offset':0});t.svc.drain()
+        self.assertEqual(t.svc.state()['authorization'],'not_determined');self.assertEqual(t.svc.job(ident)['status'],'failed');self.assertFalse(t.driver.seen)
+    def test_new_native_binary_gets_its_own_authorization_request(self):
+        import scripts.photo_library as cli
+        from contextlib import redirect_stdout
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup);root=Path(tmp.name).resolve()
+        bridge=SimpleNamespace(root=root,_build_info=lambda:None,result=lambda _: {'status':'authorization_finished','authorization':'authorized'})
+        requests=[]
+        bridge.submit=lambda op,ident,data:requests.append(ident) or None
+        (root/'build.json').write_text(json.dumps({'binary_sha256':'a'*64}))
+        with patch.object(cli,'NativePhotoBridge',return_value=bridge),patch('sys.argv',['photo_library.py','authorize','--confirmed']),redirect_stdout(io.StringIO()):
+            cli.main();cli.main();self.assertEqual(len(requests),1)
+            (root/'build.json').write_text(json.dumps({'binary_sha256':'b'*64}));cli.main();cli.main();self.assertEqual(len(requests),2)
+        self.assertNotEqual(requests[0],requests[1]);self.assertEqual(len(list((root/'authorization_builds').glob('*.json'))),2)

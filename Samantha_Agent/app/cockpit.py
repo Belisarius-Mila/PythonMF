@@ -8738,6 +8738,7 @@ def shell_quote_for_applescript(value: str) -> str:
 
 COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
     {'path': '/api/photos/authorize', 'label': 'Soukromé fotografie: authorize', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/search-control', 'label': 'Soukromé fotografie: ovládání hledání', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/search', 'label': 'Soukromé fotografie: search', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/original', 'label': 'Soukromé fotografie: original', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/tray', 'label': 'Soukromé fotografie: tray', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
@@ -10320,6 +10321,9 @@ class CockpitServer:
                 self.validate_request_access(require_origin=True)
                 parsed = urlparse(self.path)
                 if parsed.path == "/api/photos/authorize":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/search-control":
                     photo_post_route(parsed, self)
                     return
                 if parsed.path == "/api/photos/search":

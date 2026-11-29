@@ -78,6 +78,18 @@
           "dry_run_evidence": "memory/reports/science_news_translation_trial_20261109.json: one delivered Sol/medium Standard translation, 0.5995 credits, Data review PASS"
         }
       ]
+    },
+    "photo_search": {
+      "label": "Vizuální hledání fotografií",
+      "preferred_model": "gpt-6.1-terra",
+      "approved_models": [
+        {
+          "model": "gpt-6.1-terra",
+          "reasoning_effort": "medium",
+          "cost_review": "Mila selected Terra for all period photos 2026-11-29. Standard 25/1.25/125 credits per MTok verified learn.chatgpt.com/docs/pricing; count/cost preview before every scan.",
+          "dry_run_evidence": "data/private/photos_terra_probe_20261129/proof.json"
+        }
+      ]
     }
   }
 }

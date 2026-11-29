@@ -1,5 +1,31 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Terra — úplná vizuální prohlídka období, lokální implementace
+
+Míla výslovně zadal Terru bez obsahového předvýběru Apple: prohlédnout všechny
+fotografie ve zvoleném období a až potom vrátit nejlepších nejvýše50 náhledů.
+Lokální implementace má neměnný katalog PhotoKit bez limitu2000, dávky do8
+obrázků, potvrzení konkrétního rozsahu a orientační spotřeby, průběh, zastavení
+a obnovení. Dokončené dávky se neúčtují podruhé; nejisté placené volání se
+pouze dohledává podle původního vlákna/tahu. Nedostupný snímek znamená partial.
+Pracovní kopie a ostatní ovládání se zachovávají, nový výsledek má max50 karet.
+
+Živá syntetická obrazová zkouška Terra medium přijata: červený kruh match,
+modrý kruh a červený čtverec no.0 soukromých fotografií odesláno. Naměřený
+tokenový odhad0,51935 kreditů za3 syntetické snímky1600×1100; nejde o záruku
+ceny soukromých snímků. První odmítnutá zkouška měla chybně nakreslenou elipsu,
+Terra ji správně označila jako uncertain. První účtenka zachovaná, opravený
+vstup byl samostatná známá dokončená zkouška.
+
+Důkaz/finální brána/commit: private photos_terra_implementation_20261129/
+completion.json. Přijímací důkaz role: private photos_terra_probe_20261129/proof.json.
+Aktivace ani p+n tohoto nového kroku nebyly provedené. Produkce zůstává na319f7822.
+Před nasazením připravit kompatibilní parser nové role a předat přijatý privátní
+důkaz do kanonického runtime; starý parser odmítá novou roli v JSON.
+Nový Swift helper sestavit teprve při autorizovaném nasazení; podpis může znovu
+vyžádat souhlas macOS. Fyzická přejímka známého bílého ptáka v knihovně je otevřená.
+
+
 ## Fotografie — společný přístup s Cockpitem, 29.11.2026
 
 Období se volí pouze měsícem a čtyřmístným rokem, nové otevření: leden2000
@@ -3614,3 +3640,24 @@ Navrhované další kroky: fyzická přejímka výběru měsíců na Macu/Mintu.
 Technický důkaz: JS hranice měsíců včetně přestupných let a přelomu roku,
 HTTP mez1.3.2024 za celým únorem. Účtenka private photos_access_20261129/
 completion.json. Bez skutečného mazání a odesílání.
+
+## 2026-11-29 18:45 CET — Implementace úplného vizuálního hledání Terrou
+
+Hotovo: lokální backend i UI pro všechny fotografie období, průběh a obnovu,
+nejvýše50 výsledků se skutečným důvodem shody. Před spuštěním se ukáže celý
+počet a orientační spotřeba. Soukromá knihovna při vývoji modelu odeslaná nebyla.
+
+Rozhodnutí: Míla výslovně zvolil Terru a všechny snímky v období, bez předvýběru
+Apple. Limit50 platí pro finální galerii, prohlížení pokračuje i po50 shodách.
+
+Další krok: dokončit programovou bránu a commit; následně konkrétně autorizovat
+první nasazení nové role/helperu. Staré opakované p+n se neobnovuje.
+
+Navrhované další kroky: Mílova přejímka známého bílého ptáka po nasazení;
+ověření nákladů na skutečném malém období a až potom rozsáhlá soukromá knihovna.
+
+Technický důkaz: integrační test2201 fotografií bez cutoff, první shoda i
+za2000, až50 nejlepších po celém rozsahu; zastavení/obnova/čtecí převzetí
+nejisté placené dávky a atomická ochrana před dvojím účtováním. Živý syntetický
+vision probe přijatý. Finální brána v private photos_terra_implementation_20261129/
+completion.json. Produkční nasazení tohoto kroku neprovedené.

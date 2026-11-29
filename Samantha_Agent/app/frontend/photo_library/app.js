@@ -30,7 +30,7 @@ $('endMonth').value = String(currentMonth.getMonth()+1).padStart(2,'0'); $('endY
 let tab = 'results', results = [], tray = [], query = null, hasMore = false, offset = 0;
 let ticket = null, deleteRequest = null, preparedShare = null, seenJobs = new Map(), polling = false, searchBusy = false, searchEpoch = 0, rendered = '';
 const jobLabels = {search:'Hledání a příprava náhledů', original:'Příprava originálů',authorize:'Přístup k Fotkám',delete:'Smazání z iCloudu',delete_copies:'Smazání pracovních kopií',verify_delete:'Ověření původního smazání'};
-const statusLabels = {queued:'Čeká',running:'Pracuje na Macu',done:'Hotovo',failed:'Nedokončeno',uncertain:'Výsledek vyžaduje ověření'};
+const statusLabels = {queued:'Čeká',running:'Pracuje na Macu',done:'Hotovo',awaiting_start:'Připravený rozsah',paused:'Zastaveno',partial:'Neúplný výsledek',failed:'Nedokončeno',uncertain:'Výsledek vyžaduje ověření'};
 function message(value) { $('message').textContent = value; }
 async function api(path, data) {
   const response = await fetch('/api/photos/' + path, {method:data === undefined ? 'GET':'POST',credentials:'same-origin',cache:'no-store',headers:data === undefined ? {}:{'Content-Type':'application/json'},body:data === undefined ? undefined:JSON.stringify(data)});
@@ -67,17 +67,26 @@ function render() {
     checkbox.addEventListener('change', () => { if (!selection.toggle(card.id,checkbox.checked)) { checkbox.checked = false; message('Najednou můžeš vybrat nejvýše 20 fotografií.'); } label.classList.toggle('selected',checkbox.checked); selectionChanged(); });
     label.append(checkbox);
     if (card.ready) label.append(thumb(card)); else { const p = document.createElement('div'); p.className = 'placeholder'; p.textContent = 'Kopie není připravená'; label.append(p); }
-    const caption = document.createElement('span'); caption.className = 'caption'; const d = new Date(card.created_at); caption.textContent = (Number.isNaN(d.getTime()) ? 'Bez data' : d.toLocaleDateString('cs-CZ')) + (card.source_deleted ? ' · originál odebraný':''); label.append(caption); grid.append(label);
+    const caption = document.createElement('span'); caption.className = 'caption'; const d = new Date(card.created_at); caption.textContent = (Number.isNaN(d.getTime()) ? 'Bez data' : d.toLocaleDateString('cs-CZ')) + (card.source_deleted ? ' · originál odebraný':'') + (card.reason ? ' · ' + card.reason:''); label.append(caption); grid.append(label);
   }
-  $('empty').hidden = list().length > 0; $('empty').textContent = tab === 'tray' ? 'Schránka je prázdná. Přidej vybrané výsledky.':(searchBusy ? 'Hledám fotografie a připravuji náhledy…':query && query.status === 'done' ? 'Pro tento dotaz a období nebyly nalezeny žádné fotografie. Zkus kratší klíčové slovo nebo rozšiř období.':query ? 'Hledání se nedokončilo. Podrobnosti najdeš v přehledu Průběh.':'Zatím žádné výsledky. Zadej klíčová slova nebo období.');
+  $('empty').hidden = list().length > 0; $('empty').textContent = tab === 'tray' ? 'Schránka je prázdná. Přidej vybrané výsledky.':(searchBusy ? 'Hledám fotografie a připravuji náhledy…':query && query.status === 'done' ? 'Pro tento dotaz a období nebyly nalezeny žádné fotografie. Zkus kratší klíčové slovo nebo rozšiř období.':query && query.status === 'awaiting_start' ? 'Rozsah je připravený. Spusť Terru v přehledu Průběh.':query && query.status === 'paused' ? 'Hledání je zastavené. Pokračovat můžeš v přehledu Průběh.':query ? 'Hledání se nedokončilo. Podrobnosti najdeš v přehledu Průběh.':'Zatím žádné výsledky. Zadej klíčová slova nebo období.');
   $('trayCount').textContent = tray.length; $('moreButton').hidden = tab !== 'results' || !hasMore; $('moreButton').disabled = searchBusy;
   $('resultsTab').setAttribute('aria-pressed',String(tab === 'results')); $('trayTab').setAttribute('aria-pressed',String(tab === 'tray')); selectionChanged();
 }
 function renderJobs(jobs) {
   $('jobs').replaceChildren();
   for (const job of jobs) {
-    const p = document.createElement('div'); p.className = 'job'; p.textContent = (jobLabels[job.kind] || 'Operace') + ' · ' + (statusLabels[job.status] || job.status) + (job.message ? ' · ' + job.message:'');
+    const p = document.createElement('div'); p.className = 'job'; p.textContent = (jobLabels[job.kind] || 'Operace') + (job.query_label ? ' „' + job.query_label + '“':'') + ' · ' + (statusLabels[job.status] || job.status) + (job.message ? ' · ' + job.message:'');
     if (['delete','delete_copies'].includes(job.kind) && job.status === 'uncertain') { const b = document.createElement('button'); b.textContent = 'Ověřit původní smazání'; b.onclick = () => guard(() => api('verify',{source_request_id:job.id})); p.append(b); }
+    if (job.kind === 'search' && job.total !== undefined) {
+      const progress = document.createElement('p'); progress.textContent = 'Prohlédnuto ' + job.processed + ' z ' + job.total + ', zbývá ' + job.remaining + (job.unavailable ? ', nedostupných ' + job.unavailable:'') + (job.cached ? ', z uloženého ověření ' + job.cached:'') + (job.spent_credits !== undefined ? ' · naměřeno ' + job.spent_credits + ' kreditů':'') + (job.usage_unknown ? ' · část spotřeby není ověřená':''); p.append(progress);
+      let action = null, label = '';
+      if (job.status === 'awaiting_start') { action='start'; label='Spustit Terru pro všech ' + job.total + ' fotografií (odhad ' + job.estimated_credits + ' kreditů)'; }
+      else if (job.status === 'paused') { action='resume'; label='Pokračovat ve stejném hledání'; }
+      else if (job.status === 'uncertain') { action='resume'; label='Ověřit původní výsledek a pokračovat'; }
+      else if (['queued','running'].includes(job.status)) { action='stop'; label='Zastavit'; }
+      if (action) { const b = document.createElement('button'); b.textContent=label; b.onclick=() => guard(async () => { await api('search-control',{request_id:job.id,action,quote:job.quote || ''}); message(action === 'stop' ? 'Zastavuji; rozpracovaná kontrola ještě může doběhnout.':'Požadavek přijat.'); await refresh(); }); p.append(b); }
+    }
     $('jobs').append(p);
   }
 }
@@ -95,10 +104,14 @@ async function refresh() {
       searchBusy = ['queued','running'].includes(latest.status); $('searchButton').disabled = searchBusy;
       if (!searchBusy) { await acceptSearch(latest.id,epoch,false); seenJobs.set(latest.id,latest.status); }
     }
+    if (query) {
+      const active = state.jobs.find(job => job.id === query.job);
+      if (active) { searchBusy=['queued','running'].includes(active.status); $('searchButton').disabled=searchBusy; query.status=active.status; }
+    }
     const pending = JSON.parse(sessionStorage.getItem('samanthaPhotosPending') || 'null');
     if (pending) await recover(pending);
     for (const job of state.jobs) {
-      if (seenJobs.get(job.id) !== job.status && ['done','failed','uncertain'].includes(job.status)) {
+      if (seenJobs.get(job.id) !== job.status && ['done','partial','failed','uncertain','paused','awaiting_start'].includes(job.status)) {
         if (job.kind === 'search' && query && job.id === query.job) await acceptSearch(job.id,query.epoch,query.append);
         else if (['delete','delete_copies','original','verify_delete'].includes(job.kind)) {
           const detail = await api('jobs/' + job.id), map = new Map((detail.photos || []).map(x => [x.id,x])); results = results.map(x => map.get(x.id) || x);
@@ -113,10 +126,10 @@ async function acceptSearch(id, epoch, append) {
   const detail = await api('jobs/' + id);
   if (epoch !== searchEpoch) return;
   query.status = detail.status; searchBusy = false; $('searchButton').disabled = false;
-  if (detail.status !== 'done') { message(detail.message || 'Hledání se nedokončilo.'); return; }
+  if (!['done','partial'].includes(detail.status)) { message(detail.message || 'Hledání se nedokončilo.'); return; }
   const combined = append ? [...results,...detail.photos] : detail.photos;
-  results = [...new Map(combined.map(x => [x.id,x])).values()]; hasMore = detail.has_more; offset = detail.next_offset;
-  message(detail.truncated ? 'Fotky vrátily nejvýše 2000 kandidátů. Upřesni dotaz nebo datum.' : 'Připraveno ' + detail.photos.length + ' fotografií.'); render();
+  results = [...new Map(combined.map(x => [x.id,x])).values()].slice(0,50); hasMore = false; offset = 0;
+  message(detail.engine === 'apple_legacy' ? 'Zobrazené jsou předchozí výsledky Apple. Nové hledání použije Terru.' : (detail.status === 'partial' ? 'Celé období není ověřené. ':'') + 'Připraveno ' + detail.photos.length + ' relevantních fotografií.'); render();
 }
 async function recover(pending) {
   try {
@@ -136,7 +149,7 @@ async function search(append = false) {
   if (!append) { results = []; hasMore = false; tab = 'results'; }
 
   const payload = {...data,offset:append ? offset:0}; const id = crypto.randomUUID(); query = {data,job:id,epoch,append};
-  searchBusy = true; $('searchButton').disabled = true; render(); message('Hledám ve Fotkách na Macu. Příprava z iCloudu může chvíli trvat.');
+  searchBusy = true; $('searchButton').disabled = true; render(); message('Připravuji úplný seznam fotografií ve zvoleném období. Potom uvidíš rozsah a orientační spotřebu Terry.');
   try { await startJob('search',payload,id); } catch (_) { searchBusy = false; $('searchButton').disabled = false; }
   await refresh();
 }
