@@ -108,4 +108,3 @@ samočinně na interní DB, celoknihovní ML index nebo jiný placený postup.
 Odebrané oprávnění, cloud-only snímek, offline, zamčený Mac a kvalita výsledků
 vyžadují živé nebo fyzické ověření. PASS syntetických testů je nenahrazuje.
 Další backend/UI a Terra jsou následující samostatné etapy schváleného plánu.
-
