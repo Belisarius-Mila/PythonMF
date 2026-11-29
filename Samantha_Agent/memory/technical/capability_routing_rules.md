@@ -522,3 +522,15 @@ commit, ověřený projektový konektor a pro start/stop současný výslovný s
 Bez zásahu do systému, VPN, Cockpitu, Camina, Gitu či účtů. Export pouze veřejné
 FR části; původní request se při nejistotě ověří, automaticky neopakuje.
 Jde o dočasnou adresu závislou na běžícím Macu. Podrobnosti vocabulary_fr_online.md.
+
+
+## Apple Photos — čtecí P0 (2026-11-29)
+
+photo_search_pilot_build/request/result používají app.photo_search_pilot.PhotoSearchPilot.
+Vývojový CLI scripts/photo_search_pilot.py má registrované build/status/authorize;
+čtení výsledku neodesílá další žádost. Pevné operace request jsou status, authorize,
+search, sample a export, s výslovným potvrzením a trvalým request_id. Globální
+limit je100 jedinečných identit a20 pracovních kopií, pouze soukromé soubory.
+Nejistý start se neodesílá znovu, zjišťuje se stav původního ID. Žádné mutace
+knihovny, původní originály, HTTP, placená AI, služba nebo publikace. macOS
+oprávnění k Fotkám a AppleEvents uděluje člověk; nepoužívat TCC reset.

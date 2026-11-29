@@ -1,5 +1,16 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Hledání fotek P0 — čtení, iCloud, kopie i nativní dotazy prokázané
+
+Měsíční filtr20, moře17 a ptáci14 fotografií; přesné mapování PhotoKit ID.
+19 pracovních kopií s náhledy, včetně13 iCloud načtení,60 kandidátních identit.
+Nativní search uspěl po skutečném otevření okna Fotek. Před produkcí ověřit
+připravenost Fotek, zamčený Mac a lidskou relevanci.14 nativních/48 cílených
+a802 programových PASS, kód b6cc85ea. technical/photo_search_pilot.md.
+Bez AI, push/deploy; jedna původní rezervace zůstává neúplná, limit20 zachovat.
+
+
+
 ## Aktuální kalendářová změna — 27. 11. 2026
 
 Uchování nevyřízených událostí po termínu až do Splněno je nasazené
@@ -3601,3 +3612,92 @@ dca28fe88061bf3074fdacccb4de66b508b44197. Runtime code_stamp
 8a9b92010e754f6c, smoke 5/5 a čtecí kontrola živého API PASS.
 416 doménových testů a 98 cílených testů zůstávají důkazem vývoje.
 Účtenka a ověření jsou v `data/private/calendar_retained_20261127/release/`.
+
+## 2026-11-29 11:59 CET — Čtecí prototyp hledání fotek P0
+
+Hotovo — Připravený je samostatný čtecí pomocník pro systémovou knihovnu Fotek,
+nejvýše100 identit a20 malých pracovních kopií. Zatím nejde o hotové hledání
+v Cockpitu. Aplikace se sestavila a ověřila vlastní stav; žádost o systémový
+přístup byla odeslána jednou a čeká na Mílu. PoC dosud nečetl metadata snímků
+ani nevytvořil kopie.
+
+Rozhodnutí — Míla schválil pokračování první zkouškou podle plánu z29.11.
+Vazba je project-cockpit, nový TVBCP nevzniká. Bez Terry, celé indexace,
+změn originálů, serverových tras a nasazení. Vývoj je oddělený od živého
+main i staré rozpracované kopie Data.
+
+Další krok — Po potvrzení oprávnění člověkem přečíst výsledek původní žádosti
+a provést tři neosobní hledání a omezený export. Žádost při nejistotě neopakovat.
+
+Navrhované další kroky — Ověřit mapování nativních identit, cloud-only snímek,
+zamčený Mac a relevanci výsledků; teprve pak navázat backendem a UI.
+Případné předávání náhledů Terře potřebuje vymezený souhlas a rozpočet.
+
+Technický důkaz —13 nativních kontrol bez knihovny,46 cílených testů a786
+programem vybraných testů PASS /250,2s; validation-v3 targeted. Systémový
+dialog nemůže číst/ovládat CUA; vyžaduje ruční souhlas v macOS. Podrobnosti
+v technical/photo_search_pilot.md, citlivé žádosti a účtenky pouze soukromě.
+
+## 2026-11-29 12:11 CET — P0 Fotky: první živé čtení a oprava pracovních kopií
+
+Hotovo — PhotoKit skutečně přečetl20 snímků a vzniklo6 malých pracovních
+kopií s náhledy. Enkodér byl opraven po překročení velikosti sedmého JPEG,
+nová syntetická obrazová regrese prošla. Nativní textové hledání skončilo
+timeoutem-1712, proto je zatím neověřené.
+
+Rozhodnutí — Žádné nové rozšíření rozsahu. Evidenci100/20 a rezervace
+zachovat; nejisté operace neopakovat a nevytvářet celoknihovní index.
+
+Další krok — macOS po přestavbě znovu vyžaduje přístup k Fotkám. Potvrdit
+oprávnění opravené verze, přečíst původní novou žádost a navázat zkouškou
+bez resetu evidence. Citlivé identifikátory pouze v soukromém předání.
+
+Navrhované další kroky — Nativní obsahové dotazy a přesné mapování jejich
+identit; dokončení omezených kopií; cloud-only a zamčený Mac; poté backend/UI.
+
+Technický důkaz —14 nativních kontrol včetně skutečného enkodéru se syntetickým
+šumem,48 cílených testů PASS. Předchozí brány786/800 PASS, finální po opravě
+podle privátní účtenky. Původní úspěšná autorizace ani6 kopií nejsou důkaz
+nového grantování nebo fungujícího obsahového hledání. technical/photo_search_pilot.md.
+
+## 2026-11-29 12:17 CET — P0 Fotky: iCloud a pracovní kopie prokázány
+
+Hotovo — Opravená verze má povolený přístup a vytvořila dalších13 kopií
+z iCloudu. Celkem19 pracovních JPEG s náhledy prošlo kontrolou identity
+souborů, rozměrů, velikosti a soukromých metadat. Galerie a citlivá evidence
+jsou pouze místní. Nativní obsahové hledání stále nemá přijatý výsledek.
+
+Rozhodnutí — Beze změny rozsahu100/20. Jednu nedokončenou původní rezervaci
+ponechat, nevracet počítadlo ani spouštět druhé hledání přes běžící první.
+
+Další krok — Ověřit původní druhý search a případný dialog/stav aplikace Fotky.
+PhotoKit oprávnění je již udělené a nemá se znovu požadovat.
+
+Navrhované další kroky — Tři relevantní české dotazy, shoda nativních identit,
+fyzické/offline/zamčený Mac; teprve potom backend a UI.
+
+Technický důkaz —14 nativních kontrol,48 cílených a802 programem vybraných
+testů PASS /240,5s. Vlastní kód checkpoint b6cc85ea, bez main/push/deploy/AI.
+U13 kopií doložen cloud-only stav i průběh stahování; neúplná rezervace
+a stav textového hledání zůstávají viditelné.
+
+## 2026-11-29 12:23 CET — P0 Fotky: dvě obsahová hledání a přesné identity prošly
+
+Hotovo — Po otevření běžného okna Fotek vrátilo nativní hledání moře17
+fotografií a ptáci14. Identifikátory přesně prošly mapováním PhotoKit.
+Spolu s měsíčním filtrem20 snímků je prokázaná čtecí cesta a19 pracovních
+kopií, včetně13 iCloud načtení. Celkem60 kandidátních identit pod limitem100.
+
+Rozhodnutí — Pozorovanou souvislost s viditelným/připraveným oknem Fotek
+zohlednit v dalším backendu. Není to úplný důkaz příčiny starších timeoutů.
+Žádné přidávání AI nebo celé indexace; limit20 rezervací zůstává zachovaný.
+
+Další krok — Backend a jednoduché UI v dalším schváleném vývojovém kroku;
+před produkcí vyzkoušet zamčený Mac a připravenost aplikace Fotky.
+
+Navrhované další kroky — Lidská relevance skutečných výsledků, obnovení po
+výpadku/offline, vlastní oprávnění fotografického API a až později Terra.
+
+Technický důkaz —14 nativních kontrol,48 cílených a802 programových testů
+PASS pro nezměněný kód; dokumentační delta107 PASS. P0 je pouze na pracovní
+větvi, bez push/deploy. Citlivé snímky, ID a účtenky zůstávají soukromé.
