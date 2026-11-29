@@ -3921,3 +3921,16 @@ stav awaiting_start, processed0; quote2886.374 kreditů je pouze odhad.
 Placené posuzování nebylo spuštěné, známý bílý pták ještě není přejatý.
 Konečnou bránu a navazující vydání textové opravy dokládá
 private photos_terra_release_20261129/completion.json. Poté přejímka na Macu.
+
+
+## 2026-11-29 21:41 CET — Nezobrazování podle odesílatele a obnova hodinové služby
+
+Hotovo: Nové „Příště nezobrazovat od odesílatele“ skrývá pouze posouzenou nedůležitou poštu ve stejném účtu a z přesné adresy bez ohledu na titulek. Důležitá karta zůstává. Starší pravidla bez scope se dál vztahují jen na podobný předmět a nijak se nepřepisují. Seznam pravidel rozlišuje oba rozsahy; zrušení obnoví přehled. Opakovaný klik z jiné kampaně uloží stejné odesílatelské pravidlo.
+
+Rozhodnutí: Míla po čtecím auditu schválil vývoj, p+n a nasazení služby. Žádná hromadná konverze145 dřívějších pravidel. Samostatný e-mailový TVBCP není dohodnutý; UI a vydání kryje existující Cockpit TVBCP.
+
+Další krok: Programová brána, commit, registrované p+n project-email-cases přes Terru a příprava kompatibilní hodinové kopie. Systémový upgrade až po přesné globální větě pro konkrétní plán.
+
+Navrhované další kroky: Po vydání obnovit Cockpit a u další reklamy použít novou volbu; pro Decathlon potom další reklamní titulky nebudou vyžadovat nové klikání. Fyzický iPhone zůstává přejímkou.
+
+Technický důkaz:25 cílených Python testů včetně Node frontendu PASS, starší a nové pravidlo současně, účet/adresa/important ochrany, prázdný předmět, zrušení i idempotence různých kampaní. Živý čtecí audit:4 Decathlon pravidla správně uložená, původní úzká shoda byla příčinou návratů; žádná živá předvolba se nezměnila. Instalovaná hodinová73edf4c8 odmítá photo_search (AgentRoleError), současný parser skutečný config přijímá. Finální brána/SHA/p+n/servisní plán: private email_visibility_sender_scope_20261129/completion.json.

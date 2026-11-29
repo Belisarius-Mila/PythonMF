@@ -54,7 +54,7 @@ def email_agent_overview(*, worker=None) -> dict:
     counts = Counter(item["status"] for item in state["items"].values())
     preferences = [{"id": key, "sender": p["sender"], "subject": p["subject"]}
                    for key, p in state.get("importance_preferences", {}).items() if p["active"]]
-    visibility = [{"id": key, "sender": p["sender"], "subject": p["subject"]}
+    visibility = [{"id": key, "sender": p["sender"], "subject": p["subject"], "scope": p.get("scope", "subject")}
                   for key, p in state.get("visibility_preferences", {}).items() if p["active"]]
     return {"ok": True, "cards": sorted(cards, key=lambda item: item["created_at"], reverse=True),
             "hours": rows, "archived": archived, "schedule": state.get("schedule", {}),

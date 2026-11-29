@@ -161,9 +161,9 @@
         const choice = node("div", undefined, "actions");
         const feedback = node("p", "", "action-feedback");
         feedback.setAttribute("role", "status");
-        choice.append(node("span", message.text), action("Příště nezobrazovat", async () => {
+        choice.append(node("span", message.text), action("Příště nezobrazovat od odesílatele", async () => {
           await request("/api/email-agent/remember-visibility", {id: message.id});
-          byId("notice").textContent = "Podobné nedůležité zprávy od tohoto odesílatele se nezobrazují ani v dosavadním přehledu. Důležité zprávy se dál zobrazí.";
+          byId("notice").textContent = "Nedůležité zprávy od tohoto odesílatele v tomto účtu se nezobrazují bez ohledu na předmět, ani v dosavadním přehledu. Důležité zprávy se dál zobrazí.";
         }, true, feedback), feedback);
         choices.append(choice);
       }
@@ -185,7 +185,8 @@
     const visibility = byId("visibilityPreferences"); visibility.replaceChildren();
     for (const preference of data.visibility_preferences || []) {
       const row = node("div", undefined, "hour");
-      row.append(node("p", `${preference.sender} · podobný předmět: ${preference.subject}`),
+      const scope = preference.scope === "sender" ? "všechny nedůležité zprávy bez ohledu na předmět" : `podobný předmět: ${preference.subject}`;
+      row.append(node("p", `${preference.sender} · ${scope}`),
         action("Zrušit nezobrazování", async () => {
           await request("/api/email-agent/forget-visibility", {id: preference.id});
           byId("notice").textContent = "Nezobrazování bylo zrušeno. Odpovídající nedůležité zprávy se opět zobrazují.";

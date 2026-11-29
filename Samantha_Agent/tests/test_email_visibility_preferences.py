@@ -78,7 +78,7 @@ class EmailVisibilityTests(unittest.TestCase):
                 self.rules.remember(self.message.item_id)
         self.assertNotIn("visibility_preferences", self.worker.status())
 
-    def test_scope_is_exact_account_and_address_with_similar_subject(self):
+    def test_sender_scope_is_exact_account_and_address_without_subject_restriction(self):
         self.rules.remember(self.message.item_id)
         state = self.worker.status()
         item = state["items"][self.message.item_id]
@@ -86,7 +86,8 @@ class EmailVisibilityTests(unittest.TestCase):
             ("account-a", "Jiné jméno <sender@example.test>", "RE: Nabídka krmiv pro psy 6. 11. 2026", True),
             ("account-b", "sender@example.test", self.message.source.subject, False),
             ("account-a", "different@example.test", self.message.source.subject, False),
-            ("account-a", "sender@example.test", "Vyúčtování zaplacené objednávky", False),
+            ("account-a", "sender@example.test", "Úplně jiná reklamní kampaň", True),
+            ("account-a", "sender@example.test", "", True),
             ("account-a", "sender@example.test, other@example.test", self.message.source.subject, False),
         ):
             candidate = copy.deepcopy(item)
@@ -94,11 +95,31 @@ class EmailVisibilityTests(unittest.TestCase):
             with self.subTest(account=account, sender=sender, subject=subject):
                 self.assertEqual(hidden_low_importance(candidate, state["visibility_preferences"]), expected)
 
+    def test_legacy_rule_stays_narrow_and_new_sender_rule_is_separate_and_reversible(self):
+        key = self.rules.remember(self.message.item_id)
+        legacy = copy.deepcopy(self.worker.status()['visibility_preferences'][key])
+        legacy.pop('scope')
+        self.worker._update(lambda d: d.update(visibility_preferences={'legacy': legacy}))
+        campaign = observed('2', subject='Zcela nový zimní výprodej')
+        self.worker.cycle(FakeSource([campaign]), lambda _: self.low)
+        self.assertFalse(hidden_low_importance(self.worker.status()['items'][campaign.item_id], {'legacy': legacy}))
+        self.assertTrue(hidden_low_importance(self.worker.status()['items'][self.message.item_id], {'legacy': legacy}))
+        new_key = self.rules.remember(campaign.item_id)
+        self.assertEqual(self.worker.status()['visibility_preferences']['legacy'], legacy)
+        self.assertEqual(self.rules.remember(self.message.item_id), new_key)
+        self.assertEqual(len(self.worker.status()['visibility_preferences']), 2)
+        self.assertEqual(email_agent_overview(worker=self.worker)['hours'], [])
+        self.rules.forget(new_key)
+        visible = [i for h in email_agent_overview(worker=self.worker)['hours'] for i in h['ids']]
+        self.assertEqual(visible, [campaign.item_id])
+        unknown = {**legacy, 'scope': 'unknown-future-scope'}
+        self.assertFalse(hidden_low_importance(self.worker.status()['items'][self.message.item_id], {'unknown': unknown}))
+
     def test_future_messages_are_fully_assessed_and_important_match_remains_visible(self):
         self.rules.remember(self.message.item_id)
         ordinary = observed("2", subject=self.message.source.subject, body="Celá reklama END_LOW")
         important = observed("3", subject=self.message.source.subject, body="x" * 30000 + "URGENT_END")
-        unrelated = observed("4", subject="Jiný informační přehled")
+        unrelated = observed("4", sender="another@example.test", subject="Jiný informační přehled")
         seen = []
         def assess(message):
             seen.append(message.source.body_text)
@@ -121,6 +142,34 @@ class EmailVisibilityTests(unittest.TestCase):
         self.rules.remember(self.message.item_id)
         self.assertEqual(self.worker.status()["importance_preferences"], old)
 
+    def test_legacy_subject_rule_is_not_broadened_and_new_sender_rule_deduplicates_campaigns(self):
+        from app.email.continuous_agent import _importance_sender, importance_subject_key
+        import hashlib
+        item = self.worker.status()['items'][self.message.item_id]
+        sender = _importance_sender(item['header']['sender'])
+        subject = item['header']['subject']; subject_key = importance_subject_key(subject)
+        legacy_id = hashlib.sha256(repr((item['account'], sender, subject_key)).encode()).hexdigest()
+        legacy = dict(account=item['account'], sender=sender, subject=subject, subject_key=subject_key,
+                      active=True, created_at='2026-11-01', updated_at='2026-11-01')
+        self.worker._update(lambda d: d.update(visibility_preferences={legacy_id: legacy}))
+        other = observed('2', subject='Zimní oblečení ve slevě')
+        self.worker.cycle(FakeSource([other]), lambda _: self.low)
+        before = self.worker.status(); candidate = before['items'][other.item_id]
+        self.assertFalse(hidden_low_importance(candidate, before['visibility_preferences']))
+        self.assertEqual(email_agent_overview(worker=self.worker)['visibility_preferences'][0]['scope'], 'subject')
+        key = self.rules.remember(self.message.item_id)
+        self.assertNotEqual(key, legacy_id)
+        self.assertEqual(self.rules.remember(other.item_id), key)
+        after = self.worker.status()
+        self.assertEqual(after['visibility_preferences'][legacy_id], legacy)
+        self.assertEqual(len(after['visibility_preferences']), 2)
+        self.assertEqual(after['items'], before['items']); self.assertEqual(after['sources'], before['sources'])
+        self.assertTrue(hidden_low_importance(candidate, after['visibility_preferences']))
+        self.rules.forget(key)
+        restored = self.worker.status()['visibility_preferences']
+        self.assertFalse(hidden_low_importance(candidate, restored))
+        self.assertTrue(hidden_low_importance(item, restored))
+
     def test_important_failed_or_missing_verdict_cannot_teach_or_hide(self):
         for status, important in (("awaiting_confirmation", True), ("analysis_failed", False), ("hourly_summary", None)):
             self.worker._update(lambda d: d["items"][self.message.item_id].update(
@@ -130,12 +179,14 @@ class EmailVisibilityTests(unittest.TestCase):
         self.assertNotIn("visibility_preferences", self.worker.status())
         self.assertFalse(hidden_low_importance(self.worker.status()["items"][self.message.item_id], {}))
 
-    def test_empty_subject_or_ambiguous_sender_is_rejected_atomically(self):
+    def test_sender_rule_accepts_empty_subject_but_rejects_ambiguous_sender_atomically(self):
         before = self.worker.status()
-        for sender, subject in (("sender@example.test", "1234"), ("a@example.test, b@example.test", "Novinky")):
-            self.worker._update(lambda d: d["items"][self.message.item_id]["header"].update(sender=sender, subject=subject))
-            with self.assertRaises(ValueError): self.rules.remember(self.message.item_id)
+        self.worker._update(lambda d: d["items"][self.message.item_id]["header"].update(sender="a@example.test, b@example.test"))
+        with self.assertRaises(ValueError): self.rules.remember(self.message.item_id)
         self.assertNotIn("visibility_preferences", self.worker.status())
+        self.worker._update(lambda d: d["items"][self.message.item_id]["header"].update(sender="sender@example.test", subject=""))
+        key = self.rules.remember(self.message.item_id)
+        self.assertEqual(self.worker.status()['visibility_preferences'][key]['scope'], 'sender')
         self.assertEqual(self.worker.status()["sources"], before["sources"])
 
 

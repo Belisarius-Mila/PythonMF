@@ -122,7 +122,7 @@ class EmailAgentHTTPTests(unittest.TestCase):
         view = email_agent_overview(worker=self.worker)
         self.assertEqual(view["hours"], [])
         self.assertEqual(len(view["cards"]), 1)
-        self.assertEqual(view["visibility_preferences"], [{"id": key, "sender": "sender@example.test", "subject": low.source.subject}])
+        self.assertEqual(view["visibility_preferences"], [{"id": key, "sender": "sender@example.test", "subject": low.source.subject, "scope": "sender"}])
         self.assertEqual(self.worker.status()["items"], before["items"])
         self.assertEqual(self.worker.status()["sources"], before["sources"])
         with patch("app.cockpit.email_agent_forget_visibility_action", side_effect=lambda data: email_agent_forget_visibility_action(data, worker=self.worker)):

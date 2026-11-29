@@ -17,7 +17,10 @@ def hidden_low_importance(item: dict, preferences: dict) -> bool:
         return False
     subject = importance_subject_key(item["header"]["subject"])
     return any(p["active"] and p["account"] == item["account"] and p["sender"] == sender
-               and _similar_importance_subject(p["subject_key"], subject) for p in preferences.values())
+               and (p.get("scope", "subject") == "sender"
+                    or (p.get("scope", "subject") == "subject"
+                        and _similar_importance_subject(p["subject_key"], subject)))
+               for p in preferences.values())
 
 
 class EmailVisibilityPreferences:
@@ -34,15 +37,15 @@ class EmailVisibilityPreferences:
                 sender = _importance_sender(item["header"]["sender"])
                 subject = item["header"]["subject"]
                 key = importance_subject_key(subject)
-                if not any(c.isalpha() for c in key):
-                    raise ValueError("Předmět neposkytuje dostatečný vzor pro budoucí zprávy.")
-                identity = (item["account"], sender, key)
+                # A new sender rule is separate from every legacy subject rule.
+                # Never broaden or replace an existing rule implicitly.
+                identity = ("sender", item["account"], sender)
                 preference_id = hashlib.sha256(repr(identity).encode()).hexdigest()
                 preferences = document.setdefault("visibility_preferences", {})
                 old = preferences.get(preference_id, {})
                 preferences[preference_id] = {
                     "account": item["account"], "sender": sender, "subject": subject,
-                    "subject_key": key, "active": True,
+                    "subject_key": key, "scope": "sender", "active": True,
                     "created_at": old.get("created_at", _now()), "updated_at": _now(),
                 }
                 result.append(preference_id)

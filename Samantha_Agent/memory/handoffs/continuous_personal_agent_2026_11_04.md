@@ -1,3 +1,7 @@
+## 2026-11-29 21:41 CET — Nezobrazování nové pošty podle odesílatele
+
+Nová pravidla: přesná adresa + účet, bez podmínky předmětu; výhradně již posouzené important=false. Dosavadní pravidla zůstávají úzká a mají v seznamu vlastní označení.25 cílených testů/UI PASS. Míla schválil vývoj, p+n a nasazení; konečný stav v private email_visibility_sender_scope_20261129/completion.json. Hodinová73edf4c8 hlásí AgentRoleError kvůli photo_search; po commitnutí připravit registrovaný upgrade a konkrétní globální potvrzení. UI kryje Cockpit TVBCP; samostatný e-mailový nevzniká.
+
 ## Aktuální návaznost — 2026-11-15 14:00 CET
 
 Míla schválil opravu nepotvrzeného celodenního zápisu z pošty. Příčinou je
@@ -1907,3 +1911,16 @@ potvrzuje přesnou shodu; dnešní čtecí status potvrzuje tentýž dokončený
 Původní release_receipt.json a release_live_verification.json jsou v privátním
 email_compact_ui_20261114/. Fyzický iPhone neověřený; caller účtenka převzatá,
 portálový returned_to_adam není potvrzený. Samostatný e-mailový TVBCP nevzniká.
+
+
+## 2026-11-29 21:41 CET — Nezobrazování podle odesílatele a obnova hodinové služby
+
+Hotovo: Nové „Příště nezobrazovat od odesílatele“ skrývá pouze posouzenou nedůležitou poštu ve stejném účtu a z přesné adresy bez ohledu na titulek. Důležitá karta zůstává. Starší pravidla bez scope se dál vztahují jen na podobný předmět a nijak se nepřepisují. Seznam pravidel rozlišuje oba rozsahy; zrušení obnoví přehled. Opakovaný klik z jiné kampaně uloží stejné odesílatelské pravidlo.
+
+Rozhodnutí: Míla po čtecím auditu schválil vývoj, p+n a nasazení služby. Žádná hromadná konverze145 dřívějších pravidel. Samostatný e-mailový TVBCP není dohodnutý; UI a vydání kryje existující Cockpit TVBCP.
+
+Další krok: Programová brána, commit, registrované p+n project-email-cases přes Terru a příprava kompatibilní hodinové kopie. Systémový upgrade až po přesné globální větě pro konkrétní plán.
+
+Navrhované další kroky: Po vydání obnovit Cockpit a u další reklamy použít novou volbu; pro Decathlon potom další reklamní titulky nebudou vyžadovat nové klikání. Fyzický iPhone zůstává přejímkou.
+
+Technický důkaz:25 cílených Python testů včetně Node frontendu PASS, starší a nové pravidlo současně, účet/adresa/important ochrany, prázdný předmět, zrušení i idempotence různých kampaní. Živý čtecí audit:4 Decathlon pravidla správně uložená, původní úzká shoda byla příčinou návratů; žádná živá předvolba se nezměnila. Instalovaná hodinová73edf4c8 odmítá photo_search (AgentRoleError), současný parser skutečný config přijímá. Finální brána/SHA/p+n/servisní plán: private email_visibility_sender_scope_20261129/completion.json.

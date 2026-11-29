@@ -82,7 +82,7 @@ function find(element, label) {
         if (visibilityFailure) return {ok: true, json: async () => ({ok: false, message: visibilityFailure})};
         if (visibilityHold) await visibilityHold;
         savedHours = JSON.parse(JSON.stringify(data.hours));
-        data.visibility_preferences = [{id: 'visibility-1', sender: '<script>@example.test', subject: 'Reklama'}];
+        data.visibility_preferences = [{id: 'visibility-1', sender: '<script>@example.test', subject: 'Reklama', scope: 'sender'}];
         data.hours[0].ids = data.hours[0].ids.filter(id => id !== payload.id);
         data.hours[0].messages = data.hours[0].messages.filter(message => message.id !== payload.id);
         data.hours[0].text = '18:00: <script> — Jiné novinky';
@@ -181,7 +181,7 @@ function find(element, label) {
   assert.match(ids.hours.textContent, /<script> — Jiné novinky/);
   for (const failure of ['Nelze uložit <script> pravidlo.', 'network']) {
     visibilityFailure = failure;
-    const failedButton = find(ids.hours, 'Příště nezobrazovat');
+    const failedButton = find(ids.hours, 'Příště nezobrazovat od odesílatele');
     await failedButton.click();
     assert.equal(JSON.stringify(data.hours), hourBefore, 'A failed save preserves the hour');
     const expected = failure === 'network' ? 'Síť není dostupná.' : failure;
@@ -193,16 +193,24 @@ function find(element, label) {
   calls.length = 0;
   let releaseVisibility;
   visibilityHold = new Promise(resolve => { releaseVisibility = resolve; });
-  const hideButton = find(ids.hours, 'Příště nezobrazovat');
+  const hideButton = find(ids.hours, 'Příště nezobrazovat od odesílatele');
   const hiding = hideButton.click();
   await flush(); await hideButton.click();
   assert.equal(calls.filter(call => call.url.endsWith('/remember-visibility')).length, 1, 'Double click stores one rule');
   releaseVisibility(); await hiding; visibilityHold = null;
   assert.deepEqual(calls.find(call => call.url.endsWith('/remember-visibility')).payload, {id: 'low-1'});
   assert.deepEqual(data.hours[0].ids, ['low-2']);
-  assert.equal(find(ids.hours, 'Příště nezobrazovat').disabled, false);
+  assert.equal(find(ids.hours, 'Příště nezobrazovat od odesílatele').disabled, false);
   assert.equal(data.cards.length, 1, 'Hiding low mail keeps the important card');
   assert.match(ids.visibilityPreferences.textContent, /<script>@example.test/);
+  assert.match(ids.visibilityPreferences.textContent, /bez ohledu na předmět/);
+  assert.match(ids.notice.textContent, /v tomto účtu/);
+  const senderPreference = data.visibility_preferences[0];
+  data.visibility_preferences = [{id: 'legacy', sender: 'old@example.test', subject: 'Starší úzké pravidlo'}];
+  await intervals[0]();
+  assert.match(ids.visibilityPreferences.textContent, /podobný předmět: Starší úzké pravidlo/);
+  data.visibility_preferences = [senderPreference];
+  await intervals[0]();
   await find(ids.visibilityPreferences, 'Zrušit nezobrazování').click();
   assert.deepEqual(calls.find(call => call.url.endsWith('/forget-visibility')).payload, {id: 'visibility-1'});
   assert.equal(JSON.stringify(data.hours), hourBefore, 'Cancelling restores the prior hourly row');
