@@ -19,7 +19,11 @@ vstup byl samostatná známá dokončená zkouška.
 
 Důkaz/finální brána/commit: private photos_terra_implementation_20261129/
 completion.json. Přijímací důkaz role: private photos_terra_probe_20261129/proof.json.
-Aktivace ani p+n tohoto nového kroku nebyly provedené. Produkce zůstává na319f7822.
+Míla schválil p+n 29.11.2026. Kompatibilní parser už byl bezpečně přednačten
+se starým JSON; potom se začlenil ověřený kód a nová role. Přijatý privátní
+důkaz byl předán do kanonického runtime. Skutečný konečný push/nasazení a
+živý stav určuje private photos_terra_release_20261129/completion.json.
+Původní produkční základ byl319f7822; tento souhrn sám neprokazuje vydání.
 Před nasazením připravit kompatibilní parser nové role a předat přijatý privátní
 důkaz do kanonického runtime; starý parser odmítá novou roli v JSON.
 Nový Swift helper sestavit teprve při autorizovaném nasazení; podpis může znovu
@@ -3661,3 +3665,24 @@ za2000, až50 nejlepších po celém rozsahu; zastavení/obnova/čtecí převzet
 nejisté placené dávky a atomická ochrana před dvojím účtováním. Živý syntetický
 vision probe přijatý. Finální brána v private photos_terra_implementation_20261129/
 completion.json. Produkční nasazení tohoto kroku neprovedené.
+
+## 2026-11-29 19:13 CET — Autorizované p+n vizuálního hledání
+
+Hotovo: ověřený vývoj začleněn do hlavní kopie. Před aktivací JSON se
+registrovaně načetl kompatibilní parser; chráněné služby byly zachované.
+Nová role má přijatý živý syntetický důkaz, nepoužívá cizí roli Ateliéru.
+
+Rozhodnutí: Míla výslovně požádal o p+n. Publikace používá jediný nový
+registrovaný požadavek s přesným finálním headem; staré úlohy se neopakují.
+
+Další krok: dokončit programovou bránu, sestavení helperu a vydání přes
+Lunu; konkrétní konečný stav vždy ověřit v přesné soukromé účtence.
+
+Navrhované další kroky: ověření čtení knihovny a Mílova přejímka známého
+bílého ptáka na malém zvoleném období před velkým placeným rozsahem.
+
+Technický důkaz: původní implementace1292 PASS, kompatibilní parser222 PASS,
+přípravný restart se shodným code_stamp a nezměněnými chráněnými službami.
+Konečná integrační brána, release job ID a živé kontroly jsou v
+private photos_terra_release_20261129/completion.json. Nový podpis helperu
+může vyžádat souhlas macOS; bez něj se nesmí tvrdit ověřená celá knihovna.

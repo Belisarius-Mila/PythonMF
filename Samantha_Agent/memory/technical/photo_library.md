@@ -1,7 +1,9 @@
 # Fotografie v Cockpitu
 
-Stav29.11.: produkce319f7822 používá původní obsahové vyhledávání Apple.
-Nová Terra-only implementace níže je zatím lokální a nebyla nasazená.
+Stav29.11.: Terra-only implementace má schválené p+n. Přípravný kompatibilní
+runtime byl načten před změnou JSON, přijatý privátní role proof je v hlavní
+instalaci. Skutečný finální commit/push/nasazení/PhotoKit stav určuje
+private photos_terra_release_20261129/completion.json; základ byl319f7822.
 
 Vlastník je project-cockpit, navigace Knihovna → Fotografie. Schváleno 29.11.2026:
 vyhledávání v systémové knihovně Fotek na Macu, dočasná schránka, konkrétní soubory
@@ -219,7 +221,9 @@ předat přijatý privátní proof s totožným policy_digest, pak aktivovat bin
 a sestavit nový podepsaný native helper. Rebuild může vyžádat nový PhotoKit
 souhlas člověka; TCC se neresetuje. Použít registrované p+n až s ověřenými
 vstupy, případné mezikroky musí mít vlastní autorizaci a důkaz.
-Do té doby ponechat produkci i main na319f7822. CLI vision-status je čtecí,
+Příprava této kompatibility byla 29.11. po výslovném p+n skutečně provedená;
+přesný důkaz obsahuje private photos_terra_release_20261129/. Starší319f7822
+je výchozí historický stav, ne doklad aktuálního vydání. CLI vision-status je čtecí,
 vision-probe je jeden potvrzený syntetický placený test se stálou účtenkou.
 
 Autorizace nového helperu: CLI authorize váže původní request na konkrétní
