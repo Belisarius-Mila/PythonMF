@@ -675,6 +675,22 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         notes="No event mutation API or model. The configured target is used only by a separately confirmed writer; OS grant remains a user action on the Mac.",
     ) for action in ("refresh", "save_selection", "authorize")),
     CapabilityRecord(
+        capability_id="photo_search_pilot_result", label="Read an existing private Photos P0 receipt",
+        risk=RiskLevel.READ_ONLY, reads=("owned Photos P0 request and redacted result",),
+        writes=(), tool="app.photo_search_pilot.PhotoSearchPilot.result", audit=AuditPolicy.REDACTED,
+        notes="No launch, Photos query, AI call or replay. Metadata remains in the private native receipt.",
+    ),
+    *(CapabilityRecord(
+        capability_id="photo_search_pilot_" + action, label="Bounded read-only Photos P0: " + action,
+        risk=RiskLevel.LOCAL_WRITE,
+        reads=("reviewed helper source and build hashes", "explicitly selected Photos queries, at most 100 metadata identities"),
+        writes=("private helper and request journal", "at most 20 reduced JPEG copies and thumbnails"),
+        tool="app.photo_search_pilot.PhotoSearchPilot." + action,
+        requires_confirmation=True, confirmation_policy=ConfirmationPolicy.SUMMARY_BEFORE_ACTION,
+        audit=AuditPolicy.REDACTED,
+        notes="P0 only: no HTTP, library mutations, AI, TCC reset, original export or service changes. request allows only status/authorize/search/sample/export. The human grants Photos and Automation permissions on the Mac. Durable IDs prevent uncertain relaunch.",
+    ) for action in ("build", "request")),
+    CapabilityRecord(
         capability_id="calendar_access_pilot_status", label="Read EventKit pilot authorization status",
         risk=RiskLevel.READ_ONLY, reads=("owned helper build hashes and current native authorization",),
         writes=(), tool="app.calendar_access_pilot.CalendarAccessPilot.status",

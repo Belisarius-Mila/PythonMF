@@ -364,6 +364,16 @@ WORKFLOW_COMMANDS: tuple[WorkflowCommand, ...] = (
         requires_confirmation=action != "status",
     ) for action in ("status", "refresh", "authorize")),
     *(WorkflowCommand(
+        command_id="photo_search_pilot_" + action,
+        title="Čtecí prototyp hledání fotek: " + action,
+        purpose="Schválené P0: sestavení nebo stav/oprávnění vlastního pomocníka; žádné změny Fotek, AI ani nasazení.",
+        aliases=("fotky pilot " + action,),
+        argv=(str(PYTHON_BIN), str(SAMANTHA_DIR / "scripts/photo_search_pilot.py"), action, "--confirmed"),
+        cwd=SAMANTHA_DIR, risk="private_photos_pilot",
+        writes="Pouze vlastní soukromý helper a žádost; systémová oprávnění potvrzuje člověk na Macu.",
+        requires_confirmation=True,
+    ) for action in ("build", "status", "authorize")),
+    *(WorkflowCommand(
         command_id="calendar_access_pilot_" + action.replace("-", "_"),
         title="Čtecí EventKit pilot: " + action,
         purpose="Ověřit místní kalendářový přístup a jednorázovou vlastní launchd zkoušku bez zápisu událostí.",
