@@ -50,6 +50,23 @@ def credits(usage):
     return ((usage['input_tokens']-usage['cached_input_tokens'])*25+usage['cached_input_tokens']*1.25+usage['output_tokens']*125)/1_000_000
 
 class TerraDriver:
+    protocol = PROTOCOL
+    instructions = INSTRUCTIONS
+    schema = SCHEMA
+    minimum_images, maximum_images = 1, 8
+
+    def parse_output(self, answer, query, count):
+        return parse(answer, count)
+
+    def protocol_digest(self):
+        return digest([self.protocol, self.instructions, self.schema])
+
+    def check_protocol(self, saved):
+        # Existing vision receipts predate the explicit protocol field.
+        default = self.protocol_digest() if self.protocol == PROTOCOL else None
+        if saved.get('protocol_digest', default) != self.protocol_digest():
+            raise ValueError('Původní dávka má jiný obrazový protokol.')
+
     def __init__(self,roles_path=agent_roles.CONFIG_PATH,client_factory=None):
         self.roles_path=Path(roles_path)
         self.client_factory=client_factory or (lambda:CodexAppServerClient(timeout=600,experimental_api=True,
@@ -77,38 +94,44 @@ class TerraDriver:
         intent=folder/'intent.json'
         if output.exists():
             saved=json.loads(intent.read_text())
+            self.check_protocol(saved)
             if saved['query_hash']!=digest(query) or saved['image_hashes']!=[hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in paths] or saved['selection']['policy_digest']!=selected['policy_digest']:raise ValueError('Identita dávky má jiný obsah.')
             return json.loads(output.read_text())
         if intent.exists():raise ValueError('Původní placený požadavek vyžaduje čtecí ověření.')
-        if not 1<=len(paths)<=8:raise ValueError('Neplatná velikost dávky.')
+        if not self.minimum_images<=len(paths)<=self.maximum_images:raise ValueError('Neplatná velikost dávky.')
         agent_roles.assert_current(selected,path=self.roles_path,role=agent_roles.PHOTO_ROLE)
         images=[Path(p).resolve() for p in paths];hashes=[hashlib.sha256(p.read_bytes()).hexdigest() for p in images]
+        input_root = images[0].parent if images else folder/'inputs'
+        input_root.mkdir(parents=True, exist_ok=True, mode=0o700)
         with self.client_factory() as c:
-            config=c.read_effective_config(cwd=images[0].parent);servers=config.get('mcp_servers',{})
+            config=c.read_effective_config(cwd=input_root);servers=config.get('mcp_servers',{})
             if not isinstance(servers,dict):raise ValueError('Izolace nástrojů není ověřená.')
             profile='photo-'+folder.name
             if profile in (config.get('permissions') or {}):raise ValueError('Profil již existuje.')
             overrides={'project_doc_max_bytes':0,'web_search':'disabled','model_reasoning_effort':selected['reasoning_effort'],'service_tier':'default',
-                'permissions':{profile:{'filesystem':{':minimal':'read',str(images[0].parent):'read'},'network':{'enabled':False}}},
+                'permissions':{profile:{'filesystem':{':minimal':'read',str(input_root):'read'},'network':{'enabled':False}}},
                 'mcp_servers':{k:{'enabled':False} for k in servers},'features':{k:False for k in ('apps','memories','multi_agent','remote_plugin','shell_tool','view_image','sleep_tool','tool_suggest','image_generation')}}
-            record={'thread_id':None,'query_hash':digest(query),'image_hashes':hashes,'selection':selected,'count':len(images)}
+            record={'thread_id':None,'query':query,'query_hash':digest(query),'image_hashes':hashes,'selection':selected,'count':len(images),'protocol_digest':self.protocol_digest()}
             # Intent also precedes thread creation: an uncertain thread start is not replayed.
             atomic_write_json(intent,record)
-            thread=c.start_thread(cwd=images[0].parent,model=selected['model'],developer_instructions=INSTRUCTIONS,
-                base_instructions=INSTRUCTIONS,config_overrides=overrides,permission_profile=profile,approval_policy='never')
+            thread=c.start_thread(cwd=input_root,model=selected['model'],developer_instructions=self.instructions,
+                base_instructions=self.instructions,config_overrides=overrides,permission_profile=profile,approval_policy='never')
             record={**record,'thread_id':thread};atomic_write_json(intent,record)
             def accepted(turn):atomic_write_json(intent,{**record,'turn_id':turn})
             receipt=c.send_text(thread_id=thread,text=encoded({'query':query,'image_count':len(images)}),
                 client_message_id='photo-'+folder.name,model=selected['model'],effort=selected['reasoning_effort'],
                 local_image_paths=tuple(images),permission_profile=profile,approval_policy='never',service_tier_for_turn='default',
-                output_schema=SCHEMA,on_turn_accepted=accepted)
+                output_schema=self.schema,on_turn_accepted=accepted)
         if not receipt.delivered or getattr(receipt,'generated_images',()) or hashes!=[hashlib.sha256(p.read_bytes()).hexdigest() for p in images]:raise ValueError('Výsledek dávky není potvrzený.')
-        result={'items':parse(receipt.answer,len(images)),'credits':credits(receipt.thread_token_usage),'receipt':receipt.as_dict()}
+        result={'items':self.parse_output(receipt.answer,query,len(images)),'credits':credits(receipt.thread_token_usage),'receipt':receipt.as_dict()}
         atomic_write_json(output,result);return result
     def recover(self,folder):
         folder=Path(folder);output=folder/'result.json'
-        if output.exists():return json.loads(output.read_text())
         saved=json.loads((folder/'intent.json').read_text())
+        self.check_protocol(saved)
+        if saved.get('query') is not None and digest(saved['query']) != saved['query_hash']:
+            raise ValueError('Původní zadání dávky se změnilo.')
+        if output.exists():return json.loads(output.read_text())
         if not saved.get('thread_id'):return None
         with self.client_factory() as c:raw=c.transport.request('thread/read',{'threadId':saved['thread_id'],'includeTurns':True})
         thread=raw.get('thread',{})
@@ -119,7 +142,7 @@ class TerraDriver:
         users=[i for i in turns[0].get('items',[]) if i.get('type')=='userMessage']
         if len(users)!=1 or users[0].get('clientId')!='photo-'+folder.name:return None
         answer=final_agent_answer([i for i in turns[0].get('items',[]) if i.get('type')=='agentMessage'])
-        result={'items':parse(answer,saved['count']),'credits':None,'receipt':{'thread_id':saved['thread_id'],'turn_id':turns[0]['id'],'recovered':True}}
+        result={'items':self.parse_output(answer,saved.get('query',''),saved['count']),'credits':None,'receipt':{'thread_id':saved['thread_id'],'turn_id':turns[0]['id'],'recovered':True}}
         atomic_write_json(output,result);return result
 
 class VisionScan:

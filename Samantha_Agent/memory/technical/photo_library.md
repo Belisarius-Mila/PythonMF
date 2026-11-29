@@ -1,16 +1,24 @@
 # Fotografie v Cockpitu
 
-Vydání29.11.: d44ef706 publikované a nasazené; Luna účtenka
-f6e081016b5fae605fc6131500ff8019, smoke5/5. Panel přístupu opravuje starou
-informaci: zmenšené snímky se po potvrzení předávají Terře. Nový helper má
-plný souhlas; živá příprava16673 fotografií čeká na spuštění, processed0.
-Soukromé snímky se do modelu neposlaly; přejímka relevance je otevřená.
-Konečný stav v účtence níže.
+## Fotografie — pilot trvalých popisů, místně ověřený
 
-Stav29.11.: Terra-only implementace má schválené p+n. Přípravný kompatibilní
-runtime byl načten před změnou JSON, přijatý privátní role proof je v hlavní
-instalaci. Skutečný finální commit/push/nasazení/PhotoKit stav určuje
-private photos_terra_release_20261129/completion.json; základ byl319f7822.
+Míla pozastavil úplnou prohlídku a schválil malý pilot trvalých věcných
+popisů → textového předvýběru → obrazového ověření. Pilot má pevně12 snímků,
+žádný celý index ani nové UI se neaktivovaly. Produkce zůstává na a4ec6ab8.
+12 popisů:111,068s +17,929s příprava, odhad1,672725 kreditu. Textový test
+12 popisů:10,067s,2 podpořené +10 nejistých kandidátů. Obrazové ověření2
+snímků:37,153s; model je vyřadil jako dekorace, což odhalilo rozdílný výklad
+dotazu mezi fázemi. Celkem4 známá modelová volání, odhad2,544955 kreditu.
+
+Nejde o důkaz úplnosti hledání: malý záměrně vybraný vzorek, chybí známý
+živý bílý pták; popis vynechal drobný vedlejší motiv. Před velkou knihovnou
+sjednotit význam dotazu, zlepšit zachycení detailů, vyřešit rychlejší první
+popsání a místní významový textový index. Lineární přepočet z12 kusů by
+pro16673 snímků vycházel kolem50h, není to naměřený čas celé knihovny.
+
+Kód, bránu a commit dokládá private photos_caption_pilot_20261129/completion.json;
+privátní fotografie, popisy a HTML přejímka nejsou v Gitu. Původní hledání
+zůstává paused, žádné p+n tohoto pilotu nebylo zadané ani provedené.
 
 Vlastník je project-cockpit, navigace Knihovna → Fotografie. Schváleno 29.11.2026:
 vyhledávání v systémové knihovně Fotek na Macu, dočasná schránka, konkrétní soubory
@@ -34,7 +42,8 @@ prohlížeč skutečně nabízí. Příjemce i Send patří do cílové aplikace
 mají také stažení ZIP a ruční přiložení v aplikaci či WhatsApp Web. Předání
 systémové nabídce není důkaz doručení; žádný automatický odesílač ani veřejné URL.
 
-Používá se nativní search Fotek a PhotoKit. Dotaz je parametr pevného AppleEvent
+Historická cesta apple_legacy (nová hledání ji nepoužívají):
+používal se nativní search Fotek a PhotoKit. Dotaz je parametr pevného AppleEvent
 handleru, nikoli vložený kód. Pomocník i příprava aplikace Fotky se spouštějí na pozadí (open -g);
 AppleScript neaktivuje Fotky.
 Cockpit si zachová popředí; případný systémový souhlas macOS potvrzuje člověk.
@@ -243,3 +252,32 @@ Aktivní a nejisté joby mají přednost před historií, aby ovládání Zastav
 nezmizelo za starými výsledky. Každý řádek ukazuje svůj dotaz. Historické
 Apple výsledky jsou výslovně označené. Obnova zastaveného katalogu nevyžaduje
 předchozí souhlas s placeným startem; po dokončení katalogu na něj teprve čeká.
+
+
+## Pilot popisů — uzavřený rozsah12,29.11.2026
+
+`app/photo_library_captions.py` a CLI `captions-prepare/run/status/search/verify`
+jsou registrované jako shell workflow. Status nezakládá DB ani adresáře.
+Prepare čte pouze již zpracované položky zastaveného hledání, záměrně
+kombinuje předchozí shody/nejistoty/neshody; nejde o náhodný reprezentativní
+vzorek. Trvalý current pointer a manifest brání nové skryté volbě vstupů.
+Run vyžaduje přesný manifest digest a potvrzení, nejvýše12 unikátních snímků.
+Kopie podkladů se zmrazí, hashují a zůstávají jen v soukromém pilotu.
+Popisy se ukládají transakčně s asset/fingerprint, obrazovým SHA a otiskem
+protokolu a schválené role. Částečně hotová dávka posílá jen dosud nepopsané
+snímky; nevyjasněná rezervace původního pilotu blokuje druhé účtování.
+Stejný běh vrací původní výsledek včetně měření. Nejisté volání lze pouze
+číst přes původní thread/turn. Žádný nový model ani aktivace plánovače.
+
+Textový pilot posuzuje význam všech12 popisů jedním izolovaným tahem bez
+obrazového vstupu a nástrojů. Nejde o hotový textový index celé knihovny.
+Podpořené a nejisté kandidáty vrací odděleně; nejistota se nesmí skrýt.
+Verify vyžaduje přesný otisk hotového textového výběru, kontroluje stejné
+obrazové hashe a ověřuje jen podpořené kandidáty. Není to důkaz prohlídky
+celého zdrojového období. Pilotní dotaz je pevně bílý pták.
+
+Soukromá DB a všechny výsledky jsou v Application Support/SamanthaPhotoLibrary/
+caption_pilot, mimo repo. V Downloads je soukromý HTML přehled a český TXT
+s výsledky; nesmějí se publikovat. Změna samotného úložiště po běhu
+nepřepisuje historický snímek ani nezaručuje jeho aktuálnost v iCloudu.
+Konečná brána a lokální commit: private photos_caption_pilot_20261129/completion.json.

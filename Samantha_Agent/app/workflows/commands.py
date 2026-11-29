@@ -374,6 +374,17 @@ WORKFLOW_COMMANDS: tuple[WorkflowCommand, ...] = (
         requires_confirmation=action not in {"status", "vision-status"},
     ) for action in ("build", "status", "authorize", "vision-probe", "vision-status")),
     *(WorkflowCommand(
+        command_id="photo_library_" + action,
+        title="Pilot trvalých popisů fotografií: " + action,
+        purpose="Pevný vzorek nejvýše12 snímků z pozastaveného hledání; popisy Terrou a textový test bílého ptáka. Nikdy celá knihovna.",
+        aliases=("fotografie " + action,),
+        argv=(str(PYTHON_BIN),str(SAMANTHA_DIR / "scripts/photo_library.py"),action,"--confirmed"),
+        cwd=SAMANTHA_DIR,
+        risk="paid_model_and_private_write" if action in {"captions-run","captions-search","captions-verify"} else "read_only" if action == "captions-status" else "private_photos_pilot",
+        writes="Pouze soukromý zmrazený vzorek, popisy a účtenky; žádná změna Fotek, mazání, zprávy nebo aktivace celé knihovny.",
+        requires_confirmation=action != "captions-status",
+    ) for action in ("captions-prepare","captions-run","captions-status","captions-search","captions-verify")),
+    *(WorkflowCommand(
         command_id="photo_search_pilot_" + action,
         title="Čtecí prototyp hledání fotek: " + action,
         purpose="Schválené P0: sestavení nebo stav/oprávnění vlastního pomocníka; žádné změny Fotek, AI ani nasazení.",

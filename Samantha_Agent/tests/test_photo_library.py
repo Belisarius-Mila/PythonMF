@@ -381,3 +381,136 @@ class VisionNativeAuthorizationTests(unittest.TestCase):
             cli.main();cli.main();self.assertEqual(len(requests),1)
             (root/'build.json').write_text(json.dumps({'binary_sha256':'b'*64}));cli.main();cli.main();self.assertEqual(len(requests),2)
         self.assertNotEqual(requests[0],requests[1]);self.assertEqual(len(list((root/'authorization_builds').glob('*.json'))),2)
+
+
+class CaptionPilotTests(unittest.TestCase):
+    def setUp(self):
+        from app.photo_library_captions import CaptionPilot, CaptionDriver, CaptionSearchDriver
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name).resolve();self.bridge=VisionFakeBridge(self.root/'native',12)
+        self.selected={'role':'photo_search','model':'fixture','reasoning_effort':'medium','policy_digest':'a'*64}
+        self.calls=[];self.lost=False;self.ready=True
+        test=self
+        class Driver(CaptionDriver):
+            def policy(self):return test.selected
+            def run(self,folder,query,paths,selected):
+                test.calls.append(('caption',len(paths)));folder.mkdir(parents=True,exist_ok=True)
+                items=[test.caption(i+1) for i in range(len(paths))]
+                (folder/'intent.json').write_text('{}');(folder/'result.json').write_text(json.dumps({'items':items,'credits':.2}))
+                if test.lost:raise OSError('lost response')
+                return {'items':items,'credits':.2}
+            def recover(self,folder):
+                test.calls.append(('recover',0))
+                return json.loads((folder/'result.json').read_text()) if test.ready else None
+        class Search(CaptionSearchDriver):
+            def policy(self):return test.selected
+            def run(self,folder,query,paths,selected):
+                test.calls.append(('text',len(paths)));data=json.loads(query)
+                return {'items':[{'number':r['number'],'verdict':'match','score':85,'reason':'Popis uvádí labuť.'} for r in data['captions']],'credits':.01}
+        class Verifier:
+            def protocol_digest(self):return 'verify-fixture'
+            def run(self,folder,query,paths,selected):
+                test.calls.append(('verify',len(paths)))
+                return {'items':[{'number':i+1,'verdict':'match','score':90,'reason':'Bílý pták.'} for i in range(len(paths))],'credits':.02}
+        self.pilot=CaptionPilot(self.root/'pilot',bridge=self.bridge,driver=Driver(),search_driver=Search(),verifier=Verifier())
+        self.samples=[{**self.bridge.snapshot,'asset_id':str(i),'fingerprint':f'{i:064x}'} for i in range(12)]
+        self.ident=str(uuid4())
+    def caption(self,number=1):
+        return {'number':number,'description':'Bílý pták na vodě, pravděpodobně labuť.',
+                'objects':[{'name':'pták','color':'bílá','attributes':['dlouhý krk'],'location':'na vodě'}],
+                'scene':'vodní hladina','visible_text':[],'uncertainties':['Druh není jistý.']}
+    def prepare(self,count=12):
+        from app.photo_library_vision import digest
+        manifest=self.pilot.prepare(self.ident,self.samples[:count]);return digest(manifest)
+    def test_reusable_captions_and_meaning_search_use_no_image_inputs(self):
+        approved=self.prepare();report=self.pilot.run(self.ident,approved_digest=approved,confirmed=True)
+        self.assertEqual(report['status'],'done');self.assertEqual(len(report['items']),12)
+        again=self.pilot.run(self.ident,approved_digest=approved,confirmed=True);self.assertEqual(again,report)
+        first=self.pilot.search(self.ident,'bílý pták',confirmed=True)
+        self.assertEqual(first['image_inputs'],0);self.assertEqual(len(first['candidates']),12)
+        self.assertEqual(self.pilot.search(self.ident,'bílý pták',confirmed=True),first)
+        self.pilot.search(self.ident,'labuť',confirmed=True)
+        self.assertEqual(self.calls,[('caption',8),('caption',4),('text',0),('text',0)])
+    def test_lost_caption_result_reads_original_without_second_paid_turn(self):
+        approved=self.prepare(2);self.lost=True
+        report=self.pilot.run(self.ident,approved_digest=approved,confirmed=True);self.assertEqual(report['status'],'uncertain')
+        self.ready=False
+        self.assertEqual(self.pilot.run(self.ident,approved_digest=approved,confirmed=True)['status'],'uncertain')
+        self.ready=True
+        self.assertEqual(self.pilot.run(self.ident,approved_digest=approved,confirmed=True)['status'],'done')
+        self.assertEqual(self.calls,[('caption',2),('recover',0),('recover',0)])
+    def test_new_pilot_only_pays_for_one_new_image_and_preserves_cached_numbering(self):
+        approved=self.prepare(2);self.pilot.run(self.ident,approved_digest=approved,confirmed=True)
+        from app.photo_library_vision import digest
+        ident=str(uuid4());manifest=self.pilot.prepare(ident,self.samples[:3])
+        report=self.pilot.run(ident,approved_digest=digest(manifest),confirmed=True)
+        self.assertEqual(report['status'],'done');self.assertEqual(self.calls,[('caption',2),('caption',1)])
+        self.assertEqual(report['paid_image_count'],1)
+        self.assertEqual([x['caption']['number'] for x in report['items']],[1,2,3])
+    def test_other_pilot_cannot_repeat_an_unresolved_image_description(self):
+        approved=self.prepare(2);self.lost=True
+        self.pilot.run(self.ident,approved_digest=approved,confirmed=True)
+        from app.photo_library_vision import digest
+        ident=str(uuid4());manifest=self.pilot.prepare(ident,self.samples[:2])
+        report=self.pilot.run(ident,approved_digest=digest(manifest),confirmed=True)
+        self.assertEqual(report['status'],'failed');self.assertEqual(self.calls,[('caption',2)])
+    def test_visual_verification_is_bound_to_exact_text_result_and_is_not_repeated(self):
+        from app.photo_library_vision import digest
+        approved=self.prepare(3);self.pilot.run(self.ident,approved_digest=approved,confirmed=True)
+        text=self.pilot.search(self.ident,'bílý pták',confirmed=True)
+        with self.assertRaises(ValueError):self.pilot.verify(self.ident,'bílý pták',approved_search_digest='x',confirmed=True)
+        result=self.pilot.verify(self.ident,'bílý pták',approved_search_digest=digest(text),confirmed=True)
+        self.assertEqual(result['image_inputs'],3)
+        self.assertEqual(self.pilot.verify(self.ident,'bílý pták',approved_search_digest=digest(text),confirmed=True),result)
+        self.assertEqual(self.calls,[('caption',3),('text',0),('verify',3)])
+    def test_approval_sample_limit_and_fingerprint_drift_block_paid_calls(self):
+        approved=self.prepare(2)
+        for kw in [{'approved_digest':approved},{'approved_digest':'b'*64,'confirmed':True}]:
+            with self.assertRaises(ValueError):self.pilot.run(self.ident,**kw)
+        changed=[dict(x) for x in self.samples[:2]];changed[0]['fingerprint']='c'*64
+        with self.assertRaises(ValueError):self.pilot.prepare(self.ident,changed)
+        with self.assertRaises(ValueError):self.pilot.prepare(str(uuid4()),self.samples+[dict(self.samples[0],asset_id='extra')])
+        self.assertEqual(self.calls,[])
+    def test_missing_or_changed_image_never_reaches_model(self):
+        approved=self.prepare(2);self.bridge.missing={'0'}
+        with self.assertRaises(ValueError):self.pilot.run(self.ident,approved_digest=approved,confirmed=True)
+        self.assertEqual(self.calls,[])
+    def test_caption_schema_rejects_duplicate_missing_and_invented_fields(self):
+        from app.photo_library_captions import parse_captions
+        valid=self.caption()
+        self.assertEqual(parse_captions(json.dumps({'items':[valid]}),1),[valid])
+        for rows,count in [([valid,valid],2),([],1),([{**valid,'identity':'invented'}],1),([{**valid,'description':''}],1),([{**valid,'number':True}],1)]:
+            with self.assertRaises(ValueError):parse_captions(json.dumps({'items':rows}),count)
+    def test_status_is_read_only_even_before_first_preparation(self):
+        from app.photo_library_captions import caption_pilot_status
+        absent=self.root/'absent'
+        self.assertEqual(caption_pilot_status(absent),{'status':'not_prepared','caption_count':0})
+        self.assertFalse(absent.exists())
+    def test_caption_receipt_cannot_be_recovered_as_other_protocol(self):
+        from app.photo_library_captions import CaptionDriver,CaptionSearchDriver
+        driver=CaptionDriver();ranker=CaptionSearchDriver()
+        with self.assertRaises(ValueError):ranker.check_protocol({'protocol_digest':driver.protocol_digest()})
+
+    def test_real_text_transport_recovers_all_rows_without_images_or_second_turn(self):
+        from app.photo_library_captions import CaptionSearchDriver
+        calls=[];data=json.dumps({'query':'bílý pták','captions':[{'number':i+1,'caption':self.caption()} for i in range(3)]})
+        answer=json.dumps({'items':[{'number':i+1,'verdict':'match','score':80,'reason':'Labuť.'} for i in range(3)]})
+        class Client:
+            def __enter__(self):return self
+            def __exit__(self,*a):pass
+            def read_effective_config(self,**kw):return {'mcp_servers':{}}
+            def start_thread(self,**kw):calls.append(('thread',kw));return 'text-thread'
+            def send_text(self,**kw):
+                calls.append(('turn',kw));kw['on_turn_accepted']('text-turn');raise OSError('lost')
+            @property
+            def transport(self):return self
+            def request(self,method,args):
+                calls.append((method,args));return {'thread':{'id':'text-thread','turns':[{'id':'text-turn','status':'completed','items':[{'type':'userMessage','clientId':'photo-text-batch'},{'type':'agentMessage','phase':'final_answer','text':answer}]}]}}
+        driver=CaptionSearchDriver(client_factory=Client);folder=self.root/'text-batch'
+        with patch('app.photo_library_vision.agent_roles.assert_current',return_value=self.selected):
+            with self.assertRaises(OSError):driver.run(folder,data,[],self.selected)
+            with self.assertRaises(ValueError):driver.run(folder,data,[],self.selected)
+        self.assertEqual(len(driver.recover(folder)['items']),3)
+        self.assertEqual([x[0] for x in calls],['thread','turn','thread/read'])
+        self.assertEqual(calls[1][1]['local_image_paths'],())
+        self.assertEqual(list((folder/'inputs').iterdir()),[])

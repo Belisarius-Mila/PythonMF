@@ -1,5 +1,26 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Fotografie — pilot trvalých popisů, místně ověřený
+
+Míla pozastavil úplnou prohlídku a schválil malý pilot trvalých věcných
+popisů → textového předvýběru → obrazového ověření. Pilot má pevně12 snímků,
+žádný celý index ani nové UI se neaktivovaly. Produkce zůstává na a4ec6ab8.
+12 popisů:111,068s +17,929s příprava, odhad1,672725 kreditu. Textový test
+12 popisů:10,067s,2 podpořené +10 nejistých kandidátů. Obrazové ověření2
+snímků:37,153s; model je vyřadil jako dekorace, což odhalilo rozdílný výklad
+dotazu mezi fázemi. Celkem4 známá modelová volání, odhad2,544955 kreditu.
+
+Nejde o důkaz úplnosti hledání: malý záměrně vybraný vzorek, chybí známý
+živý bílý pták; popis vynechal drobný vedlejší motiv. Před velkou knihovnou
+sjednotit význam dotazu, zlepšit zachycení detailů, vyřešit rychlejší první
+popsání a místní významový textový index. Lineární přepočet z12 kusů by
+pro16673 snímků vycházel kolem50h, není to naměřený čas celé knihovny.
+
+Kód, bránu a commit dokládá private photos_caption_pilot_20261129/completion.json;
+privátní fotografie, popisy a HTML přejímka nejsou v Gitu. Původní hledání
+zůstává paused, žádné p+n tohoto pilotu nebylo zadané ani provedené.
+
+
 ## Terra — úplná vizuální prohlídka období, lokální implementace
 
 Míla výslovně zadal Terru bez obsahového předvýběru Apple: prohlédnout všechny
@@ -3702,3 +3723,28 @@ stav awaiting_start, processed0; quote2886.374 kreditů je pouze odhad.
 Placené posuzování nebylo spuštěné, známý bílý pták ještě není přejatý.
 Konečnou bránu a navazující vydání textové opravy dokládá
 private photos_terra_release_20261129/completion.json. Poté přejímka na Macu.
+
+
+## 2026-11-29 20:14 CET — Pilot opakovaně použitelných popisů fotografií
+
+Hotovo: na12 skutečných snímcích ověřené trvalé popisy s objekty, vlastními
+barvami, vztahy, čitelným textem a nejistotami; textový předvýběr a samostatné
+obrazové ověření. Popisy se vážou na verzi snímku a protokol/model; nový dotaz
+je neregeneruje. Žádné změny originálů, zprávy nebo obnovení starého hledání.
+
+Rozhodnutí: Míla schválil začít malým pilotem svého návrhu. Celá knihovna
+ani produkční UI tohoto postupu nejsou součástí aktivace.
+
+Další krok: přejmout soukromý report a sjednotit význam dotazu mezi textovou
+a obrazovou fází před rozšířením.
+
+Navrhované další kroky: rychlejší první popisování; místní významový textový
+index pro velký archiv; známé kontrolní snímky pro drobné objekty a skutečné
+zvíře versus jeho zobrazení.
+
+Technický důkaz:12 popisů111,068s, příprava17,929s; text12 popisů10,067s,
+2 podpořené a10 nejistých kandidátů; ověření2 obrazů37,153s je označilo jako
+dekorace a vyřadilo.4 dokončená placená volání, tokenový odhad2,544955 kreditu.
+Nejde o fakturu ani reprezentativní přesnost/rychlost celého archivu. Jeden
+drobný motiv popis nezachytil. Testy proti replay, cizímu protokolu, dvojímu
+placení a změně vzorku; konečná brána a commit podle privátní completion.json.

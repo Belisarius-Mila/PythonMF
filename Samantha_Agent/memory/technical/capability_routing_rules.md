@@ -1,3 +1,16 @@
+## Fotografie — uzavřený pilot trvalých popisů (2026-11-29)
+
+Registrované workflow photo_library_captions-prepare/run/status/search/verify
+volá stejnojmenné akce scripts/photo_library.py. Prepare zmrazí nejvýše12
+již zpracovaných snímků zastaveného hledání. Run vyžaduje přesný schválený
+manifest a potvrzení; captions-search je samostatný potvrzovaný textový tah
+bez obrazů, captions-verify pouze přesný již hotový textový výběr. Status
+nezapisuje. Nový current pointer, nový vzorek ani celé indexování se po
+nejistotě nezakládají. Stejná obrazová rezervace nesmí zaplatit v jiném
+pilotu znovu; čte se původní výsledek. Stejná schválená role photo_search,
+žádné nové modely, originály, mazání, zprávy nebo aktivace služby.
+Podrobnosti technical/photo_library.md; soukromé výsledky mimo Git.
+
 ## Rodinný kalendář — osobní SMS (2026-11-17)
 
 family_calendar_sms_prepare vytváří pouze vypnutý soukromý návrh. Status/preview
