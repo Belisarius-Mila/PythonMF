@@ -1,6 +1,12 @@
-## 2026-11-29 21:41 CET — Nezobrazování nové pošty podle odesílatele
+## 2026-11-29 22:38 CET — Filtr i hodinová služba nasazené, historie vyčištěná
 
-Nová pravidla: přesná adresa + účet, bez podmínky předmětu; výhradně již posouzené important=false. Dosavadní pravidla zůstávají úzká a mají v seznamu vlastní označení.25 cílených testů/UI PASS. Míla schválil vývoj, p+n a nasazení; konečný stav v private email_visibility_sender_scope_20261129/completion.json. Hodinová73edf4c8 hlásí AgentRoleError kvůli photo_search; po commitnutí připravit registrovaný upgrade a konkrétní globální potvrzení. UI kryje Cockpit TVBCP; samostatný e-mailový nevzniká.
+Nové „Příště nezobrazovat od odesílatele“ filtruje posouzené nedůležité zprávy podle přesné adresy a účtu bez podmínky předmětu. Starších145 úzkých pravidel je přesně zachovaných; důležité karty zůstávají.26ece5bf/0109311e vydané přes Terru,638testová účtenka a Cockpit smoke5/5 PASS; živé HTML přesně odpovídá zdroji.
+
+Po konkrétní globální větě jednou provedené vyčištění obsahu183 vyřazených zpráv;6 zdrojů hlídání zachovaných celých. Pracovní stav1688806→1323436 B (−365370 B), nejde o měření volného SSD. Všech440 původních identit zachováno proti replay, doklady16 odeslaných odpovědí/archivace a metadata beze ztráty; schránky ani přílohy nemazané. Předoperační záloha zůstává chráněná.
+
+Registrovaný upgrade vlastní hodinové73edf4c8→0109311e dokončený, installed/owned/loaded/enabled a readiness bez blokátorů.377 souborů přesně podle manifestu, původní runtime a servisní záloha zachované. Původní první kontrola a633473ad7bc4f6daaab92683c9079c8 dokončila8 nových zpráv bez AgentRoleError. Všechna původní pravidla/nastavení/modelové role,6 ručních záležitostí a6 chráněných zdrojů přesně; kurzory zachované nebo přirozeně postoupené. Celkem448 položek po běžném novém zpracování.
+
+Další krok: obnovit Cockpit a u příští reklamy použít novou volbu; následná odlišná kampaň stejné adresy se skryje. Fyzická iPhone přejímka otevřená. Závěrečný dokumentační SHA/brána/p+n: private email_visibility_sender_scope_20261129/completion.json; žádný další restart pošty není potřeba. Samostatný e-mailový TVBCP nevznikl, UI/vydání kryje Cockpit.
 
 ## Aktuální návaznost — 2026-11-15 14:00 CET
 
@@ -2228,3 +2234,16 @@ Další krok: Ověřit rozšířený balíček a připravit spolu se servisním 
 Navrhované další kroky: Dokončit již schválené p+n; provést vyčištění před přepnutím pozastavené hodinové služby. Schránky ani přílohy fyzicky nemazat.
 
 Technický důkaz:34 cílených doménových/capability testů PASS včetně ochrany6 zdrojů, odeslaných a nejasných odpovědí, archivačního seznamu, CAS, přesné věty, idempotence a nezpracování stejné identity. Původní změna filtru prošla248 programovými testy. Finální společná brána/SHA/p+n/servis/naměřené bajty: private email_visibility_sender_scope_20261129/completion.json.
+
+
+## 2026-11-29 22:38 CET — Dokončené nasazení a potvrzené vyčištění historie
+
+Hotovo: Nový filtr odesílatele je v Cockpitu, hodinová pošta opět úspěšně kontroluje zprávy. Vyčištěný obsah183 vyřazených položek;6 zdrojů hlídání ponechaných. Pravidla ani e-maily ve schránkách se nemazaly. Aktuální posouzení může důležité zprávy dál zobrazovat.
+
+Rozhodnutí: Míla potvrdil konkrétní globální větu pro připravený upgrade a historii. Operace proběhly jednou podle původních plánů, bez resetu historie/kurzorů či nového ručního testovacího posouzení. Osm zpráv zpracovala první běžná kontrola nové služby.
+
+Další krok: Obnovit Cockpit a u další reklamy využít novou odesílatelskou volbu; konečnou dokumentační publikaci určuje soukromá completion.json níže.
+
+Navrhované další kroky: Fyzická přejímka na iPhonu. Již uložená úzká pravidla dál nešířit hromadně; nové kliknutí vytvoří odesílatelské pravidlo.
+
+Technický důkaz:638testová brána PASS a Terra d1c99c88509a4e6af99af5b53386d8c4 potvrdila2 commity/Cockpit5/5, přesné živé HTML. Cleanup183/6, pracovní soubor −365370 B; všechny původní identity/145 pravidel/6 ručních záležitostí/zdroje a doklady SMTP/archivu zachované. Instalovaná0109311e377/377 hashově přesná, readiness ready, owned/loaded/enabled, první původní check a633473ad7bc4f6daaab92683c9079c8 completed/8 bez chyby;8 nových položek448 celkem. Role a nastavení byteově beze změny; UID epochy stejné, kurzory pouze postoupily. Finální p+n a podrobné redigované účtenky: private email_visibility_sender_scope_20261129/completion.json, preservation-verification.json, first-check-result.json. Fyzický telefon neověřený.

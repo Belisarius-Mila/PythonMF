@@ -278,6 +278,7 @@ klientskými, persistence/recovery a frontendovými smluvními testy bez modelu.
   Totéž ověřeno pro audio roli bez reasoning_effort: další registrovaný upgrade
   2fe0481e → 11b4ce64 zachoval stav i všechny dosavadní bindingy; skutečný
   instalovaný parser načetl Voice i Interior. 141 následných kontrol PASS.
+- Potvrzení29.11.: stejná nekompatibilita se sdíleným photo_search byla živě doložená v73edf4c8. Registrovaný upgrade na0109311e obnovil377/377 přesný runtime a první původní kontrola dokončila8 nových zpráv bez chyby. Pravidla/nastavení/role a původní identity byly porovnané; neřešit to ruční změnou parseru nebo replay. Důkaz email_visibility_sender_scope_20261129/completion.json.
 
 ### LL-069 — Obecné p+n musí zmrazit projekt i registrovaný cíl
 

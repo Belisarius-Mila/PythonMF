@@ -1,5 +1,9 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+### E-mail 2026-11-29 22:38 CET: potvrzená obnova pošty a vyčištění
+Filtr odesílatele nasazený;145 původních pravidel zachovaných,183 vyřazených payloadů vyčištěno/6 zdrojů ponecháno. Hodinová0109311e,377 souborů exact, první kontrola completed/8 bez chyby. Konečné důkazy a dokumentační p+n v private email_visibility_sender_scope_20261129/completion.json; fyzický telefon čeká.
+
+
 ## Terra — úplná vizuální prohlídka období, lokální implementace
 
 Míla výslovně zadal Terru bez obsahového předvýběru Apple: prohlédnout všechny
@@ -3947,3 +3951,16 @@ Další krok: Ověřit rozšířený balíček a připravit spolu se servisním 
 Navrhované další kroky: Dokončit již schválené p+n; provést vyčištění před přepnutím pozastavené hodinové služby. Schránky ani přílohy fyzicky nemazat.
 
 Technický důkaz:34 cílených doménových/capability testů PASS včetně ochrany6 zdrojů, odeslaných a nejasných odpovědí, archivačního seznamu, CAS, přesné věty, idempotence a nezpracování stejné identity. Původní změna filtru prošla248 programovými testy. Finální společná brána/SHA/p+n/servis/naměřené bajty: private email_visibility_sender_scope_20261129/completion.json.
+
+
+## 2026-11-29 22:38 CET — Dokončené nasazení a potvrzené vyčištění historie
+
+Hotovo: Nový filtr odesílatele je v Cockpitu, hodinová pošta opět úspěšně kontroluje zprávy. Vyčištěný obsah183 vyřazených položek;6 zdrojů hlídání ponechaných. Pravidla ani e-maily ve schránkách se nemazaly. Aktuální posouzení může důležité zprávy dál zobrazovat.
+
+Rozhodnutí: Míla potvrdil konkrétní globální větu pro připravený upgrade a historii. Operace proběhly jednou podle původních plánů, bez resetu historie/kurzorů či nového ručního testovacího posouzení. Osm zpráv zpracovala první běžná kontrola nové služby.
+
+Další krok: Obnovit Cockpit a u další reklamy využít novou odesílatelskou volbu; konečnou dokumentační publikaci určuje soukromá completion.json níže.
+
+Navrhované další kroky: Fyzická přejímka na iPhonu. Již uložená úzká pravidla dál nešířit hromadně; nové kliknutí vytvoří odesílatelské pravidlo.
+
+Technický důkaz:638testová brána PASS a Terra d1c99c88509a4e6af99af5b53386d8c4 potvrdila2 commity/Cockpit5/5, přesné živé HTML. Cleanup183/6, pracovní soubor −365370 B; všechny původní identity/145 pravidel/6 ručních záležitostí/zdroje a doklady SMTP/archivu zachované. Instalovaná0109311e377/377 hashově přesná, readiness ready, owned/loaded/enabled, první původní check a633473ad7bc4f6daaab92683c9079c8 completed/8 bez chyby;8 nových položek448 celkem. Role a nastavení byteově beze změny; UID epochy stejné, kurzory pouze postoupily. Finální p+n a podrobné redigované účtenky: private email_visibility_sender_scope_20261129/completion.json, preservation-verification.json, first-check-result.json. Fyzický telefon neověřený.
