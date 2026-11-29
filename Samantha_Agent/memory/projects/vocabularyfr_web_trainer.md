@@ -33,6 +33,9 @@ Fyzická přejímka a provedení schválené publikace tohoto kroku otevřené.
 ### Místní rozšíření29.11. — čas za hry
 - Zakladatel může po startu měnit4/6/8/10/15s. Oba vidí délku současného kola i nastavení od dalšího; současné načítání/příprava/odpočet, skóre a pozvánka se zachovají.
 - Finální ověření/commit: private la_phrase_eclair_timing_20261129/completion.json. Nové p+n/aktivace nebyly zadány; vydání a fyzická přejímka čekají. Míla potvrdil, že dosavadní vzhled funguje dobře.
+### Místní rozšíření29.11. — hra pro jednoho
+- Volba „Pro jednoho“ vedle hry pro dva; bez pozvánky/spoluhráče, vlastní body/procenta, ruční další kolo a rematch. Stejné věty, média a pravidla, čas měnitelný od dalšího kola. Režimy si uchovají oddělené přístupy.
+-30 cílených Python testů včetně17 HTTP/JS scénářů PASS; nativní Safari ověřil dvě kola, obrázky,15→10s a reload. Finální brána/SHA private la_phrase_eclair_solo_20261129/completion.json. P+n/aktivace samostatně; Janina přejímka a fyzický poslech čekají.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ## 2026-11-24 14:49 CET — Přímý vstup do společného pexesa z Francouzštiny v Cockpitu
@@ -1156,3 +1159,30 @@ a souběh timing/potvrzení obrázků. Nový klient proti starší službě ovl�
 nezpřístupní. Finální programová brána, SHA a pending počet:
 private la_phrase_eclair_timing_20261129/completion.json. V této úloze se
 služba nerestartuje ani nepublikuje; fyzická přejímka změny času čeká na vydání.
+
+
+## 2026-11-29 11:41 CET — La phrase éclair také pro jednoho
+
+Hotovo místně: Vedle původní hry pro dva je volba „Pro jednoho“. Jana nepotřebuje
+pozvánku ani spoluhráče; připraví hru, spustí první kolo a po výsledku sama další
+kolo. Zachované jsou372 vět, hotové obrázky/MP3, dva nezávislé výběry,2s příprava,
+1s penalizace, vlastní skóre, čas4/6/8/10/15s od dalšího kola a nová partie.
+Závěr samostatné hry ukazuje body a procenta. Oba režimy mají oddělený přístup
+v úložišti prohlížeče; návrat do jednoho nepřepíše druhý.
+
+Rozhodnutí: Míla požádal o druhou verzi pro Janu bez druhého hráče. Používá
+stejnou soukromou herní službu a hotová média; nevyžaduje další účet ani výrobu.
+Původní souhra dvou lidí má nadále původní pozvánku a potvrzení obou.
+
+Další krok: Samostatné p+n obou místních změn a aktualizace soukromé služby.
+Navrhované další kroky: Po vydání přejímka samostatné hry Janou včetně poslechu.
+
+Technický důkaz:30 cílených Python testů včetně všech17 klientských JS scénářů
+proti skutečnému HTTP serveru PASS: celá solo10kolová hra20/20 a rematch, dva
+oddělené režimy, reload/audio jednou, změna času a nejisté vytvoření/odpověď bez
+opakování. Nativní Safari s reálnými372 větami: samostatný start, obrázky,
+přechod1→2 bez potvrzení hosta,15→10 sekund od dalšího kola a reload se
+zachováním2.kola/10s; testovací panel i vlastní loopback služba uzavřené.
+Fyzická správnost poslechu/ovládání na Janině zařízení otevřená. Finální
+programová brána, SHA a pending počet: private la_phrase_eclair_solo_20261129/completion.json.
+Žádný push, restart běžící služby ani publikace v této úloze.

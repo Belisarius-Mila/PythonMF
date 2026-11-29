@@ -288,6 +288,9 @@ class Rooms:
         if mode == "eclair":
             if self.eclair is None:
                 raise GameError("La phrase éclair zatím na této službě není připravená.", 503)
+            solo = payload.get("solo", False)
+            if type(solo) is not bool:
+                raise GameError("Zvol samostatnou hru nebo hru pro dva.")
             settings = {"rounds": payload.get("rounds", 20), "seconds": payload.get("seconds", 6)}
             if (type(settings["rounds"]) is not int or settings["rounds"] not in (10, 20, 30, 50)
                     or type(settings["seconds"]) is not int or settings["seconds"] not in (4, 6, 8, 10, 15)):
@@ -299,7 +302,8 @@ class Rooms:
             uids = (self.catalog.duel_pool if mode == "duel" else self.catalog.selection)(payload.get("uids"))
         # Keep the original pairs fingerprint valid for retries after an upgrade.
         identity = [name, uids, _hash(token), _hash(invite)]
-        fingerprint = _hash(json.dumps(identity + ([mode] if mode == "duel" else [mode, settings] if mode == "eclair" else [])))
+        fingerprint = _hash(json.dumps(identity + ([mode] if mode == "duel" else
+                            [mode, settings] + (["solo"] if solo else []) if mode == "eclair" else [])))
         now = self.clock()
         with self._db() as conn:
             prior = conn.execute("SELECT id,body FROM rooms WHERE request=?", (request_id,)).fetchone()
@@ -324,9 +328,10 @@ class Rooms:
                             scores=[0, 0], answers={}, closed=[], opensAt=None, closesAt=None)
                 room["deck"] = []
             elif mode == "eclair":
-                room.update(mode="eclair", eclairCatalog=self.eclair.revision, settings=settings,
+                room.update(mode="eclair", solo=solo, eclairCatalog=self.eclair.revision, settings=settings,
                             plan=self.eclair.select(settings["rounds"], self.shuffle), question=0,
-                            scores=[0, 0], confirmed=[True, False], prepared=[], columns=[{}, {}])
+                            scores=[0] if solo else [0, 0], confirmed=[True] if solo else [True, False],
+                            prepared=[], columns=[{}] if solo else [{}, {}])
             conn.execute("INSERT INTO rooms VALUES(?,?,?)", (room["id"], request_id, json.dumps(room, ensure_ascii=False)))
             return self._snapshot(room, 0)
 
@@ -335,6 +340,8 @@ class Rooms:
         name = _name(payload.get("name"))
         with self._db() as conn:
             room = self._load(conn, room_id)
+            if room.get("mode") == "eclair" and room.get("solo", False):
+                raise GameError("Tato partie je pro jednoho hráče.", 403)
             if not secrets.compare_digest(_hash(invite), room["inviteHash"]):
                 raise GameError("Pozvánka není platná.", 403)
             guest = room["players"][1]
@@ -497,6 +504,10 @@ class Rooms:
             raise GameError("Tato akce do pexesa nepatří.", 409)
 
     @staticmethod
+    def _eclair_players(room):
+        return room["players"][:1] if room.get("solo", False) else room["players"]
+
+    @staticmethod
     def _eclair_round_seconds(room):
         # Legacy rooms may already have a deadline but no frozen duration.
         if room.get("roundSeconds") is not None:
@@ -513,13 +524,14 @@ class Rooms:
             return result
         room.update(pronounCards=cards(EclairCatalog.PRONOUNS, "p"), verbCards=cards(item["verbForms"], "v"),
                     prepared=[], columns=[{c: {"solved": False, "lockUntil": 0, "chosen": None, "wrong": None}
-                                           for c in ("pronoun", "verb")} for _ in range(2)],
+                                           for c in ("pronoun", "verb")} for _ in self._eclair_players(room)],
                     startAt=None, deadlineAt=None, roundSeconds=room["settings"]["seconds"])
         self._phase(room, "eclair_loading")
         room["stage"] += 1
 
     def _eclair_advance(self, room):
-        if room["phase"] == "eclair_loading" and set(room["prepared"]) == {0, 1} and all(self._connected(p) for p in room["players"]):
+        players = self._eclair_players(room)
+        if room["phase"] == "eclair_loading" and set(room["prepared"]) == set(range(len(players))) and all(self._connected(p) for p in players):
             now = self.clock()
             room.update(startAt=now + 2, deadlineAt=now + 2 + self._eclair_round_seconds(room))
             self._phase(room, "eclair_prepare")
@@ -532,6 +544,15 @@ class Rooms:
                 room["scores"][player] += sum(int(v["solved"]) for v in columns.values())
             self._phase(room, "finished" if room["question"] + 1 == room["settings"]["rounds"] else "eclair_result")
             room["stage"] += 1
+
+    def _eclair_next_round(self, room):
+        room["round"] += 1
+        if room.pop("newGame", False):
+            room.update(question=0, scores=[0] * len(self._eclair_players(room)),
+                        plan=self.eclair.select(room["settings"]["rounds"], self.shuffle))
+        else:
+            room["question"] += 1
+        self._eclair_load_round(room)
 
     def _eclair_action(self, room, player, action, payload):
         phase = room["phase"]
@@ -553,18 +574,13 @@ class Rooms:
             elif phase == "eclair_wait_guest":
                 if not all(self._connected(p) for p in room["players"]):
                     raise GameError("Čekáme na připojení obou hráčů.", 409)
-                room["round"] += 1
-                if room.pop("newGame", False):
-                    room.update(question=0, scores=[0, 0], plan=self.eclair.select(room["settings"]["rounds"], self.shuffle))
-                else:
-                    room["question"] += 1
-                self._eclair_load_round(room)
+                self._eclair_next_round(room)
             else:
                 raise GameError("Na potvrzení se nyní nečeká.", 409)
         elif action == "start":
-            if player != 0 or phase != "waiting" or room["started"] or room["confirmed"] != [True, True]:
+            if player != 0 or phase != "waiting" or room["started"] or not all(room["confirmed"]):
                 raise GameError("Po potvrzení nastavení spoluhráčem zahájí hru zakladatel.", 409)
-            if not all(self._connected(p) for p in room["players"]):
+            if not all(self._connected(p) for p in self._eclair_players(room)):
                 raise GameError("Čekáme na připojení obou hráčů.", 409)
             room["started"] = True
             self._eclair_load_round(room)
@@ -599,8 +615,11 @@ class Rooms:
             if player != 0 or phase != expected:
                 raise GameError("Další kolo nabídne po výsledku zakladatel.", 409)
             room["newGame"] = action == "rematch"
-            self._phase(room, "eclair_wait_guest")
-            room["stage"] += 1
+            if room.get("solo", False):
+                self._eclair_next_round(room)
+            else:
+                self._phase(room, "eclair_wait_guest")
+                room["stage"] += 1
         else:
             raise GameError("Tato akce do La phrase éclair nepatří.", 409)
 
@@ -615,7 +634,8 @@ class Rooms:
                     for s in item["segments"]] if prompt else []
         value = {"protocol": PROTOCOL, "mode": "eclair", "room": room["id"], "revision": room["revision"],
                  "catalog": room["catalog"], "eclairCatalog": room["eclairCatalog"], "you": player,
-                 "players": [{"name": p["name"], "connected": self._connected(p)} if p else None for p in room["players"]],
+                 "players": [{"name": p["name"], "connected": self._connected(p)} if p else None for p in self._eclair_players(room)],
+                 "solo": room.get("solo", False),
                  "round": room["round"], "roundIndex": room["question"] + 1, "roundCount": room["settings"]["rounds"],
                  "stage": room["stage"], "phase": phase, "settings": room["settings"], "confirmed": room["confirmed"],
                  "timingControls": True, "roundSeconds": self._eclair_round_seconds(room),
@@ -833,7 +853,7 @@ class Handler(BaseHTTPRequestHandler):
                 health = {"protocol": PROTOCOL, "available": True, "games": ["pairs", "duel"] + (["eclair"] if eclair else []), "catalog": catalog.revision}
                 if eclair:
                     sample = next(iter(catalog.items.values()), {})
-                    health["eclair"] = {"catalog": eclair.revision, "roundCount": len(eclair.items),
+                    health["eclair"] = {"catalog": eclair.revision, "roundCount": len(eclair.items), "solo": True,
                                         "sampleAudio": "/" + sample["audio"] if sample.get("audio") else None}
                 body = json.dumps(health).encode()
                 self._headers(200, "application/json", len(body))

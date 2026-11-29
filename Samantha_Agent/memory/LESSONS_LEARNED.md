@@ -3054,3 +3054,10 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Ověření:4 syntetické regrese a kopie skutečných17 místností +2 rozehraných
   kontrolovaných her; původní přístupy/pozvánky platí v obou režimech. Jde
   o offline důkaz, skutečnou aktivaci dokládá až privátní provozní účtenka.
+
+
+### 2026-11-29 11:41 CET — Jednoho hráče neblokovat potvrzením dvou účastníků
+
+- Problém: Sdílená serverová hra má pevné čekání na dva lidi; samostatná varianta by bez úpravy účastníků zůstala v přípravě nebo mezi koly.
+- Řešení: Ukládat výslovný neměnný solo režim a vyhodnocovat jen jeho skutečné účastníky. Samostatná hra má vlastní skóre, jediný preload ACK a přímé Další kolo/rematch; připojení dalšího hráče odmítat. Oddělit browser session klíče solo/duo a zahrnout režim do identity create, při zachování původního otisku pro staré duo retry.
+- Ověření:30 cílených Python testů,17 klientských scénářů přes HTTP a nativní Safari. Celá solo10kolová hra/rematch, obě oddělené session, nejisté vytvoření/odpověď bez replay a nezměněný dvouhráčový handshake PASS. Finální brána viz private la_phrase_eclair_solo_20261129/completion.json.

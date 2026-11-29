@@ -4,11 +4,12 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>La phrase éclair · Francouzština Jana</title>
-  <link rel="stylesheet" href="gallery.css"><link rel="stylesheet" href="eclair.css?v=20261129-timing">
-  <script src="eclair.js?v=20261129-timing" defer></script>
+  <link rel="stylesheet" href="gallery.css"><link rel="stylesheet" href="eclair.css?v=20261129-solo">
+  <script src="eclair.js?v=20261129-solo" defer></script>
 </head>
 <body><main class="eclair-page">
-  <header class="eclair-header"><div><p class="eyebrow">Francouzština Jana · Dva hráči na dálku</p><h1 lang="fr">La phrase éclair</h1><p>Najdi zájmeno a správný tvar slovesa. Dvě volby, dva body.</p></div><a id="eclairBack" href="./#game=memory-pairs">Zpět do Francouzštiny</a></header>
+  <header class="eclair-header"><div><p id="eclairHeaderMode" class="eyebrow">Francouzština Jana · Dva hráči na dálku</p><h1 lang="fr">La phrase éclair</h1><p>Najdi zájmeno a správný tvar slovesa. Dvě volby, dva body.</p></div><a id="eclairBack" href="./#game=memory-pairs">Zpět do Francouzštiny</a></header>
+  <nav class="eclair-modes" aria-label="Způsob hry"><a id="eclairSoloLink" href="eclair.html?solo=1">Pro jednoho</a><a id="eclairDuoLink" href="eclair.html">Pro dva na dálku</a></nav>
   <p id="eclairStatus" class="eclair-status" role="status" aria-live="polite">Připravuji společnou hru…</p>
   <p id="eclairStorage" class="notice" role="status"></p>
   <section id="eclairSetup" class="eclair-setup">
@@ -17,7 +18,7 @@
       <label>Počet kol<select id="eclairRounds"><option>10</option><option selected>20</option><option>30</option><option>50</option></select></label>
       <label>Čas na odpověď<select id="eclairSeconds"><option value="4">4 s</option><option value="6" selected>6 s</option><option value="8">8 s</option><option value="10">10 s</option><option value="15">15 s</option></select></label>
     </div>
-    <p id="eclairRules">Příprava trvá 2 sekundy. Za každou správnou volbu získáš bod; po chybě se jen daný sloupec na sekundu zamkne. Kolo běží celý zvolený čas a oba můžete získat dva body. Nové kolo začíná po potvrzení obou hráčů.</p>
+    <p id="eclairRules">Příprava trvá 2 sekundy. Za každou správnou volbu získáš bod; po chybě se jen daný sloupec na sekundu zamkne. Kolo běží celý zvolený čas.</p><p id="eclairModeRules">Oba můžete získat dva body. Nové kolo začíná po potvrzení obou hráčů.</p>
     <button id="eclairEnter" class="primary" type="button" disabled>Založit hru a zapnout zvuk</button>
   </section>
   <section id="eclairRoom" hidden>

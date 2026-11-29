@@ -910,6 +910,74 @@ class EclairTests(unittest.TestCase):
     def finish_round(self):
         self.clock.now=self.raw()['deadlineAt'];return self.call('sync')
 
+    def solo(self,rounds=10):
+        self.solo_payload={**self.payload,'solo':True,'rounds':rounds,'requestId':'f'*64}
+        self.initial=self.rooms.create(self.solo_payload);self.room=self.initial['room']
+        return self.initial
+
+    def test_solo_has_one_real_player_and_starts_after_only_own_preparation(self):
+        state=self.solo();self.assertTrue(state['solo']);self.assertEqual(len(state['players']),1)
+        self.assertEqual(state['scores'],[0]);self.assertEqual(state['confirmed'],[True])
+        self.assertEqual(self.call('start')['phase'],'eclair_loading')
+        self.clock.advance(5);self.assertEqual(self.call('sync')['phase'],'eclair_loading')
+        state=self.call('prepared');self.assertEqual(state['phase'],'eclair_prepare')
+        self.assertEqual(state['startAt']-self.clock(),2);self.assertEqual(state['deadlineAt']-state['startAt'],6)
+        self.clock.advance(2);state=self.call('sync');self.assertEqual(state['phase'],'eclair_active')
+        self.assertEqual(len(state['pronounCards']),8);self.assertEqual(len(state['verbCards']),6)
+        for key in ('acceptedPronouns','acceptedVerb','variants','plan','sentenceFr','tokenHash','inviteHash'):
+            self.assertNotIn(key,json.dumps(state))
+
+    def test_solo_full_game_scores_once_then_rematches_without_guest_or_new_access(self):
+        self.solo();self.call('start');ids=[]
+        for round_index in range(1,11):
+            self.call('prepared');self.clock.advance(2);state=self.call('sync')
+            ids.append(self.raw()['plan'][self.raw()['question']])
+            self.assertEqual(state['roundIndex'],round_index)
+            self.answer('pronoun','elle');self.answer('verb','parle')
+            state=self.finish_round();self.assertEqual(state['scores'],[2*round_index])
+            self.assertEqual(self.call('sync')['scores'],state['scores'])
+            if round_index<10:
+                old=self.raw();state=self.call('next');self.assertEqual(state['phase'],'eclair_loading')
+                self.assertEqual(state['round'],old['round']+1)
+                with self.assertRaises(GameError):self.call('next',expectedRound=old['round'],expectedStage=old['stage'])
+        self.assertEqual(len(set(ids)),10);self.assertEqual(state['phase'],'finished')
+        self.assertEqual(state['maxScore'],20);self.assertEqual(state['result']['points'],[2])
+        access=self.raw()['players'][0]['tokenHash'];state=self.call('rematch')
+        self.assertEqual((state['phase'],state['roundIndex'],state['scores']),('eclair_loading',1,[0]))
+        self.assertEqual(self.raw()['players'][0]['tokenHash'],access);self.assertEqual(state['room'],self.room)
+
+    def test_solo_rejects_join_and_other_tokens_and_cannot_be_changed_by_create_retry(self):
+        state=self.solo();self.assertEqual(self.rooms.create(self.solo_payload)['room'],state['room'])
+        with self.assertRaises(GameError):self.rooms.create({**self.solo_payload,'solo':False})
+        with self.assertRaises(GameError) as error:
+            self.rooms.join(self.room,{'name':'B','playerToken':self.guest,'invite':self.invite})
+        self.assertEqual(error.exception.status,403)
+        for action in ('sync','start','prepared','timing','next'):
+            with self.subTest(action=action),self.assertRaises(GameError):self.call(action,self.guest,seconds=10)
+        with self.assertRaises(GameError):self.call('confirm')
+        self.assertIsNone(self.raw()['players'][1])
+
+    def test_solo_timing_restart_and_disconnect_preserve_current_round_and_own_score(self):
+        self.solo();self.call('start');self.call('timing',seconds=10);state=self.call('prepared')
+        self.assertEqual(state['deadlineAt']-state['startAt'],6)
+        self.clock.advance(2);self.call('sync');self.answer('pronoun','elle');self.call('leave')
+        self.rooms=Rooms(self.path,self.catalog,clock=self.clock,shuffle=lambda _:None,eclair=self.eclair)
+        state=self.call('ready');self.assertTrue(state['ownColumns']['pronoun']['solved'])
+        self.assertFalse(state['paused']);self.assertEqual(state['roundSeconds'],6)
+        self.assertEqual(self.finish_round()['scores'],[1]);self.call('next');state=self.call('prepared')
+        self.assertEqual(state['roundSeconds'],10);self.assertEqual(state['deadlineAt']-state['startAt'],10)
+
+    def test_solo_flag_is_boolean_and_legacy_duo_creation_identity_stays_valid(self):
+        for value in (0,1,'true',None,[]):
+            with self.subTest(value=value),self.assertRaises(GameError):self.rooms.create({**self.payload,'solo':value})
+        self.assertEqual(self.rooms.create(self.payload)['room'],self.initial['room'])
+        state=self.raw();state.pop('solo')
+        with sqlite3.connect(self.path) as conn:
+            conn.execute('UPDATE rooms SET body=? WHERE id=?',(json.dumps(state),self.room))
+        self.assertFalse(self.call('sync')['solo'])
+        with self.assertRaises(GameError):self.call('start')
+        self.assertEqual(self.start()['phase'],'eclair_prepare')
+
     def test_guest_confirms_initial_settings_before_host_can_start(self):
         self.assertEqual(self.initial['settings'],{'rounds':20,'seconds':6})
         with self.assertRaises(GameError):self.call('start')
@@ -1140,7 +1208,8 @@ class ClientTests(unittest.TestCase):
         # Independent scenarios need independent rate-limit windows. Keep the real
         # HTTP admission guard intact; each group gets a fresh service/database.
         timing='(?:host changes shared time|finishing image preload|lost timing response|new controls stay unavailable)'
-        for option,pattern in (('--test-skip-pattern',timing), ('--test-name-pattern','^'+timing)):
+        for option,pattern in (('--test-skip-pattern',timing+'|^solo '), ('--test-name-pattern','^'+timing),
+                               ('--test-name-pattern','^solo ')):
             with self.subTest(option=option,pattern=pattern):
                 with TemporaryDirectory() as directory:
                     root=Path(directory);clock=Clock()

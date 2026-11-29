@@ -17,10 +17,77 @@ test('pure presentation helpers keep opaque assets and tied maximum scores',()=>
  assert.equal(mediaPath('/eclair-media/'+'a'.repeat(64)+'.mp3'),true);
  for(const s of ['https://evil.test/a.mp3','/eclair-media/../rounds.json','javascript:alert(1)'])assert.equal(mediaPath(s),false);
  assert.match(finalText({players:[{name:'A'},{name:'B'}],scores:[40,40],maxScore:40}),/Remíza/);
+ assert.equal(finalText({solo:true,players:[{name:'Jana'}],scores:[18],maxScore:20}),'Jana: 18 z 20 bodů (90 %).');
  const css=fs.readFileSync(path.resolve(__dirname,'../../docs/vocabulary-fr/eclair.css'),'utf8');
  assert.match(css,/\.eclair-choices\{display:grid;grid-template-columns:minmax\(0,2fr\) minmax\(0,3fr\)/);
  assert.match(css,/@media\(max-width:760px\)/);assert.match(css,/\.solved/);assert.match(css,/\.wrong/);
  assert.match(css,/@media\(min-width:761px\) and \(max-height:780px\)/);assert.match(css,/eclair-in-game \.eclair-card\{min-height:2\.1rem/);
+});
+
+test('solo plays a complete ten-round game and rematch without join, guest confirmation or invitation',{skip:!origin},async t=>{
+ const a=await browser(origin,{url:origin+'/vocabulary-fr/eclair.html?solo=1'});t.after(()=>a.close());
+ assert.match(a.element('HeaderMode').textContent,/pro jednoho/);assert.equal(a.element('SoloLink').getAttribute('aria-current'),'page');
+ a.element('Rounds').value='10';a.element('Seconds').value='4';await a.app.enter();
+ assert.equal(a.app.state.solo,true);assert.equal(a.element('Scores').children.length,1);
+ assert.equal(a.element('InvitePanel').hidden,true);assert.equal(a.element('Confirm').hidden,true);assert.equal(a.element('Start').disabled,false);
+ assert.equal(a.app.session.inviteUrl,undefined);await a.app.mutate('start');await waitPhase('eclair_prepare',a);
+ for(let round=1;round<=10;round++){
+  await advance(2000,a);click(a,'pronoun','elle');click(a,'verb','parle');
+  for(let n=0;n<80&&!(a.app.state.ownColumns.pronoun.solved&&a.app.state.ownColumns.verb.solved);n++){await settle(a);await new Promise(r=>setTimeout(r,2));}
+  await advance(4000,a);assert.deepEqual(a.app.state.scores,[2*round]);assert.equal(a.app.state.roundIndex,round);
+  assert.equal(a.element('Confirm').hidden,true);assert.equal(a.app.state.players.length,1);
+  if(round<10){assert.equal(a.element('Next').disabled,false);await a.app.mutate('next');await waitPhase('eclair_prepare',a);}
+ }
+ assert.equal(a.app.state.phase,'finished');assert.equal(a.element('Final').textContent,'Jana: 20 z 20 bodů (100 %).');
+ assert.equal(a.players[0].starts.filter(p=>new URL(p).pathname.startsWith('/eclair-media/')).length,10);
+ const room=a.app.state.room;await a.app.mutate('rematch');await waitPhase('eclair_prepare',a);
+ assert.equal(a.app.state.room,room);assert.equal(a.app.state.roundIndex,1);assert.deepEqual(a.app.state.scores,[0]);
+ assert.equal(a.requests.filter(r=>/\/(?:join|confirm)$/.test(r.url)).length,0);
+});
+
+test('solo and duo keep separate saved games, with reload, result sound and timing intact',{skip:!origin},async t=>{
+ const [duo,guest]=await pair(t);const session=duo.session,duoRoom=duo.app.state.room;duo.close();
+ const soloURL=origin+'/vocabulary-fr/eclair.html?solo=1';
+ const a=await browser(origin,{url:soloURL,session});t.after(()=>a.close());assert.equal(a.app.state,null);
+ await a.app.enter();const soloRoom=a.app.state.room;assert.notEqual(soloRoom,duoRoom);
+ await a.app.mutate('start');await waitPhase('eclair_prepare',a);await advance(2000,a);
+ await a.app.mutate('timing',{seconds:10});assert.equal(a.app.state.roundSeconds,6);await advance(6000,a);
+ a.close();const reloaded=await browser(origin,{url:soloURL,session});t.after(()=>reloaded.close());
+ await reloaded.app.resume();assert.equal(reloaded.app.state.room,soloRoom);assert.equal(reloaded.app.state.settings.seconds,10);
+ assert.equal(reloaded.players[0].starts.filter(p=>new URL(p).pathname.startsWith('/eclair-media/')).length,0);
+ await reloaded.app.mutate('next');await waitPhase('eclair_prepare',reloaded);
+ assert.equal(reloaded.app.state.deadlineAt-reloaded.app.state.startAt,10);
+ const back=await browser(origin,{session});t.after(()=>back.close());await back.app.resume();
+ assert.equal(back.app.state.room,duoRoom);assert.equal(back.app.state.solo,false);
+ assert.equal(back.element('Invite').value,duo.app.session.inviteUrl);assert.equal(back.element('Start').disabled,true);
+ assert.equal(guest.app.state.room,duoRoom);
+});
+
+test('solo uncertain creation and answer recovery keep one access and never resend the answer',{skip:!origin},async t=>{
+ let loseCreate=true,loseAnswer=true;
+ const options={url:origin+'/vocabulary-fr/eclair.html?solo=1',fetcher:async(url,request,run)=>{
+  const result=await run();if(String(url)==='/api/vocabulary-fr/rooms'&&loseCreate){loseCreate=false;throw Error('lost solo creation');}
+  if(String(url).endsWith('/answer')&&loseAnswer){loseAnswer=false;throw Error('lost solo answer');}return result;
+ }};
+ const a=await browser(origin,options);t.after(()=>a.close());await a.app.enter();assert.equal(a.app.state,null);a.close();
+ const b=await browser(origin,{...options,session:a.session});t.after(()=>b.close());await b.app.enter();assert.equal(b.app.state.solo,true);
+ const creates=[...a.requests,...b.requests].filter(r=>r.url==='/api/vocabulary-fr/rooms');
+ assert.equal(creates.length,2);assert.equal(creates[0].payload.requestId,creates[1].payload.requestId);assert.equal(creates[1].payload.solo,true);
+ await b.app.mutate('start');await waitPhase('eclair_prepare',b);await advance(2000,b);
+ await b.app.mutate('answer',{column:'pronoun',cardId:b.app.state.pronounCards.find(c=>c.text==='elle').id},'pronoun');
+ b.event('online');for(let n=0;n<80&&!b.element('Resume').hidden;n++){await flush();await new Promise(r=>setTimeout(r,2));}
+ await settle(b);assert.equal(b.app.state.ownColumns.pronoun.solved,true);assert.equal(b.requests.filter(r=>r.url.endsWith('/answer')).length,1);
+ await advance(6000,b);assert.deepEqual(b.app.state.scores,[1]);assert.equal(b.element('Next').disabled,false);
+});
+
+test('solo unavailable capability and a modified invitation cannot create a different kind of game',{skip:!origin},async t=>{
+ const a=await browser(origin,{url:origin+'/vocabulary-fr/eclair.html?solo=1',fetcher:async(url,options,run)=>{
+  const response=await run(),value=await response.json();if(value.eclair)delete value.eclair.solo;
+  return {ok:response.ok,status:response.status,json:async()=>value};
+ }});t.after(()=>a.close());assert.equal(a.element('Enter').disabled,true);assert.match(a.element('Status').textContent,/aktualizaci/);
+ await a.app.enter();assert.equal(a.requests.filter(r=>r.url==='/api/vocabulary-fr/rooms').length,0);
+ const invalid=await browser(origin,{url:origin+'/vocabulary-fr/eclair.html?solo=1#room='+'a'.repeat(24)+'&invite='+'b'.repeat(64)});
+ t.after(()=>invalid.close());assert.match(invalid.element('Status').textContent,/Pozvánka patří/);assert.equal(invalid.requests.length,0);
 });
 
 test('two real HTTP clients play all20 rounds, two columns, result audio, handshake and tie',{skip:!origin},async t=>{
