@@ -20,7 +20,9 @@ mají také stažení ZIP a ruční přiložení v aplikaci či WhatsApp Web. P�
 systémové nabídce není důkaz doručení; žádný automatický odesílač ani veřejné URL.
 
 Používá se nativní search Fotek a PhotoKit. Dotaz je parametr pevného AppleEvent
-handleru, nikoli vložený kód. Fotky se před dotazem aktivují. Nečte se interní DB.
+handleru, nikoli vložený kód. Pomocník se spouští na pozadí (open -g) a AppleScript neaktivuje Fotky.
+Cockpit si zachová popředí; případný systémový souhlas macOS potvrzuje člověk.
+Nečte se interní DB.
 Hledání nyní přijímá klíčová slova a datum, ne obecné souvětí od Terry; žádný
 obraz se neodesílá modelu a neprovádí se placené AI volání. Textové hledání má
 nejvýše2000 nativních kandidátů; uživatel může upřesnit dotaz/interval.
@@ -111,3 +113,18 @@ release účtenky; tento vývojový dokument sám neprokazuje publikaci. Základ
 začlenění je main5aee67a8 se zachováním souběžného FR vývoje. Během cizího nebo
 vlastního aktivního vydání neměnit main ani zmrazené vstupy. Při nejistotě
 ověřit původní job ID, nevytvářet další vydání.
+
+## Oprava přepnutí do Fotek — 29.11.2026
+
+Uživatelské textové hledání s datumem doběhlo a připravilo20 pracovních kopií,
+ale explicitní activate v handleru zakrylo Cockpit aplikací Fotky. Příčinou
+tohoto hlášení nebyl pád ani timeout. Odstraněna aktivace a samotný pomocník
+se spouští open -g. Stávající návrat na stránku obnovuje polling přes
+visibilitychange; žádný dotaz se tím znovu neodesílá. Nové regresní kontroly
+hlídají handler i skutečné argumenty jediného durable spuštění.
+
+Po ověřeném sestavení provést čtecí textový dotaz s kontrolou popředí
+před/po; nevynucovat aktivaci jiné aplikace. Nový ad-hoc podpis může vyžádat
+souhlas macOS. Výsledek opravy a vydání je v soukromé účtence
+`data/private/photos_focus_20261129/completion.json`; fyzická přejímka Mac/Mint
+zůstává odlišná od automatického důkazu. Žádné mazání či odeslání.

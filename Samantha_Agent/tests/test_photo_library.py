@@ -155,6 +155,7 @@ class PhotoLibraryTests(unittest.TestCase):
         native=NativePhotoBridge(self.bridge.root); ident=str(uuid4()); native.root.mkdir(parents=True)
         with patch.object(native,'_build_info',return_value=native.root/'fixture.app'),patch.object(native,'_run',return_value='') as launch:
             self.assertIsNone(native.submit('status',ident,{})); self.assertIsNone(native.submit('status',ident,{})); self.assertEqual(launch.call_count,1)
+            self.assertEqual(launch.call_args.args[0][:5], ['/usr/bin/open','-g','-n','-a',native.root/'fixture.app'])
             with self.assertRaises(NativePhotoError): native.submit('authorize',ident,{})
             with self.assertRaises(NativePhotoError): native.submit('status',ident,{'operation':'delete'})
         self.assertTrue((native.root/'requests'/ident/'submission.json').exists())
@@ -192,6 +193,12 @@ class PhotoLibraryTests(unittest.TestCase):
 
 
 class NativeContractTests(unittest.TestCase):
+    def test_search_does_not_bring_photos_to_foreground(self):
+        source=(Path(__file__).resolve().parents[1]/'scripts/photo_library_bridge.swift').read_text()
+        handler=source.split('let searchSource = """',1)[1].split('"""',1)[0]
+        self.assertNotIn('activate',handler)
+        self.assertIn('search for q',handler)
+
     @unittest.skipUnless(shutil.which('xcrun'),'Swift macOS contract')
     def test_real_guard_with_synthetic_mutation(self):
         root=Path(__file__).resolve().parents[1]

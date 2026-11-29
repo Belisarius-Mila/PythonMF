@@ -113,7 +113,7 @@ class NativePhotoBridge:
             folder.mkdir(parents=True, mode=0o700)
             atomic_write_json(folder/'request.json', payload)
             atomic_write_json(folder/'submission.json', {'submitted':True})
-            self._run(['/usr/bin/open','-n','-a',app,'--args',folder/'request.json'], timeout=15)
+            self._run(['/usr/bin/open','-g','-n','-a',app,'--args',folder/'request.json'], timeout=15)
         return self.result(ident)
 
     def result(self, ident):

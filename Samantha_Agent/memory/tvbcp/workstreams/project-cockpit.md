@@ -1,5 +1,19 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Fotografie — oprava přepnutí do aplikace Fotky, 29.11.2026
+
+Poslední uživatelský textový dotaz s datumem skutečně dokončil20 kopií.
+Cockpit zakryl explicitní activate v nativním handleru. Oprava jej odstraňuje
+a pomocníka spouští open -g bez změny knihovny či opakování původních jobů.
+Důkaz: regresní kontrola handleru a argumentů durable launch, programová
+brána a živá kontrola podle přesné soukromé účtenky
+`data/private/photos_focus_20261129/completion.json`. Stav vydání určuje
+až tato účtenka. Riziko: nový podpis může vyžádat systémový souhlas;
+fyzické ověření Cockpitu při hledání na Macu/Mintu ještě potvrzuje Míla.
+Další krok: dokončit ověření a opravu vydat v již schváleném p+n, poté
+uživatelsky přejmout hledání s Cockpitem v popředí.
+
+
 ## Hledání fotek P0 — čtení, iCloud, kopie i nativní dotazy prokázané
 
 Měsíční filtr20, moře17 a ptáci14 fotografií; přesné mapování PhotoKit ID.

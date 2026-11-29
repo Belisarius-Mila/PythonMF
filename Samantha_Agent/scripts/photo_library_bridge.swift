@@ -97,7 +97,6 @@ let searchSource = """
 on lookup(q)
     with timeout of 45 seconds
         tell application id "com.apple.Photos"
-            activate
             set foundItems to search for q
             set foundIDs to {}
             repeat with i from 1 to (count foundItems)
