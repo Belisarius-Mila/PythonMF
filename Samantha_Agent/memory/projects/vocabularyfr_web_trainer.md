@@ -2,6 +2,18 @@
 
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-11-29 16:11 CET — Sjednocené třetí osoby a české čtení vydané
+
+- Herní kód92882a0c je na FR Pages i v běžící soukromé službě. Sólo i duo mají šest tlačítek: je, tu, il / elle, nous, vous, ils / elles. Uložení konkrétního rodu a úplná francouzská shoda zůstávají; starší osmipoložková kola se zobrazí společně bez resetu.
+-372 českých MP3 je aktivních. Po české větě všichni potvrzují dočtení; potom2s příprava a celý čas odpovědi. Původní revize katalogu zachovaná; žádná další výroba. Režimy10/20/30/50 kol,4/6/8/10/15s, změna času od dalšího kola, schválený vzhled a ostatní hry zachované.
+- Míla potvrdil přesnou globální větu a p+n všech commitů včetně Datových. Terra job9609c09397b946e7669953080fd6b36a: všechny3 commity pushnuté, Pages8146946196/workflow46276599150 confirmed, brána334 PASS z platné účtenky. Nový3864souborový plán jednou aktivovaný; starý plán se nepoužil.
+- Konzistentní záloha/integrity OK; všech28 původních místností, requestů a celých herních těl přesně zachováno. Živé HTTPS sólo2 body/duo2:2, šest karet, české MP3 Range206 a čekání na všechny heard, druhé kolo ve stejné místnosti i změna4→10s PASS. Čtyři klientské soubory přesně na Pages i soukromé adrese; soukromé odpovědi HTTP404. QA hráči odešli.
+- Fyzická přejímka této změny na Janině zařízení a skutečný zvuk po nasazení otevřené; HTTPS test fyzický poslech nepotvrzuje. Nativní Safari české audio ověřil před touto úpravou, sjednocené karty fyzicky dosud ne.
+- Další krok: obnovit stránky obou hráčů z Cockpitu. Závěrečné dokumentační p+n a Cockpit s Datovou opravou Fotografií dokončuje registrované vydání; konečný SHA/brána/účtenka v private la_phrase_eclair_pronouns_20261129/completion.json. Dokumentační commit nemění herní kód ani nevyžaduje další restart FR služby.
+
+### Historické podklady před tímto vydáním
+
+
 ## 2026-11-29 15:24 CET — Sjednocené třetí osoby před aktualizací služby
 
 - Sólo i hra pro dva mají šest voleb: je, tu, il / elle, nous, vous, ils / elles. Každá dvojice je jediné tlačítko. Správná věta zachovává konkrétní rod a úplnou shodu; 372 českých MP3 ani původní katalog se nemění.
@@ -1276,3 +1288,16 @@ ani skutečný poslech na Janině zařízení v tomto kroku nepotvrzené.
 **Navrhované další kroky:** Po aktivaci obnovit stránky obou hráčů a provést Janinu vizuální/poslechovou přejímku.
 
 **Technický důkaz:**40 cílených Python testů včetně25 HTTP/JS scénářů PASS (nová i starší kola, kanonické il/elle/ils/elles, zvýraznění obnovené ženské odpovědi). Nativní Safari aktuálně neověřeno. Konečnou bránu/SHA/účtenku určuje private la_phrase_eclair_pronouns_20261129/completion.json; starý plán je označen doNotActivateOldPlan=true v private la_phrase_eclair_czech_audio_release_20261129/completion.json.
+
+
+## 2026-11-29 16:11 CET — Vydání společných třetích osob i českého zadání
+
+**Hotovo:** Sólo i duo na dosavadní adrese používají společné il / elle a ils / elles a české čtení každé věty. Původní partie, přístupy a skóre zachované. Po dočtení všech hráčů běží2s příprava a celý čas odpovědi.
+
+**Rozhodnutí:** Míla potvrdil přesnou globální větu, p+n a výslovně všechny commity včetně Datových. Vydaný nový plán na92882a0c; původní odložený plán se neaktivoval. Závěrečný zápis a Cockpit se vydávají ve stejném autorizovaném rozsahu.
+
+**Další krok:** Obnovit aplikaci u obou hráčů; dokončit dokumentační p+n a Cockpit. Konečný stav určuje soukromá completion.json níže.
+
+**Navrhované další kroky:** Janina fyzická přejímka šesti voleb a skutečného poslechu. Další výroba audia ani další restart FR nejsou potřeba.
+
+**Technický důkaz:**334 testů PASS, Terra9609c09397b946e7669953080fd6b36a push/deployment confirmed; Pages8146946196, workflow46276599150.3864souborový export aktivovaný jednou;28 původních místností/requestů/celých těl přesně zachováno, SQLite záloha/integrity OK. HTTPS sólo2/duo2:2, druhé kolo,4→10s, šest karet, české Range206/wait-all-heard,4 soubory byteově na obou adresách a odpovědi404. Fyzické GUI/zvuk této vydané verze dosud nepřejaté. Finální soukromý důkaz: la_phrase_eclair_pronouns_20261129/completion.json a https-qa.json.

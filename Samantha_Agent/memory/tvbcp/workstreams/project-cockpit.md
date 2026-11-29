@@ -3773,3 +3773,16 @@ Technický důkaz: programová targeted brána137 PASS, přímé testy25 PASS,
 native self-test16. Rebuild vyžádal nový PhotoKit souhlas. Živý výsledek
 a případné vydání jsou v private photos_focus_20261129/completion.json;
 žádná skutečná fotografie nebyla smazaná ani odeslaná.
+
+
+## 2026-11-29 16:11 CET — Společné vydání opravy Fotografií a FR
+
+Hotovo: Míla výslovně zadal p+n všech commitů včetně Datových.54f28b2f a e0b8ffa8 jsou společně s FR92882a0c pushnuté přes Terru (9609c09397b946e7669953080fd6b36a); FR Pages a soukromá herní služba jsou aktualizované. Datova živá účtenka photos_focus_20261129 již potvrzuje authorized a zachované popředí při20 výsledcích.
+
+Rozhodnutí: Závěrečné registrované vydání project-cockpit nasadí také tento zdroj do společného runtime; nedochází k opakování původního hledání nebo žádosti o PhotoKit souhlas.
+
+Další krok: Dokončit toto autorizované nasazení a fyzicky přejmout Cockpit v popředí.
+
+Navrhované další kroky: Mílova přejímka na Macu/Mintu.
+
+Technický důkaz:334testová platná účtenka pro společný zdroj; nativní read_verified/authorized/20 výsledků a foreground_preserved doložené Datovým private photos_focus_20261129/completion.json. Finální Cockpit job/head/smoke budou v private la_phrase_eclair_pronouns_20261129/completion.json; tento zápis sám ještě nepotvrzuje restart Cockpitu.
