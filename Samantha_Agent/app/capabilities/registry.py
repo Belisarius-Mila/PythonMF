@@ -639,6 +639,20 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         notes="Confirmed boolean and exact source head. Enable requires owned loaded enabled installation and exact committed feature bytes. Serializes against install and worker. No scan, cursor reset, model, notification, lifecycle mutation, service kick or system write. Regular authorized hourly operation handles subsequent mail.",
     ),
     CapabilityRecord(
+        capability_id="email_history_cleanup_preview", label="Preview dismissed email payload cleanup",
+        risk=RiskLevel.READ_ONLY, reads=("dismissed email state and follow-up source references",), writes=(),
+        tool="app.email.history_cleanup.preview", audit=AuditPolicy.REDACTED,
+        notes="Counts and exact fingerprint only; does not expose bodies or change state.",
+    ),
+    CapabilityRecord(
+        capability_id="email_history_cleanup_execute", label="Clear confirmed dismissed email payloads",
+        risk=RiskLevel.DESTRUCTIVE, reads=("exact preview fingerprint and current follow-up source references",),
+        writes=("dismissed payloads only; retain identities, send/archive receipts and linked sources",),
+        tool="app.email.history_cleanup.execute", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_PHRASE, audit=AuditPolicy.REDACTED,
+        notes="Exact global phrase, stable request ID and atomic fingerprint check. No mailbox, cursor, rule, follow-up or active-card change. Keep source bodies linked to follow-ups. Idempotent receipt prevents replay.",
+    ),
+    CapabilityRecord(
         capability_id="email_calendar_draft_status", label="Read a selected email's calendar draft",
         risk=RiskLevel.READ_ONLY, reads=("selected private draft and original request status",), writes=(),
         tool="app.email.calendar_draft.CalendarDraftService.status", audit=AuditPolicy.REDACTED,

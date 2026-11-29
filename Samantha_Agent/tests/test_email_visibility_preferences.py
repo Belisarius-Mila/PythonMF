@@ -170,6 +170,59 @@ class EmailVisibilityTests(unittest.TestCase):
         self.assertFalse(hidden_low_importance(candidate, restored))
         self.assertTrue(hidden_low_importance(item, restored))
 
+    def test_history_cleanup_retains_rules_linked_sources_and_send_evidence_without_replay(self):
+        from app.email.history_cleanup import preview, execute, CONFIRMATION
+        self.rules.remember(self.message.item_id)
+        linked = observed('2', subject='Zdroj hlídání')
+        self.worker.cycle(FakeSource([linked]), lambda _: self.low)
+        self.worker.dismiss([self.message.item_id, linked.item_id], action='dismiss')
+        def setup(d):
+            d['items'][self.message.item_id].update(message={'body_text':'SECRET_BODY'},
+                reply={'status':'smtp_sent','body':'SECRET_REPLY','message_b64':'SECRET_MIME',
+                       'confirmation_token':'SECRET_TOKEN','receipt':{'status':'smtp_sent'}},
+                assessment_history=['SECRET_HISTORY'])
+            d['followups']={'source':{'item_id':linked.item_id}}
+        self.worker._update(setup); before=self.worker.status(); plan=preview(worker=self.worker)
+        self.assertEqual(plan['count'],1); self.assertEqual(plan['protectedFollowupSources'],1)
+        args=dict(worker=self.worker,confirmation=CONFIRMATION,fingerprint=plan['fingerprint'],request_id='test-history-cleanup-0001')
+        result=execute(**args); after=self.worker.status(); stored=self.worker.repository.path.read_bytes()
+        self.assertEqual(result['compacted'],1); self.assertEqual(execute(**args),result)
+        self.assertEqual(self.worker.repository.path.read_bytes(),stored)
+        compact=after['items'][self.message.item_id]
+        self.assertNotIn('SECRET',str(compact)); self.assertEqual(compact['reply']['receipt'],{'status':'smtp_sent'})
+        self.assertEqual(compact['status'],'dismissed')
+        self.assertEqual(after['items'][linked.item_id],before['items'][linked.item_id])
+        for key in ('visibility_preferences','sources','followups'):
+            self.assertEqual(after[key],before[key])
+        self.worker.cycle(FakeSource([self.message,linked]),lambda _:self.fail('Compacted identity must not be assessed again'))
+        self.assertEqual(email_agent_overview(worker=self.worker)['hours'],[])
+
+    def test_history_cleanup_requires_exact_phrase_and_rejects_changed_payload_or_new_links(self):
+        from app.email.history_cleanup import preview, execute, CONFIRMATION
+        self.worker.dismiss([self.message.item_id],action='dismiss');plan=preview(worker=self.worker)
+        args=dict(worker=self.worker,fingerprint=plan['fingerprint'],request_id='test-history-cleanup-0002')
+        before=self.worker.status()
+        with self.assertRaises(ValueError):execute(confirmation='ano',**args)
+        self.assertEqual(self.worker.status(),before)
+        self.worker._update(lambda d:d.update(followups={'source':self.message.item_id}))
+        changed=self.worker.status()
+        with self.assertRaises(ValueError):execute(confirmation=CONFIRMATION,**args)
+        self.assertEqual(self.worker.status(),changed)
+        self.assertEqual(preview(worker=self.worker)['count'],0)
+
+    def test_history_cleanup_protects_uncertain_sends_and_keeps_archive_listing(self):
+        from app.email.history_cleanup import preview,execute,CONFIRMATION
+        self.worker.dismiss([self.message.item_id],action='dismiss')
+        self.worker._update(lambda d:d['items'][self.message.item_id].update(reply={'status':'delivery_unknown'}))
+        self.assertEqual(preview(worker=self.worker)['protectedUncertainReplies'],1)
+        self.assertEqual(preview(worker=self.worker)['count'],0)
+        self.worker._update(lambda d:d['items'][self.message.item_id].update(reply={'status':'smtp_sent'},receipt={'archive':'saved'}))
+        before=email_agent_overview(worker=self.worker)['archived'];plan=preview(worker=self.worker)
+        execute(worker=self.worker,confirmation=CONFIRMATION,fingerprint=plan['fingerprint'],request_id='test-history-cleanup-0003')
+        after=email_agent_overview(worker=self.worker)['archived']
+        self.assertEqual(after[0]['header'],before[0]['header'])
+        self.assertEqual(after[0]['proposal']['metadata'],before[0]['proposal']['metadata'])
+
     def test_important_failed_or_missing_verdict_cannot_teach_or_hide(self):
         for status, important in (("awaiting_confirmation", True), ("analysis_failed", False), ("hourly_summary", None)):
             self.worker._update(lambda d: d["items"][self.message.item_id].update(

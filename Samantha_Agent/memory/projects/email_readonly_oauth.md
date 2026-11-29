@@ -2215,3 +2215,16 @@ Další krok: Programová brána, commit, registrované p+n project-email-cases 
 Navrhované další kroky: Po vydání obnovit Cockpit a u další reklamy použít novou volbu; pro Decathlon potom další reklamní titulky nebudou vyžadovat nové klikání. Fyzický iPhone zůstává přejímkou.
 
 Technický důkaz:25 cílených Python testů včetně Node frontendu PASS, starší a nové pravidlo současně, účet/adresa/important ochrany, prázdný předmět, zrušení i idempotence různých kampaní. Živý čtecí audit:4 Decathlon pravidla správně uložená, původní úzká shoda byla příčinou návratů; žádná živá předvolba se nezměnila. Instalovaná hodinová73edf4c8 odmítá photo_search (AgentRoleError), současný parser skutečný config přijímá. Finální brána/SHA/p+n/servisní plán: private email_visibility_sender_scope_20261129/completion.json.
+
+
+## 2026-11-29 21:47 CET — Potvrzené vyčištění vyřazené historie
+
+Hotovo: Připravený registrovaný čtecí náhled a potvrzené atomické vyčištění obsahu již vyřazených zpráv. Z189 má6 zdrojové vazby na hlídání a zůstávají zachované;183 ostatních lze zbavit těl, návrhů odpovědí a historických posouzení. Technické identity zůstávají proti opakovanému zpracování. Doklady odeslání/archivace, metadata archivu, aktivní karty, pravidla, kurzory a vazby se nemění.
+
+Rozhodnutí: Míla upřesnil, že chce odstranit historii189 zpráv z Cockpitu, nikoli pravidla filtru. Živá operace vyžaduje konkrétní fingerprint, stabilní request ID a přesnou globální větu; zatím nebyla provedena. Při změně obsahu nebo vazby se odmítne; nejisté odeslání se chrání.
+
+Další krok: Ověřit rozšířený balíček a připravit spolu se servisním upgradem finální náhled k systémovému potvrzení.
+
+Navrhované další kroky: Dokončit již schválené p+n; provést vyčištění před přepnutím pozastavené hodinové služby. Schránky ani přílohy fyzicky nemazat.
+
+Technický důkaz:34 cílených doménových/capability testů PASS včetně ochrany6 zdrojů, odeslaných a nejasných odpovědí, archivačního seznamu, CAS, přesné věty, idempotence a nezpracování stejné identity. Původní změna filtru prošla248 programovými testy. Finální společná brána/SHA/p+n/servis/naměřené bajty: private email_visibility_sender_scope_20261129/completion.json.
