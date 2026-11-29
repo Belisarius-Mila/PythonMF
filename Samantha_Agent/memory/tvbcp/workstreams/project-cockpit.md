@@ -1,5 +1,29 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Fotografie — místní textový/významový předvýběr, lokální vývoj
+
+Na pokyn Míly nahrazen textový modelový tah indexem SQLite FTS5 + místním
+E5 encoderem. Popisy se při hledání neposílají Terře. Původních12 popisů
+zůstává zachovaných; fotografie se znovu neprohlížely ani nepopisovaly.
+Vyhledávání v12 skutečných popisech: po načtení cca12–16ms včetně lokálního
+předání. První načtení2,44s, první vytvoření indexu12 popisů4,38s.
+Syntetický index20k záznamů ze128 opakovaných popisů: hybridní medián0,132s,
+nejpomalejší z6 dotazů0,144s. Jde o zátěžový test, ne o přesnost celé knihovny
+ani čas indexace20k odlišných popisů.0 nových placených/modelových API volání.
+
+V12 popisech byly oba motivy ptáčka v prvních dvou výsledcích, bicykl,
+plyšové zvíře a zimní scéna našly očekávaný hlavní snímek. Významový model
+není klasifikátor barvy/negace; první syntetická top1 zkouška tuto slabinu
+odhalila. Přijatá podmínka je kandidátní recall@3, ne správná první shoda.
+Řazení nepovažovat za potvrzení obsahu. Nevytváří se nová role App Serveru;
+config/photo_caption_index.json spravuje pouze místní matematický encoder,
+stejné role agentů zůstávají v config/agent_roles.json. Runtime je oddělený.
+
+Důkaz/brána/commit: private photos_caption_index_20261129/completion.json.
+Produkce zůstává na a4ec6ab8, původní hledání paused. Bez p+n tohoto kroku;
+celá fotoknihovna se nepopisuje a nové UI není aktivované.
+
+
 ## Fotografie — pilot trvalých popisů, místně ověřený
 
 Míla pozastavil úplnou prohlídku a schválil malý pilot trvalých věcných
@@ -3967,3 +3991,28 @@ dekorace a vyřadilo.4 dokončená placená volání, tokenový odhad2,544955 kr
 Nejde o fakturu ani reprezentativní přesnost/rychlost celého archivu. Jeden
 drobný motiv popis nezachytil. Testy proti replay, cizímu protokolu, dvojímu
 placení a změně vzorku; konečná brána a commit podle privátní completion.json.
+
+
+## 2026-11-29 21:14 CET — Rychlý místní předvýběr uložených popisů
+
+Hotovo: hledání používá místní slovní i významový index; nový dotaz nevytváří
+placený textový tah. Popisy a jejich verze se zachovávají, doindexují se jen
+změněné texty; shodné texty sdílejí výpočet. Dlouhé popisy se dělí na části
+s překryvem, bez tichého ořezu. Ověření obrázků je stále samostatné placené
+potvrzení; změna času/prezentace nebo pořadí stejné množiny ho neúčtuje znovu.
+
+Rozhodnutí: Míla schválil pokračovat skutečným místním indexem. Načtení modelu,
+slovní vyhledávání a významový výběr se měří odděleně. Žádná aktivace celé
+knihovny ani publikace není součástí tohoto kroku.
+
+Další krok: přejmout místní výsledky a teprve potom řešit rychlejší prvotní
+popisování a ovládání v Cockpitu.
+
+Navrhované další kroky: test známých malých objektů; sjednotit skutečné zvíře
+versus zobrazení ve fázi finálního obrazového ověření. Tyto slabiny trvají.
+
+Technický důkaz:12 reálných popisů cca12–16ms po načtení, první start2,44s.
+Hybridní medián20k syntetických záznamů ze128 šablon0,132s, maximum0,144s.
+Žádné nové obrazové vstupy ani placená volání. Původní top1 probe neprošel;
+pro kandidátní index doložen recall@3 se zachováním informace o chybě barvy.
+Konečná programová brána a commit podle private completion.json.

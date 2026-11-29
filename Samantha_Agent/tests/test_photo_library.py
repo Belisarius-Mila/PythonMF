@@ -412,7 +412,12 @@ class CaptionPilotTests(unittest.TestCase):
             def run(self,folder,query,paths,selected):
                 test.calls.append(('verify',len(paths)))
                 return {'items':[{'number':i+1,'verdict':'match','score':90,'reason':'Bílý pták.'} for i in range(len(paths))],'credits':.02}
-        self.pilot=CaptionPilot(self.root/'pilot',bridge=self.bridge,driver=Driver(),search_driver=Search(),verifier=Verifier())
+        class Index:
+            def sync(self,documents):self.documents=documents;return {'changed':0,'encoded_unique_texts':0}
+            def search(self,query,**kw):
+                return {'encoder_identity':'fixture-local','generation':1,'credits':0,'paid_calls':0,'image_inputs':0,'seconds':.001,
+                        'candidates':[{'key':x['key'],'rank':i+1,'score':1/(61+i)} for i,x in enumerate(self.documents[:kw['limit']])]}
+        self.pilot=CaptionPilot(self.root/'pilot',bridge=self.bridge,driver=Driver(),search_driver=Search(),verifier=Verifier(),index_client=Index())
         self.samples=[{**self.bridge.snapshot,'asset_id':str(i),'fingerprint':f'{i:064x}'} for i in range(12)]
         self.ident=str(uuid4())
     def caption(self,number=1):
@@ -427,10 +432,11 @@ class CaptionPilotTests(unittest.TestCase):
         self.assertEqual(report['status'],'done');self.assertEqual(len(report['items']),12)
         again=self.pilot.run(self.ident,approved_digest=approved,confirmed=True);self.assertEqual(again,report)
         first=self.pilot.search(self.ident,'bílý pták',confirmed=True)
-        self.assertEqual(first['image_inputs'],0);self.assertEqual(len(first['candidates']),12)
+        self.assertEqual(first['image_inputs'],0);self.assertEqual(len(first['candidates']),4)
+        self.assertEqual(len(first['uncertain_candidates']),8);self.assertEqual(first['paid_calls'],0)
         self.assertEqual(self.pilot.search(self.ident,'bílý pták',confirmed=True),first)
         self.pilot.search(self.ident,'labuť',confirmed=True)
-        self.assertEqual(self.calls,[('caption',8),('caption',4),('text',0),('text',0)])
+        self.assertEqual(self.calls,[('caption',8),('caption',4)])
     def test_lost_caption_result_reads_original_without_second_paid_turn(self):
         approved=self.prepare(2);self.lost=True
         report=self.pilot.run(self.ident,approved_digest=approved,confirmed=True);self.assertEqual(report['status'],'uncertain')
@@ -462,7 +468,11 @@ class CaptionPilotTests(unittest.TestCase):
         result=self.pilot.verify(self.ident,'bílý pták',approved_search_digest=digest(text),confirmed=True)
         self.assertEqual(result['image_inputs'],3)
         self.assertEqual(self.pilot.verify(self.ident,'bílý pták',approved_search_digest=digest(text),confirmed=True),result)
-        self.assertEqual(self.calls,[('caption',3),('text',0),('verify',3)])
+        self.assertEqual(self.calls,[('caption',3),('verify',3)])
+    def test_legacy_text_path_cannot_start_another_paid_turn(self):
+        approved=self.prepare(2);self.pilot.run(self.ident,approved_digest=approved,confirmed=True)
+        with self.assertRaises(ValueError):self.pilot.legacy_search(self.ident,'bílý pták',confirmed=True)
+        self.assertEqual(self.calls,[('caption',2)])
     def test_approval_sample_limit_and_fingerprint_drift_block_paid_calls(self):
         approved=self.prepare(2)
         for kw in [{'approved_digest':approved},{'approved_digest':'b'*64,'confirmed':True}]:
@@ -514,3 +524,85 @@ class CaptionPilotTests(unittest.TestCase):
         self.assertEqual([x[0] for x in calls],['thread','turn','thread/read'])
         self.assertEqual(calls[1][1]['local_image_paths'],())
         self.assertEqual(list((folder/'inputs').iterdir()),[])
+
+
+class LocalCaptionIndexTests(unittest.TestCase):
+    def setUp(self):
+        import numpy as np
+        from app.photo_library_caption_index import CaptionIndex
+        self.np=np;self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name).resolve();self.calls=[];test=self
+        class Encoder:
+            identity='synthetic-unit-encoder'
+            def encode(self,texts,kind):
+                test.calls.append((kind,len(texts)))
+                vectors=[]
+                for text in texts:
+                    row=np.zeros(384,dtype='<f4')
+                    row[0 if any(x in text.lower() for x in ['labuť','pernatý']) else 1]=1;vectors.append(row)
+                return {'vectors':vectors,'owners':list(range(len(texts))),'truncated':False}
+        self.index=CaptionIndex(self.root/'index.sqlite3',Encoder())
+    def document(self,key,description,day='2026-11-01'):
+        return {'key':key,'caption':{'description':description,'objects':[],'scene':'','visible_text':[],'uncertainties':[]},
+                'snapshot':{'asset_id':key,'fingerprint':'a'*64,'created_at':day+'T12:00:00Z'}}
+    def test_incremental_index_reuses_duplicate_text_and_only_embeds_new_content(self):
+        documents=[self.document('a','Na jezeře pluje labuť.'),self.document('b','Na jezeře pluje labuť.')]
+        first=self.index.sync(documents);again=self.index.sync(documents)
+        self.assertEqual(first['encoded_unique_texts'],1);self.assertEqual(again['changed'],0)
+        self.assertEqual(self.calls,[('passage',1)])
+        self.index.sync([self.document('a','Červené auto u domu.')])
+        self.assertEqual(self.calls,[('passage',1),('passage',1)])
+        rows=self.index.search('labuť',mode='lexical')['candidates']
+        self.assertEqual([x['key'] for x in rows],['b'])
+    def test_semantic_query_works_without_lexical_match_and_costs_zero(self):
+        self.index.sync([self.document('bird','Na jezeře pluje labuť.'),self.document('car','Červené auto u domu.')])
+        self.assertEqual(self.index.search('pernatý tvor',mode='lexical')['candidates'],[])
+        result=self.index.search('pernatý tvor',mode='semantic',limit=1)
+        self.assertEqual(result['candidates'][0]['key'],'bird');self.assertEqual(result['paid_calls'],0)
+        self.assertEqual(result['credits'],0);self.assertEqual(result['image_inputs'],0)
+    def test_partial_word_hits_do_not_receive_lexical_boost(self):
+        self.index.sync([self.document('cup','Bílý hrnek.'),self.document('dark','Černý pták.'),self.document('bird','Bílý pták.')])
+        result=self.index.search('bílý pták',mode='lexical')
+        self.assertEqual([x['key'] for x in result['candidates']],['bird'])
+    def test_scope_and_period_are_applied_before_candidate_limit(self):
+        self.index.sync([self.document('old','Na vodě je labuť.','2020-01-01'),self.document('new','Na vodě je labuť.'),self.document('other','Na vodě je labuť.')])
+        result=self.index.search('labuť',allowed_keys=['old','new'],start='2026-11-01',end='2026-11-30',limit=1)
+        self.assertEqual(result['scope_documents'],1);self.assertEqual(result['candidates'][0]['key'],'new')
+        self.assertEqual(self.index.search('labuť',allowed_keys=[])['candidates'],[])
+    def test_external_update_invalidates_warm_vector_cache(self):
+        from app.photo_library_caption_index import CaptionIndex
+        self.index.sync([self.document('a','Červené auto.')]);self.index.search('pernatý tvor')
+        other=CaptionIndex(self.index.path,self.index.encoder);other.sync([self.document('a','Bílá labuť.')])
+        result=self.index.search('pernatý tvor',mode='semantic')
+        self.assertAlmostEqual(result['candidates'][0]['semantic_score'],1)
+    def test_bad_vectors_and_wrong_encoder_never_partially_update_index(self):
+        from app.photo_library_caption_index import CaptionIndex
+        self.index.sync([self.document('old','Původní text.')])
+        with patch.object(self.index.encoder,'encode',return_value={'vectors':[[float('nan')]*384],'owners':[0],'truncated':False}):
+            with self.assertRaises(ValueError):self.index.sync([self.document('new','Jiný text.')])
+        self.assertEqual(self.index.search('text',mode='lexical')['indexed_documents'],1)
+        with self.assertRaises(ValueError):CaptionIndex(self.index.path,SimpleNamespace(identity='other-model'))
+    def test_query_text_is_not_fts_or_sql_syntax(self):
+        self.index.sync([self.document('a','Labuť na vodě.')])
+        result=self.index.search('"labuť" OR 1=1; DROP TABLE documents; --',mode='lexical')
+        self.assertEqual(result['indexed_documents'],1)
+        with self.index.connect() as db:self.assertEqual(db.execute('SELECT count(*) FROM documents').fetchone()[0],1)
+    def test_long_description_chunks_preserve_tail_and_mask_padding(self):
+        from app.photo_library_caption_index import E5Encoder
+        np=self.np;seen=[]
+        class Tokenizer:
+            def encode(self,text):
+                if text.endswith(':'):ids=[0,10,2]
+                elif text.endswith(': '):ids=[0,10,6,2]
+                else:ids=[0,10]+list(range(100,100+len(text.split(': ',1)[1].split())))+[2]
+                return SimpleNamespace(ids=ids)
+            def token_to_id(self,token):return 1
+        class Session:
+            def run(self,unused,feeds):
+                seen.extend(feeds['input_ids'][i][feeds['attention_mask'][i].astype(bool)].tolist() for i in range(len(feeds['input_ids'])))
+                return [np.ones((*feeds['input_ids'].shape,384),dtype='<f4')]
+        encoder=E5Encoder.__new__(E5Encoder);encoder.np=np;encoder.tokenizer=Tokenizer();encoder.session=Session();encoder.inputs={'input_ids','attention_mask'}
+        result=encoder.encode([' '.join(['slovo']*1200),'krátký text'],'passage')
+        self.assertFalse(result['truncated']);self.assertEqual(set(result['owners']),{0,1})
+        self.assertTrue(all(len(row)<=512 for row in seen));self.assertTrue(any(1299 in row for row in seen))
+        self.assertTrue(all(abs(np.linalg.norm(row)-1)<1e-5 for row in result['vectors']))

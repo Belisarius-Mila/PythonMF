@@ -102,7 +102,7 @@ Nevymýšlej chybějící údaje. Žádné nástroje, soubory, web nebo další 
 
 
 class CaptionPilot:
-    def __init__(self,root=ROOT,*,bridge=None,driver=None,search_driver=None,verifier=None):
+    def __init__(self,root=ROOT,*,bridge=None,driver=None,search_driver=None,verifier=None,index_client=None):
         self.root=Path(root).absolute()
         if self.root!=self.root.resolve():raise ValueError('Neplatné soukromé úložiště pilotu.')
         self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -110,6 +110,7 @@ class CaptionPilot:
         self.driver=driver or CaptionDriver()
         self.search_driver=search_driver or CaptionSearchDriver()
         self.verifier=verifier or TerraDriver()
+        self.index_client=index_client
         self.db=self.root/'captions.sqlite3'
         if self.db.is_symlink():raise ValueError('Neplatná evidence popisů.')
         with self.connect() as db:db.executescript('''CREATE TABLE IF NOT EXISTS captions(
@@ -259,8 +260,36 @@ class CaptionPilot:
             atomic_write_json(folder/'report.json',report)
             return report
 
-    def search(self,ident,query,*,confirmed=False):
-        if confirmed is not True:raise ValueError('Textový test vyžaduje potvrzení.')
+    def search(self,ident,query,*,confirmed=False,limit=4,mode='hybrid'):
+        """Local only. Confirmation remains accepted for old CLI callers, but no fee is incurred."""
+        if not isinstance(query,str) or not 1<=len(query.strip())<=200:raise ValueError('Neplatný dotaz.')
+        if type(limit) is not int or not 1<=limit<=LIMIT:raise ValueError('Neplatná velikost pilotního výběru.')
+        folder=self.folder(ident);report=self.read(folder,'report.json')
+        if report['status']!='done' or not 1<=len(report['items'])<=LIMIT:raise ValueError('Vzorek ještě není celý popsaný.')
+        if self.index_client is None:
+            from app.photo_library_caption_index import LocalIndexClient
+            self.index_client=LocalIndexClient()
+        started=time.perf_counter()
+        documents=[{'key':x['key'],'caption':x['caption'],'snapshot':x['snapshot']} for x in report['items']]
+        synchronized=self.index_client.sync(documents)
+        result=self.index_client.search(query,allowed_keys=[x['key'] for x in documents],limit=limit,mode=mode)
+        positions={x['key']:i+1 for i,x in enumerate(report['items'])}
+        candidates=[dict(x,number=positions[x['key']]) for x in result['candidates']]
+        selected={x['key'] for x in candidates}
+        result={**result,'status':'done','query':query,'candidates':candidates,
+            'uncertain_candidates':[{'key':x['key'],'number':i+1,'reason':'Mimo omezený předvýběr; obrazový obsah nebyl ověřen.'} for i,x in enumerate(report['items']) if x['key'] not in selected],
+            'total_seconds':round(time.perf_counter()-started,6),'synchronization':synchronized}
+        token=digest([query,mode,limit,result.get('search_protocol'),result['encoder_identity'],result['generation'],[x['key'] for x in documents]])
+        dest=folder/('search-local-'+token[:24])
+        if dest!=dest.resolve():raise ValueError('Neplatná cesta místního předvýběru.')
+        dest.mkdir(exist_ok=True,mode=0o700)
+        with exclusive_file_lock(folder/'search',timeout=0):
+            if (dest/'search.json').exists():return self.read(dest,'search.json')
+            atomic_write_json(dest/'search.json',result)
+        return result
+
+    def legacy_search(self,ident,query,*,confirmed=False):
+        """Recover historical model receipts only; new paid text turns are forbidden."""
         if not isinstance(query,str) or not 1<=len(query.strip())<=200:raise ValueError('Neplatný dotaz.')
         folder=self.folder(ident);report=self.read(folder,'report.json');manifest=self.read(folder,'manifest.json')
         if report['status']!='done':raise ValueError('Vzorek ještě není celý popsaný.')
@@ -279,7 +308,7 @@ class CaptionPilot:
                 return saved
             started=time.monotonic()
             if (dest/'intent.json').exists():result=self.search_driver.recover(dest)
-            else:result=self.search_driver.run(dest,data,[],selected)
+            else:raise ValueError('Nové placené textové hledání je vypnuté; použij místní index.')
             if result is None:return {'status':'uncertain','query':query}
             rows=parse(encoded({'items':result['items']}),len(report['items']))
             result=self.search_view({'status':'done','query':query,'seconds':round(time.monotonic()-started,3),
@@ -305,7 +334,10 @@ class CaptionPilot:
         if report['status']!='done' or len(choices)!=1:raise ValueError('Chybí přesný schválený textový předvýběr.')
         search=choices[0];candidates=search['candidates']
         if len(candidates)>LIMIT:raise ValueError('Překročený malý vzorek.')
-        dest=folder/('verify-'+digest([approved_search_digest,self.verifier.protocol_digest()])[:24])
+        # Presentation times, index updates elsewhere and changed ranking must not rebill
+        # an already verified, identical set of photographs for the same query/model.
+        candidates=sorted(candidates,key=lambda x:x['key'])
+        dest=folder/('verify-'+digest([query,[x['key'] for x in candidates],self.verifier.protocol_digest(),manifest['selection']['policy_digest']])[:24])
         if dest!=dest.resolve():raise ValueError('Neplatná cesta ověření.')
         dest.mkdir(exist_ok=True,mode=0o700)
         with exclusive_file_lock(dest/'verify',timeout=0):

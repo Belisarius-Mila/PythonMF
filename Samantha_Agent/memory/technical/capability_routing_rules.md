@@ -1,3 +1,15 @@
+## Fotografie — místní textový index (2026-11-29)
+
+photo_library_captions-search už je neplacené místní FTS5+E5 hledání; původní
+placený textový driver se smí použít pouze pro dohledání historické účtenky.
+photo_library_captions-index-setup instaluje oddělené závislosti a připnuté
+modelové soubory, ověří hashe a syntetický kandidátní probe. Neaktivuje
+službu ani celý fotoarchiv a nemění agent_roles. captions-index-benchmark
+zpracovává pouze20k syntetických textových záznamů ze128 opakovaných šablon.
+Při dotazu žádné API, nové obrazy, generování popisů nebo placený fallback.
+Obrazové captions-verify zůstává samostatně potvrzovaným placeným krokem.
+Podrobnosti technical/photo_library.md a soukromá completion.json indexu.
+
 ## Fotografie — uzavřený pilot trvalých popisů (2026-11-29)
 
 Registrované workflow photo_library_captions-prepare/run/status/search/verify

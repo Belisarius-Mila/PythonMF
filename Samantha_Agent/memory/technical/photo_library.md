@@ -1,5 +1,29 @@
 # Fotografie v Cockpitu
 
+## Fotografie — místní textový/významový předvýběr, lokální vývoj
+
+Na pokyn Míly nahrazen textový modelový tah indexem SQLite FTS5 + místním
+E5 encoderem. Popisy se při hledání neposílají Terře. Původních12 popisů
+zůstává zachovaných; fotografie se znovu neprohlížely ani nepopisovaly.
+Vyhledávání v12 skutečných popisech: po načtení cca12–16ms včetně lokálního
+předání. První načtení2,44s, první vytvoření indexu12 popisů4,38s.
+Syntetický index20k záznamů ze128 opakovaných popisů: hybridní medián0,132s,
+nejpomalejší z6 dotazů0,144s. Jde o zátěžový test, ne o přesnost celé knihovny
+ani čas indexace20k odlišných popisů.0 nových placených/modelových API volání.
+
+V12 popisech byly oba motivy ptáčka v prvních dvou výsledcích, bicykl,
+plyšové zvíře a zimní scéna našly očekávaný hlavní snímek. Významový model
+není klasifikátor barvy/negace; první syntetická top1 zkouška tuto slabinu
+odhalila. Přijatá podmínka je kandidátní recall@3, ne správná první shoda.
+Řazení nepovažovat za potvrzení obsahu. Nevytváří se nová role App Serveru;
+config/photo_caption_index.json spravuje pouze místní matematický encoder,
+stejné role agentů zůstávají v config/agent_roles.json. Runtime je oddělený.
+
+Důkaz/brána/commit: private photos_caption_index_20261129/completion.json.
+Produkce zůstává na a4ec6ab8, původní hledání paused. Bez p+n tohoto kroku;
+celá fotoknihovna se nepopisuje a nové UI není aktivované.
+
+
 ## Fotografie — pilot trvalých popisů, místně ověřený
 
 Míla pozastavil úplnou prohlídku a schválil malý pilot trvalých věcných
@@ -281,3 +305,48 @@ caption_pilot, mimo repo. V Downloads je soukromý HTML přehled a český TXT
 s výsledky; nesmějí se publikovat. Změna samotného úložiště po běhu
 nepřepisuje historický snímek ani nezaručuje jeho aktuálnost v iCloudu.
 Konečná brána a lokální commit: private photos_caption_pilot_20261129/completion.json.
+
+
+## Místní index popisů —29.11.2026
+
+`app/photo_library_caption_index.py` ukládá zdrojový klíč, celý text, otisk
+obsahu, snímek metadat a odvozené vektory. FTS5 je parametrizované, klíčová
+slova dotazu se citují a vyžadují společný výskyt. Samotné bílé oblečení nesmí
+dostat slovní boost za dvouslovný dotaz bílý pták. Významová větev pokryje
+synonyma a jiné slovní tvary; skóre není pravděpodobnost. Větve se slučují
+podle pořadí, bez automatického vylučování údajně chybějících objektů.
+
+Místní E5 je připnutý na revizi, SHA256 ONNX a tokenizeru a úspěšnou privátní
+zkoušku. Instalace asi135MB modelových dat a izolovaného Python runtime
+mění jen caption_index v Application Support, ne sdílenou venv Samanthy.
+Inference je CPUExecutionProvider, bez hub downloadů nebo API při dotazu.
+Model není agent ani nová role; photo_search a ostatní agent_roles zůstávají.
+První top1 probe ukázal záměnu vlastní barvy objektu s pozadím; pro hrubý
+předvýběr přijímáme doložené recall@3, nikoli schopnost potvrdit všechny
+podmínky dotazu. Vzorek nestačí pro obecnou přesnost. Celý log zachovaný.
+
+`LocalIndexClient` drží jeden místní proces po dobu práce, proto další dotazy
+nenačítají váhy znovu. Worker nemá App Server ani přístup k fotografiím;
+čte jen vybrané popisy a vlastní model. První načtení se uvádí zvlášť.
+Dlouhé texty se dělí podle512 tokenů s překryvem32, normalizované vektory se
+přiřadí ke správným dokumentům a bere se nejsilnější část. Žádný tichý ořez.
+Index se aktualizuje transakčně; generace invaliduje warm cache i uložené
+výsledky. Množina povolených zdrojových klíčů a případné datum se filtrují
+před omezením kandidátů. Chybějící runtime nebo neplatný model znamenají
+chybu, nikdy placený fallback. Historická legacy_search pouze dohledává
+původní textové účtenky, nové placené textové tahy odmítá.
+
+Pilotní captions-search je teď místní a bez poplatku. Vrací seřazené nejvýše4
+kandidáty z12 pro přehled pilotu; ostatní snímky označí jako mimo výběr,
+ne jako potvrzené neshody. Limit lze výslovně rozšířit až na12. Obecný index
+umí až500 kandidátů a více dokumentů; obrazový pilot stále nejvýše12.
+Verify váže přesný schválený seznam, ale vlastní účtenku identifikuje dotaz,
+seřazená množina obrazových klíčů a model/protokol. Nové řazení nebo čas
+prezentace proto nespustí druhé placené posouzení stejných obrázků.
+
+Nové registrované workflow captions-index-setup připraví oddělený runtime;
+captions-index-benchmark testuje výhradně20k syntetických záznamů. Setup
+neindexuje fotografie. Benchmark používá128 opakovaných popisů a tuto mez
+musí každý report uvádět. Programový důkaz aktuálního kroku je v private
+photos_caption_index_20261129/completion.json. Původní hodinový pilot je
+historický; jeho10s textový tah nebyl měřením skutečného textového indexu.

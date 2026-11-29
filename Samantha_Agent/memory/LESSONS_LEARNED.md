@@ -3076,3 +3076,18 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Problém: Přidání audioCs do zapečetěného katalogu mění jeho revizi a odmítne existující místnosti; odeslání ACK během timing požadavku se může zahodit.
 - Řešení: Český poslech jako samostatný hashově ověřený soukromý manifest s přesným promptCs a původní revizí. Každý aktualizovaný účastník nabídne podporu v prepared; společná fáze listen čeká na skutečné ended, pak teprve2s příprava a plný čas. Potvrzení má stabilní ID a čeká na uvolnění požadavku, chyba žádá retry nebo explicitní skip. Staré/smíšené klienty dál hrají původním způsobem s vysvětlením pro aktualizovaného hráče. U už načítaného starého kola doplnit chybějící pole promptHeard při prvním ACK; staré tělo se předem nepřepisuje.
 - Ověření:49 cílených Python/24 HTTP-JS scénářů, skutečné MP3 a dva poslechy v nativním Safari. Doplněk zmrazený v privátním exportu, základní revize zachovaná; finální důkaz private la_phrase_eclair_czech_audio_20261129/completion.json.
+
+
+### 2026-11-29 21:14 CET — Rychlost indexu neměřit modelovým posuzováním textů
+
+- Problém: pilot posílal12 popisů modelu a čas odpovědi se mohl zaměnit za
+  rychlost běžného textového hledání. Jednotlivá slova OR navíc zvýhodňovala
+  nesouvisející bílé předměty proti významové shodě ptáka.
+- Řešení: předpočítat místní významové vektory, spojit je s FTS5 vyžadujícím
+  všechna slova; nepoužívat placený tah při výběru. Měřit samostatně načtení,
+  aktualizaci a běžný dotaz; uvést počet unikátních syntetických šablon.
+  Rankovací verzi zahrnout do identity výsledku, cenu obrazového ověření
+  naopak nevázat na čas nebo přerovnání stejné schválené množiny.
+- Ověření: skutečné české popisy a syntetický index20k/128 šablon,0 nových
+  placených volání. Testy aktualizace, filtru před limitem, dlouhých textů,
+  lexical injection a neplatných vektorů; brána podle private index completion.

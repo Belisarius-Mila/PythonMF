@@ -11,8 +11,8 @@ from app.photo_library_native import NativePhotoBridge
 
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('action',choices=['build','status','authorize','vision-status','vision-probe','captions-prepare','captions-run','captions-status','captions-search','captions-verify']); p.add_argument('--confirmed',action='store_true'); args=p.parse_args()
-    if args.action not in {'status','vision-status','captions-status'} and not args.confirmed: p.error('Vyžaduje --confirmed v autorizovaném kroku.')
+    p=argparse.ArgumentParser(); p.add_argument('action',choices=['build','status','authorize','vision-status','vision-probe','captions-prepare','captions-run','captions-status','captions-search','captions-verify','captions-index-setup','captions-index-benchmark']); p.add_argument('--confirmed',action='store_true'); args=p.parse_args()
+    if args.action not in {'status','vision-status','captions-status','captions-search'} and not args.confirmed: p.error('Vyžaduje --confirmed v autorizovaném kroku.')
     if args.action=='build': result=NativePhotoBridge().build(confirmed=True)
     elif args.action=='vision-probe':
         from app.photo_library_vision import probe_photo_role
@@ -21,6 +21,13 @@ def main():
         from app.photo_library_vision import TerraDriver
         result={'enabled':True,'selection':TerraDriver().policy()}
     elif args.action.startswith('captions-'):
+        if args.action=='captions-index-setup':
+            from scripts.photo_library_caption_encoder import setup
+            print(json.dumps(setup(confirmed=True)));return
+        if args.action=='captions-index-benchmark':
+            import subprocess
+            subprocess.run([sys.executable,str(Path(__file__).with_name('photo_library_caption_benchmark.py')),'--confirmed'],check=True)
+            return
         from app.photo_library_captions import CaptionPilot,prepare_from_paused_scan,caption_pilot_status,digest,ROOT
         from app.file_persistence import exclusive_file_lock
         if args.action=='captions-status':
@@ -39,14 +46,12 @@ def main():
                 report=pilot.run(ident,approved_digest=current['manifest_digest'],confirmed=True)
                 result={'id':ident,'status':report['status'],'caption_count':len(report['items']),'batches':report['batches']}
             elif args.action in {'captions-search','captions-verify'}:
-                if args.action=='captions-verify':
-                    existing=[path for path in pilot.folder(ident).glob('search-*/search.json') if pilot.read(path.parent,'search.json').get('query')=='bílý pták']
-                    if len(existing)!=1:raise ValueError('Nejdřív dokonči explicitní textový test; ověření ho samo nespouští.')
                 report=pilot.search(ident,'bílý pták',confirmed=True)
                 if args.action=='captions-verify':report=pilot.verify(ident,'bílý pták',approved_search_digest=digest(report),confirmed=True)
                 result={k:report[k] for k in ('status','seconds','credits','image_inputs') if k in report}
                 result['candidate_count']=report.get('candidate_count',len(report.get('candidates',[])))
                 result['uncertain_count']=report.get('remaining_uncertain_count',len(report.get('uncertain_candidates',[])))
+                pilot.index_client.close()
             else:
                 folder=pilot.folder(ident)
                 report=pilot.read(folder,'report.json') if (folder/'report.json').exists() else {'status':'prepared','items':[]}
