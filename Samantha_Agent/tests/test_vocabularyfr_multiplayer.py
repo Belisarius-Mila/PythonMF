@@ -910,13 +910,67 @@ class EclairTests(unittest.TestCase):
     def finish_round(self):
         self.clock.now=self.raw()['deadlineAt'];return self.call('sync')
 
-    def test_guest_confirms_settings_before_host_can_start_and_settings_are_frozen(self):
+    def test_guest_confirms_initial_settings_before_host_can_start(self):
         self.assertEqual(self.initial['settings'],{'rounds':20,'seconds':6})
         with self.assertRaises(GameError):self.call('start')
         with self.assertRaises(GameError):self.call('confirm')
         self.call('confirm',self.guest)
         with self.assertRaises(GameError):self.call('timing',textSeconds=4,imageSeconds=2)
         self.assertEqual(self.call('start')['phase'],'eclair_loading')
+
+    def test_host_timing_is_shared_persistent_idempotent_and_applies_to_next_round(self):
+        self.active();self.answer('pronoun','elle');before=self.raw()
+        event={'requestId':'e'*64,'expectedRound':before['round'],'expectedStage':before['stage'],'seconds':15,'rounds':50}
+        state=self.rooms.act(self.room,self.host,'timing',event)
+        self.assertTrue(state['timingControls']);self.assertEqual(state['settings'],{'rounds':20,'seconds':15})
+        self.assertEqual(state['roundSeconds'],6)
+        for key in ('startAt','deadlineAt','stage','round','plan','pronounCards','verbCards','columns','scores','players'):
+            self.assertEqual(self.raw()[key],before[key],key)
+        self.rooms=Rooms(self.path,self.catalog,clock=self.clock,shuffle=lambda _:None,eclair=self.eclair)
+        self.rooms.act(self.room,self.host,'timing',event)
+        guest=self.call('sync',self.guest);self.assertEqual(guest['settings']['seconds'],15)
+        self.assertEqual(guest['deadlineAt'],before['deadlineAt'])
+        self.finish_round();self.assertEqual(self.call('next')['phase'],'eclair_wait_guest')
+        self.assertEqual(self.call('confirm',self.guest)['roundSeconds'],15)
+        self.call('prepared');state=self.call('prepared',self.guest)
+        self.assertEqual(state['deadlineAt']-state['startAt'],15);self.assertEqual(state['scores'],[1,0])
+        self.assertEqual(state['room'],self.room)
+
+    def test_timing_requires_host_valid_seconds_and_started_game(self):
+        with self.assertRaises(GameError):self.call('timing',seconds=10)
+        self.active()
+        for seconds in (True,False,0,2,5,16,'10',10.0,None):
+            with self.subTest(seconds=seconds),self.assertRaises(GameError):self.call('timing',seconds=seconds)
+        with self.assertRaises(GameError) as error:self.call('timing',self.guest,seconds=10)
+        self.assertEqual(error.exception.status,403)
+        self.assertEqual(self.raw()['settings'],{'rounds':20,'seconds':6})
+
+    def test_timing_during_loading_and_preparation_keeps_frozen_round(self):
+        self.call('confirm',self.guest);state=self.call('start')
+        self.assertEqual(self.call('timing',seconds=10)['roundSeconds'],6)
+        self.call('prepared');state=self.call('prepared',self.guest)
+        self.assertEqual(state['deadlineAt']-state['startAt'],6)
+        self.assertEqual(state['startAt']-self.clock(),2)
+        self.assertEqual(self.call('timing',seconds=8)['deadlineAt'],state['deadlineAt'])
+        self.clock.advance(2);self.assertEqual(self.call('sync')['phase'],'eclair_active')
+
+    def test_timing_at_phase_boundary_accepts_same_round_but_refuses_future_stage_or_old_round(self):
+        state=self.start();self.clock.advance(2)
+        changed=self.call('timing',seconds=10,expectedStage=state['stage'])
+        self.assertEqual(changed['phase'],'eclair_active');self.assertEqual(changed['settings']['seconds'],10)
+        for payload in ({'expectedStage':-1},{'expectedStage':changed['stage']+1},{'expectedRound':changed['round']-1}):
+            with self.subTest(payload=payload),self.assertRaises(GameError):self.call('timing',seconds=15,**payload)
+
+    def test_legacy_room_without_frozen_duration_retains_deadline_and_next_setting(self):
+        self.active();before=self.raw();before.pop('roundSeconds')
+        with sqlite3.connect(self.path) as conn:
+            conn.execute('UPDATE rooms SET body=? WHERE id=?',(json.dumps(before),self.room))
+        state=self.call('timing',seconds=4)
+        self.assertEqual(state['roundSeconds'],6);self.assertEqual(state['deadlineAt'],before['deadlineAt'])
+        self.assertEqual(self.raw()['roundSeconds'],6)
+        self.finish_round();self.call('next');self.call('confirm',self.guest)
+        self.call('prepared');state=self.call('prepared',self.guest)
+        self.assertEqual(state['deadlineAt']-state['startAt'],4)
 
     def test_preload_barrier_two_seconds_and_same_shuffled_cards_without_answer_key(self):
         self.call('confirm',self.guest);state=self.call('start');self.call('prepared')
@@ -1083,31 +1137,36 @@ class ClientTests(unittest.TestCase):
     def test_real_eclair_clients_against_authoritative_http_and_injected_server_clock(self):
         import os
         from app.vocabulary_fr_multiplayer import Handler
-        with TemporaryDirectory() as directory:
-            root=Path(directory);clock=Clock()
-            rooms=Rooms(root/'rooms.sqlite3',Catalog(),clock=clock,shuffle=lambda _:None,
-                        eclair=eclair_fixture(root/'sentences'))
-            server=GameServer(('127.0.0.1',0),rooms)
-            class ControlledHandler(Handler):
-                def do_POST(self):
-                    if self.path=='/test/advance':
-                        self._host()
-                        value=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-                        seconds=value['seconds']
-                        if type(seconds) not in (int,float) or not 0<=seconds<=120:
-                            self._json({'error':'invalid test clock'},400);return
-                        clock.advance(seconds);self._json({'now':clock()});return
-                    super().do_POST()
-            server.RequestHandlerClass=ControlledHandler
-            thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
-            try:
-                result=subprocess.run([node_binary(),'--test','tests/test_vocabularyfr_eclair.js'],
-                    cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=90,
-                    env={**os.environ,'ECLAIR_TEST_ORIGIN':server.origin})
-                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-                self.assertIn('fail 0',result.stdout)
-            finally:
-                server.shutdown();server.server_close();thread.join(5)
+        # Independent scenarios need independent rate-limit windows. Keep the real
+        # HTTP admission guard intact; each group gets a fresh service/database.
+        timing='(?:host changes shared time|finishing image preload|lost timing response|new controls stay unavailable)'
+        for option,pattern in (('--test-skip-pattern',timing), ('--test-name-pattern','^'+timing)):
+            with self.subTest(option=option,pattern=pattern):
+                with TemporaryDirectory() as directory:
+                    root=Path(directory);clock=Clock()
+                    rooms=Rooms(root/'rooms.sqlite3',Catalog(),clock=clock,shuffle=lambda _:None,
+                                eclair=eclair_fixture(root/'sentences'))
+                    server=GameServer(('127.0.0.1',0),rooms)
+                    class ControlledHandler(Handler):
+                        def do_POST(self):
+                            if self.path=='/test/advance':
+                                self._host()
+                                value=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                                seconds=value['seconds']
+                                if type(seconds) not in (int,float) or not 0<=seconds<=120:
+                                    self._json({'error':'invalid test clock'},400);return
+                                clock.advance(seconds);self._json({'now':clock()});return
+                            super().do_POST()
+                    server.RequestHandlerClass=ControlledHandler
+                    thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+                    try:
+                        result=subprocess.run([node_binary(),'--test',option+'='+pattern,'tests/test_vocabularyfr_eclair.js'],
+                            cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=90,
+                            env={**os.environ,'ECLAIR_TEST_ORIGIN':server.origin})
+                        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+                        self.assertIn('fail 0',result.stdout)
+                    finally:
+                        server.shutdown();server.server_close();thread.join(5)
 
     def test_real_online_client_with_two_independent_browser_fixtures(self):
         result = subprocess.run([node_binary(), "--test", "tests/test_vocabularyfr_online.js"], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=60)

@@ -11,7 +11,7 @@
     return x===y?`Remíza! ${a} i ${b}: ${x} z ${s.maxScore} bodů.`:`Vyhrává ${x>y?a:b}. ${a}: ${x}, ${b}: ${y}. Maximum pro každého: ${s.maxScore} bodů.`;
   }
   function create({doc,win,fetcher=root.fetch.bind(root),AudioClass=root.Audio,ImageClass=root.Image}){
-    const ids=['Back','Status','Storage','Setup','Name','Options','Rounds','Seconds','Rules','Enter','Room','InvitePanel','Invite','Copy','Scores','Progress','Timer','Confirm','Start','Resume','Next','Again','Play','Prompt','Pronouns','Verbs','PronounNotice','VerbNotice','Hint','Segments','Feedback','Sentence','Variant','RoundPoints','Repeat','AudioNotice','End','Final'];
+    const ids=['Back','Status','Storage','Setup','Name','Options','Rounds','Seconds','Rules','Enter','Room','InvitePanel','Invite','Copy','Scores','Progress','Timer','Timing','TimeLabel','NextSeconds','TimeNotice','Confirm','Start','Resume','Next','Again','Play','Prompt','Pronouns','Verbs','PronounNotice','VerbNotice','Hint','Segments','Feedback','Sentence','Variant','RoundPoints','Repeat','AudioNotice','End','Final'];
     const ui=Object.fromEntries(ids.map(v=>[v,doc.getElementById('eclair'+v)]));
     const route=new URLSearchParams(new URL(win.location.href).hash.slice(1));
     const invitation=ROOM.test(route.get('room')||'')&&TOKEN.test(route.get('invite')||'')?{room:route.get('room'),invite:route.get('invite')}:null;
@@ -113,7 +113,7 @@
       try{const value=await post(action,payload);if(turn===epoch&&!exited)accept(value);}
       catch(error){
         if(turn===epoch){if(error.status===409){status(error.message);void poll();}else disconnected(error);}
-      }finally{if(turn===epoch){if(column)pendingColumns.delete(column);else busy=false;render();}}
+      }finally{if(turn===epoch){if(column)pendingColumns.delete(column);else busy=false;render();phaseWork();}}
     }
     function imageReady(path){
       if(cachedImages.has(path))return cachedImages.get(path);
@@ -127,9 +127,9 @@
     function phaseWork(){
       if(!active||!snapshot)return;
       if(snapshot.phase==='eclair_loading'&&!snapshot.prepared){
-        const key=resultKey(snapshot);if(prepareKey===key)return;prepareKey=key;const turn=epoch;
+        const key=resultKey(snapshot);if(prepareKey===key)return;const turn=epoch;
         void Promise.all(snapshot.segments.filter(s=>s.image).map(s=>imageReady(s.image))).then(()=>{
-          if(turn===epoch&&snapshot?.phase==='eclair_loading'&&!snapshot.prepared&&!exited)void mutate('prepared');
+          if(turn===epoch&&snapshot?.phase==='eclair_loading'&&!snapshot.prepared&&!exited&&!busy&&prepareKey!==key){prepareKey=key;void mutate('prepared');}
         });
       }
       if(snapshot.result){
@@ -198,7 +198,12 @@
       if(!s)return;
       const host=s.you===0,enabled=active&&connected&&!busy,phase=s.phase;
       ui.InvitePanel.hidden=!host||phase!=='waiting';ui.Invite.value=session.inviteUrl||'';
-      ui.Progress.textContent=`Kolo ${s.roundIndex} z ${s.roundCount} · ${s.settings.seconds} s na odpověď · maximum ${s.maxScore} bodů`;
+      const roundSeconds=s.roundSeconds??(s.deadlineAt!=null&&s.startAt!=null?s.deadlineAt-s.startAt:s.settings.seconds);
+      ui.Progress.textContent=`Kolo ${s.roundIndex} z ${s.roundCount} · ${roundSeconds} s na odpověď · maximum ${s.maxScore} bodů`;
+      ui.Timing.hidden=phase==='waiting';ui.TimeLabel.hidden=!host||!s.timingControls;
+      ui.NextSeconds.value=String(s.settings.seconds);ui.NextSeconds.disabled=!host||!enabled||!s.timingControls;
+      ui.TimeNotice.textContent=!s.timingControls?'Změna času během hry vyžaduje aktualizaci herní služby.':
+        `Od dalšího kola: ${s.settings.seconds} s. ${roundSeconds!==s.settings.seconds?`Toto kolo zůstává ${roundSeconds} s. `:''}${host?'Změna platí pro oba hráče.':'Čas může změnit zakladatel hry.'}`;
       ui.Confirm.hidden=!(s.you===1&&((phase==='waiting'&&!s.confirmed[1])||phase==='eclair_wait_guest'));
       ui.Confirm.textContent=phase==='waiting'?`Souhlasím: ${s.settings.rounds} kol, ${s.settings.seconds} s`:'Jsem připravený na další kolo';ui.Confirm.disabled=!enabled;
       ui.Start.hidden=!(host&&phase==='waiting');ui.Start.disabled=!enabled||!s.confirmed[1]||!s.players.every(p=>p?.connected);
@@ -253,6 +258,7 @@
     ui.Enter.addEventListener('click',()=>{void enter();});ui.Resume.addEventListener('click',()=>{void resume();});
     ui.Confirm.addEventListener('click',()=>{void mutate('confirm');});ui.Start.addEventListener('click',()=>{void mutate('start');});
     ui.Next.addEventListener('click',()=>{void mutate('next');});ui.Again.addEventListener('click',()=>{void mutate('rematch');});ui.Repeat.addEventListener('click',()=>{void playResult();});
+    ui.NextSeconds.addEventListener('change',()=>{void mutate('timing',{seconds:Number(ui.NextSeconds.value)});});
     ui.Copy.addEventListener('click',()=>{void Promise.resolve().then(()=>win.navigator.clipboard.writeText(ui.Invite.value)).then(()=>status('Pozvánka je zkopírovaná.'),()=>{ui.Invite.focus();ui.Invite.select();status('Vyber a zkopíruj celý odkaz v poli pozvánky.');});});
     ui.Back.addEventListener('click',leave);win.addEventListener('pagehide',leave);
     win.addEventListener('online',()=>{if(recovering)void recover();});

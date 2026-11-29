@@ -89,13 +89,72 @@ test('preload barrier tolerates missing pictures and blocked session storage wit
  b.advance(6000);await waitPhase('eclair_prepare',a,b);assert.equal(a.app.state.phase,'eclair_prepare');await advance(2000,a,b);assert.equal(a.app.state.phase,'eclair_active');
 });
 
+test('host changes shared time during play, preserving this round and next handshake',{skip:!origin},async t=>{
+ const [a,b]=await pair(t);await start(a,b);await advance(2000,a,b);
+ const before=a.app.state,invite=a.app.session.inviteUrl;
+ assert.equal(a.element('Timing').hidden,false);assert.equal(a.element('NextSeconds').disabled,false);
+ assert.equal(b.element('TimeLabel').hidden,true);assert.equal(b.element('NextSeconds').disabled,true);
+ a.element('NextSeconds').value='15';a.element('NextSeconds').emit('change');
+ for(let n=0;n<80&&a.app.state.settings.seconds!==15;n++){await flush();await new Promise(r=>setTimeout(r,2));}
+ await settle(a,b);
+ for(const view of [a,b]){
+  assert.equal(view.app.state.settings.seconds,15);assert.equal(view.app.state.deadlineAt,before.deadlineAt);
+  assert.equal(view.app.state.roundSeconds,6);assert.deepEqual(view.app.state.verbCards,before.verbCards);
+  assert.match(view.element('Progress').textContent,/6 s na odpověď/);assert.match(view.element('TimeNotice').textContent,/Od dalšího kola: 15 s/);
+  assert.match(view.element('TimeNotice').textContent,/Toto kolo zůstává 6 s/);
+ }
+ await advance(6000,a,b);assert.equal(a.element('Next').disabled,false);
+ await a.app.mutate('next');await settle(a,b);assert.equal(a.app.state.phase,'eclair_wait_guest');
+ await b.app.mutate('confirm');await waitPhase('eclair_prepare',a,b);
+ assert.equal(a.app.state.deadlineAt-a.app.state.startAt,15);assert.equal(a.app.session.inviteUrl,invite);
+ assert.equal(a.app.state.room,before.room);assert.equal(a.app.state.roundIndex,2);assert.deepEqual(a.app.state.scores,[0,0]);
+});
+
+test('finishing image preload while timing is in flight still acknowledges preparation exactly once',{skip:!origin},async t=>{
+ let release,held=false;const timingHeld=new Promise(resolve=>{release=resolve;});
+ const [a,b]=await pair(t,{imageHold:true,fetcher:async(url,options,run)=>{
+  if(String(url).endsWith('/timing')){held=true;await timingHeld;}return run();
+ }});
+ await start(a,b,false);assert.equal(a.app.state.phase,'eclair_loading');
+ const changing=a.app.mutate('timing',{seconds:10});assert.equal(held,true);
+ a.releaseImages();await flush();await settle(a,b);
+ assert.equal(a.requests.filter(r=>r.url.endsWith('/prepared')).length,0);
+ release();await changing;await waitPhase('eclair_prepare',a,b);
+ assert.equal(a.requests.filter(r=>r.url.endsWith('/prepared')).length,1);
+ assert.equal(a.app.state.roundSeconds,6);assert.equal(b.app.state.settings.seconds,10);
+ assert.equal(a.app.state.deadlineAt-a.app.state.startAt,6);
+});
+
+test('lost timing response recovers the applied setting without replaying the mutation',{skip:!origin},async t=>{
+ let lose=true;const [a,b]=await pair(t,{fetcher:async(url,options,run)=>{
+  const result=await run();if(String(url).endsWith('/timing')&&lose){lose=false;throw Error('lost timing reply');}return result;
+ }});
+ await start(a,b);await a.app.mutate('timing',{seconds:8});assert.equal(a.element('NextSeconds').disabled,true);
+ a.event('online');for(let n=0;n<80&&!a.element('Resume').hidden;n++){await flush();await new Promise(r=>setTimeout(r,2));}
+ await settle(a,b);assert.equal(a.app.state.settings.seconds,8);assert.equal(b.app.state.settings.seconds,8);
+ assert.equal(a.app.state.roundSeconds,6);assert.equal(a.requests.filter(r=>r.url.endsWith('/timing')).length,1);
+ assert.equal(a.element('NextSeconds').disabled,false);
+});
+
+test('new controls stay unavailable against a service without timing support',{skip:!origin},async t=>{
+ const [a,b]=await pair(t,{fetcher:async(url,options,run)=>{
+  const response=await run(),value=await response.json();delete value.timingControls;delete value.roundSeconds;
+  return {ok:response.ok,status:response.status,json:async()=>value};
+ }});
+ await start(a,b);assert.equal(a.element('TimeLabel').hidden,true);assert.equal(a.element('NextSeconds').disabled,true);
+ assert.match(a.element('TimeNotice').textContent,/aktualizaci herní služby/);
+ assert.match(a.element('Progress').textContent,/6 s na odpověď/);
+ await advance(2000,a,b);await advance(6000,a,b);assert.equal(a.element('Next').disabled,false);
+ assert.equal(a.requests.filter(r=>r.url.endsWith('/timing')).length,0);
+});
+
 test('uncertain creation keeps one request identity and leaving cancels late callbacks',{skip:!origin},async t=>{
  let lose=true;const fetcher=async(url,options,run)=>{const r=await run();if(String(url)==='/api/vocabulary-fr/rooms'&&lose){lose=false;throw Error('lost create response');}return r;};
  const view=await browser(origin,{fetcher});t.after(()=>view.close());view.element('Rounds').value='30';view.element('Seconds').value='10';
  await view.app.enter();assert.equal(view.app.state,null);view.close();
  const restored=await browser(origin,{fetcher,session:view.session});t.after(()=>restored.close());
  assert.match(restored.element('Enter').textContent,/Ověřit původní/);assert.equal(restored.element('Rounds').value,'30');assert.equal(restored.element('Seconds').value,'10');assert.equal(restored.element('Name').disabled,true);
- await restored.app.enter();assert.ok(restored.app.state);
+ await restored.app.enter();assert.ok(restored.app.state,restored.element('Status').textContent);
  const creates=[...view.requests,...restored.requests].filter(r=>r.url==='/api/vocabulary-fr/rooms');assert.equal(creates.length,2);assert.equal(creates[0].payload.requestId,creates[1].payload.requestId);assert.equal(restored.app.state.settings.rounds,30);
  const before=restored.requests.length;restored.close();restored.advance(30000);await flush();assert.equal(restored.requests.length,before+1);
 });

@@ -453,8 +453,10 @@ class Rooms:
             return self._snapshot(room, player)
 
     def _action(self, room, player, action, payload):
+        setting_time = room.get("mode") == "eclair" and action == "timing"
         if (type(payload.get("expectedRound")) is not int or type(payload.get("expectedStage")) is not int
-                or payload["expectedRound"] != room["round"] or payload["expectedStage"] != room["stage"]):
+                or payload["expectedRound"] != room["round"]
+                or (not 0 <= payload["expectedStage"] <= room["stage"] if setting_time else payload["expectedStage"] != room["stage"])):
             raise GameError("Partie mezitím pokročila. Ověř její aktuální stav.", 409)
         if room.get("mode") == "eclair":
             self._eclair_action(room, player, action, payload)
@@ -494,6 +496,15 @@ class Rooms:
         else:
             raise GameError("Tato akce do pexesa nepatří.", 409)
 
+    @staticmethod
+    def _eclair_round_seconds(room):
+        # Legacy rooms may already have a deadline but no frozen duration.
+        if room.get("roundSeconds") is not None:
+            return room["roundSeconds"]
+        if room.get("startAt") is not None and room.get("deadlineAt") is not None:
+            return room["deadlineAt"] - room["startAt"]
+        return room["settings"]["seconds"]
+
     def _eclair_load_round(self, room):
         item = self.eclair.items[room["plan"][room["question"]]]
         def cards(values, prefix):
@@ -503,14 +514,14 @@ class Rooms:
         room.update(pronounCards=cards(EclairCatalog.PRONOUNS, "p"), verbCards=cards(item["verbForms"], "v"),
                     prepared=[], columns=[{c: {"solved": False, "lockUntil": 0, "chosen": None, "wrong": None}
                                            for c in ("pronoun", "verb")} for _ in range(2)],
-                    startAt=None, deadlineAt=None)
+                    startAt=None, deadlineAt=None, roundSeconds=room["settings"]["seconds"])
         self._phase(room, "eclair_loading")
         room["stage"] += 1
 
     def _eclair_advance(self, room):
         if room["phase"] == "eclair_loading" and set(room["prepared"]) == {0, 1} and all(self._connected(p) for p in room["players"]):
             now = self.clock()
-            room.update(startAt=now + 2, deadlineAt=now + 2 + room["settings"]["seconds"])
+            room.update(startAt=now + 2, deadlineAt=now + 2 + self._eclair_round_seconds(room))
             self._phase(room, "eclair_prepare")
             room["stage"] += 1
         if room["phase"] == "eclair_prepare" and self.clock() >= room["startAt"]:
@@ -524,7 +535,17 @@ class Rooms:
 
     def _eclair_action(self, room, player, action, payload):
         phase = room["phase"]
-        if action == "confirm":
+        if action == "timing":
+            if player != 0:
+                raise GameError("Čas mění pouze zakladatel hry.", 403)
+            seconds = payload.get("seconds")
+            if type(seconds) is not int or seconds not in (4, 6, 8, 10, 15):
+                raise GameError("Zvol čas 4, 6, 8, 10 nebo 15 sekund.")
+            if not room["started"]:
+                raise GameError("Čas během hry lze měnit po jejím zahájení.", 409)
+            room["roundSeconds"] = self._eclair_round_seconds(room)
+            room["settings"]["seconds"] = seconds
+        elif action == "confirm":
             if player != 1:
                 raise GameError("Potvrzení patří spoluhráči.", 409)
             if phase == "waiting":
@@ -597,6 +618,7 @@ class Rooms:
                  "players": [{"name": p["name"], "connected": self._connected(p)} if p else None for p in room["players"]],
                  "round": room["round"], "roundIndex": room["question"] + 1, "roundCount": room["settings"]["rounds"],
                  "stage": room["stage"], "phase": phase, "settings": room["settings"], "confirmed": room["confirmed"],
+                 "timingControls": True, "roundSeconds": self._eclair_round_seconds(room),
                  "prepared": player in room["prepared"], "serverTime": self.clock(), "startAt": room.get("startAt"),
                  "deadlineAt": room.get("deadlineAt"), "scores": room["scores"], "maxScore": 2 * room["settings"]["rounds"],
                  "promptCs": item["promptCs"] if prompt else None, "segments": segments,

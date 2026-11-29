@@ -23,6 +23,9 @@
 - Desktopové zájmeno1/3 a sloveso1/2 původní šířky; česká i francouzská věta/popisky2×, obrázkové karty včetně infinitivu2× v obou rozměrech. Web i služba8731df9d ověřené po potvrzeném p+n a aktivaci.
 -225 testů PASS,5 klientských souborů přesně na obou adresách.23 původních místností/přístupů/skóre zachováno, konzistentní záloha a integrity OK. Přesné finální účtenky: private la_phrase_eclair_layout_release_20261127/completion.json.
 - Obnovit stránku a Pokračovat a zapnout zvuk. Browser host zde nedostupný; nový fyzický vzhled ověřit na Mílově Macu. Závěrečný zápis nemění herní soubory ani nevyžaduje další restart.
+### Místní rozšíření29.11. — čas za hry
+- Zakladatel může po startu měnit4/6/8/10/15s. Oba vidí délku současného kola i nastavení od dalšího; současné načítání/příprava/odpočet, skóre a pozvánka se zachovají.
+- Finální ověření/commit: private la_phrase_eclair_timing_20261129/completion.json. Nové p+n/aktivace nebyly zadány; vydání a fyzická přejímka čekají. Míla potvrdil, že dosavadní vzhled funguje dobře.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ## 27.11.2026 — P+n523 a kompatibilní přechod existujících místností
@@ -1493,3 +1496,25 @@ SQLite integrity OK;23 původních ID/requestů a všechna herní/přístupová 
 shodná se zálohou, měnily se pouze časy signálů přítomnosti. Přesné finální SHA,
 závěrečný zápis a stav p+n: private la_phrase_eclair_layout_release_20261127/completion.json.
 Nativní browser host nedostupný; fyzický vzhled po této změně vyžaduje přejímku.
+
+
+## 2026-11-29 10:58 CET — Změna času La phrase éclair během hry
+
+Hotovo místně: Zakladatel po zahájení hry volí4/6/8/10/15 sekund přímo
+v místnosti. Oba hráči vidí nastavení pro další kolo i délku současného kola.
+Změna platí od následujícího kola; rozpracované načítání,2s příprava a běžící
+odpočet zachovají původní délku. Skóre, volby, plán, přístupy a pozvánka zůstávají.
+
+Rozhodnutí: Míla upozornil na chybějící změnu času během hry. Rozšířené je pouze
+ovládání času odpovědi zakladatelem; počet kol,2s příprava a1s penalizace stejné.
+
+Další krok: Samostatně schválit p+n a aktualizaci soukromé herní služby.
+Navrhované další kroky: Po vydání oba obnovit stránku a ověřit změnu času za hry.
+
+Technický důkaz: Rozšířené existující Python/JS testy ověřují host-only, zamrazení
+načítaného i běžícího kola, změnu od dalšího kola, trvalé uložení, staré místnosti,
+fázovou hranici, původní handshake, ztracenou odpověď bez opakování mutace
+a souběh timing/potvrzení obrázků. Nový klient proti starší službě ovládání
+nezpřístupní. Finální programová brána, SHA a pending počet:
+private la_phrase_eclair_timing_20261129/completion.json. V této úloze se
+služba nerestartuje ani nepublikuje; fyzická přejímka změny času čeká na vydání.

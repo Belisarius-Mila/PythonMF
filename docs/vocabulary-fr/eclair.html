@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>La phrase éclair · Francouzština Jana</title>
-  <link rel="stylesheet" href="gallery.css"><link rel="stylesheet" href="eclair.css?v=20261127-layout2">
-  <script src="eclair.js?v=20261127-1" defer></script>
+  <link rel="stylesheet" href="gallery.css"><link rel="stylesheet" href="eclair.css?v=20261129-timing">
+  <script src="eclair.js?v=20261129-timing" defer></script>
 </head>
 <body><main class="eclair-page">
   <header class="eclair-header"><div><p class="eyebrow">Francouzština Jana · Dva hráči na dálku</p><h1 lang="fr">La phrase éclair</h1><p>Najdi zájmeno a správný tvar slovesa. Dvě volby, dva body.</p></div><a id="eclairBack" href="./#game=memory-pairs">Zpět do Francouzštiny</a></header>
@@ -24,6 +24,7 @@
     <div id="eclairInvitePanel" class="eclair-invite" hidden><label>Soukromá pozvánka pro spoluhráče<input id="eclairInvite" readonly autocomplete="off" spellcheck="false"></label><button id="eclairCopy" type="button">Kopírovat pozvánku</button></div>
     <div id="eclairScores" class="eclair-scores" aria-label="Skóre hráčů"></div>
     <div class="eclair-toolbar"><p id="eclairProgress"></p><p id="eclairTimer" class="eclair-timer" role="timer" aria-label="Zbývající čas"></p></div>
+    <div id="eclairTiming" class="eclair-timing" hidden><label id="eclairTimeLabel">Čas od dalšího kola <select id="eclairNextSeconds"><option value="4">4 s</option><option value="6">6 s</option><option value="8">8 s</option><option value="10">10 s</option><option value="15">15 s</option></select></label><p id="eclairTimeNotice" role="status" aria-live="polite"></p></div>
     <div class="eclair-controls"><button id="eclairConfirm" class="primary" type="button" hidden>Souhlasím s nastavením</button><button id="eclairStart" class="primary" type="button" hidden>Zahájit hru</button><button id="eclairResume" type="button" hidden>Pokračovat a zapnout zvuk</button><button id="eclairNext" class="primary" type="button" hidden>Další kolo</button><button id="eclairAgain" class="primary" type="button" hidden>Nová hra ve stejné místnosti</button></div>
     <section id="eclairPlay" hidden>
       <p id="eclairPrompt" class="eclair-prompt" lang="cs"></p>
