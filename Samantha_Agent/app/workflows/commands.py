@@ -366,13 +366,13 @@ WORKFLOW_COMMANDS: tuple[WorkflowCommand, ...] = (
     *(WorkflowCommand(
         command_id="photo_library_" + action,
         title="Fotografie Cockpitu: " + action,
-        purpose="Sestavit ověřený helper nebo vyžádat systémový přístup macOS k Fotkám.",
+        purpose="Sestavit helper, vyžádat přístup macOS nebo ověřit obrazovou roli Terry na třech syntetických snímcích.",
         aliases=("fotografie " + action,),
         argv=(str(PYTHON_BIN), str(SAMANTHA_DIR / "scripts/photo_library.py"), action, "--confirmed"),
-        cwd=SAMANTHA_DIR, risk="private_photos_setup",
+        cwd=SAMANTHA_DIR, risk="paid_model_and_private_write" if action == "vision-probe" else "private_photos_setup",
         writes="Vlastní pomocník a systémová žádost macOS; žádné mazání nebo odesílání fotografií.",
-        requires_confirmation=action != "status",
-    ) for action in ("build", "status", "authorize")),
+        requires_confirmation=action not in {"status", "vision-status"},
+    ) for action in ("build", "status", "authorize", "vision-probe", "vision-status")),
     *(WorkflowCommand(
         command_id="photo_search_pilot_" + action,
         title="Čtecí prototyp hledání fotek: " + action,

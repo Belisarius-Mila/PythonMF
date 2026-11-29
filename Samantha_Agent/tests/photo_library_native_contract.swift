@@ -12,6 +12,15 @@ func expectRefusal(_ request: [String:Any], _ authorization: String = "authorize
 }
 do {
     try selfTest()
+    let catalog = completeCatalog(count:2201) { ["asset_id":String($0)] }
+    guard catalog.count == 2201, catalog.last?["asset_id"] as? String == "2200" else { throw Failure.source }
+    try validate(["schema":1,"request_id":contractID,"operation":"catalog","start":"2000-01-01T00:00:00+01:00","end":"2026-12-01T00:00:00+01:00"])
+    try validate(["schema":1,"request_id":contractID,"operation":"preview","scan_id":contractID,"items":[contractItem],"byte_budget":10000000])
+    do {
+        try validate(["schema":1,"request_id":contractID,"operation":"preview","scan_id":contractID,"items":Array(repeating:contractItem,count:9),"byte_budget":10000000])
+        throw Failure.source
+    } catch Failure.source { throw Failure.source } catch { }
+
     for word in ["", "ano", "true", brake + " "] { var r=contractRequest; r["confirmation"]=word; try expectRefusal(r) }
     for auth in ["denied","limited","not_determined","restricted"] { try expectRefusal(contractRequest,auth) }
     for field in ["asset_id","fingerprint","cloud_id","can_delete"] { var a=contractActual; a[field] = field == "can_delete" ? false : "changed"; try expectRefusal(contractRequest,"authorized",[a]) }

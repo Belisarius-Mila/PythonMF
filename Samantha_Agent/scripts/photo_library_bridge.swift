@@ -61,6 +61,15 @@ func validate(_ r: [String: Any]) throws {
         let iso = ISO8601DateFormatter()
         guard a.isEmpty || iso.date(from: a) != nil, b.isEmpty || iso.date(from: b) != nil else { throw Failure.invalid }
         if let x = iso.date(from: a), let y = iso.date(from: b), y <= x { throw Failure.invalid }
+    case "catalog":
+        fields.formUnion(["start", "end"])
+        let iso = ISO8601DateFormatter()
+        guard let a = r["start"] as? String, let b = r["end"] as? String,
+              let x = iso.date(from:a), let y = iso.date(from:b), x < y else { throw Failure.invalid }
+    case "preview":
+        fields.formUnion(["items", "scan_id", "byte_budget"])
+        _ = try integer(r["byte_budget"],range:1...(500 * 1024 * 1024))
+        guard try items(r).count <= 8, let id = r["scan_id"] as? String, UUID(uuidString:id) != nil else { throw Failure.invalid }
     case "export":
         fields.formUnion(["items", "variant", "byte_budget"]); _ = try items(r)
         guard let v = r["variant"] as? String, ["working", "original"].contains(v) else { throw Failure.invalid }
@@ -128,11 +137,13 @@ func searchIDs(_ q: String) throws -> [String] {
 }
 func fetch(_ ids: [String], strict: Bool = true) throws -> [PHAsset] {
     guard ids.count <= 2000, Set(ids).count == ids.count else { throw Failure.budget }
-    let options = PHFetchOptions(); options.includeHiddenAssets = false
+    let options = PHFetchOptions(); options.includeHiddenAssets = true
+    options.includeAllBurstAssets = true
+    options.includeAssetSourceTypes = [.typeUserLibrary, .typeCloudShared, .typeiTunesSynced]
     let result = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options)
     let all = (0..<result.count).map { result.object(at: $0) }
     if strict && Set(all.map { $0.localIdentifier }) != Set(ids) { throw Failure.identity }
-    return all.filter { !$0.isHidden && $0.mediaType == .image }
+    return all.filter { $0.mediaType == .image }
 }
 func cloudIDs(_ assets: [PHAsset]) -> [String: String] {
     var result = [String: String]()
@@ -251,6 +262,8 @@ func originalExtension(_ asset: PHAsset) -> String {
 }
 func remaining(_ ids: [String]) -> [String] {
     let options = PHFetchOptions(); options.includeHiddenAssets = true
+    options.includeAllBurstAssets = true
+    options.includeAssetSourceTypes = [.typeUserLibrary, .typeCloudShared, .typeiTunesSynced]
     let found = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options)
     return (0..<found.count).map { found.object(at: $0).localIdentifier }
 }
@@ -273,11 +286,59 @@ func anchorMatches(_ record: [String: Any]) -> Bool {
           snapshot(a[0], cloud: cloud)["fingerprint"] as? String == saved["fingerprint"] as? String else { return false }
     return true
 }
+func completeCatalog(count: Int, at: (Int) -> [String:Any]) -> [[String:Any]] {
+    return (0..<count).map { at($0) }
+}
 func execute(_ r: [String: Any], root: URL) throws -> [String: Any] {
     var result = base(r); let op = r["operation"] as! String
     if op == "status" { result["status"] = "status"; return result }
     guard auth() == "authorized" || auth() == "limited" else { result["status"] = "authorization_required"; return result }
-    if op == "search" {
+    if op == "catalog" {
+        guard auth() == "authorized" else { throw Failure.permission }
+        let iso = ISO8601DateFormatter(), options = PHFetchOptions()
+        options.includeHiddenAssets = true
+    options.includeAllBurstAssets = true
+    options.includeAssetSourceTypes = [.typeUserLibrary, .typeCloudShared, .typeiTunesSynced]
+        options.predicate = NSPredicate(format:"mediaType == %d AND creationDate >= %@ AND creationDate < %@",
+            PHAssetMediaType.image.rawValue, iso.date(from:r["start"] as! String)! as NSDate, iso.date(from:r["end"] as! String)! as NSDate)
+        options.sortDescriptors = [NSSortDescriptor(key:"creationDate",ascending:true)]
+        let found = PHAsset.fetchAssets(with:options)
+        let rows = completeCatalog(count:found.count) { snapshot(found.object(at:$0),cloud:"") }
+        let directory = try safe(root.appendingPathComponent("exports").appendingPathComponent(r["request_id"] as! String),root:root)
+        try manager.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        let path = directory.appendingPathComponent("catalog.json")
+        let bytes = try JSONSerialization.data(withJSONObject:rows,options:[.sortedKeys])
+        guard bytes.count <= 256 * 1024 * 1024 else { throw Failure.budget }
+        try bytes.write(to:path,options:.withoutOverwriting)
+        result["catalog"] = (r["request_id"] as! String) + "/catalog.json"
+        result["sha256"] = try fileHash(path); result["total"] = rows.count
+        result["status"] = "catalog_ready"
+    } else if op == "preview" {
+        guard auth() == "authorized" else { throw Failure.permission }
+        let expected = try items(r), scan = r["scan_id"] as! String
+        let free = (try manager.attributesOfFileSystem(forPath:root.path)[.systemFreeSize] as? NSNumber)?.uint64Value ?? 0
+        guard free >= 3 * 1024 * 1024 * 1024 else { throw Failure.budget }
+        let directory = try safe(root.appendingPathComponent("inspection").appendingPathComponent(scan),root:root)
+        try manager.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        var rows = [[String:Any]]()
+        var budget = try integer(r["byte_budget"],range:1...(500 * 1024 * 1024))
+        for (i,item) in expected.enumerated() {
+            do {
+                let assets = try fetch([item["asset_id"]!]), clouds = cloudIDs(assets)
+                try validateSnapshots([item],actual:assets.map { snapshot($0,cloud:clouds[$0.localIdentifier] ?? "") },requireCloud:false)
+                let (local,inCloud,_) = try image(assets[0],cloud:false)
+                let picture = try local ?? (inCloud ? image(assets[0],cloud:true).0 : nil)
+                guard let picture = picture else { throw Failure.source }
+                let bytes = try jpeg(picture,edge:1600), path = directory.appendingPathComponent("slot\(i).jpg")
+                guard bytes.count <= budget else { throw Failure.budget }
+                try bytes.write(to:path,options:.atomic); budget -= bytes.count
+                var row = snapshot(assets[0],cloud:clouds[assets[0].localIdentifier] ?? "")
+                row["file"] = scan + "/" + path.lastPathComponent; row["sha256"] = try fileHash(path)
+                rows.append(row)
+            } catch { rows.append(["asset_id":item["asset_id"]!,"unavailable":true]) }
+        }
+        result["items"] = rows; result["status"] = "preview_ready"
+    } else if op == "search" {
         let q = r["query"] as! String, iso = ISO8601DateFormatter()
         let start = iso.date(from: r["start"] as! String), end = iso.date(from: r["end"] as! String)
         let limit = try integer(r["limit"], range: 1...100), offset = try integer(r["offset"], range: 0...2000)
@@ -319,6 +380,7 @@ func execute(_ r: [String: Any], root: URL) throws -> [String: Any] {
             guard free >= 3 * 1024 * 1024 * 1024 else { throw Failure.budget }
             let key = SHA256.hash(data: Data(a.localIdentifier.utf8)).map { String(format: "%02x", $0) }.joined()
             var row: [String: Any] = ["asset_id": a.localIdentifier]
+            row["snapshot"] = snapshot(a, cloud: clouds[a.localIdentifier] ?? "")
             if r["variant"] as? String == "original" {
                 let name = key + ".original." + originalExtension(a)
                 let path = try safe(directory.appendingPathComponent(name), root: root)

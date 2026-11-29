@@ -98,7 +98,7 @@ class NativePhotoBridge:
 
     def submit(self, operation, ident, data):
         request_id(ident)
-        if operation not in {'status','authorize','search','export','delete','verify_delete'}:
+        if operation not in {'status','authorize','search','catalog','preview','export','delete','verify_delete'}:
             raise NativePhotoError('Nepovolená operace Fotek.')
         if not isinstance(data,dict) or {'schema','operation','request_id'} & set(data):
             raise NativePhotoError('Nepovolená pole žádosti.')
@@ -149,12 +149,31 @@ class NativePhotoBridge:
         return self.safe(self.root/'exports'/relative)
 
     def cached_bytes(self):
-        folder = self.safe(self.root/'exports')
         count = total = 0
-        if folder.exists():
-            for p in folder.glob('*/*'):
-                self.safe(p)
-                if p.is_file():
-                    count += 1; total += p.stat().st_size
-                    if count>20000: raise NativePhotoError('Úložiště vyžaduje úklid potvrzený uživatelem.')
+        for name in ('exports','inspection'):
+            folder=self.safe(self.root/name)
+            if folder.exists():
+                for p in folder.glob('*/*'):
+                    self.safe(p)
+                    if p.is_file():
+                        count += 1; total += p.stat().st_size
+                        if count>20000: raise NativePhotoError('Úložiště vyžaduje úklid potvrzený uživatelem.')
         return total
+
+    def catalog(self, response):
+        path=self.file(response['catalog'])
+        if path.name!='catalog.json' or path.stat().st_size>256*1024*1024 or sha(path)!=response['sha256']:
+            raise NativePhotoError('Seznam fotografií neprošel ověřením.')
+        rows=json.loads(path.read_text())
+        if not isinstance(rows,list) or len(rows)!=response['total'] or len({r['asset_id'] for r in rows})!=len(rows):
+            raise NativePhotoError('Seznam fotografií je neúplný.')
+        return rows
+
+    def inspection_file(self, relative):
+        if not isinstance(relative,str): raise NativePhotoError('Neplatný náhled.')
+        parts=Path(relative).parts
+        if len(parts)!=2 or parts[1] not in {f'slot{i}.jpg' for i in range(8)}: raise NativePhotoError('Neplatný náhled.')
+        request_id(parts[0])
+        path=self.safe(self.root/'inspection'/relative)
+        if path.stat().st_size>600*1024: raise NativePhotoError('Náhled je příliš velký.')
+        return path

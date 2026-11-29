@@ -17,7 +17,7 @@ from tests.test_photo_library import FakeBridge
 class PhotoHttpTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
-        self.service=PhotoLibrary(Path(self.tmp.name).resolve()/'state',bridge=FakeBridge(Path(self.tmp.name).resolve()/'exports'),background=False)
+        self.service=PhotoLibrary(Path(self.tmp.name).resolve()/'state',bridge=FakeBridge(Path(self.tmp.name).resolve()/'exports'),background=False,vision_driver=False)
         svc=self.service
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
@@ -79,6 +79,23 @@ class PhotoHttpTests(unittest.TestCase):
         request=self.service.bridge.calls[0][2]
         self.assertEqual(request['start'],'2000-01-01T00:00:00+01:00')
         self.assertEqual(request['end'],'2024-03-01T00:00:00+01:00')
+
+    def test_terra_full_period_http_quote_start_and_restore_without_cookie(self):
+        from uuid import uuid4
+        from tests.test_photo_library import VisionFakeBridge,VisionFakeDriver
+        from app.photo_library_vision import VisionScan
+        self.service.bridge=VisionFakeBridge(Path(self.tmp.name).resolve()/'vision-native',12)
+        self.service.vision=VisionScan(self.service,VisionFakeDriver())
+        ident=str(uuid4());body={'request_id':ident,'query':'bílý pták','start':'2000-01-01','end':'2026-11-30','offset':0}
+        status,_,_=self.call('/api/photos/search',body);self.assertEqual(status,200)
+        self.service.drain();status,_,raw=self.call('/api/photos/jobs/'+ident);job=json.loads(raw)
+        self.assertEqual(job['status'],'awaiting_start');self.assertEqual(job['total'],12)
+        status,_,_=self.call('/api/photos/search-control',{'request_id':ident,'action':'start','quote':'wrong'});self.assertEqual(status,400)
+        status,_,_=self.call('/api/photos/search-control',{'request_id':ident,'action':'start','quote':job['quote']});self.assertEqual(status,200)
+        self.service.drain();status,_,raw=self.call('/api/photos/jobs/'+ident);done=json.loads(raw)
+        self.assertEqual(done['status'],'done');self.assertEqual(done['processed'],12);self.assertEqual(len(done['photos']),12)
+        self.assertNotIn(b'asset_id',raw)
+        status,_,raw=self.call('/api/photos/state');self.assertEqual(json.loads(raw)['latest_search']['id'],ident)
 
     def test_library_entry_is_a_button(self):
         from app.cockpit_frontend import load_frontend_page

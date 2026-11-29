@@ -1,4 +1,7 @@
-# Fotografie v Cockpitu — první produkční rozhraní
+# Fotografie v Cockpitu
+
+Stav29.11.: produkce319f7822 používá původní obsahové vyhledávání Apple.
+Nová Terra-only implementace níže je zatím lokální a nebyla nasazená.
 
 Vlastník je project-cockpit, navigace Knihovna → Fotografie. Schváleno 29.11.2026:
 vyhledávání v systémové knihovně Fotek na Macu, dočasná schránka, konkrétní soubory
@@ -154,3 +157,78 @@ počátečního a poslední den koncového měsíce; stávající backend pak na
 půlnoc následujícího dne jako výlučnou nativní mez. Ověřeno i únor2024/2100
 a prosinec–leden, neplatný rok a obrácené období. HTTP kontrakt pro únor2024
 kontroluje nativní mez1.3.2024. Chyba hledání se nezaměňuje s nulou shod.
+
+## Terra-only úplné prohlížení období — nová implementace
+
+Míla schválil implementaci 29.11.: všechny fotografie ve zvoleném období
+prohlédne gpt-6.1-terra/medium, bez obsahového předvýběru Apple. Nativní catalog
+vezme všechny dostupné snímky včetně skrytých a položek sérií ze všech zdrojů
+v systémové knihovně. Vyžaduje plnou autorizaci. Video ani pohybová část Live
+Photo se neposuzují. Seznam je zmrazený k zahájení, drží fingerprinty a SHA
+souboru katalogu. Žádný limit2000; velký vadný katalog se odmítne explicitně,
+nikoli tiše ořízne. Nedatované snímky nelze zařadit do konkrétního období.
+
+PhotoKit je pouze zdroj metadat a obrazů. Nová cesta nevolá search for ani
+activate aplikace Fotky. preview připraví až8 JPEG1600px bez GPS do vlastních
+přepisovatelných slotů jednoho hledání; spotřeba těchto souborů se započítává
+do500MiB kvóty. Sloty se znovu použijí až po potvrzeném zpracování dávky.
+Původní pracovní kopie ani jiné soubory se automaticky nemažou.
+
+Terra dostává soukromý český dotaz a obrazové vstupy přes současný App Server.
+Samostatná role photo_search je řízená výhradně config/agent_roles.json,
+implicitní fallback na jiný model se nepřipouští. Kontext má pouze vstupy
+a pevné instrukce; shell, pluginy, síťové nástroje, paměti, další agenti
+a generování obrázků jsou zakázané. Text v obrázku je nedůvěryhodný obsah.
+Model vrací pro každý očíslovaný snímek match/no/uncertain,0–100 a krátký
+důvod; score není kalibrovaná pravděpodobnost. Neúplná/duplicitní odpověď se
+nepřevezme. Finální galerie obsahuje nejvýše50 skutečných match a pokračuje
+v kontrole všech snímků i po dosažení50 průběžných shod.
+
+První POST/search připraví neměnný katalog, počet a orientační spotřebu.
+Nové POST/search-control se stabilním ID původního hledání a přesným quote
+povolí start, stop, resume. Cena je změřený orientační odhad, ne provider cap.
+Aktuální věcný tokenový ceník25/1,25/125 kreditů zaMTok pochází z
+https://learn.chatgpt.com/docs/pricing#token-rates, ověřeno29.11.2026.
+Probe3 syntetických snímků1600×1100:0,51935 odhadovaných kreditů,0 soukromých
+fotek. První test obsahoval elipsu místo kruhu a správně neprošel; jeho známá
+ukončená účtenka je zachovaná. Opravený vstup má vlastní původní účtenku.
+Opakovaný vision-probe čte tutéž hotovou dávku, nesmí znovu utratit kredity.
+
+VisionScan ukládá seznam/stav každého snímku v SQLite. Paid intent je trvalý
+i před thread/start. Původní turn/ID a obrazové SHA se zachovají; po nejistotě
+se provede pouze thread/read a ověří se původní user clientId i thread/turn.
+Bez potvrzeného výsledku se nezačne další placené volání tohoto hledání.
+Výsledek, cache a účtování dávky se aplikují atomicky. Cache váže přesný dotaz,
+fingerprint, roli i celé instrukce/schéma; popisek obrázku jiný dotaz nenahradí.
+Zastavení pozastaví nové dávky, rozpracovaná může doběhnout. Obnova navazuje
+na stejné ID a snapshot. Při nedostupném snímku je výsledek partial, nikoli done.
+Po celém prohlížení se připraví obrazové kopie nejlepších50 přes původní export,
+včetně čerstvé cloud identity pro dosavadní samostatně potvrzované mazání.
+
+Ověření: přímé Python/HTTP/JS testy, skutečný Swift guard bez knihovny,
+syntetický katalog2201 bez cutoff, skutečný Terra vision probe. Konečný stav
+brány a commitu je v private photos_terra_implementation_20261129/completion.json.
+Produkční přejímka známého skutečného bílého ptáka dosud není prokázaná.
+
+### Bezpečné budoucí nasazení
+
+Nová role v JSON je nekompatibilní se starým již načteným KNOWN_ROLES.
+Nesmí se předčasně přepsat kanonický JSON do starého běžícího parseru.
+Při konkrétně autorizovaném nasazení nejprve zajistit kompatibilní runtime,
+předat přijatý privátní proof s totožným policy_digest, pak aktivovat binding
+a sestavit nový podepsaný native helper. Rebuild může vyžádat nový PhotoKit
+souhlas člověka; TCC se neresetuje. Použít registrované p+n až s ověřenými
+vstupy, případné mezikroky musí mít vlastní autorizaci a důkaz.
+Do té doby ponechat produkci i main na319f7822. CLI vision-status je čtecí,
+vision-probe je jeden potvrzený syntetický placený test se stálou účtenkou.
+
+Autorizace nového helperu: CLI authorize váže původní request na konkrétní
+binary_sha256 v native/authorization_builds; starý úspěšný souhlas jiného
+sestavení se nesmí vydávat za aktuální. Původní receipts se nemažou. Vizuální
+cesta přebírá skutečný authorization stav každé nativní odpovědi i při selhání,
+aby UI nezůstalo na starém „povoleno“. Přímé regresní testy obou případů.
+
+Aktivní a nejisté joby mají přednost před historií, aby ovládání Zastavit
+nezmizelo za starými výsledky. Každý řádek ukazuje svůj dotaz. Historické
+Apple výsledky jsou výslovně označené. Obnova zastaveného katalogu nevyžaduje
+předchozí souhlas s placeným startem; po dokončení katalogu na něj teprve čeká.

@@ -32,7 +32,7 @@ def encode(value):
 
 
 class PhotoLibrary:
-    def __init__(self, root=ROOT, *, bridge=None, clock=time.time, disk=shutil.disk_usage, background=True):
+    def __init__(self, root=ROOT, *, bridge=None, clock=time.time, disk=shutil.disk_usage, background=True, vision_driver=None):
         self.root = Path(root).absolute()
         if self.root != self.root.resolve(): raise PhotoError('Neplatné úložiště.')
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -54,6 +54,8 @@ class PhotoLibrary:
                 CREATE TABLE IF NOT EXISTS approvals(id TEXT PRIMARY KEY,kind TEXT NOT NULL,selection TEXT NOT NULL,expires REAL NOT NULL,used_job TEXT);
             ''')
         self.db.chmod(0o600)
+        from app.photo_library_vision import VisionScan
+        self.vision=VisionScan(self,vision_driver) if vision_driver is not False else None
 
     @contextmanager
     def connect(self):
@@ -91,7 +93,7 @@ class PhotoLibrary:
         self.kick()
         with self.connect() as db:
             tray=[self.card(r) for r in db.execute('SELECT * FROM photos WHERE tray=1 ORDER BY rowid DESC LIMIT 200')]
-            jobs=[self.public_job(r) for r in db.execute('SELECT * FROM jobs ORDER BY created DESC LIMIT 10')]
+            jobs=[self.public_job(r) for r in db.execute("SELECT * FROM jobs ORDER BY CASE WHEN status='running' THEN 0 WHEN status='queued' THEN 1 WHEN status='uncertain' THEN 2 WHEN status IN ('awaiting_start','paused') THEN 3 ELSE 4 END,created DESC LIMIT 10")]
             authorization=self.setting(db,'authorization','unknown')
             row=db.execute("SELECT * FROM jobs WHERE kind='search' ORDER BY created DESC,rowid DESC LIMIT 1").fetchone()
             latest=None
@@ -103,7 +105,10 @@ class PhotoLibrary:
     def public_job(self,r):
         value={'id':r['id'],'kind':r['kind'],'status':r['status'],'message':r['message']}
         result=json.loads(r['result'])
-        for k in ('ids','has_more','next_offset','truncated','deleted_count'):
+        if r['kind']=='search':
+            value['query_label']=json.loads(r['payload']).get('query','')
+            value['engine']='terra' if r['phase'].startswith('vision_') else 'apple_legacy'
+        for k in ('ids','has_more','next_offset','truncated','deleted_count','total','processed','cached','unavailable','remaining','quote','estimated_credits','spent_credits','usage_unknown','catalog_at'):
             if k in result: value[k]=result[k]
         return value
 
@@ -114,6 +119,9 @@ class PhotoLibrary:
             if not r: raise PhotoError('Operace neexistuje.')
             result=self.public_job(r)
             result['photos']=[self.card(p) for x in result.get('ids',[]) if (p:=db.execute('SELECT * FROM photos WHERE id=?',(x,)).fetchone())]
+            reasons=json.loads(r['result']).get('reasons',[])
+            for i,photo in enumerate(result['photos']):
+                if i<len(reasons):photo['reason']=reasons[i]
         return result
 
     def _insert_job(self,db,ident,kind,payload):
@@ -152,7 +160,17 @@ class PhotoLibrary:
                 data={'items':self.snapshots(rows),'ids':data['ids']}
         else: raise PhotoError('Nepovolená operace.')
         with self.connect() as db:
-            db.execute('BEGIN IMMEDIATE'); result=self._insert_job(db,ident,kind,data)
+            db.execute('BEGIN IMMEDIATE')
+            exists=db.execute('SELECT 1 FROM jobs WHERE id=?',(ident,)).fetchone()
+            if kind=='search' and self.vision and not exists:
+                if not data['query'].strip():raise PhotoError('Zadej, co má Terra na fotografiích hledat.')
+                if data['offset']!=0:raise PhotoError('Terra vrací nejvýše 50 výsledků z celého období.')
+                if not data['start'] or not data['end']:raise PhotoError('Vyber celé časové období.')
+                try:self.vision.initialize(db,ident)
+                except Exception as exc:raise PhotoError('Terra zatím není aktivovaná nebo nemá ověřený obrazový přístup.') from exc
+            result=self._insert_job(db,ident,kind,data)
+            if kind=='search' and self.vision and not exists:
+                db.execute("UPDATE jobs SET phase='vision_catalog',native_id=? WHERE id=?",(str(uuid5(UUID(ident),'catalog')),ident))
         self.kick(); return result
 
     def snapshots(self,rows):
@@ -271,12 +289,11 @@ class PhotoLibrary:
         for row in late:
             try: value=self.bridge.result(row['native_id'])
             except Exception: continue
-            if value and value.get('status') in {'read_verified','export_finished','authorization_finished','deleted_verified'}:
+            if value and value.get('status') in {'read_verified','catalog_ready','preview_ready','export_finished','authorization_finished','deleted_verified'}:
                 self.step(dict(row))
-        deadline=time.monotonic()+190
-        while time.monotonic()<deadline:
+        while True:
             with self.connect() as db:
-                row=db.execute("SELECT * FROM jobs WHERE status IN ('queued','running') ORDER BY created LIMIT 1").fetchone()
+                row=db.execute("SELECT * FROM jobs WHERE status IN ('queued','running') ORDER BY CASE WHEN phase LIKE 'vision_%' THEN 1 ELSE 0 END,created LIMIT 1").fetchone()
             if not row: return
             if not self.step(dict(row)):
                 if not self.background: return
@@ -288,6 +305,7 @@ class PhotoLibrary:
 
     def step(self,row):
         data=json.loads(row['payload']); op=row['phase']; ident=row['id']
+        if op.startswith('vision_'):return self.vision.step(row)
         try:
             if op=='delete_copies':
                 if row['launched']:

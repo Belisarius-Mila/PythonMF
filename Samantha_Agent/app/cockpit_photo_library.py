@@ -70,12 +70,18 @@ def photo_post_route(parsed,handler,*,service=None):
         data=handler.read_json()
         if not isinstance(data,dict): raise PhotoError('Neplatný požadavek.')
         svc=service or library(); action=parsed.path.removeprefix('/api/photos/')
-        allowed={'authorize':{'request_id'},
+        allowed={'search-control':{'request_id','action','quote'},'authorize':{'request_id'},
                  'search':{'request_id','query','start','end','offset'},'original':{'request_id','ids'},'tray':{'ids'},
                  'delete-prepare':{'kind','ids'},'delete-confirm':{'request_id','approval_id','confirmation'},
                  'verify':{'source_request_id'},'archive':{'ids','variant'}}
         if action not in allowed or set(data)!=allowed[action]: raise PhotoError('Neplatná akce nebo pole požadavku.')
-        if action in {'authorize','search','original'}:
+        if action=='search-control':
+            request_id=data['request_id']
+            from app.photo_library_native import request_id as validate_id
+            validate_id(request_id)
+            if not svc.vision:raise PhotoError('Vizuální hledání není zapnuté.')
+            result=svc.vision.control(request_id,data['action'],data['quote'])
+        elif action in {'authorize','search','original'}:
             ident=data.pop('request_id'); result=svc.queue(ident,action,data)
         elif action=='tray': result=svc.tray(data['ids'])
         elif action=='delete-prepare': result=svc.prepare_delete(data['kind'],data['ids'])
