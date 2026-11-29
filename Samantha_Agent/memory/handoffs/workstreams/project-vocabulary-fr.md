@@ -1,34 +1,14 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
-## Aktuální stav
 
-### Hotovo a nasazené
-- La phrase éclair dostupná v hlavní navigaci Francouzštiny Jana;372 vět,62 slovesných skupin,494 variant a550 hotových médií. Veřejný web i soukromá herní služba vydané z b19e6c1e.
--10/20/30/50 kol a4/6/8/10/15s (výchozí20/6);2s příprava, nezávislé volby zájmena/slovesa, každý sloupec+1,1s penalizace, celý čas kola, serverové skóre a souhlas obou mezi koly.
-- Vzor jednou za kolo + ruční opakování, obnova stejné session, další hra ve stejné místnosti. Odpovědní katalog zůstává soukromý mimo docs/Git.
-- Po konkrétním globálním potvrzení jednou aktivovaný neměnný plán. Stejná adresa a všech19 dosavadních místností, pozvánek, hráčských přístupů a skóre zachovaných.
+## Aktuální stav — La phrase éclair pro jednoho i dva, nasazeno29.11.
 
-### Důkaz
-- Původní331-testová cílená brána PASS; registrovaný Terra Pages job58d4ea7fcc40ee3601fc5cc87a19169c potvrdil push i deployment8118125267/workflow46059073466/HTTP200.
-- Aktivovaný3491-souborový export s připnutým SHA manifestu a soukromým korpusem. Health potvrzuje pairs/duel/eclair a372 kol.
-- Pět nových/upravených klientských souborů přesně na Pages i soukromé službě; MP3 Range206, dvě skutečné obrázkové reference přesně, odpovědní katalog přes HTTP404.
-- Konzistentní SQLite záloha zachovaná, integrity OK. Všech19 původních těl místností i request ID proti záloze přesně shodných.
-- Dva autentizované HTTPS klienty na produkční službě: potvrzení nastavení, příprava2s a limit4s, oba2 body, čtyři odpovědi bez replay, načtení stavu stejným tokenem a druhé kolo po potvrzení hosta ve stejné místnosti/pozvánce. QA hráči poté odešli.
-- Konečné SHA, dokumentační checkpoint a účtenky: data/private/la_phrase_eclair_release_20261127/completion.json.
-
-### Další krok a otevřená přejímka
-- Oba hráči obnoví Francouzštinu z Cockpitu, otevřou La phrase éclair a výslovně zapnou zvuk. Zakladatel pošle pozvánku, druhý potvrdí nastavení.
-- Fyzické UI na dvou Macích, úzké okno a skutečný poslech čekají na přejímku. Nativní browser host zde nebyl dostupný; API/DOM testy fyzickou přejímku nenahrazují.
-- Závěrečný provozní zápis nemění herní kód ani nevyžaduje další restart služby.
-### Aktuální vzhled nasazený
-- Desktopové zájmeno1/3 a sloveso1/2 původní šířky; česká i francouzská věta/popisky2×, obrázkové karty včetně infinitivu2× v obou rozměrech. Web i služba8731df9d ověřené po potvrzeném p+n a aktivaci.
--225 testů PASS,5 klientských souborů přesně na obou adresách.23 původních místností/přístupů/skóre zachováno, konzistentní záloha a integrity OK. Přesné finální účtenky: private la_phrase_eclair_layout_release_20261127/completion.json.
-- Obnovit stránku a Pokračovat a zapnout zvuk. Browser host zde nedostupný; nový fyzický vzhled ověřit na Mílově Macu. Závěrečný zápis nemění herní soubory ani nevyžaduje další restart.
-### Místní rozšíření29.11. — čas za hry
-- Zakladatel může po startu měnit4/6/8/10/15s. Oba vidí délku současného kola i nastavení od dalšího; současné načítání/příprava/odpočet, skóre a pozvánka se zachovají.
-- Finální ověření/commit: private la_phrase_eclair_timing_20261129/completion.json. Nové p+n/aktivace nebyly zadány; vydání a fyzická přejímka čekají. Míla potvrdil, že dosavadní vzhled funguje dobře.
-### Místní rozšíření29.11. — hra pro jednoho
-- Volba „Pro jednoho“ vedle hry pro dva; bez pozvánky/spoluhráče, vlastní body/procenta, ruční další kolo a rematch. Stejné věty, média a pravidla, čas měnitelný od dalšího kola. Režimy si uchovají oddělené přístupy.
--30 cílených Python testů včetně17 HTTP/JS scénářů PASS; nativní Safari ověřil dvě kola, obrázky,15→10s a reload. Finální brána/SHA private la_phrase_eclair_solo_20261129/completion.json. P+n/aktivace samostatně; Janina přejímka a fyzický poslech čekají.
+- Herní kód90a6297f je na Pages i v běžící soukromé službě. Původní adresa zachovaná. Režim „Pro jednoho“ nemá pozvánku/spoluhráče; vlastní body/procenta, ruční další kolo a rematch. Solo a duo mají oddělené browser session.
+- Oba režimy:372 vět/62 sloves/494 variant/550 hotových médií,10/20/30/50 kol,4/6/8/10/15s. Čas za hry mění zakladatel a platí od dalšího kola;2s příprava/1s penalizace a běžící odpočet zachované. U hry pro dva dál potvrzení obou a stejná pozvánka.
+- Zachované schválené rozložení zájmeno1/3, sloveso1/2 původní šířky, věty/popisky i obrázkové karty2×. Pexeso, filtr/restart stejné místnosti a Poslechový duel zůstávají součástí služby.
+-293 testů PASS, Terra job6ce43d649b6a23875da5e6a70ad854f6 potvrdil push a Pages8143981807/workflow46254454766. Čtyři klientské soubory byteově shodné na obou adresách. Po konkrétním potvrzení jednou aktivovaný připravený3491-souborový export.
+- Konzistentní SQLite záloha/integrity OK; všech25 původních místností, requestů, přístupových a herních polí přesně zachováno kromě přirozených signálů přítomnosti. Živé HTTPS: solo2 body, duo2:2, obě hry2.kolo a4→10s, MP3 Range206, klíč HTTP404; QA hráči odešli.
+- Další krok: Obnovit Francouzštinu z Cockpitu, otevřít La phrase éclair a zvolit Pro jednoho / Pro dva na dálku. Janina přejímka ovládání a skutečného poslechu čeká. Nativní Safari místně ověřil obrázky/dvě kola,15→10s a reload; nejde o přejímku Janina zařízení.
+- Finální SHA, dokumentační p+n a účtenky: private la_phrase_eclair_solo_release_20261129/completion.json. Tento závěrečný zápis nemění herní kód a nevyžaduje další restart.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ## 27.11.2026 — P+n523 a kompatibilní přechod existujících místností
@@ -1453,3 +1433,24 @@ zachováním2.kola/10s; testovací panel i vlastní loopback služba uzavřené.
 Fyzická správnost poslechu/ovládání na Janině zařízení otevřená. Finální
 programová brána, SHA a pending počet: private la_phrase_eclair_solo_20261129/completion.json.
 Žádný push, restart běžící služby ani publikace v této úloze.
+
+
+## 2026-11-29 12:04 CET — Čas za hry a samostatná La phrase éclair nasazené
+
+Hotovo: Jana může z Francouzštiny otevřít Pro jednoho a hrát bez pozvánky či
+spoluhráče. Vedle je původní režim pro dva. Čas4/6/8/10/15s lze měnit za hry
+od dalšího kola, skóre i přístupy se zachovají a oba režimy drží oddělené session.
+
+Rozhodnutí: Míla zadal p+n obou hotových změn a po přípravě přesného plánu
+potvrdil globální brzdu. Aktualizovaná jen vlastněná FR služba; stejná adresa.
+
+Další krok: Jana obnoví Francouzštinu z Cockpitu a vyzkouší Pro jednoho se zvukem.
+Navrhované další kroky: Uživatelská přejímka hry pro dva a změny času.
+
+Technický důkaz:293 testů PASS; Terra Pages job6ce43d64, deployment8143981807.
+Čtyři klientské soubory přesně na Pages i soukromé službě. Konzistentní záloha
+a integrity OK;25 původních místností/requestů/přístupů/skóre/herního stavu
+zachováno (kromě přítomnosti). Živé HTTPS solo2 a duo2:2, obě hry2.kolo,4→10s,
+MP3 Range206 a klíč HTTP404. Herní kód90a6297f, finální dokumentační SHA/p+n
+a soukromé důkazy: private la_phrase_eclair_solo_release_20261129/completion.json.
+Fyzický poslech a Janino zařízení otevřené; zápis nevyžaduje nový restart.
