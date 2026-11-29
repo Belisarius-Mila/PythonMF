@@ -1,5 +1,12 @@
 # Fotografie v Cockpitu
 
+Vydání29.11.: d44ef706 publikované a nasazené; Luna účtenka
+f6e081016b5fae605fc6131500ff8019, smoke5/5. Panel přístupu opravuje starou
+informaci: zmenšené snímky se po potvrzení předávají Terře. Nový helper má
+plný souhlas; živá příprava16673 fotografií čeká na spuštění, processed0.
+Soukromé snímky se do modelu neposlaly; přejímka relevance je otevřená.
+Konečný stav v účtence níže.
+
 Stav29.11.: Terra-only implementace má schválené p+n. Přípravný kompatibilní
 runtime byl načten před změnou JSON, přijatý privátní role proof je v hlavní
 instalaci. Skutečný finální commit/push/nasazení/PhotoKit stav určuje

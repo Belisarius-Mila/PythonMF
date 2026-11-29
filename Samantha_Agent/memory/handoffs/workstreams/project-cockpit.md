@@ -3686,3 +3686,19 @@ přípravný restart se shodným code_stamp a nezměněnými chráněnými služ
 Konečná integrační brána, release job ID a živé kontroly jsou v
 private photos_terra_release_20261129/completion.json. Nový podpis helperu
 může vyžádat souhlas macOS; bez něj se nesmí tvrdit ověřená celá knihovna.
+
+
+## 2026-11-29 — Terra vydaná, oprava informace o přístupu
+
+Hotovo: balíček d44ef706 je na GitHubu a v běžícím Cockpitu. Registrované
+p+n f6e081016b5fae605fc6131500ff8019: completed, push/deploy confirmed,
+smoke5/5, chráněné služby nezměněné. Integrační brána1292 PASS.
+Závěrečná kontrola našla zastaralou větu v panelu přístupu; opraveno na
+přesné předávání zmenšených obrazových podkladů Terře po potvrzení spuštění.
+
+Živý důkaz: nový helper má plný PhotoKit souhlas. Čtecí příprava celého
+období2000-01 až2026-11 zahrnula16673 fotografií bez obsahového filtru Apple,
+stav awaiting_start, processed0; quote2886.374 kreditů je pouze odhad.
+Placené posuzování nebylo spuštěné, známý bílý pták ještě není přejatý.
+Konečnou bránu a navazující vydání textové opravy dokládá
+private photos_terra_release_20261129/completion.json. Poté přejímka na Macu.
