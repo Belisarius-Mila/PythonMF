@@ -180,7 +180,7 @@ class WorkstreamCatalogTests(unittest.TestCase):
         )
         self.assertEqual(
             Counter(record.mode for record in WORKSTREAM_CATALOG),
-            {"active": 34, "paused": 1},
+            {"active": 33, "paused": 2},
         )
 
     def test_to_be_to_have_is_an_active_project_with_legacy_name_aliases(self) -> None:
@@ -451,7 +451,7 @@ class WorkstreamCatalogTests(unittest.TestCase):
 
         self.assertEqual(
             paused_ids,
-            {"project-mobile-input"},
+            {"project-mobile-input", "project-neuberk-kacenka"},
         )
         vocabulary_it = next(
             record for record in WORKSTREAM_CATALOG

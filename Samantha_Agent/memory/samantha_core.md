@@ -79,3 +79,12 @@ bezprostřední další krok jsou v kanonickém handoffu a TVBCP.
 - Do pameti se nezapisuji zadne citlive udaje.
 - API klice patri pouze do lokalniho `.env`.
 - `.env.example` smi obsahovat jen ukazkovou hodnotu.
+
+## Režim projektu a čekající retest — 2026-11-30 17:05 CET
+
+Režim v kanonickém katalogu a ACTIVE_PROJECTS používá active/paused/archived.
+Čekající retest patří do popisu stavu a dalšího kroku. E-mail a Vocabulary FR
+jsou active; Interiérový architekt zůstává paused podle Mílova zmrazení.
+Pravdivost paměti tyto záznamy kontroluje čtením; tento jednotlivý opravný krok
+Míla výslovně potvrdil. Provozní stav katalogu až podle živého auditu, nikoli
+podle tohoto souhrnu. Důkaz: private registry_modes_20261130/completion.json.

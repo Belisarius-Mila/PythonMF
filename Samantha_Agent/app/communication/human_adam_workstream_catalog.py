@@ -305,7 +305,7 @@ WORKSTREAM_CATALOG = validate_workstream_catalog(
             "project-neuberk-kacenka",
             "Project",
             "Interiérový architekt",
-            "active",
+            "paused",
             "2",
             "Interiérový architekt",
             query_aliases=(

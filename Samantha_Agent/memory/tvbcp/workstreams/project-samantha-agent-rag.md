@@ -1,4 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
+
+### 2026-11-30 17:05 CET — Režimy projektů
+
+- E-mail/Vocabulary FR active, retest pouze v popisu; Interiérový architekt paused dle Mílova zmrazení.
+- Zdrojové záznamy sjednocené, původní3 rozpory odstraněné v novém auditu. Živý import katalogu čeká na další autorizované nasazení.
+- Konečný commit, brána a živý audit: private registry_modes_20261130/completion.json.
+
 ## Aktuální stav
 
 - Stav znovu ověřen: 2026-08-07 13:59 CEST
@@ -372,3 +379,18 @@ family_calendar/hourly_development/completion.json (db756e58, aktivace08–23),
 ha09_server_jobs_20261115/completion.json (a53c1757, published/deployed),
 science_news_translation_fix_20261116/completion.json (0f79fee0, deployed).
 Žádná nová aktivace, odchozí zpráva ani placený překlad nejsou součástí kroku.
+
+## 2026-11-30 17:05 CET — Sjednocené režimy tří projektů
+
+Hotovo: E-mail a Vocabulary FR mají režim active; čekající retest je popis
+stavu, nikoli režim. Interiérový architekt je paused i v kanonickém katalogu
+podle výslovného zmrazení z27.11.; priorita2 a uložené návrhy zůstávají.
+Rozhodnutí: Míla potvrdil sjednocení těchto tří režimů. Audit zůstává čtecí;
+žádné automatické přepisování paměti ani obnovení pozastaveného vývoje.
+Další krok: Při příštím samostatně autorizovaném nasazení/restartu Cockpitu
+ověřit načtení nového katalogu a zmizení zbylé karty Interiérového architekta.
+Navrhované další kroky: Žádné nové.
+Technický důkaz: Původní audit3 mode_mismatch; nový čtecí audit nad opravenými
+soubory má0 rozporů. Dosavadní kontrakt přesné množiny paused projektů
+aktualizovaný. Finální brána, commit, začlenění a živý audit mají autoritu
+v private registry_modes_20261130/completion.json; žádné p+n není zadané.

@@ -67,16 +67,16 @@ class GroupedWorkstreamSelectionTests(unittest.TestCase):
 
         self.assertTrue(status["ok"])
         self.assertEqual(status["workstream_count"], 35)
-        self.assertEqual(status["active_count"], 34)
-        self.assertEqual(status["paused_count"], 1)
+        self.assertEqual(status["active_count"], 33)
+        self.assertEqual(status["paused_count"], 2)
         self.assertEqual(status["archived_count"], 0)
-        self.assertEqual(groups["projects"]["count"], 28)
+        self.assertEqual(groups["projects"]["count"], 27)
         self.assertEqual(groups["tools"]["count"], 4)
         self.assertEqual(groups["layers"]["count"], 0)
         self.assertEqual(groups["other"]["count"], 2)
         self.assertEqual(
             {row["id"] for row in status["paused"]},
-            {"project-mobile-input"},
+            {"project-mobile-input", "project-neuberk-kacenka"},
         )
         self.assertIn(
             "project-vocabulary-it",
