@@ -1,3 +1,37 @@
+## Předání před /new — 2026-11-30 06:12 CET
+
+Nazev: E-mail Cockpit — uzavřená oprava a obnova hodinové služby
+Priorita: 1
+Stav: ceka na retest
+Pripomenout pri startu: ano
+Datum: 2026-11-30 06:12 CET
+
+Co se resilo:
+Reklamy se vracely kvůli příliš úzkému porovnání předmětu. Současně stará hodinová kopie odmítala novou roli photo_search. Míla schválil vývoj, p+n, službu i konkrétní globální větu pro servis a vyčištění vyřazené historie.
+
+Co je hotove:
+- Nové nezobrazování podle přesné adresy a účtu bez podmínky předmětu; important=false až po posouzení.145 dřívějších úzkých pravidel zachováno bez automatického rozšíření.
+- Obsah183 vyřazených zpráv vyčištěný,6 zdrojů hlídání ponechaných. Identity, pravidla, zdrojové kurzory a doklady odeslání/archivace zachované. Schránky ani přílohy nebyly smazané. Původní operaci neopakovat.
+- Hodinová0109311e:377 souborů přesně, owned/loaded/enabled, readiness bez blokátorů. První původní kontrola completed/8 nových zpráv; následně already_completed bez replay.
+- Poslední publikovaný main2304981a, Terra3154ad94f55ececfec17b19fa9bd2782 completed/push+deploy confirmed, finální smoke5/5. Vývoj638 testů, závěrečné dokumenty67 PASS.
+- Čtecí audit před/new: služba owned/loaded/enabled, health outside_hours; main2304981a tehdy čistý a shodný s živým GitHubem. Tento nový handoff se uloží lokálním checkpointem; nevydávat jej automaticky.
+
+Co neni hotove:
+- Fyzická iPhone přejímka nového tlačítka. Žádný další vývoj, čištění nebo opakování vydání není zadáno.
+- Denní připomínka zálohy: poslední evidovaná úspěšná25.11.2026 je starší než3 dny. Samotný audit novou zálohu neprovedl.
+
+Dalsi krok:
+V novém chatu nejprve jen načíst AGENTS.md, MEMORY_INDEX a toto předání. Při provozním dotazu ověřit stav čtecím auditem; neprovádět nový modelový check, cleanup nebo servisní upgrade. Míla může obnovit Cockpit a při další reklamě použít novou volbu od odesílatele.
+
+Navrhovane dalsi kroky:
+Fyzická přejímka na iPhonu; samostatně zajistit čerstvou zálohu. Na další zadání počkat.
+
+Zmenene nebo relevantni soubory:
+projects/email_readonly_oauth.md; tvbcp/workstreams/project-cockpit.md; reports/email_visibility_sender_scope_20261129.md. Konečné soukromé účtenky: data/private/email_visibility_sender_scope_20261129/completion.json, service-upgrade-result.json, first-check-result.json a preservation-verification.json. Kanonický handoff zůstává tento soubor; nový paralelní se nezakládá.
+
+Bezpecnost / neukladat:
+Žádné celé e-maily, adresy, tokeny či jiné soukromé obsahy do Gitu. Zálohy/servisní kopie i šest zdrojů ponechat. Samostatný e-mailový TVBCP nebyl dohodnutý; UI/vydání kryje Cockpit TVBCP. /new spouští Míla sám.
+
 ## 2026-11-29 22:38 CET — Filtr i hodinová služba nasazené, historie vyčištěná
 
 Nové „Příště nezobrazovat od odesílatele“ filtruje posouzené nedůležité zprávy podle přesné adresy a účtu bez podmínky předmětu. Starších145 úzkých pravidel je přesně zachovaných; důležité karty zůstávají.26ece5bf/0109311e vydané přes Terru,638testová účtenka a Cockpit smoke5/5 PASS; živé HTML přesně odpovídá zdroji.
