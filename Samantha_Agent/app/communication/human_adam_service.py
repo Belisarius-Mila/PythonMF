@@ -271,7 +271,8 @@ class HumanAdamService:
             raise AppServerError("Izolovaný workspace není v bezpečném stavu bez Git remote.")
         continued = (allow_source_ahead and status.get("workspace_relation") == "source_ahead"
                      and status.get("dirty") and not int(status.get("source_pending_changes") or 0))
-        stale_advisory = advisory and status.get("workspace_relation") == "source_ahead"
+        pinned_project = status.get("project_binding_ready") is True and status.get("head") == status.get("project_base_head")
+        stale_advisory = (advisory or pinned_project) and status.get("workspace_relation") == "source_ahead"
         if (status.get("source_update_available") and not (continued or stale_advisory)) or status.get("workspace_relation") == "diverged":
             raise AppServerError("Izolovaný workspace čeká na bezpečnou aktualizaci z main.")
         return status
@@ -309,14 +310,19 @@ class HumanAdamService:
                     "source_head_short": _safe_git_head_short(
                         workspace.get("source_head")
                     ),
-                    "sync_available": bool(workspace.get("source_update_available")),
+                    "sync_available": bool(workspace.get("sync_available", workspace.get("source_update_available"))),
                     "advisory_on_recorded_base": bool(workspace.get("source_update_available")),
                     "workspace_relation": str(workspace.get("workspace_relation") or "unknown"),
                     "local_checkpoint_ahead": bool(workspace.get("local_checkpoint_ahead")),
                     "local_checkpoint_preserved": bool(workspace.get("local_checkpoint_preserved")),
                     "local_commit_count": int(workspace.get("local_commit_count") or 0),
                     "has_git_remote": bool(workspace.get("remotes")),
-                    "label": "Izolovaný lokální workspace bez Git remote",
+                    "shared_git_remote_count": int(workspace.get("shared_git_remote_count") or 0),
+                    "label": ("Vlastní projektová pracovní kopie" if workspace.get("project_workspace") else "Izolovaný lokální workspace bez Git remote"),
+                    "project_workspace": bool(workspace.get("project_workspace")),
+                    "project_binding_ready": bool(workspace.get("project_binding_ready")),
+                    "project_workstream_id": str(workspace.get("project_workstream_id") or ""),
+                    "project_base_head_short": _safe_git_head_short(workspace.get("project_base_head")),
                 },
                 "profile": dict(self._profile),
                 "session": session,
@@ -550,7 +556,7 @@ class HumanAdamService:
             "initialized": initialized,
             "workspace_dirty": bool(workspace.get("dirty")),
             "workspace_change_count": int(workspace.get("change_count") or 0),
-            "sync_available": bool(workspace.get("source_update_available")),
+            "sync_available": bool(workspace.get("sync_available", workspace.get("source_update_available"))),
         }
 
     def work_review(

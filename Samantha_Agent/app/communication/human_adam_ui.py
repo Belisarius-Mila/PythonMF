@@ -368,7 +368,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
           <li id="localFileAccessHelp" hidden></li>
           <li id="privateArchiveHelp" hidden><strong>Soukromý archiv aktivního proudu:</strong> čtení, diagnostiku a jednu jasně zadanou běžnou nedestruktivní úpravu pošli přímo bez tlačítka Zahájit vývoj. Samostatné potvrzení zůstává pro mazání, hromadné změny, odesílání ven a systémové zásahy.</li>
           <li>Vývojový úkol napiš přímo Adamovi do textového pole. Nový projekt, tool nebo layer se zakládá pouze v terminálovém dialogu s Adamem.</li>
-          <li>Po úspěšné změně Adam spustí odpovídající testy, vytvoří samostatný lokální commit přímo v <code>main</code> a synchronizuje čisté profily. Nic tím ještě neposílá na GitHub ani nenačítá do běžícího Cockpitu.</li>
+          <li>Po úspěšné změně Adam spustí odpovídající testy. V panelu <strong>Práce</strong> potvrď zařazení do fronty začlenění. Server sloučí a ověří kandidáta a převezme jej do <code>main</code>; pracovní soubory projektu zachová. Nic tím ještě neposílá na GitHub ani nenačítá do běžícího Cockpitu.</li>
           <li>Pokud panel ukazuje čistý stav, můžeš hned zadat další vývoj. Lokální commity se přes den bezpečně skládají do denního balíčku.</li>
         </ol>
 
@@ -386,9 +386,9 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
 
         <h4>Když něco nejde</h4>
         <ul>
-          <li><strong>Workspace je za <code>main</code>:</strong> při čistém profilu klikni na Připojit.</li>
+          <li><strong>Workspace je za <code>main</code>:</strong> projekt pokračuje na uloženém základu; sloučení s aktuálním main řeší fronta.</li>
           <li><strong>GitHub je před lokálním <code>main</code>:</strong> denní balíček se bezpečně zastaví. Audit nabídne tlačítko <strong>Dorovnat main s GitHubem</strong> pouze při čistém jednoznačném fast-forwardu. Při divergenci rozhodne servis; žádný merge, rebase ani force push se nespustí automaticky.</li>
-          <li><strong>Čekající integrace:</strong> přečti read-only audit. Pokud je <code>main</code> čistý, nezměněný a private ownership marker odpovídá přesnému WIP, vlož nabídnutou potvrzovací větu a klikni na <strong>Převzít přesný WIP do main</strong>. Když model zapomene dokončovací účtenku, marker vytvořený před tahem zachová původ změn a panel nabídne <strong>Dokončit vlastněný WIP</strong> po doplnění git-safe popisu. Při posunu <code>main</code>, cizím WIP, divergenci nebo neshodě markeru nic nezačleňuj a vyžádej servisní rozhodnutí; totéž platí při nejistém doručení.</li>
+          <li><strong>Čekající integrace:</strong> přečti read-only audit. Pokud private ownership marker odpovídá přesnému WIP, vlož nabídnutou potvrzovací větu a klikni na <strong>Zařadit do fronty začlenění</strong>. Když model zapomene dokončovací účtenku, marker vytvořený před tahem zachová původ změn a panel nabídne <strong>Dokončit vlastněný WIP</strong> po doplnění git-safe popisu. Při konfliktu nebo neshodě vlastníka se práce zachová k vyřešení. Posun main a cizí projektový WIP posoudí fronta; neobcházej její potvrzení; totéž platí při nejistém doručení.</li>
           <li><strong>Audit nebo nasazení do Cockpitu selže:</strong> nic neopakuj naslepo; obnov stav a předej Adamovi přesnou chybu.</li>
           <li><strong>Čekání na nový Cockpit dosáhne limitu:</strong> neznamená to automaticky neúspěšné nasazení. Nasazení neopakuj, nejdřív obnov stav a zkontroluj serverovou účtenku. Terminálový fallback použij pouze tehdy, když Cockpit skutečně neodpovídá.</li>
           <li><strong>Repo není čisté:</strong> nenasazuj a nech Adama zjistit, co zůstalo rozpracované.</li>
@@ -759,6 +759,9 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
   let lunaReleaseStarting = false;
   let lunaReleaseStatusLoaded = false;
   let lunaReleasePollTimerId = null;
+  let integrationQueueTimer = null;
+  let projectIntegrationBusy = false;
+  let projectWorkspaceForRelease = false;
   let pendingIntegrationAudit = null;
   let pendingIntegrationRecovery = null;
   let currentWorkstreamLiveStatus = null;
@@ -942,6 +945,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
   function syncControls() {
     const lunaReleaseBusy = lunaReleaseStarting || lunaReleaseJobActive() || !lunaReleaseStatusLoaded;
     const liveBlocked = Boolean(typeof workMonitor !== "undefined" && workMonitor && workMonitor.snapshot().blocked);
+    const integrationWriteBlocked = projectIntegrationBusy && writeIntentArmed;
     const rotationBlocked = busy || sendInFlight || sessionTurnBusy || liveBlocked || lunaReleaseBusy;
     const ownedSendUnavailable = Boolean(typeof workMonitor !== "undefined" && workMonitor && workMonitor.snapshot().enabled && !sessionConnected);
     connectBtn.disabled = busy || lunaReleaseBusy;
@@ -950,9 +954,9 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     refreshBtn.disabled = busy || resultWatchActive;
     workOpenBtn.disabled = busy;
     refreshBtn.textContent = resultWatchActive ? "Čekám na výsledek…" : "Obnovit stav";
-    sendBtn.disabled = busy || sendInFlight || sessionTurnBusy || liveBlocked || Boolean(pendingSubmission) || voiceStarting || voiceRecording || voiceTranscribing || lunaReleaseBusy || ownedSendUnavailable;
+    sendBtn.disabled = busy || sendInFlight || sessionTurnBusy || integrationWriteBlocked || liveBlocked || Boolean(pendingSubmission) || voiceStarting || voiceRecording || voiceTranscribing || lunaReleaseBusy || ownedSendUnavailable;
     input.disabled = lunaReleaseBusy;
-    writeIntentBtn.disabled = busy || sendInFlight || sessionTurnBusy || liveBlocked || voiceStarting || voiceRecording || voiceTranscribing || lunaReleaseBusy || !sessionConnected || !workstreamDevelopmentEnabled;
+    writeIntentBtn.disabled = busy || sendInFlight || sessionTurnBusy || projectIntegrationBusy || liveBlocked || voiceStarting || voiceRecording || voiceTranscribing || lunaReleaseBusy || !sessionConnected || !workstreamDevelopmentEnabled;
     composerMode.textContent = writeIntentArmed
       ? "Vývoj povolen pro jeden následující pokyn"
       : "Konzultace · změny souborů nejsou povolené";
@@ -1001,10 +1005,10 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     }
     if (main.state === "diverged") return blocked("P+n je blokované: main a GitHub se rozešly. Je nutná servisní kontrola.");
     if (main.state === "origin_ahead") return blocked("P+n je blokované: GitHub je napřed. Nejprve bezpečně dorovnej main.");
-    if (workspaces.state === "attention_required") return blocked("P+n je blokované: pracovní kopie nejsou čisté a zarovnané.");
+    if (workspaces.state === "attention_required" && !projectWorkspaceForRelease) return blocked("P+n je blokované: pracovní kopie nejsou čisté a zarovnané.");
     if (runtime.state === "delivery_uncertain") return blocked("P+n je blokované: nejdřív vyřeš nejisté doručení výsledku.");
     if (runtime.turn_busy || runtime.state === "busy") return blocked("P+n počká na dokončení aktivního tahu Adama.");
-    if (workspaces.state !== "aligned_clean" || main.origin_evidence_read_only !== true
+    if ((!projectWorkspaceForRelease && workspaces.state !== "aligned_clean") || main.origin_evidence_read_only !== true
         || !["aligned", "local_ahead"].includes(main.state)) return unknown("Shodu main, GitHubu a pracovních kopií zatím nelze potvrdit. Obnov ověření.");
     if (!/^[0-9a-f]{12}$/.test(String(main.head_short || "")) || !/^[0-9a-f]{12}$/.test(String(main.origin_short || ""))
         || (main.state === "aligned" && main.head_short !== main.origin_short)) return unknown("Chybí shodný ověřený commit main a GitHubu. Obnov ověření.");
@@ -1081,12 +1085,12 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     if (writeIntentBtn.disabled || writeIntentArmed) return;
     const resume=interruptedContinuation;
     const confirmed = window.confirm(resume
-      ? "Pokračovat v zastavené práci se zachováním jejích rozpracovaných změn?\n\nNásledující pokyn dostane jednorázové oprávnění k vývoji. Server znovu ověří původní práci a její změny."
-      : "Jednorázově povolit zápis pouze pro následující pokyn?\n\nServer před odesláním ověří čistý main a všechny vývojové workspaces. Oprávnění se po jednom pokusu zruší.");
+      ? "Pokračovat v projektové práci se zachováním jejích rozpracovaných změn?\n\nNásledující pokyn dostane jednorázové oprávnění k vývoji. Server znovu ověří původní práci a její změny."
+      : "Jednorázově povolit zápis pouze pro následující pokyn?\n\nServer před odesláním ověří pracovní kopii a oprávnění aktivního projektu. Oprávnění se po jednom pokusu zruší.");
     if (!confirmed) return;
     armedContinuation=resume;
     setWriteIntentArmed(true);
-    notice.textContent = resume ? "Pokračování je připravené. Napiš, jak má Adam navázat na zastavenou práci."
+    notice.textContent = resume ? "Pokračování je připravené. Napiš, jak má Adam navázat na zachovanou práci."
       : "Jednorázový vývoj je připravený pro následující odeslaný pokyn.";
     input.focus();
   }
@@ -2242,10 +2246,13 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
       resetThreadRotationState("Aktivní vlákno se změnilo. Před další rotací spusť novou kontrolu.");
     }
     threadBadge.textContent = `Relace: ${thread ? thread.slice(0,8) : "—"}`;
+    projectIntegrationBusy = payload && payload.project_integration_busy === true;
     const workspace = payload && payload.workspace ? payload.workspace : {};
+    projectWorkspaceForRelease = workspace.project_workspace === true && workspace.project_binding_ready === true && workspace.prepared === true && workspace.ready === true && workspace.dirty !== true;
     const workspaceDiverged = workspace.workspace_relation === "diverged";
     const checkpointPreserved = workspaceDiverged && workspace.local_checkpoint_preserved === true;
-    if (workspace.has_git_remote) workspaceBadge.textContent = "POZOR: Git remote";
+    if (workspace.project_workspace && !workspaceDiverged) workspaceBadge.textContent = `Projektová kopie · ${workspace.project_base_head_short || "nepřipravená"}${workspace.dirty ? ` · ${workspace.change_count} změn` : ""}`;
+    else if (workspace.has_git_remote) workspaceBadge.textContent = "POZOR: Git remote";
     else if (checkpointPreserved) workspaceBadge.textContent = `WIP zachován: ${workspace.local_commit_count} · nutná obnova`;
     else if (workspaceDiverged) workspaceBadge.textContent = "Workspace rozvětvený · nutná kontrola";
     else if (workspace.sync_available) workspaceBadge.textContent = workspace.advisory_on_recorded_base
@@ -2443,7 +2450,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
       profileSelect.value = activeWorkstreamId;
       return;
     }
-    if (!window.confirm(`Přepnout pracovní proud na „${targetLabel}“?\n\nBezpečně se přepne vlákno, pracovní kontext, handoff a TVBCP; sdílený workspace se předem ověří a synchronizuje.`)) {
+    if (!window.confirm(`Přepnout pracovní proud na „${targetLabel}“?\n\nBezpečně se přepne vlákno, pracovní kontext, handoff a TVBCP; ověří se kopie vybraného projektu. Rozpracované změny zůstanou ve své původní kopii.`)) {
       profileSelect.value = activeWorkstreamId;
       return;
     }
@@ -2787,7 +2794,27 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     (panelReturnFocus || tvbcpOpenBtn).focus();
   }
 
+  function scheduleIntegrationQueueRead(audit) {
+    if (integrationQueueTimer !== null) window.clearTimeout(integrationQueueTimer);
+    integrationQueueTimer = null;
+    if (!audit || !audit.integration_queue || !audit.integration_queue.active || workPanel.hidden) return;
+    const project = activeWorkstreamId;
+    integrationQueueTimer = window.setTimeout(async () => {
+      integrationQueueTimer = null;
+      if (workPanel.hidden || activeWorkstreamId !== project) return;
+      try {
+        const payload = await api("/api/human-adam/workspace");
+        if (payload.ok && activeWorkstreamId === project && !workPanel.hidden) { renderWork(payload); syncControls(); }
+      } catch (_error) {
+        // Only read state. Never repeat the confirmed POST after a lost connection.
+        integrationAuditMeta.textContent = "Stav fronty nelze načíst. Obnov stav; zařazení znovu neposílej.";
+      }
+    }, 3000);
+  }
+
   function renderPendingIntegrationAudit(audit) {
+    projectIntegrationBusy = Boolean(audit && audit.integration_queue && audit.integration_queue.active);
+    scheduleIntegrationQueueRead(audit);
     const valid = audit && typeof audit === "object" && audit.ok === true;
     const state = valid ? String(audit.state || "") : "audit_unavailable";
     const canIntegrate = valid
@@ -2854,6 +2881,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     integrationConfirmation.disabled = !canIntegrate && !canRecover;
     integrationBtn.hidden = !canIntegrate;
     integrationBtn.disabled = true;
+    integrationBtn.textContent = audit && audit.integration_scope ? "Zařadit do fronty začlenění" : "Začlenit odložené změny";
     integrationRecoveryBtn.hidden = !canRecover;
     integrationRecoveryBtn.disabled = true;
   }
@@ -2872,7 +2900,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     try {
       const payload = await api("/api/human-adam/deferred-integration", {
         method:"POST",
-        body:JSON.stringify({confirmation}),
+        body:JSON.stringify({confirmation, ...(pendingIntegrationAudit.integration_scope ? {scope:pendingIntegrationAudit.integration_scope} : {})}),
       });
       if (!payload.ok) {
         const failure = payload.message || "Integrační brána selhala.";
@@ -2881,6 +2909,10 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
         return;
       }
       await loadWork();
+      if (payload.queued) {
+        notice.textContent = "Práce je zařazená do fronty začlenění. Stav se ověřuje bez opakování požadavku; publikace má vlastní potvrzení.";
+        return;
+      }
       const remote = payload.remote_push_deferred
         ? " GitHub čeká na denní balíček."
         : " Commit je pushnutý.";
@@ -2920,6 +2952,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
         method:"POST",
         body:JSON.stringify({
           confirmation,
+          ...(pendingIntegrationRecovery.integration_scope ? {scope:pendingIntegrationRecovery.integration_scope} : {}),
           commit_message:integrationRecoveryCommit.value.trim(),
           summary:integrationRecoverySummary.value.trim(),
           next_step:integrationRecoveryNextStep.value.trim(),
@@ -2932,6 +2965,10 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
         return;
       }
       await loadWork();
+      if (payload.queued) {
+        notice.textContent = "Práce je zařazená do fronty začlenění. Stav se ověřuje bez opakování požadavku; publikace má vlastní potvrzení.";
+        return;
+      }
       const remote = payload.remote_push_deferred
         ? " GitHub čeká na denní balíček."
         : " Commit je pushnutý.";

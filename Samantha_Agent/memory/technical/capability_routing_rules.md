@@ -1,3 +1,38 @@
+## Fotografie — jednorázový úklid testů a stop (2026-11-30)
+
+photo_library_test_cleanup je destruktivní registrované workflow s přesnou
+globální větou. Pouze37 souborů z manifestu s připnutým SHA256; všechny
+identity a hashe se ověří před prvním unlink, žádné globy nebo adresáře.
+Operace ukládá intent před smazáním, bezpečně dočte původní nejistý krok,
+hotová účtenka nikdy nesmaže nový soubor na uvolněné cestě. Zachovává
+popisy, modely, účtenky i originály. Po dokončení vždy stop; nevytváří ani
+neobnovuje placené joby. Míla výslovně odložil další práci do doplnění kreditu.
+
+## Fotografie — místní textový index (2026-11-29)
+
+photo_library_captions-search už je neplacené místní FTS5+E5 hledání; původní
+placený textový driver se smí použít pouze pro dohledání historické účtenky.
+photo_library_captions-index-setup instaluje oddělené závislosti a připnuté
+modelové soubory, ověří hashe a syntetický kandidátní probe. Neaktivuje
+službu ani celý fotoarchiv a nemění agent_roles. captions-index-benchmark
+zpracovává pouze20k syntetických textových záznamů ze128 opakovaných šablon.
+Při dotazu žádné API, nové obrazy, generování popisů nebo placený fallback.
+Obrazové captions-verify zůstává samostatně potvrzovaným placeným krokem.
+Podrobnosti technical/photo_library.md a soukromá completion.json indexu.
+
+## Fotografie — uzavřený pilot trvalých popisů (2026-11-29)
+
+Registrované workflow photo_library_captions-prepare/run/status/search/verify
+volá stejnojmenné akce scripts/photo_library.py. Prepare zmrazí nejvýše12
+již zpracovaných snímků zastaveného hledání. Run vyžaduje přesný schválený
+manifest a potvrzení; captions-search je samostatný potvrzovaný textový tah
+bez obrazů, captions-verify pouze přesný již hotový textový výběr. Status
+nezapisuje. Nový current pointer, nový vzorek ani celé indexování se po
+nejistotě nezakládají. Stejná obrazová rezervace nesmí zaplatit v jiném
+pilotu znovu; čte se původní výsledek. Stejná schválená role photo_search,
+žádné nové modely, originály, mazání, zprávy nebo aktivace služby.
+Podrobnosti technical/photo_library.md; soukromé výsledky mimo Git.
+
 ## Rodinný kalendář — osobní SMS (2026-11-17)
 
 family_calendar_sms_prepare vytváří pouze vypnutý soukromý návrh. Status/preview

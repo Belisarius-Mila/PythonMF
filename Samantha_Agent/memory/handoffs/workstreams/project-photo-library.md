@@ -24,11 +24,13 @@ Co neni hotove:
 - Celoknihovní popisovací běh, nové UI, klasifikace dokumentů a známé rodinné osoby.
 - Večer má Míla dodat reference v Downloads/Reference_rodina,5–8 na osobu a
   případné starší reference; zatím je nepřebírat jako existující.
--3 pracovní commity ve větvi nejsou v main; registrace sama je nevydává.
+-3 pracovní commity jsou nyní ve společném main; finální vydání
+  dokládá až účtenka společného p+n.
 
 Dalsi krok:
 [PRIPOMENOUT] Večer ověřit kredit a rodinné reference, dohodnout finální kritéria.
-Do nového pokynu nespouštět žádný placený průchod nebo p+n.
+Míla nyní schválil společné p+n všech commitů. Placený průchod fotografií
+zůstává zastavený; generování popisů se tím nepovoluje.
 
 Navrhovane dalsi kroky:
 - Doplnit řízený jednorázový průchod a průběžné hledání v již hotové části.
@@ -58,3 +60,13 @@ Navrhované další kroky: řízený průchod, ověření kvality a UI podle pro
 Technický důkaz: zdrojový katalog a kanonická vazba project-photo-library;
 readback TXT, zachovaných12 popisů,0 aktivních fotoúloh. Brána a commit jsou
 v private photo_library_project_20261130/completion.json.
+
+
+## 2026-11-30 — Začlenění připravených commitů
+
+Hotovo: d28bccd9/c979fd31/4ce11623 ve společném main společně s Human–Adam.
+Rozhodnutí: nový výslovný pokyn p+n všech commitů zahrnuje publikaci kódu.
+Nemění pozastavení fotografických úloh ani potřebu dohodnout kritéria/reference.
+Důkaz: private human_adam_permissions_release_20261130, finální brána a účtenka.
+Rizika: místní index/popisy nemají nové živé UI a celý průchod není implementovaný.
+Další krok: společné p+n a později zvlášť dohodnuté pokračování fotografií.

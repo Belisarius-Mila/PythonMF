@@ -33,7 +33,7 @@ systémové oprávnění Macu zůstává.
 
 - Vydaná původní aplikace a úplná Terra prohlídka existují. Uživatel úplné
   hledání pozastavil kvůli délce; nyní žádná fotografická úloha neběží.
-- V pracovní větvi existuje popisovač: věcný český text, objekty s vlastními
+- V kandidátu main existuje popisovač: věcný český text, objekty s vlastními
   barvami a polohou, prostředí, čitelné nápisy, nejistoty. Pilot nejvýše12.
 - Trvale zůstalo12 skutečných popisů. Popisy se vážou na verzi snímku,
   obrazový hash a model/protokol; při novém dotazu se neregenerují.
@@ -113,3 +113,10 @@ Důkaz založení projektu: `data/private/photo_library_project_20261130/complet
 
 Uživatelský TXT: `~/Downloads/Knihovna_fotografii_stav_a_navazani_2026-11-30.txt`.
 Původní technický popis: `memory/technical/photo_library.md`.
+
+## Společné p+n 30.11.2026
+
+Míla schválil publikaci všech hotových commitů; tři pracovní commity jsou
+začleněné do společného main s Human–Adam. Finální stav určuje
+private human_adam_permissions_release_20261130. Žádná fotografická úloha
+se nespouští. Nové UI a celoknihovní generování zůstávají budoucí prací.

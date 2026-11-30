@@ -3114,3 +3114,45 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Ověření: Regrese původního/lazy proudu, zachování vlastního WIP, Downloads
   výstupu bez checkpointu a filesystem aliasů. Nezaměňovat čtecí autorizované
   lokace za úplnou OS izolaci čtení; fyzické UI následuje po p+n.
+
+
+### 2026-11-30 13:30 CET — Vlastní WIP potřebuje obsah a přesný konec práce
+
+- Problém: globální čistota cizích kopií blokovala nezávislý projekt; původní
+  path-only marker nerozlišoval změnu obsahu stejného souboru.
+- Typ: opakující se.
+- Řešení: Projektová kopie má vlastní základ a writer lease. Pokračování
+  ověří obsah/index i přesný parent work/thread/turn s potvrzeným koncem;
+  source advance/WIP nepřepisuje vlastní základ. Linked worktree má index
+  mimo .git soubor — používat git rev-parse --git-path index.
+- Ověření: Skutečná malá Git repo, Stop/reconnect a syntetický protokol;
+  změněný obsah, cizí owner a unknown delivery odmítnout. Integrační cíl
+  main kontrolovat až v jeho samostatné bráně, ne před nezávislou editací.
+
+
+### 2026-11-30 15:03 CET — Projektové začlenění potřebuje vlastní kandidát a trvalou identitu
+
+- Problém: přímý checkpoint předpokládal čistou shodu všech kopií s main;
+  nové projektové worktrees mají vlastní základ a nesmějí přepsat souběžný kód.
+- Typ: opakující se.
+- Řešení: Ověřený snapshot sloučit a validovat mimo původní kopii. Před FF
+  znovu ověřit main a vlastníka pod stejným state lockem jako release start.
+  Posun vlastního ref/indexu provést bez checkout/reset pracovních souborů.
+  Nový testovací registr načíst čerstvým procesem téže programové brány.
+- Ověření: Reálné malé Git transakce, konflikt a souběžný main; pád po FF
+  nebo při posunu vlastního indexu obnovit bez druhého main commitu. GET
+  pouze promítá stav, původní POST znovu neautorizuje nový pokus.
+
+### 2026-11-29 21:14 CET — Rychlost indexu neměřit modelovým posuzováním textů
+
+- Problém: pilot posílal12 popisů modelu a čas odpovědi se mohl zaměnit za
+  rychlost běžného textového hledání. Jednotlivá slova OR navíc zvýhodňovala
+  nesouvisející bílé předměty proti významové shodě ptáka.
+- Řešení: předpočítat místní významové vektory, spojit je s FTS5 vyžadujícím
+  všechna slova; nepoužívat placený tah při výběru. Měřit samostatně načtení,
+  aktualizaci a běžný dotaz; uvést počet unikátních syntetických šablon.
+  Rankovací verzi zahrnout do identity výsledku, cenu obrazového ověření
+  naopak nevázat na čas nebo přerovnání stejné schválené množiny.
+- Ověření: skutečné české popisy a syntetický index20k/128 šablon,0 nových
+  placených volání. Testy aktualizace, filtru před limitem, dlouhých textů,
+  lexical injection a neplatných vektorů; brána podle private index completion.

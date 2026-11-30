@@ -3982,3 +3982,73 @@ společnou infrastrukturu.
 Navrhované další kroky: podle handoffu project-photo-library.
 Technický důkaz: katalog, registr a zdrojové dokumenty; potvrzení založení
 v private photo_library_project_20261130/completion.json.
+
+## 2026-11-29 20:14 CET — Pilot opakovaně použitelných popisů fotografií
+
+Hotovo: na12 skutečných snímcích ověřené trvalé popisy s objekty, vlastními
+barvami, vztahy, čitelným textem a nejistotami; textový předvýběr a samostatné
+obrazové ověření. Popisy se vážou na verzi snímku a protokol/model; nový dotaz
+je neregeneruje. Žádné změny originálů, zprávy nebo obnovení starého hledání.
+
+Rozhodnutí: Míla schválil začít malým pilotem svého návrhu. Celá knihovna
+ani produkční UI tohoto postupu nejsou součástí aktivace.
+
+Další krok: přejmout soukromý report a sjednotit význam dotazu mezi textovou
+a obrazovou fází před rozšířením.
+
+Navrhované další kroky: rychlejší první popisování; místní významový textový
+index pro velký archiv; známé kontrolní snímky pro drobné objekty a skutečné
+zvíře versus jeho zobrazení.
+
+Technický důkaz:12 popisů111,068s, příprava17,929s; text12 popisů10,067s,
+2 podpořené a10 nejistých kandidátů; ověření2 obrazů37,153s je označilo jako
+dekorace a vyřadilo.4 dokončená placená volání, tokenový odhad2,544955 kreditu.
+Nejde o fakturu ani reprezentativní přesnost/rychlost celého archivu. Jeden
+drobný motiv popis nezachytil. Testy proti replay, cizímu protokolu, dvojímu
+placení a změně vzorku; konečná brána a commit podle privátní completion.json.
+
+
+## 2026-11-29 21:14 CET — Rychlý místní předvýběr uložených popisů
+
+Hotovo: hledání používá místní slovní i významový index; nový dotaz nevytváří
+placený textový tah. Popisy a jejich verze se zachovávají, doindexují se jen
+změněné texty; shodné texty sdílejí výpočet. Dlouhé popisy se dělí na části
+s překryvem, bez tichého ořezu. Ověření obrázků je stále samostatné placené
+potvrzení; změna času/prezentace nebo pořadí stejné množiny ho neúčtuje znovu.
+
+Rozhodnutí: Míla schválil pokračovat skutečným místním indexem. Načtení modelu,
+slovní vyhledávání a významový výběr se měří odděleně. Žádná aktivace celé
+knihovny ani publikace není součástí tohoto kroku.
+
+Další krok: přejmout místní výsledky a teprve potom řešit rychlejší prvotní
+popisování a ovládání v Cockpitu.
+
+Navrhované další kroky: test známých malých objektů; sjednotit skutečné zvíře
+versus zobrazení ve fázi finálního obrazového ověření. Tyto slabiny trvají.
+
+Technický důkaz:12 reálných popisů cca12–16ms po načtení, první start2,44s.
+Hybridní medián20k syntetických záznamů ze128 šablon0,132s, maximum0,144s.
+Žádné nové obrazové vstupy ani placená volání. Původní top1 probe neprošel;
+pro kandidátní index doložen recall@3 se zachováním informace o chybě barvy.
+Konečná programová brána a commit podle private completion.json.
+
+
+## 2026-11-30 06:30 CET — Připravený úklid testů a přerušení kvůli kreditu
+
+Hotovo: přesně zmapovaný úklid37 testovacích souborů,26,88MiB; seznam i
+souhrn v Downloads. Připraven registrovaný hashově připnutý postup, nejprve
+ověří všechny soubory, pak každý unlink trvale eviduje. Pět syntetických
+bezpečnostních testů prošlo; skutečná data zatím čekají na globální větu.
+
+Rozhodnutí: novější pokyn Míly nahrazuje spouštění celého průchodu. Provést
+jen potvrzený úklid a skončit; další práce až po doplnění kreditu a pokynu.
+
+Další krok: přesné potvrzení úklidu, potom zkontrolovat jeho účtenku a zastavit.
+
+Navrhované další kroky: při pozdějším navázání rozšířit popisovací pilot na
+jednorázový řízený průchod a pak propojit index s Cockpitem. Teď je nespouštět.
+
+Technický důkaz: manifest636b8f7f1f73…, stav úklidu private
+photos_test_cleanup_20261130/receipt.json; konečná brána a lokální commit
+v completion.json téhož adresáře. Mazání adresářů/originálů ani nové placené
+volání nejsou součástí programu. Hotové popisy a účtenky zůstávají.

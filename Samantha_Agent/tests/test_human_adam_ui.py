@@ -34,7 +34,7 @@ const c={AbortController,console,writeIntentArmed:false,armedContinuation:null,
 vm.createContext(c);vm.runInContext(part('  function setWriteIntentArmed(', '  function setMobileStatusDetails(')
  +part('  async function sendOwnedWork()', '  async function sendMessage(event)'),c);
 (async()=>{
- c.armWriteIntent();assert(c.writeIntentArmed);assert(confirms[0].includes('zastavené práci'));
+ c.armWriteIntent();assert(c.writeIntentArmed);assert(confirms[0].includes('projektové práci'));
  const sending=c.sendOwnedWork();await c.sendOwnedWork();assert.equal(posts.length,1);
  assert.equal(posts[0].body.continue_from_client_message_id,'parent-request-0001');assert(posts[0].body.write_intent);
  resolve({ok:true});await sending;assert.equal(c.armedContinuation,null);assert.equal(c.writeIntentArmed,false);
@@ -309,7 +309,7 @@ const wait=async predicate=>{for(let n=0;n<100;n++){if(predicate())return;await 
         self.assertIn('!lastSession || !String(lastSession.thread_id || "")', HUMAN_ADAM_HTML)
         self.assertIn("setWriteIntentArmed(false);", HUMAN_ADAM_HTML)
         self.assertIn("input.disabled = lunaReleaseBusy;", HUMAN_ADAM_HTML)
-        self.assertIn("sendBtn.disabled = busy || sendInFlight || sessionTurnBusy || liveBlocked || Boolean(pendingSubmission) || voiceStarting || voiceRecording || voiceTranscribing || lunaReleaseBusy || ownedSendUnavailable;", HUMAN_ADAM_HTML)
+        self.assertIn("sendBtn.disabled = busy || sendInFlight || sessionTurnBusy || integrationWriteBlocked || liveBlocked || Boolean(pendingSubmission) || voiceStarting || voiceRecording || voiceTranscribing || lunaReleaseBusy || ownedSendUnavailable;", HUMAN_ADAM_HTML)
         self.assertIn("|| !lunaReleaseStatusLoaded", HUMAN_ADAM_HTML)
         self.assertIn('String(audit.workstream_id || "") !== activeWorkstreamId', HUMAN_ADAM_HTML)
         self.assertIn('if (!dryRun) {\n        const pendingMessage', HUMAN_ADAM_HTML)
@@ -590,8 +590,8 @@ const wait=async predicate=>{for(let n=0;n<100;n++){if(predicate())return;await 
         self.assertNotIn('method:"POST"', source)
         self.assertNotIn("fetch(", source)
         self.assertIn(
-            "Při posunu <code>main</code>, cizím WIP, divergenci nebo neshodě markeru "
-            "nic nezačleňuj a vyžádej servisní rozhodnutí",
+            "Při konfliktu nebo neshodě vlastníka se práce zachová k vyřešení. "
+            "Posun main a cizí projektový WIP posoudí fronta; neobcházej její potvrzení",
             HUMAN_ADAM_HTML,
         )
 
@@ -621,7 +621,8 @@ const wait=async predicate=>{for(let n=0;n<100;n++){if(predicate())return;await 
             integrate_source,
         )
         self.assertIn('method:"POST"', integrate_source)
-        self.assertIn("body:JSON.stringify({confirmation})", integrate_source)
+        self.assertIn("body:JSON.stringify({confirmation,", integrate_source)
+        self.assertIn("scope:pendingIntegrationAudit.integration_scope", integrate_source)
         self.assertIn("confirmation !== required", integrate_source)
         self.assertIn("Nasazení zůstává samostatný krok", integrate_source)
         self.assertNotIn("merge", integrate_source.casefold())
@@ -906,16 +907,16 @@ const wait=async predicate=>{for(let n=0;n<100;n++){if(predicate())return;await 
             "privateArchiveHelp.hidden = capabilities.private_archive_direct !== true;",
             HUMAN_ADAM_HTML,
         )
-        self.assertIn("samostatný lokální commit přímo v <code>main</code>", panel_source)
+        self.assertIn("potvrď zařazení do fronty začlenění", panel_source)
         self.assertIn("Nic tím ještě neposílá na GitHub ani nenačítá do běžícího Cockpitu", panel_source)
         self.assertIn("můžeš hned zadat další vývoj", panel_source)
         self.assertIn("GitHub běžný vývoj nezdržuje", panel_source)
         self.assertIn("jedním pushem odešle celý balíček", panel_source)
         self.assertIn("denní balíček se bezpečně zastaví", panel_source)
         self.assertIn("žádný merge, rebase ani force push se nespustí automaticky", panel_source)
-        self.assertIn("Převzít přesný WIP do main", panel_source)
+        self.assertIn("Zařadit do fronty začlenění", panel_source)
         self.assertIn("private ownership marker odpovídá přesnému WIP", panel_source)
-        self.assertIn("cizím WIP, divergenci nebo neshodě markeru", panel_source)
+        self.assertIn("Při konfliktu nebo neshodě vlastníka", panel_source)
         self.assertIn("Nasazení", panel_source)
         self.assertIn("Audit nasazení do Cockpitu", panel_source)
         self.assertIn("Nasadit aktuální main do Cockpitu", panel_source)
@@ -1018,7 +1019,9 @@ const wait=async predicate=>{for(let n=0;n<100;n++){if(predicate())return;await 
         self.assertIn("proud jsem nepřepnul", source)
         self.assertIn("Přepnout pracovní proud", source)
         self.assertIn("handoff a TVBCP", source)
-        self.assertIn("workspace se předem ověří a synchronizuje", source)
+        self.assertIn("ověří se kopie vybraného projektu", source)
+        self.assertIn("Rozpracované změny zůstanou ve své původní kopii", source)
+        self.assertNotIn("workspace se předem ověří a synchronizuje", source)
         self.assertIn('api("/api/human-adam/profile"', source)
         self.assertIn("{workstream_id:targetId,confirmed:true}", source)
         self.assertNotIn("{profile_id:targetId,confirmed:true}", source)

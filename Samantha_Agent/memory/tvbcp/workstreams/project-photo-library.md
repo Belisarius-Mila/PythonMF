@@ -58,3 +58,13 @@ Další krok: reference a kritéria po doplnění kreditu, nic automaticky nespo
 Navrhované další kroky: celoknihovní řízení, ověření osob a UI.
 Technický důkaz: katalog project-photo-library, kanonický handoff/TVBCP,
 TXT v Downloads. Přesná brána a commit v private project completion.json.
+
+
+## 2026-11-30 — Začlenění připravených commitů
+
+Hotovo: d28bccd9/c979fd31/4ce11623 ve společném main společně s Human–Adam.
+Rozhodnutí: nový výslovný pokyn p+n všech commitů zahrnuje publikaci kódu.
+Nemění pozastavení fotografických úloh ani potřebu dohodnout kritéria/reference.
+Důkaz: private human_adam_permissions_release_20261130, finální brána a účtenka.
+Rizika: místní index/popisy nemají nové živé UI a celý průchod není implementovaný.
+Další krok: společné p+n a později zvlášť dohodnuté pokračování fotografií.

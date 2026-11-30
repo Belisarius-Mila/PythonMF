@@ -135,6 +135,14 @@ def _source_and_profile_preflight(
             "origin/main se během kontroly změnil; nasazení bylo zastaveno."
         )
 
+    from app.communication.main_publication_workspace import MainPublicationWorkspace
+    if isinstance(workspace, MainPublicationWorkspace):
+        workspace.assert_main(expected_head)
+        if peer_workspaces:
+            raise SimpleMainDeploymentError("Kanonický publikační pohled nepřebírá projektové kopie.")
+        return [{"workspace":"canonical_main", "aligned":True, "head":expected_head,
+                 "project_copies_independent":True}]
+
     unique: list[HumanAdamWorkspaceManager] = []
     seen: set[Path] = set()
     for candidate in (workspace, *peer_workspaces):

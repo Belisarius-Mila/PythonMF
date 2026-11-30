@@ -25,7 +25,7 @@ WorkspaceStatusGetter = Callable[[], dict[str, Any]]
 
 
 class WorkstreamThreadRegistry:
-    """Own at most one connected lazy workstream thread in one clean workspace."""
+    """Own one connected lazy thread, with a project workspace when configured."""
 
     def __init__(
         self,
@@ -33,6 +33,7 @@ class WorkstreamThreadRegistry:
         state_root: Path,
         hub_factory: WorkstreamHubFactory,
         workspace_status: WorkspaceStatusGetter,
+        project_workspaces: Any = None,
         catalog: Iterable[CanonicalWorkstream] = WORKSTREAM_CATALOG,
         reserved_workstream_ids: Iterable[str] = (),
     ):
@@ -40,6 +41,7 @@ class WorkstreamThreadRegistry:
         self.state_root = Path(state_root)
         self.hub_factory = hub_factory
         self.workspace_status = workspace_status
+        self.project_workspaces = project_workspaces
         self._records = records
         self._by_id = {record.workstream_id: record for record in records}
         self._reserved_ids = frozenset(str(item).strip() for item in reserved_workstream_ids)
@@ -162,6 +164,13 @@ class WorkstreamThreadRegistry:
         if status.get("workspace_relation") != "aligned" or status.get("source_update_available"):
             raise AppServerError("Pracovní proud nelze otevřít: workspace není synchronní s main.")
 
+    @staticmethod
+    def _assert_project_identity(status, workstream_id):
+        if (not status.get("ok") or not status.get("prepared") or not status.get("project_ready")
+                or status.get("remotes") or status.get("project_workstream_id") != workstream_id
+                or not status.get("project_binding_ready")):
+            raise AppServerError("Identita vlastní projektové kopie není ověřená.")
+
     def _hub(self, record: CanonicalWorkstream) -> CanonicalSessionHub:
         with self._state_lock:
             existing = self._hubs.get(record.workstream_id)
@@ -218,7 +227,11 @@ class WorkstreamThreadRegistry:
         if not self._operation_lock.acquire(blocking=False):
             raise SessionBusyError("Pracovní proud právě provádí jinou operaci.")
         try:
-            self._assert_clean_shared_workspace(self.workspace_status())
+            if self.project_workspaces is not None:
+                status = self.project_workspaces.prepare(record.workstream_id)
+                self._assert_project_identity(status, record.workstream_id)
+            else:
+                self._assert_clean_shared_workspace(self.workspace_status())
             with self._state_lock:
                 current_id = self._active_workstream_id
                 current = self._hubs.get(current_id) if current_id else None
@@ -301,7 +314,10 @@ class WorkstreamThreadRegistry:
                 raise SessionBusyError(
                     "Pracovní proud nelze odpojit, dokud není vyřešené nejisté doručení."
                 )
-            self._assert_clean_shared_workspace(self.workspace_status())
+            if self.project_workspaces is not None:
+                self._assert_project_identity(self.project_workspaces.manager(workstream_id).status(), workstream_id)
+            else:
+                self._assert_clean_shared_workspace(self.workspace_status())
             hub.close()
             with self._state_lock:
                 self._active_workstream_id = ""

@@ -1,39 +1,40 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
-## Aktuální stav — Human–Adam, bod 1 vydaný
+## Aktuální stav — Human–Adam, body 2 a 3 ve společném main
 
-Datum: 2026-11-30 12:59 CET
+Datum: 2026-11-30 15:03 CET
 Pracovní proud: layer-human-adam-development; priorita 1.
-Stav: Bod 1 je publikovaný a nasazený, commit 190c3910.
-Účtenka: cdd1a2a36163f81ad0615facc86f23f4; completed, push/deployment confirmed.
+Stav: Bod 2 uložený494492fa a bod 3 f0888836 začleněné do společného main.
+Míla nyní výslovně schválil p+n všech hotových commitů. Společná brána1043 PASS/0 skip. Provozní stav vydání určuje pouze
+přesná účtenka v private human_adam_permissions_release_20261130;
+zápis zdrojů sám neprokazuje push ani nasazení.
 
-Hotovo: Čtení podkladů Downloads/Documents a výstupy Downloads oddělené od
-práv ke kódu. Poradní connect/send může při source_ahead a WIP zachovat
-známý základ bez sync. UI ukazuje souborová umístění a dostupný rozhovor.
-Původní vývoj e65927be je začleněný; dokumentační konflikty se slovníky
-vyřešené zachováním obou nezávislých záznamů.
+Hotovo: Potvrzená trvalá fronta projektového začlenění, oddělený kandidát,
+kontrola konfliktů, programová validace a přesné převzetí do čistého main.
+Ochrana vlastníka a vydání, zachování pracovních souborů, obnova bez druhého
+main commitu a stav fronty v panelu Práce. Publikace má výslovný pohled na
+main a nesynchronizuje cizí rozpracované projekty.
 
-Rozhodnutí: Míla schválil bod 1, následně p+n a po něm narovnání dokumentace.
-Body 2–3 se tímto vydáním neaktivují. Dosavadní zápisové, Gitové a delivery
-hranice zůstaly zachované; specializované read-only role nemají nový výstupní zápis.
+Rozhodnutí: Míla výslovně zadal bod 3 před nasazením. Fronta používá vlastní
+serverový worker, modelový worker Cockpitu zůstává jeden. Projektová práce
+se publikuje až po začlenění a samostatném p+n. Slučovací commit má rodiče
+main a vlastní snapshot; main se přebírá jen fast-forwardem, bez rebase.
 
-Ověření: 734 testů PASS, registrované nasazení smoke 5/5, chráněné služby
-beze změny. Po restartu je Human–Adam připojený a nečinný; živý status
-uvádí čtení Downloads/Documents a zápis Downloads, včetně skutečné načtené
-workspaceWrite policy. Servírovaný /human-adam/ je přesně shodný se zdrojem
-s novou nápovědou. Fyzická uživatelská přejímka zůstává otevřená.
+Ověření: Reálné malé Git repo, konflikty, drift main, vlastnictví, fronta a
+obnova po pádu. Rozhodující finální rozsah/brána/commit je v private
+human_adam_permissions_step3_20261130/completion.json. Původní bod 2 má658
+PASS; jeho výsledek sám nedokládá bod 3 ani fyzickou přejímku.
 
-Rizika: Tento bod neodstraňuje sdílený workspace a globální zámky vývoje
-nebo přepnutí do jiného projektu. To je bod 2, případně bod 3.
+Rizika: Konfliktní či nejisté kandidáty řeší servis; GET nikdy znovu nespustí
+operaci. Chybějící TVBCP vyžaduje projektovou dohodu, automaticky nevzniká.
+Bod 1 je historicky vydaný190c3910; zdejší lokální vývoj běžící kód nemění.
 
-Další krok: V běžném Cockpitu přejmout podklad a nový TXT výstup při skutečném
-terminálovém WIP. Dokončené vydání znovu nespouštět.
-Navrhované další kroky: Po přejímce bod 2 — vlastní projektové kopie a WIP;
-pak bod 3 — integrační fronta a případný souběh více úloh.
-
-Technický důkaz: private human_adam_permissions_step1_20261130/completion.json,
-release_result.json, live_permissions.json a live_html.json. Závěrečné
-narovnání dokumentace je samostatný lokální zápis po vydání; nejde o další
-změnu běžícího programu. Projektová paměť: technical/human_adam_file_access.md.
+Další krok: Dokončit schválené společné p+n přes submit_release(wait=True).
+Pak bod 4 — skutečná Mac přejímka. Lokálně bod 3 ověřen762 testy/0 skip,
+32 nových integračních scénářů. Finální společná brána má vlastní účtenku.
+Navrhované další kroky: Ověřit skutečný App Server a scénář souběhu/konfliktu;
+více modelových workerů jen podle další potřeby.
+Technický popis: technical/human_adam_project_integration.md. Přehled a scénář
+v Human_Adam_bod3_stav_2026-11-30.txt v Downloads.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 # TVBCP – Architektura komunikace Samantha
@@ -5750,3 +5751,50 @@ role beze změny. Původní nejistý souborový preflight nebyl opakovaný.
 Konečný stav, živé důkazy a lokální dokumentační commit jsou v private
 human_adam_permissions_step1_20261130/completion.json. Fyzická UI přejímka
 není nahrazená HTTP/smoke ověřením. Historické čekající stavy výše jsou historie.
+
+
+## 2026-11-30 13:30 CET — Bod 2: vlastní práce projektů
+
+Hotovo: Každý otevřený projekt má vlastní pracovní kopii a zaznamenaný základ.
+Cizí terminálová práce ani odložené změny jiného projektu neblokují editaci;
+Stop, reconnect a návrat do projektu zachovají ověřenou původní práci.
+Rozhodnutí: Míla výslovně zadal bod 2 schváleného plánu. Nové kopie jsou Git
+worktrees, původní thread ID a dvě oddělené legacy kopie se zachovávají.
+Další krok: Ověřený lokální commit začlenit s aktuálním main; p+n samostatně.
+Navrhované další kroky: Bod 3 — integrační fronta a případně projektoví workeři;
+bod 4 — skutečná Mac přejímka při souběžné práci, přepnutí a reconnect.
+Technický důkaz: Nové reálné Git testy a původní regrese; finální programová
+brána a SHA v private human_adam_permissions_step2_20261130/completion.json.
+Obsahový otisk odmítne i jiný obsah stejné cesty. Nejistá práce se neopakuje;
+před-dispatch chyba obnoví původní ownership. Projektové změny bez commitu
+čekají na řízené začlenění bodu 3; starý checkpoint je výslovně zablokovaný.
+Bez push/nasazení, produkční migrace, placeného modelu nebo restartu služeb.
+Podrobnosti a omezení v technical/human_adam_project_workspaces.md.
+
+
+## 2026-11-30 15:03 CET — Bod 3: řízené projektové začlenění
+
+Hotovo: Potvrzená práce vstupuje do trvalé fronty. Kandidát se slučuje a
+ověřuje odděleně; konflikt zachová obě verze a ostatní projekty pokračují.
+Rozhodnutí: Míla zadal bod 3 před p+n. Fronta má nezávislého serverového
+workera; souběh více modelových tahů se zatím neaktivuje.
+Další krok: Začlenit ověřené lokální body 2 a 3 s aktuálním main; p+n zvlášť.
+Navrhované další kroky: Bod 4 — skutečný App Server, Mac, reload a souběh.
+Technický důkaz: Git transakce, projekční a recovery testy; finální cílená
+brána a SHA v private human_adam_permissions_step3_20261130/completion.json.
+Main přijme pouze ověřený checkpoint fast-forwardem; release state lock
+chrání zmrazené vydání. Pád po aplikaci nevytváří druhý main commit. Vlastní
+soubory zůstávají stejné; ref/index se posunou na vlastní snapshot. Existující
+publikace používá kanonický main, cizí WIP se do ní nepřebírá. Nový TVBCP
+nevzniká bez dohody. Bez push, nasazení, placeného volání a restartu služeb.
+
+
+## 2026-11-30 — Autorizované společné vydání
+
+Hotovo: Společný main slučuje původní ba447c22, body 2 a 3 a tři hotové
+commity fotografií d28bccd9/c979fd31/4ce11623. Souběžné FR/IT změny zachované.
+Rozhodnutí: Míla zadal p+n všech commitů; žádný placený průchod fotografií
+nebo nová soukromá služba není součástí. Staré varianty již vydaného bodu 1
+se znovu nezačleňují. Důkaz společné brány/headu a konečného vydání je
+v private human_adam_permissions_release_20261130. Fyzická přejímka otevřená.
+Další krok: registrované vydání, přesná kontrola účtenky a Mac scénář bodu 4.

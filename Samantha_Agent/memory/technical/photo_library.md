@@ -16,6 +16,70 @@ runtime byl načten před změnou JSON, přijatý privátní role proof je v hla
 instalaci. Skutečný finální commit/push/nasazení/PhotoKit stav určuje
 private photos_terra_release_20261129/completion.json; základ byl319f7822.
 
+## Historický stav před společným p+n — po úklidu zastavit (30.11.2026)
+
+Míla upřesnil poslední pokyn: nyní jen smazat testovací data a potom zastavit.
+Jednorázové popisování celé knihovny se teď nesmí spustit; pokračování až po
+jeho novém pokynu a doplnění kreditu. Priorita zůstává1, bez nové aktivace/p+n.
+
+Připraven přesný úklid37 souborů /26,88MiB: syntetický20k index,6 syntetických
+obrázků,24 dočasných kopií12 snímků a HTML přehled. Zachovat12 hotových
+popisů a skutečný index, místní model/runtime, placené účtenky, originály a
+uživatelské výsledky. Seznam je připnutý SHA256, program odmítá změněné
+soubory, odkazy a opakované smazání nového souboru na již uklizené cestě.
+
+Smazání vyžaduje přesnou větu z global_safety_brake.md; samotný přípravný
+zápis nic nemaže. Aktuální výsledek určuje private photos_test_cleanup_20261130/
+receipt.json (done znamená dokončený úklid), bez ní čeká na potvrzení.
+Po úklidu nevytvářet žádný další modelový job, neobnovovat původní paused
+hledání a nepokračovat ve vývoji. Podklady a commit předchozího indexu jsou
+v private photos_caption_index_20261129/completion.json.
+
+
+## Fotografie — místní textový/významový předvýběr, lokální vývoj
+
+Na pokyn Míly nahrazen textový modelový tah indexem SQLite FTS5 + místním
+E5 encoderem. Popisy se při hledání neposílají Terře. Původních12 popisů
+zůstává zachovaných; fotografie se znovu neprohlížely ani nepopisovaly.
+Vyhledávání v12 skutečných popisech: po načtení cca12–16ms včetně lokálního
+předání. První načtení2,44s, první vytvoření indexu12 popisů4,38s.
+Syntetický index20k záznamů ze128 opakovaných popisů: hybridní medián0,132s,
+nejpomalejší z6 dotazů0,144s. Jde o zátěžový test, ne o přesnost celé knihovny
+ani čas indexace20k odlišných popisů.0 nových placených/modelových API volání.
+
+V12 popisech byly oba motivy ptáčka v prvních dvou výsledcích, bicykl,
+plyšové zvíře a zimní scéna našly očekávaný hlavní snímek. Významový model
+není klasifikátor barvy/negace; první syntetická top1 zkouška tuto slabinu
+odhalila. Přijatá podmínka je kandidátní recall@3, ne správná první shoda.
+Řazení nepovažovat za potvrzení obsahu. Nevytváří se nová role App Serveru;
+config/photo_caption_index.json spravuje pouze místní matematický encoder,
+stejné role agentů zůstávají v config/agent_roles.json. Runtime je oddělený.
+
+Důkaz/brána/commit: private photos_caption_index_20261129/completion.json.
+Produkce zůstává na a4ec6ab8, původní hledání paused. Bez p+n tohoto kroku;
+celá fotoknihovna se nepopisuje a nové UI není aktivované.
+
+
+## Fotografie — pilot trvalých popisů, místně ověřený
+
+Míla pozastavil úplnou prohlídku a schválil malý pilot trvalých věcných
+popisů → textového předvýběru → obrazového ověření. Pilot má pevně12 snímků,
+žádný celý index ani nové UI se neaktivovaly. Produkce zůstává na a4ec6ab8.
+12 popisů:111,068s +17,929s příprava, odhad1,672725 kreditu. Textový test
+12 popisů:10,067s,2 podpořené +10 nejistých kandidátů. Obrazové ověření2
+snímků:37,153s; model je vyřadil jako dekorace, což odhalilo rozdílný výklad
+dotazu mezi fázemi. Celkem4 známá modelová volání, odhad2,544955 kreditu.
+
+Nejde o důkaz úplnosti hledání: malý záměrně vybraný vzorek, chybí známý
+živý bílý pták; popis vynechal drobný vedlejší motiv. Před velkou knihovnou
+sjednotit význam dotazu, zlepšit zachycení detailů, vyřešit rychlejší první
+popsání a místní významový textový index. Lineární přepočet z12 kusů by
+pro16673 snímků vycházel kolem50h, není to naměřený čas celé knihovny.
+
+Kód, bránu a commit dokládá private photos_caption_pilot_20261129/completion.json;
+privátní fotografie, popisy a HTML přejímka nejsou v Gitu. Původní hledání
+zůstává paused, žádné p+n tohoto pilotu nebylo zadané ani provedené.
+
 Vlastník je project-photo-library; původní vývoj vedl project-cockpit, navigace Knihovna → Fotografie. Schváleno 29.11.2026:
 vyhledávání v systémové knihovně Fotek na Macu, dočasná schránka, konkrétní soubory
 pro kopírování/stahování/WhatsApp a obě oddělené možnosti mazání. Desktop Mac a
@@ -39,7 +103,8 @@ prohlížeč skutečně nabízí. Příjemce i Send patří do cílové aplikace
 mají také stažení ZIP a ruční přiložení v aplikaci či WhatsApp Web. Předání
 systémové nabídce není důkaz doručení; žádný automatický odesílač ani veřejné URL.
 
-Používá se nativní search Fotek a PhotoKit. Dotaz je parametr pevného AppleEvent
+Historická cesta apple_legacy (nová hledání ji nepoužívají):
+používal se nativní search Fotek a PhotoKit. Dotaz je parametr pevného AppleEvent
 handleru, nikoli vložený kód. Pomocník i příprava aplikace Fotky se spouštějí na pozadí (open -g);
 AppleScript neaktivuje Fotky.
 Cockpit si zachová popředí; případný systémový souhlas macOS potvrzuje člověk.
@@ -248,3 +313,77 @@ Aktivní a nejisté joby mají přednost před historií, aby ovládání Zastav
 nezmizelo za starými výsledky. Každý řádek ukazuje svůj dotaz. Historické
 Apple výsledky jsou výslovně označené. Obnova zastaveného katalogu nevyžaduje
 předchozí souhlas s placeným startem; po dokončení katalogu na něj teprve čeká.
+
+
+## Pilot popisů — uzavřený rozsah12,29.11.2026
+
+`app/photo_library_captions.py` a CLI `captions-prepare/run/status/search/verify`
+jsou registrované jako shell workflow. Status nezakládá DB ani adresáře.
+Prepare čte pouze již zpracované položky zastaveného hledání, záměrně
+kombinuje předchozí shody/nejistoty/neshody; nejde o náhodný reprezentativní
+vzorek. Trvalý current pointer a manifest brání nové skryté volbě vstupů.
+Run vyžaduje přesný manifest digest a potvrzení, nejvýše12 unikátních snímků.
+Kopie podkladů se zmrazí, hashují a zůstávají jen v soukromém pilotu.
+Popisy se ukládají transakčně s asset/fingerprint, obrazovým SHA a otiskem
+protokolu a schválené role. Částečně hotová dávka posílá jen dosud nepopsané
+snímky; nevyjasněná rezervace původního pilotu blokuje druhé účtování.
+Stejný běh vrací původní výsledek včetně měření. Nejisté volání lze pouze
+číst přes původní thread/turn. Žádný nový model ani aktivace plánovače.
+
+Textový pilot posuzuje význam všech12 popisů jedním izolovaným tahem bez
+obrazového vstupu a nástrojů. Nejde o hotový textový index celé knihovny.
+Podpořené a nejisté kandidáty vrací odděleně; nejistota se nesmí skrýt.
+Verify vyžaduje přesný otisk hotového textového výběru, kontroluje stejné
+obrazové hashe a ověřuje jen podpořené kandidáty. Není to důkaz prohlídky
+celého zdrojového období. Pilotní dotaz je pevně bílý pták.
+
+Soukromá DB a všechny výsledky jsou v Application Support/SamanthaPhotoLibrary/
+caption_pilot, mimo repo. V Downloads je soukromý HTML přehled a český TXT
+s výsledky; nesmějí se publikovat. Změna samotného úložiště po běhu
+nepřepisuje historický snímek ani nezaručuje jeho aktuálnost v iCloudu.
+Konečná brána a lokální commit: private photos_caption_pilot_20261129/completion.json.
+
+
+## Místní index popisů —29.11.2026
+
+`app/photo_library_caption_index.py` ukládá zdrojový klíč, celý text, otisk
+obsahu, snímek metadat a odvozené vektory. FTS5 je parametrizované, klíčová
+slova dotazu se citují a vyžadují společný výskyt. Samotné bílé oblečení nesmí
+dostat slovní boost za dvouslovný dotaz bílý pták. Významová větev pokryje
+synonyma a jiné slovní tvary; skóre není pravděpodobnost. Větve se slučují
+podle pořadí, bez automatického vylučování údajně chybějících objektů.
+
+Místní E5 je připnutý na revizi, SHA256 ONNX a tokenizeru a úspěšnou privátní
+zkoušku. Instalace asi135MB modelových dat a izolovaného Python runtime
+mění jen caption_index v Application Support, ne sdílenou venv Samanthy.
+Inference je CPUExecutionProvider, bez hub downloadů nebo API při dotazu.
+Model není agent ani nová role; photo_search a ostatní agent_roles zůstávají.
+První top1 probe ukázal záměnu vlastní barvy objektu s pozadím; pro hrubý
+předvýběr přijímáme doložené recall@3, nikoli schopnost potvrdit všechny
+podmínky dotazu. Vzorek nestačí pro obecnou přesnost. Celý log zachovaný.
+
+`LocalIndexClient` drží jeden místní proces po dobu práce, proto další dotazy
+nenačítají váhy znovu. Worker nemá App Server ani přístup k fotografiím;
+čte jen vybrané popisy a vlastní model. První načtení se uvádí zvlášť.
+Dlouhé texty se dělí podle512 tokenů s překryvem32, normalizované vektory se
+přiřadí ke správným dokumentům a bere se nejsilnější část. Žádný tichý ořez.
+Index se aktualizuje transakčně; generace invaliduje warm cache i uložené
+výsledky. Množina povolených zdrojových klíčů a případné datum se filtrují
+před omezením kandidátů. Chybějící runtime nebo neplatný model znamenají
+chybu, nikdy placený fallback. Historická legacy_search pouze dohledává
+původní textové účtenky, nové placené textové tahy odmítá.
+
+Pilotní captions-search je teď místní a bez poplatku. Vrací seřazené nejvýše4
+kandidáty z12 pro přehled pilotu; ostatní snímky označí jako mimo výběr,
+ne jako potvrzené neshody. Limit lze výslovně rozšířit až na12. Obecný index
+umí až500 kandidátů a více dokumentů; obrazový pilot stále nejvýše12.
+Verify váže přesný schválený seznam, ale vlastní účtenku identifikuje dotaz,
+seřazená množina obrazových klíčů a model/protokol. Nové řazení nebo čas
+prezentace proto nespustí druhé placené posouzení stejných obrázků.
+
+Nové registrované workflow captions-index-setup připraví oddělený runtime;
+captions-index-benchmark testuje výhradně20k syntetických záznamů. Setup
+neindexuje fotografie. Benchmark používá128 opakovaných popisů a tuto mez
+musí každý report uvádět. Programový důkaz aktuálního kroku je v private
+photos_caption_index_20261129/completion.json. Původní hodinový pilot je
+historický; jeho10s textový tah nebyl měřením skutečného textového indexu.
