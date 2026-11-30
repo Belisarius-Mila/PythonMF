@@ -293,6 +293,20 @@ class ItalianEclairTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare_release(repo=repo, output=output, expected_head=head)
 
+    def test_actual_cockpit_catalog_routes_italian_trainer_to_service_helper(self):
+        from app import cockpit
+
+        original = next(item for item in cockpit.WEB_APP_CATALOG
+                        if item["id"] == "vocabulary-it-trainer")
+        private_link = original["url"] + "#onlineOrigin=https%3A%2F%2Ffixture.fixture-tail.ts.net%3A8444"
+        with patch("app.cockpit.cockpit_french_url", side_effect=lambda url, repo: url), \
+                patch("app.cockpit.cockpit_italian_url", return_value=private_link) as italian:
+            apps = cockpit.web_apps_catalog()["apps"]
+        item = next(item for item in apps if item["id"] == "vocabulary-it-trainer")
+        italian.assert_called_once_with(original["url"], cockpit.GIT_ROOT)
+        self.assertEqual(item["url"], private_link)
+        self.assertEqual(item["title"], original["title"])
+
     def test_cockpit_link_requires_verified_italian_service(self):
         original = "https://example.test/vocabulary-it/#learner=A"
         with patch("app.vocabulary_it_tailnet.PrivateGame.status", return_value={"running": False}):

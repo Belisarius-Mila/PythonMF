@@ -788,3 +788,24 @@ Finální programově vybranou validation-v3 bránu a přesné zdroje po commitu
 určuje private/vocabulary_it_sentence_pictures_20261117/completion.json.
 Původní CSV471, katalog1096, audio manifesty/4222MP3, všechna média, EN/FR
 a profily beze změny; žádné publish/restart/release submit/modelový TTS tah.
+
+
+## 2026-11-30 — Potvrzené p+n a oprava propojení skutečného katalogu
+
+Hotovo: Pages c1ae312f nasazeno, job4d450a84856f7be8865349d5cd1fbcf9,
+HTTP200 a deployment8161503859. Cockpit stejného SHA nasazen, job
+ef56c1faefdba217bb79253c09dc5a26, pět smoke kontrol PASS. Původní release
+8b0cfdca35eef0501eaac2187c899a41 skončil před pushem kvůli starému načtenému
+validatoru; jeho výsledek byl ověřen a runtime obnoven před novým požadavkem.
+
+Oprava: Živý katalog používá vocabulary-it-trainer. Propojení nově porovnává
+přesné skutečné ID; regresní test volá skutečný web_apps_catalog a ověřuje
+předání původní adresy i výslednou soukromou adresu. Samotný test pomocné
+funkce tuto chybu dříve nezachytil. Oprava vzniká v izolaci, protože na main
+souběžně přibyly nesouvisející změny Fotografií; ty se nepřebírají ani nemažou.
+
+Další krok: Ověřit, začlenit a registrovaně vydat úzkou opravu Cockpitu. Potom
+připravit aktuální zmrazený plán IT služby nad čistým publikovaným main a
+vyžádat globální větu. Stará příprava c1ae312f službu neaktivovala. Fyzická
+Mac/iPhone a akustická přejímka zůstávají otevřené. Finální stav, SHA, brány
+a přesné účtenky zůstávají v private vocabulary_it_eclair_release_20261130/completion.json.

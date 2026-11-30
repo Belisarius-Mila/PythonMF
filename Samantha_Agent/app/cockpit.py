@@ -769,7 +769,7 @@ def web_apps_catalog() -> dict[str, Any]:
     for item in apps:
         if item["id"] == "vocabulary-fr":
             item["url"] = cockpit_french_url(item["url"], GIT_ROOT)
-        elif item["id"] == "vocabulary-it":
+        elif item["id"] == "vocabulary-it-trainer":
             item["url"] = cockpit_italian_url(item["url"], GIT_ROOT)
     return {"ok": True, "apps": apps}
 
