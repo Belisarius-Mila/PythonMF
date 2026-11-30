@@ -69,7 +69,9 @@ class VocabularyFrenchWebGalleryTests(unittest.TestCase):
         from urllib.parse import parse_qs,urlsplit
         base={item['id']:dict(item) for item in cockpit.WEB_APP_CATALOG}
         origin='https://fixture-friendly-family-game.trycloudflare.com'
-        with patch.object(PrivateGame,'status',return_value={'running':False}), patch.object(Pilot,'status',return_value={'running':True,'origin':origin}):
+        with (patch.object(PrivateGame,'status',return_value={'running':False}),
+              patch.object(Pilot,'status',return_value={'running':True,'origin':origin}),
+              patch.object(cockpit,'cockpit_italian_url',side_effect=lambda url,repo:url)):
             apps={item['id']:item for item in cockpit.web_apps_catalog()['apps']}
         self.assertEqual(parse_qs(urlsplit(apps['vocabulary-fr']['url']).fragment),{'onlineOrigin':[origin]})
         self.assertEqual(urlsplit(apps['vocabulary-fr']['url']).netloc,'belisarius-mila.github.io')

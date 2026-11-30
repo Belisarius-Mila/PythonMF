@@ -1,5 +1,13 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-11-30 12:20 CET — Větší obrázky pexesa schválené k p+n
+
+- IT/FR/EN,24 karet6×4; místní1–4 hráči, větší plocha i FR na dálku.
+- Safari porovnání a skutečná IT karta PASS. Míla schválil implementaci a p+n.
+- Konečný stav Pages a obou soukromých kopii výhradně podle private
+  pexeso_large_images_20261130/completion.json; nejisté vydání neopakovat.
+
+
 ## 2026-11-29 16:11 CET — Sjednocené třetí osoby a české čtení vydané
 
 - Herní kód92882a0c je na FR Pages i v běžící soukromé službě. Sólo i duo mají šest tlačítek: je, tu, il / elle, nous, vous, ils / elles. Uložení konkrétního rodu a úplná francouzská shoda zůstávají; starší osmipoložková kola se zobrazí společně bez resetu.
@@ -1535,3 +1543,21 @@ ani skutečný poslech na Janině zařízení v tomto kroku nepotvrzené.
 **Navrhované další kroky:** Janina fyzická přejímka šesti voleb a skutečného poslechu. Další výroba audia ani další restart FR nejsou potřeba.
 
 **Technický důkaz:**334 testů PASS, Terra9609c09397b946e7669953080fd6b36a push/deployment confirmed; Pages8146946196, workflow46276599150.3864souborový export aktivovaný jednou;28 původních místností/requestů/celých těl přesně zachováno, SQLite záloha/integrity OK. HTTPS sólo2/duo2:2, druhé kolo,4→10s, šest karet, české Range206/wait-all-heard,4 soubory byteově na obou adresách a odpovědi404. Fyzické GUI/zvuk této vydané verze dosud nepřejaté. Finální soukromý důkaz: la_phrase_eclair_pronouns_20261129/completion.json a https-qa.json.
+
+## 2026-11-30 12:20 CET — Větší obrázky pexesa, všechny jazyky a varianty
+
+Hotovo: IT/FR/EN mají obraz přes téměř celou kartu a čitelné slovíčko ve
+spodním světlém štítku.24 míst6×4, místní1–4 hráči, větší plocha i FR na dálku
+sdílejí úpravu. Všechny stránky mají novou verzi CSS v odkazu.
+Rozhodnutí: Míla viděl výsledek a schválil zavedení do všech tří jazyků a
+variant, následně p+n. Telefon není cílem. Pravidla, zvuk, filtry a data beze změny.
+Další krok: Registrované p+n IT/FR/EN Pages nad jedním čistým SHA; pak konkrétní
+nové plány obou soukromých služeb. Jejich přepnutí vyžaduje globální větu
+podle global_safety_brake.md; Pages samy zmrazené soukromé kopie nepřepnou.
+Navrhované další kroky: Posoudit výsledek po nasazení na běžném počítači.
+Technický důkaz: Safari před/po36→76px na stejné kartě,24/24 popisky uvnitř
+ve všech jazycích, nejvýše2 řádky; skutečné IT otočení/CZ/návrat po audiu PASS.
+FR test odkazu nyní izoluje živou IT službu; původní selhání nebylo chybou CSS.
+Finální brána, SHA, všechny účtenky, provozní hranice a plány mají jedinou
+autoritu v private pexeso_large_images_20261130/completion.json.
+EN terminálový zápis používá stávající historický TVBCP, nový nevzniká.

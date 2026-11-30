@@ -1,3 +1,10 @@
+## 2026-11-30 12:20 CET — Větší obrázky pexesa schválené k p+n
+
+- IT/FR/EN,24 karet6×4; místní1–4 hráči, větší plocha i FR na dálku.
+- Safari porovnání a skutečná IT karta PASS. Míla schválil implementaci a p+n.
+- Konečný stav Pages a obou soukromých kopii výhradně podle private
+  pexeso_large_images_20261130/completion.json; nejisté vydání neopakovat.
+
 ## 2026-11-21 09:33 CET — Velká anglická karta po správné dvojici
 
 Hotovo: EN pexeso má stejnou odměnu jako Janina francouzština: po započítání
@@ -1485,3 +1492,21 @@ Rozhodnutí: Míla výslovně schválil celý závěrečný TXT a po commitu nep
 Důkaz: reports/vocabulary_en_loop_refresh_20261118.md a privátní vocabulary_en_loop_refresh_20261118. Závazný konečný výsledek brány/commitu/p+n je v privátních účtenkách, nikoli v tomto přípravném zápisu.
 
 Další krok: Dokončit bránu, commit a již schválené registrované Terra p+n na Vocabulary EN Pages. Poté fyzická telefonní a Mílova akustická přejímka.
+
+## 2026-11-30 12:20 CET — Větší obrázky pexesa, všechny jazyky a varianty
+
+Hotovo: IT/FR/EN mají obraz přes téměř celou kartu a čitelné slovíčko ve
+spodním světlém štítku.24 míst6×4, místní1–4 hráči, větší plocha i FR na dálku
+sdílejí úpravu. Všechny stránky mají novou verzi CSS v odkazu.
+Rozhodnutí: Míla viděl výsledek a schválil zavedení do všech tří jazyků a
+variant, následně p+n. Telefon není cílem. Pravidla, zvuk, filtry a data beze změny.
+Další krok: Registrované p+n IT/FR/EN Pages nad jedním čistým SHA; pak konkrétní
+nové plány obou soukromých služeb. Jejich přepnutí vyžaduje globální větu
+podle global_safety_brake.md; Pages samy zmrazené soukromé kopie nepřepnou.
+Navrhované další kroky: Posoudit výsledek po nasazení na běžném počítači.
+Technický důkaz: Safari před/po36→76px na stejné kartě,24/24 popisky uvnitř
+ve všech jazycích, nejvýše2 řádky; skutečné IT otočení/CZ/návrat po audiu PASS.
+FR test odkazu nyní izoluje živou IT službu; původní selhání nebylo chybou CSS.
+Finální brána, SHA, všechny účtenky, provozní hranice a plány mají jedinou
+autoritu v private pexeso_large_images_20261130/completion.json.
+EN terminálový zápis používá stávající historický TVBCP, nový nevzniká.

@@ -1,5 +1,13 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-11-30 12:20 CET — Větší obrázky pexesa schválené k p+n
+
+- IT/FR/EN,24 karet6×4; místní1–4 hráči, větší plocha i FR na dálku.
+- Safari porovnání a skutečná IT karta PASS. Míla schválil implementaci a p+n.
+- Konečný stav Pages a obou soukromých kopii výhradně podle private
+  pexeso_large_images_20261130/completion.json; nejisté vydání neopakovat.
+
+
 ## 2026-11-30 11:05 CET — La Frase éclair IT nasazená a aktivní
 
 Hotovo: Vocabulary IT lze znovu otevřít z Cockpitu a spustit La Frase éclair
@@ -936,3 +944,21 @@ aktivace se neopakovaly. Dokončující síťová kontrola použila HTTP/1.1 se
 standardním ověřením TLS. Automatika není fyzická ani akustická přejímka.
 Autorita: private vocabulary_it_eclair_release_20261130/completion.json,
 activation-result.json a live-acceptance.json. Nový TVBCP nevznikl.
+
+## 2026-11-30 12:20 CET — Větší obrázky pexesa, všechny jazyky a varianty
+
+Hotovo: IT/FR/EN mají obraz přes téměř celou kartu a čitelné slovíčko ve
+spodním světlém štítku.24 míst6×4, místní1–4 hráči, větší plocha i FR na dálku
+sdílejí úpravu. Všechny stránky mají novou verzi CSS v odkazu.
+Rozhodnutí: Míla viděl výsledek a schválil zavedení do všech tří jazyků a
+variant, následně p+n. Telefon není cílem. Pravidla, zvuk, filtry a data beze změny.
+Další krok: Registrované p+n IT/FR/EN Pages nad jedním čistým SHA; pak konkrétní
+nové plány obou soukromých služeb. Jejich přepnutí vyžaduje globální větu
+podle global_safety_brake.md; Pages samy zmrazené soukromé kopie nepřepnou.
+Navrhované další kroky: Posoudit výsledek po nasazení na běžném počítači.
+Technický důkaz: Safari před/po36→76px na stejné kartě,24/24 popisky uvnitř
+ve všech jazycích, nejvýše2 řádky; skutečné IT otočení/CZ/návrat po audiu PASS.
+FR test odkazu nyní izoluje živou IT službu; původní selhání nebylo chybou CSS.
+Finální brána, SHA, všechny účtenky, provozní hranice a plány mají jedinou
+autoritu v private pexeso_large_images_20261130/completion.json.
+EN terminálový zápis používá stávající historický TVBCP, nový nevzniká.

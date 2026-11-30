@@ -5682,3 +5682,21 @@ stejného hráče. Krátké okno nebylo zachycené na screenshotu; jeho vzhled j
 převzatý z již ověřeného FR dialogu, obsah/časování kryjí JS testy.
 Veškeré EN/FR JSON a FR klientské soubory hashově zachované. Bez výroby médií,
 restartu Cockpitu nebo změn soukromých záznamů. Fyzický iPhone otevřený.
+
+## 2026-11-30 12:20 CET — Větší obrázky pexesa, všechny jazyky a varianty
+
+Hotovo: IT/FR/EN mají obraz přes téměř celou kartu a čitelné slovíčko ve
+spodním světlém štítku.24 míst6×4, místní1–4 hráči, větší plocha i FR na dálku
+sdílejí úpravu. Všechny stránky mají novou verzi CSS v odkazu.
+Rozhodnutí: Míla viděl výsledek a schválil zavedení do všech tří jazyků a
+variant, následně p+n. Telefon není cílem. Pravidla, zvuk, filtry a data beze změny.
+Další krok: Registrované p+n IT/FR/EN Pages nad jedním čistým SHA; pak konkrétní
+nové plány obou soukromých služeb. Jejich přepnutí vyžaduje globální větu
+podle global_safety_brake.md; Pages samy zmrazené soukromé kopie nepřepnou.
+Navrhované další kroky: Posoudit výsledek po nasazení na běžném počítači.
+Technický důkaz: Safari před/po36→76px na stejné kartě,24/24 popisky uvnitř
+ve všech jazycích, nejvýše2 řádky; skutečné IT otočení/CZ/návrat po audiu PASS.
+FR test odkazu nyní izoluje živou IT službu; původní selhání nebylo chybou CSS.
+Finální brána, SHA, všechny účtenky, provozní hranice a plány mají jedinou
+autoritu v private pexeso_large_images_20261130/completion.json.
+EN terminálový zápis používá stávající historický TVBCP, nový nevzniká.

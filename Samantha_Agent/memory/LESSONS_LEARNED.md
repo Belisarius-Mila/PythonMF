@@ -3092,3 +3092,12 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Problém: Izolovaný Python -I ignoruje PYTHONDONTWRITEBYTECODE v prostředí. Import lokálního společného enginu může přidat __pycache__ do zmrazené kopie a porušit její přesný inventář.
 - Řešení: Do schválených ProgramArguments přidat explicitní -B vedle -I; nepovolovat dodatečné soubory v manifestu.
 - Ověření: skutečný IT export s151 větami spuštěný pod -I -B, HTTPS Host/health a po ukončení opět přesně ověřený celý manifest. Teprve přidaný unexpected.txt se správně odmítá.
+
+### 2026-11-30 12:20 CET — Test jazykového odkazu musí izolovat ostatní živé služby
+
+- Kontext: Vocabulary FR integrační test po aktivaci IT služby.
+- Problém: test změny pouze francouzské URL četl živou IT službu a chybně
+  očekával nezměněný italský odkaz. Výsledek závisel na stavu Macu.
+- Řešení: ve FR testu nahradit italský URL helper identitou; skutečné IT
+  propojení nadále ověřuje vlastní integrační test skutečného katalogu.
+- Ověření: původní selhání při běžící IT službě, poté stejný cílený test PASS.
