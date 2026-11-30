@@ -1,5 +1,33 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-11-30 09:40 CET — Schválené p+n a příprava samostatného IT nasazení
+
+Hotovo: Registrovaný IT export a vlastní lifecycle se stejnými ochranami jako
+FR. Privátní HTTPS8444→loopback8794, vlastní com.samantha.vocabulary-it,
+samostatné místnosti a zmrazených151 vět/513 médií. Vstup z Cockpitu zachová
+veřejný Vocabulary IT i osobní výběry a předá jen ověřený soukromý původ hry.
+Živý čtecí preflight: FR92882a0c běží,443/8443/8770 obsazené původními routami,
+8794 a8444 volné. Tento snímek nenahrazuje kontrolu při aktivaci.
+
+Rozhodnutí: Míla výslovně schválil p+n a nasazení. Pages i podpůrný Cockpit
+se vydají registrovaně přes centrální release_executor. Vlastní LaunchAgent
+a nová Tailscale Serve cesta jsou systémová změna: aktivace vyžaduje přesnou
+globální větu po předložení konkrétního zmrazeného plánu. P+n tento požadavek
+nenahrazuje. FR služba, její místnosti, Cockpit a Camino routy se zachovají;
+Funnel, granty, účty, placený hosting ani nová média nevznikají.
+
+Další krok: Dokončit programovou bránu/commit, registrované p+n a přesný IT
+aktivační plán. Potom požádat o požadovanou globální větu. Fyzická přejímka
+Mac/iPhone a skutečného zvuku zůstává otevřená.
+
+Technický důkaz:45 cílených Python testů PASS včetně13 lifecycle smluv,
+skutečného izolovaného exportu s151 větami, HTTPS Host/loopback serverem
+spuštěným pod -I a8 JS scénářů. Finální SHA/brána/obě release účtenky a plán
+mají jedinou autoritu v private vocabulary_it_eclair_release_20261130/completion.json.
+Registrace a pravidla v technical/vocabulary_it_online.md. Během vydání se
+main nemění; nejistý release nebo aktivace se automaticky neopakují.
+
+
 ## 2026-11-30 09:09 CET — La Frase éclair pro Vocabulary IT připravená místně
 
 Hotovo: Italština má samostatný vstup La Frase éclair a aktuální průběh
@@ -832,3 +860,31 @@ počet čekajících commitů a provozní hranice: private
 vocabulary_it_eclair_20261130/completion.json. Browser host unavailable a
 Safari cgWindowNotFound; automatický DOM/HTTP není fyzická vizuální ani
 akustická přejímka. Nový TVBCP nevzniká, používá se project-vocabulary-it.
+
+
+## 2026-11-30 09:40 CET — Schválené p+n a příprava samostatného IT nasazení
+
+Hotovo: Registrovaný IT export a vlastní lifecycle se stejnými ochranami jako
+FR. Privátní HTTPS8444→loopback8794, vlastní com.samantha.vocabulary-it,
+samostatné místnosti a zmrazených151 vět/513 médií. Vstup z Cockpitu zachová
+veřejný Vocabulary IT i osobní výběry a předá jen ověřený soukromý původ hry.
+Živý čtecí preflight: FR92882a0c běží,443/8443/8770 obsazené původními routami,
+8794 a8444 volné. Tento snímek nenahrazuje kontrolu při aktivaci.
+
+Rozhodnutí: Míla výslovně schválil p+n a nasazení. Pages i podpůrný Cockpit
+se vydají registrovaně přes centrální release_executor. Vlastní LaunchAgent
+a nová Tailscale Serve cesta jsou systémová změna: aktivace vyžaduje přesnou
+globální větu po předložení konkrétního zmrazeného plánu. P+n tento požadavek
+nenahrazuje. FR služba, její místnosti, Cockpit a Camino routy se zachovají;
+Funnel, granty, účty, placený hosting ani nová média nevznikají.
+
+Další krok: Dokončit programovou bránu/commit, registrované p+n a přesný IT
+aktivační plán. Potom požádat o požadovanou globální větu. Fyzická přejímka
+Mac/iPhone a skutečného zvuku zůstává otevřená.
+
+Technický důkaz:45 cílených Python testů PASS včetně13 lifecycle smluv,
+skutečného izolovaného exportu s151 větami, HTTPS Host/loopback serverem
+spuštěným pod -I a8 JS scénářů. Finální SHA/brána/obě release účtenky a plán
+mají jedinou autoritu v private vocabulary_it_eclair_release_20261130/completion.json.
+Registrace a pravidla v technical/vocabulary_it_online.md. Během vydání se
+main nemění; nejistý release nebo aktivace se automaticky neopakují.

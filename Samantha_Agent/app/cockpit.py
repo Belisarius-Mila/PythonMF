@@ -11,6 +11,7 @@ from app.cockpit_calendar_tasks import calendar_task_status, calendar_task_actio
 from app.cockpit_pwa import cockpit_manifest_route
 from app.cockpit_https_entry import HttpsCockpitEntry
 from app.vocabulary_fr_hosting import cockpit_french_url
+from app.vocabulary_it_hosting import cockpit_italian_url
 from app.cockpit_agent_supervisor import agent_supervisor_overview
 from app.cockpit_housekeeping import housekeeping_overview
 from app.cockpit_book_inventory import BOOK_INVENTORY_GET_PATHS, book_inventory_get_route, inventory_action
@@ -768,6 +769,8 @@ def web_apps_catalog() -> dict[str, Any]:
     for item in apps:
         if item["id"] == "vocabulary-fr":
             item["url"] = cockpit_french_url(item["url"], GIT_ROOT)
+        elif item["id"] == "vocabulary-it":
+            item["url"] = cockpit_italian_url(item["url"], GIT_ROOT)
     return {"ok": True, "apps": apps}
 
 

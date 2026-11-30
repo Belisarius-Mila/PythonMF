@@ -90,3 +90,23 @@ se touto opravou nepřepisovaly. Finální brána se spouští znovu podle progr
 Vstup v italském Přehledu se zobrazí pouze na adrese se skutečně dostupným
 slučitelným italským API. Samotné statické Pages bez služby tak nenabízejí
 nefunkční start. Chyba služby ani ztracený síťový požadavek nemění osobní volby.
+
+
+## Schválené vydání a vlastní služba —30.11.2026
+
+Míla po lokálním2fa72748 výslovně schválil p+n a nasazení. Doplněna
+registrovaná příprava/status/aktivace/ověření samostatné bezplatné IT služby
+8444→8794. Launcher z commitnutého exportu běží pod -I -B s vlastním SQLite
+a privátním151větovým balíčkem, přesným HTTPS originem a manifestem.
+Cockpit předá ověřený původ ve fragmentu původního veřejného Vocabulary IT;
+klient nečte osobní volby ani neposílá cross-origin API požadavek.
+
+Před vydáním45 cílených Python PASS, po -B úpravě25 relevantních PASS;
+obsahují13 lifecycle smluv, izolovaný reálný export/start a8 JS scénářů.
+Programová brána, nový SHA a obě release účtenky jsou pouze v private
+vocabulary_it_eclair_release_20261130/completion.json. Předběžný běh brány
+byl před finální -B úpravou vědomě přerušen; není dokladem výsledku.
+
+Čtecí audit potvrdil původní FR92882a0c běžící a volnou IT cestu. Změna
+LaunchAgentu a Tailscale Serve zůstává až na přesnou globální větu po
+předložení konkrétního plánu. Žádný Funnel, grant, platba ani restart FR.

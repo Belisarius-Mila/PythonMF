@@ -534,3 +534,14 @@ limit je100 jedinečných identit a20 pracovních kopií, pouze soukromé soubor
 Nejistý start se neodesílá znovu, zjišťuje se stav původního ID. Žádné mutace
 knihovny, původní originály, HTTP, placená AI, služba nebo publikace. macOS
 oprávnění k Fotkám a AppleEvents uděluje člověk; nepoužívat TCC reset.
+
+
+## Vocabulary IT — vlastní soukromá herní služba (30.11.2026)
+
+Registrované vocabulary_it_tailnet_prepare/status/activate/verify používají
+app.vocabulary_it_tailnet.PrivateGame. Příprava je pouze místní export/plán;
+aktivace vyžaduje konkrétní digest, request a přesnou globální větu. Nový
+Label com.samantha.vocabulary-it, soukromá8444→8794 a vlastní SQLite.
+FR8443/8792, Cockpit443/8770 a ostatní cesty se zachovají; žádný Funnel nebo
+placené generování. Při nejistotě pouze verify původní identity. Podrobně
+vocabulary_it_online.md. Vývoj/p+n nenahrazují systémové potvrzení.

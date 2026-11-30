@@ -8,6 +8,9 @@ import random
 import sqlite3
 import subprocess
 import sys
+import signal
+import socket
+import time
 from tempfile import TemporaryDirectory
 import threading
 import unittest
@@ -20,6 +23,8 @@ from vocabulary_it_eclair import (SOURCE, ItalianCatalog, ItalianEclairCatalog, 
                                   ItalianRooms, GameServer, build, load_bundle)
 from app.vocabulary_fr_multiplayer import EclairCatalog, GameError
 from scripts.cockpit_quality_gate import node_binary
+from app.vocabulary_it_hosting import prepare_release, cockpit_italian_url, PUBLIC, SERVER, ENGINE
+from unittest.mock import patch
 
 
 class Clock:
@@ -237,6 +242,65 @@ class ItalianEclairTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(5)
+
+    def test_isolated_committed_export_runs_with_real_private_corpus_and_https_origin(self):
+        repo = Path(self.local.name) / "repo"
+        repo.mkdir()
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(repo), *args], text=True, stderr=subprocess.DEVNULL).strip()
+        git("init", "-b", "main");git("config", "user.name", "Fixture");git("config", "user.email", "fixture@example.test")
+        for name in (SERVER, ENGINE, *PUBLIC):
+            relative = name
+            if not Path(name).suffix:
+                relative += "/" + ("eclair.html" if name == "docs/vocabulary-it" else "fixture.webp")
+            path = repo / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            original = ROOT / relative
+            path.write_bytes(original.read_bytes() if original.is_file() else b"fixture")
+        git("add", "--", SERVER, ENGINE, *PUBLIC);git("commit", "-m", "fixture")
+        head = git("rev-parse", "HEAD")
+        output = Path(self.local.name) / "export"
+        result = prepare_release(repo=repo, output=output, expected_head=head, eclair_bundle=self.bundle)
+        self.assertEqual(result, prepare_release(repo=repo, output=output, expected_head=head))
+        self.assertTrue(all(not name.startswith(("docs/vocabulary-fr/", "docs/private/")) for name in result["files"]))
+        self.assertTrue((output / "private/vocabulary-it-eclair/rounds.json").is_file())
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0));port = probe.getsockname()[1]
+        origin = "https://fixture.fixture-tail.ts.net:8444"
+        process = subprocess.Popen([sys.executable, "-I", "-B", str(output / SERVER), "--port", str(port), "--database", str(Path(self.local.name) / "isolated.sqlite3"),
+                                    "--bundle", str(output / "private/vocabulary-it-eclair"), "--public-origin", origin],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            deadline = time.monotonic() + 10
+            while True:
+                try:
+                    request = Request(f"http://127.0.0.1:{port}/api/vocabulary-it/rooms/health", headers={"Host": origin.split("//")[1]})
+                    with urlopen(request, timeout=1) as response:
+                        health = json.load(response)
+                    break
+                except OSError:
+                    if process.poll() is not None or time.monotonic() > deadline:
+                        self.fail("Isolated Italian service failed to start")
+                    time.sleep(.05)
+            self.assertEqual(health["eclair"]["roundCount"], 151)
+            self.assertTrue(health["eclair"]["promptAudio"])
+        finally:
+            process.send_signal(signal.SIGINT)
+            process.communicate(timeout=5)
+        self.assertEqual(result, prepare_release(repo=repo, output=output, expected_head=head))
+        extra = output / "unexpected.txt"
+        extra.write_text("must reject")
+        with self.assertRaises(ValueError):
+            prepare_release(repo=repo, output=output, expected_head=head)
+
+    def test_cockpit_link_requires_verified_italian_service(self):
+        original = "https://example.test/vocabulary-it/#learner=A"
+        with patch("app.vocabulary_it_tailnet.PrivateGame.status", return_value={"running": False}):
+            self.assertEqual(cockpit_italian_url(original, ROOT), original)
+        with patch("app.vocabulary_it_tailnet.PrivateGame.status", return_value={"running": True, "origin": "https://fixture.fixture-tail.ts.net:8444"}):
+            result = cockpit_italian_url(original, ROOT)
+            self.assertIn("learner=A", result)
+            self.assertIn("onlineOrigin=https", result)
 
 
 if __name__ == "__main__":

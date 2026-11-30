@@ -3085,3 +3085,10 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Problém: IT migrační test očekával starý úplný SHA společného Pict/mapping.json i po schváleném FR rozšíření; nová hra kvůli tomu měla dvě nesouvisející chyby brány.
 - Řešení: původní mapování uchovat jako přesnou testovací fixture se SHA z neměnného IT manifestu. Dále ověřovat všechny jeho původní vazby proti současnému mapování; další klíče jiných jazyků je nesmějí přepsat. Ostatní původní soubory dál porovnávat byteově. Produkční data ani historickou účtenku nepřepisovat novým SHA.
 - Ověření: před/po1136→1175,39 přidaných,0 změněných/odebraných; negativní regrese mění a maže původní vazbu. Finální programová brána v private vocabulary_it_eclair_20261130/completion.json.
+
+
+### 2026-11-30 09:45 CET — Zmrazený Python export spouštět pod -I -B
+
+- Problém: Izolovaný Python -I ignoruje PYTHONDONTWRITEBYTECODE v prostředí. Import lokálního společného enginu může přidat __pycache__ do zmrazené kopie a porušit její přesný inventář.
+- Řešení: Do schválených ProgramArguments přidat explicitní -B vedle -I; nepovolovat dodatečné soubory v manifestu.
+- Ověření: skutečný IT export s151 větami spuštěný pod -I -B, HTTPS Host/health a po ukončení opět přesně ověřený celý manifest. Teprve přidaný unexpected.txt se správně odmítá.

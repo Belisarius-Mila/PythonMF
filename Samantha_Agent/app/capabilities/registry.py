@@ -112,6 +112,32 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         notes="No model call, LaunchAgent, model role, schedule time, monthly limit or destination change. Optional exact approved full-corpus budget_refresh changes per-run ceiling and inspection reserve; an explicitly approved call_limit_refresh may update both scheduler and generator call limits. An explicit observed macos_refresh may update only the publication baseline, never the OS. Existing approved weekly schedule can resume after acceptance.",
     ),
     CapabilityRecord(
+        capability_id="vocabulary_it_tailnet_prepare", label="Prepare the private Italian game service",
+        risk=RiskLevel.LOCAL_WRITE, reads=("exact clean commit", "owned private Tailscale configuration", "sealed IT corpus",),
+        writes=("frozen private release and exact activation plan",), tool="app.vocabulary_it_tailnet.PrivateGame.prepare", audit=AuditPolicy.REDACTED,
+        notes="No LaunchAgent, network mutation, grants, Funnel, billing or publication. Keeps the private hostname outside Git.",
+    ),
+    CapabilityRecord(
+        capability_id="vocabulary_it_tailnet_status", label="Read the owned private Italian game service",
+        risk=RiskLevel.READ_ONLY, reads=("owned receipt, definition, process, route and health",), writes=(),
+        tool="app.vocabulary_it_tailnet.PrivateGame.status", audit=AuditPolicy.REDACTED,
+        notes="Never starts, restarts or changes the service or network.",
+    ),
+    CapabilityRecord(
+        capability_id="vocabulary_it_tailnet_verify", label="Verify the original Italian service activation",
+        risk=RiskLevel.LOCAL_WRITE, reads=("original exact plan and owned live proof",), writes=("original private completion evidence",),
+        tool="app.vocabulary_it_tailnet.PrivateGame.verify", audit=AuditPolicy.REDACTED,
+        notes="Read-only recovery of the same operation. Never retries bootstrap or Serve and never changes another route.",
+    ),
+    CapabilityRecord(
+        capability_id="vocabulary_it_tailnet_activate", label="Activate the exact private Italian game plan",
+        risk=RiskLevel.SYSTEM_CHANGE, reads=("exact plan digest, clean commit and unchanged owned network",),
+        writes=("owned com.samantha.vocabulary-it LaunchAgent", "private HTTPS8444 to loopback8794", "private Italian database",),
+        tool="app.vocabulary_it_tailnet.PrivateGame.activate", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_PHRASE, audit=AuditPolicy.REDACTED,
+        notes="Exact global safety phrase after plan review. Preserves FR8443/8792, Cockpit443/8770 and all unrelated routes. No Funnel, grants, payments or deletion; unknown activation is not replayed.",
+    ),
+    CapabilityRecord(
         capability_id="vocabulary_fr_tailnet_prepare", label="Prepare the private free FR Tailscale service",
         risk=RiskLevel.LOCAL_WRITE, reads=("exact clean commit", "owned Tailscale device and private Serve configuration",),
         writes=("frozen local release and activation plan in data/private",),

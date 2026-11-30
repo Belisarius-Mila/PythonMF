@@ -398,6 +398,7 @@ TEST_MODULES = (
     "tests.test_vocabularyit_export",
     "tests.test_vocabularyit_gallery",
     "tests.test_vocabularyit_eclair",
+    "tests.test_vocabularyit_tailnet",
     "tests.test_vocabularyfr_web_gallery",
     "tests.test_vocabularyfr_multiplayer",
     "tests.test_vocabularyfr_hosting",

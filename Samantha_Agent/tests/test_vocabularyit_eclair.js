@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {browser:base,flush}=require('./fixtures/vocabulary_fr_eclair_browser.js');
 const {finalText}=require('../../docs/vocabulary-it/eclair.js');
-const {activate}=require('../../docs/vocabulary-it/eclair-entry.js');
+const {activate,privateOrigin}=require('../../docs/vocabulary-it/eclair-entry.js');
 const origin=process.env.ECLAIR_IT_ORIGIN;
 const source=JSON.parse(fs.readFileSync('../VocabularyIT/vocabulary_it_eclair.json','utf8'));
 const groups=['io','tu','lui / lei','noi','voi','loro'];
@@ -29,6 +29,15 @@ test('gallery exposes the entry only where the matching Italian game API is avai
  assert.equal(await activate(doc,async()=>{throw Error('offline');}),false);assert.equal(entry.hidden,true);
  assert.equal(await activate(doc,async()=>({ok:true,json:async()=>({protocol:1,available:true,games:['pairs']})})),false);
  assert.equal(await activate(doc,async()=>({ok:true,json:async()=>({protocol:1,available:true,games:['eclair'],eclair:{solo:true}})})),true);assert.equal(entry.hidden,false);
+});
+
+test('Cockpit supplies only a private Italian origin, preserving public vocabulary storage',async()=>{
+ const good='https://fixture.fixture-tail.ts.net:8444',entry={hidden:true},data=new Map([['vocabulary-it.learners.v1','untouched']]);
+ const win={location:{href:'https://example.test/vocabulary-it/#onlineOrigin='+encodeURIComponent(good)},sessionStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}};
+ assert.equal(privateOrigin(good),good);
+ for(const bad of ['https://example.test:8444','https://fixture.fixture-tail.ts.net:8443',good+'/private',good+'?token=x','http://fixture.fixture-tail.ts.net:8444'])assert.equal(privateOrigin(bad),null);
+ assert.equal(await activate({getElementById:()=>entry},()=>{throw Error('No cross-origin fetch');},win),true);
+ assert.equal(entry.href,good+'/vocabulary-it/eclair.html?solo=1');assert.equal(data.get('vocabulary-it.learners.v1'),'untouched');
 });
 
 test('Italian solo completes ten real rounds with two points, Czech and Italian playback and rematch',{skip:!origin},async t=>{

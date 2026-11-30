@@ -193,13 +193,14 @@ def main():
     parser.add_argument("--build", type=Path, help="Create a new private bundle, without starting a server")
     parser.add_argument("--bundle", type=Path, default=DEFAULT_BUNDLE)
     parser.add_argument("--port", type=int, default=8794)
+    parser.add_argument("--public-origin", help="Separately approved HTTPS origin; the listener remains loopback-only")
     parser.add_argument("--database", type=Path, default=ROOT / "Samantha_Agent/data/private/vocabulary-it-eclair/preview-rooms.sqlite3")
     args = parser.parse_args()
     if args.build:
         print(json.dumps(build(args.build)))
         return
     rooms = ItalianRooms(args.database, ItalianCatalog(), eclair=load_bundle(args.bundle))
-    server = GameServer(("127.0.0.1", args.port), rooms, handler=ItalianHandler)
+    server = GameServer(("127.0.0.1", args.port), rooms, args.public_origin, handler=ItalianHandler)
     print(f"La Frase éclair: {server.origin}/vocabulary-it/eclair.html?solo=1", flush=True)
     try:
         server.serve_forever()
