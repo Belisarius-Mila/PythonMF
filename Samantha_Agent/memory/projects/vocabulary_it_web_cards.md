@@ -1,3 +1,33 @@
+## 2026-11-30 11:05 CET — La Frase éclair IT nasazená a aktivní
+
+Hotovo: Vocabulary IT lze znovu otevřít z Cockpitu a spustit La Frase éclair
+pro jednoho nebo dva vzdálené hráče. Běží vlastní soukromá služba se151 původními
+větami/31 slovesy a hotovým českým i italským audiem. Osobní výběry slovníku
+zůstávají na původní veřejné adrese; hra používá vlastní místnosti a session.
+
+Rozhodnutí: Míla po předložení konkrétního plánu potvrdil přesnou globální větu.
+Registrovaná aktivace jednou dokončila vlastní com.samantha.vocabulary-it
+na HTTPS8444→loopback8794. Dosavadní FR, Cockpit i Camino routy a data jsou
+zachované. Historická p+n ani aktivace se neopakují; jejich přesné výsledky
+jsou v původních účtenkách.
+
+Další krok: Fyzická přejímka Mac/iPhone se skutečným poslechem. Otevřít
+Vocabulary IT znovu z Cockpitu při připojeném Tailscale, potom La Frase éclair.
+Navrhované další kroky: Podklad LEDA1–2 zůstává odložený.
+
+Technický důkaz: Aktivní zmrazený export44272ba8, plán888f52b77fb2…,
+6493 souborů. Pages job4d450a84… a opravený Cockpit jobb62f2283… jsou completed,
+push/deployment confirmed; programová integrační brána1448 PASS.
+Živé TLS ověření: celé sólo10 kol20/20 a odveta, duo2:2 a druhé kolo10s,
+čekání na oba české ACK před2s přípravou, skryté odpovědi soupeře,6 přesných
+klientských souborů, privátní/FR cesty404 a skutečný odkaz z Cockpitu.
+Česká i italská MP3 mají správný SHA, Range206 a úspěšné dekódování.
+Jeden timeout HTTP/2 sync byl vyřešen čtením téže uložené partie; odpovědi ani
+aktivace se neopakovaly. Dokončující síťová kontrola použila HTTP/1.1 se
+standardním ověřením TLS. Automatika není fyzická ani akustická přejímka.
+Autorita: private vocabulary_it_eclair_release_20261130/completion.json,
+activation-result.json a live-acceptance.json. Nový TVBCP nevznikl.
+
 ## 2026-11-30 09:40 CET — Schválené p+n a příprava samostatného IT nasazení
 
 Hotovo: Registrovaný IT export a vlastní lifecycle se stejnými ochranami jako
@@ -809,3 +839,33 @@ připravit aktuální zmrazený plán IT služby nad čistým publikovaným main
 vyžádat globální větu. Stará příprava c1ae312f službu neaktivovala. Fyzická
 Mac/iPhone a akustická přejímka zůstávají otevřené. Finální stav, SHA, brány
 a přesné účtenky zůstávají v private vocabulary_it_eclair_release_20261130/completion.json.
+
+## 2026-11-30 11:05 CET — La Frase éclair IT nasazená a aktivní
+
+Hotovo: Vocabulary IT lze znovu otevřít z Cockpitu a spustit La Frase éclair
+pro jednoho nebo dva vzdálené hráče. Běží vlastní soukromá služba se151 původními
+větami/31 slovesy a hotovým českým i italským audiem. Osobní výběry slovníku
+zůstávají na původní veřejné adrese; hra používá vlastní místnosti a session.
+
+Rozhodnutí: Míla po předložení konkrétního plánu potvrdil přesnou globální větu.
+Registrovaná aktivace jednou dokončila vlastní com.samantha.vocabulary-it
+na HTTPS8444→loopback8794. Dosavadní FR, Cockpit i Camino routy a data jsou
+zachované. Historická p+n ani aktivace se neopakují; jejich přesné výsledky
+jsou v původních účtenkách.
+
+Další krok: Fyzická přejímka Mac/iPhone se skutečným poslechem. Otevřít
+Vocabulary IT znovu z Cockpitu při připojeném Tailscale, potom La Frase éclair.
+Navrhované další kroky: Podklad LEDA1–2 zůstává odložený.
+
+Technický důkaz: Aktivní zmrazený export44272ba8, plán888f52b77fb2…,
+6493 souborů. Pages job4d450a84… a opravený Cockpit jobb62f2283… jsou completed,
+push/deployment confirmed; programová integrační brána1448 PASS.
+Živé TLS ověření: celé sólo10 kol20/20 a odveta, duo2:2 a druhé kolo10s,
+čekání na oba české ACK před2s přípravou, skryté odpovědi soupeře,6 přesných
+klientských souborů, privátní/FR cesty404 a skutečný odkaz z Cockpitu.
+Česká i italská MP3 mají správný SHA, Range206 a úspěšné dekódování.
+Jeden timeout HTTP/2 sync byl vyřešen čtením téže uložené partie; odpovědi ani
+aktivace se neopakovaly. Dokončující síťová kontrola použila HTTP/1.1 se
+standardním ověřením TLS. Automatika není fyzická ani akustická přejímka.
+Autorita: private vocabulary_it_eclair_release_20261130/completion.json,
+activation-result.json a live-acceptance.json. Nový TVBCP nevznikl.
