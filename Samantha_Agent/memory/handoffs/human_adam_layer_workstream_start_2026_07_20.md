@@ -1,37 +1,39 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
-## Aktuální stav — Human–Adam, souborová oprávnění a poradní režim
+## Aktuální stav — Human–Adam, bod 1 vydaný
 
-Datum: 2026-11-30 12:24 CET
+Datum: 2026-11-30 12:59 CET
 Pracovní proud: layer-human-adam-development; priorita 1.
-Stav: bod 1 implementovaný a ověřený. Míla dodatečně schválil začlenění a p+n.
-Přesné aktuální vydání určuje private completion.json; původní vývoj e65927be.
+Stav: Bod 1 je publikovaný a nasazený, commit 190c3910.
+Účtenka: cdd1a2a36163f81ad0615facc86f23f4; completed, push/deployment confirmed.
 
-Hotovo: Centrální konfigurace čtení Downloads/Documents a výstupů Downloads.
-Modelový kontext a zapisovatelné kořeny používají stejný zmrazený grant;
-read-only role nedostávají nový zápis. Poradní connect/send při source_ahead
-může zachovat známý základ a vlastní změny i rozpracovaný main bez sync.
-UI uvádí souborová umístění a odlišuje dostupný rozhovor od čekajícího sync.
+Hotovo: Čtení podkladů Downloads/Documents a výstupy Downloads oddělené od
+práv ke kódu. Poradní connect/send může při source_ahead a WIP zachovat
+známý základ bez sync. UI ukazuje souborová umístění a dostupný rozhovor.
+Původní vývoj e65927be je začleněný; dokumentační konflikty se slovníky
+vyřešené zachováním obou nezávislých záznamů.
 
-Rozhodnutí: Míla schválil analýzu a vývoj podle bodu 1 z TXT v Downloads.
-Pravidla pro vývoj kódu, nejisté doručení, začlenění a p+n zůstávají oddělená.
-Bod 2 (vlastní pracovní kopie projektů) se tímto krokem neprovádí.
+Rozhodnutí: Míla schválil bod 1, následně p+n a po něm narovnání dokumentace.
+Body 2–3 se tímto vydáním neaktivují. Dosavadní zápisové, Gitové a delivery
+hranice zůstaly zachované; specializované read-only role nemají nový výstupní zápis.
 
-Rizika: Současné kopie a globální pracovní zámky dál omezují vývoj a přepnutí
-projektů. Čtecí lokace nejsou příslib OS izolace čtení. Živou aktivaci
-dokládá až finální účtenka vydání; fyzická přejímka UI zůstává otevřená.
+Ověření: 734 testů PASS, registrované nasazení smoke 5/5, chráněné služby
+beze změny. Po restartu je Human–Adam připojený a nečinný; živý status
+uvádí čtení Downloads/Documents a zápis Downloads, včetně skutečné načtené
+workspaceWrite policy. Servírovaný /human-adam/ je přesně shodný se zdrojem
+s novou nápovědou. Fyzická uživatelská přejímka zůstává otevřená.
 
-Další krok: Po ověření finální účtenky přejmout bod 1 v Cockpitu.
-Neopakovat vydání nebo modelový tah s nejistým výsledkem.
-Navrhované další kroky: Bod 2 — oddělené projektové kopie a pokračování WIP;
-bod 3 — začlenění a případný souběh více Cockpit úloh.
+Rizika: Tento bod neodstraňuje sdílený workspace a globální zámky vývoje
+nebo přepnutí do jiného projektu. To je bod 2, případně bod 3.
 
-Technický důkaz: Základní regrese 166 PASS, nové testy filesystem hranic,
-poradního režimu i zachovaných vývojových blokací. Neplacený příkaz přes
-sdílený App Server vytvořil původní kontrolní TXT v Downloads; po chybě
-serializace hostitelské účtenky byl ověřen původní soubor bez opakování.
-Konečný výběr brány, commit a přesná omezení důkazu:
-`data/private/human_adam_permissions_step1_20261130/completion.json`.
-Projektová paměť: `memory/technical/human_adam_file_access.md`.
+Další krok: V běžném Cockpitu přejmout podklad a nový TXT výstup při skutečném
+terminálovém WIP. Dokončené vydání znovu nespouštět.
+Navrhované další kroky: Po přejímce bod 2 — vlastní projektové kopie a WIP;
+pak bod 3 — integrační fronta a případný souběh více úloh.
+
+Technický důkaz: private human_adam_permissions_step1_20261130/completion.json,
+release_result.json, live_permissions.json a live_html.json. Závěrečné
+narovnání dokumentace je samostatný lokální zápis po vydání; nejde o další
+změnu běžícího programu. Projektová paměť: technical/human_adam_file_access.md.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 Nazev: Human–Adam / vyvojove prostredi - zalozeni pracovniho proudu Layer
@@ -3842,3 +3844,19 @@ Navrhované další kroky: Po přejímce navázat bodem 2; neaktivovat jej tímt
 Technický důkaz: Původních 734 PASS; finální integrační brána, commit,
 job ID, push, nasazení a živé ověření mají jedinou autoritu v
 private human_adam_permissions_step1_20261130/completion.json.
+
+
+## 2026-11-30 12:59 CET — Skutečné p+n bodu 1 a narovnání dokumentace
+
+Hotovo: Bod 1 publikovaný a nasazený jako 190c3910. Human–Adam znovu připojený;
+živý status i skutečně servírované HTML potvrzují novou konfiguraci a nápovědu.
+Rozhodnutí: Mílův výslovný p+n a následný pokyn narovnat dokumentaci.
+Další krok: Fyzická přejímka bodu 1 v Cockpitu; vydání neopakovat.
+Navrhované další kroky: Po přejímce pokračovat bodem 2 schváleného plánu.
+Technický důkaz: Účtenka cdd1a2a36163f81ad0615facc86f23f4 completed,
+push/deployment confirmed; 734 PASS, smoke 5/5, code stamp d97ae385af75f865,
+protected_services_unchanged=true. Model vykonavatele převzatý z centrální
+role beze změny. Původní nejistý souborový preflight nebyl opakovaný.
+Konečný stav, živé důkazy a lokální dokumentační commit jsou v private
+human_adam_permissions_step1_20261130/completion.json. Fyzická UI přejímka
+není nahrazená HTTP/smoke ověřením. Historické čekající stavy výše jsou historie.

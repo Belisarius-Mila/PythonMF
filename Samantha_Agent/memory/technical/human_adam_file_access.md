@@ -1,5 +1,13 @@
 # Human–Adam — souborová oprávnění a poradní režim
 
+## Aktuální vydání — 2026-11-30
+
+Bod 1 je nasazený190c3910. Účtenka cdd1a2a36163f81ad0615facc86f23f4
+completed, push/deployment confirmed;734 PASS a smoke5/5. Relace po restartu
+připojená. Živé file_access lokace a profile.sandbox_policy souhlasí;
+servírované /human-adam/ je byteově přesně ze zdroje. Fyzická přejímka čeká.
+Samostatné následné narovnání dokumentace nemění běžící kód.
+
 Schválený plán: Human_Adam_analyza_a_navrh_opravneni_2026-11-30.txt v Downloads.
 Vlastník: layer-human-adam-development. Tento krok implementuje pouze bod 1.
 
@@ -66,7 +74,7 @@ selhala až po obdržení výsledku; původní soubor byl ověřen bez nového R
 Exit code původní odpovědi se nezachoval. Přesná mez důkazu je v privátní
 appserver_preflight.json; nejde o fyzickou přejímku následně nasazeného UI.
 
-Finální programová brána a lokální commit: private
+Finální programová brána, publikovaný commit a samostatný dokumentační zápis: private
 human_adam_permissions_step1_20261130/completion.json. Vývoj je izolovaný
 kvůli souběžným změnám main. Míla později schválil začlenění a p+n.
 Konečný stav vydání i fyzické přejímky určuje uvedená soukromá účtenka.
