@@ -3114,3 +3114,17 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Ověření: Regrese původního/lazy proudu, zachování vlastního WIP, Downloads
   výstupu bez checkpointu a filesystem aliasů. Nezaměňovat čtecí autorizované
   lokace za úplnou OS izolaci čtení; fyzické UI následuje po p+n.
+
+
+### 2026-11-30 13:30 CET — Vlastní WIP potřebuje obsah a přesný konec práce
+
+- Problém: globální čistota cizích kopií blokovala nezávislý projekt; původní
+  path-only marker nerozlišoval změnu obsahu stejného souboru.
+- Typ: opakující se.
+- Řešení: Projektová kopie má vlastní základ a writer lease. Pokračování
+  ověří obsah/index i přesný parent work/thread/turn s potvrzeným koncem;
+  source advance/WIP nepřepisuje vlastní základ. Linked worktree má index
+  mimo .git soubor — používat git rev-parse --git-path index.
+- Ověření: Skutečná malá Git repo, Stop/reconnect a syntetický protokol;
+  změněný obsah, cizí owner a unknown delivery odmítnout. Integrační cíl
+  main kontrolovat až v jeho samostatné bráně, ne před nezávislou editací.

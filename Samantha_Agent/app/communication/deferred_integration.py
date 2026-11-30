@@ -106,7 +106,13 @@ def _normalized_change_rows(
             raise DeferredIntegrationError(
                 "Odložená integrace nemá ověřitelný seznam změn."
             )
-        rows.append({"status": status, "path": path})
+        row = {"status": status, "path": path}
+        if "content_sha256" in raw:
+            digest = str(raw["content_sha256"])
+            if not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise DeferredIntegrationError("Neplatný obsahový otisk projektového WIP.")
+            row["content_sha256"] = digest
+        rows.append(row)
     rows.sort(key=lambda row: (row["path"], row["status"]))
     if not rows:
         raise DeferredIntegrationError(
@@ -193,6 +199,7 @@ class DeferredIntegrationStore:
         client_message_id: str,
         workspace_status: dict[str, Any],
         integration_deferred: bool,
+        project_workspace: bool = False,
         now_factory: Any = _now,
     ) -> DeferredIntegrationRecord:
         """Create an ownership transaction before the model may write files."""
@@ -202,12 +209,16 @@ class DeferredIntegrationStore:
         head = str(workspace_status.get("head") or "").strip().casefold()
         source_head = str(workspace_status.get("source_head") or "").strip().casefold()
         changes = list(workspace_status.get("changes") or [])
+        pinned = (project_workspace and workspace_status.get("project_binding_ready") is True
+                  and workspace_status.get("project_workstream_id") == clean_workstream
+                  and workspace_status.get("project_base_head") == head
+                  and workspace_status.get("workspace_relation") in {"aligned", "source_ahead"})
         if (
             not _WORKSTREAM_ID_RE.fullmatch(clean_workstream)
             or not _CLIENT_MESSAGE_ID_RE.fullmatch(clean_message_id)
             or not _HEAD_RE.fullmatch(head)
-            or source_head != head
-            or workspace_status.get("workspace_relation") != "aligned"
+            or (not pinned and (source_head != head
+                                or workspace_status.get("workspace_relation") != "aligned"))
             or workspace_status.get("dirty") is not False
             or changes
         ):
@@ -518,18 +529,22 @@ class DeferredIntegrationStore:
             }
         ),
         allow_source_ahead: bool = False,
+        project_workspace: bool = False,
     ) -> DeferredIntegrationRecord:
         record = self.load()
         changes = list(workspace_status.get("changes") or [])
         current_head = str(workspace_status.get("head") or "").strip().casefold()
         source_head = str(workspace_status.get("source_head") or "").strip().casefold()
+        pinned = (project_workspace and workspace_status.get("project_binding_ready") is True
+                  and workspace_status.get("project_workstream_id") == workstream_id
+                  and workspace_status.get("project_base_head") == current_head)
         if (
             record.state not in allowed_states
             or record.workstream_id != str(workstream_id or "").strip().casefold()
             or workspace_status.get("dirty") is not True
             or workspace_status.get("workspace_relation") not in (
                 {"aligned", "source_ahead"} if allow_source_ahead else {"aligned"})
-            or int(workspace_status.get("source_pending_changes") or 0) != 0
+            or (not pinned and int(workspace_status.get("source_pending_changes") or 0) != 0)
             or current_head != record.base_head
             or (source_head != record.base_head and not (
                 allow_source_ahead and workspace_status.get("workspace_relation") == "source_ahead"
@@ -544,10 +559,11 @@ class DeferredIntegrationStore:
         return record
 
     def continue_interrupted(self, *, workstream_id: str, previous_client_id: str,
-                             client_message_id: str, workspace_status: dict[str, Any]):
-        """Transfer verified WIP; caller must prove the parent's terminal interruption."""
+                             client_message_id: str, workspace_status: dict[str, Any], project_workspace: bool = False):
+        """Transfer exact WIP; caller proves the parent's terminal delivery."""
+        states = {OWNED_WIP_MISSING_METADATA, READY_FOR_CONFIRMED_INTEGRATION} if project_workspace else {OWNED_WIP_MISSING_METADATA}
         record = self.verify_owned(workstream_id=workstream_id, workspace_status=workspace_status,
-            allowed_states=frozenset({OWNED_WIP_MISSING_METADATA}), allow_source_ahead=True)
+            allowed_states=frozenset(states), allow_source_ahead=True, project_workspace=project_workspace)
         if (record.client_message_id != previous_client_id or client_message_id == previous_client_id
                 or not _CLIENT_MESSAGE_ID_RE.fullmatch(client_message_id)):
             raise DeferredIntegrationError("Pokračování neodpovídá původní zastavené práci.")

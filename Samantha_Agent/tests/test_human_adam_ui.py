@@ -34,7 +34,7 @@ const c={AbortController,console,writeIntentArmed:false,armedContinuation:null,
 vm.createContext(c);vm.runInContext(part('  function setWriteIntentArmed(', '  function setMobileStatusDetails(')
  +part('  async function sendOwnedWork()', '  async function sendMessage(event)'),c);
 (async()=>{
- c.armWriteIntent();assert(c.writeIntentArmed);assert(confirms[0].includes('zastavené práci'));
+ c.armWriteIntent();assert(c.writeIntentArmed);assert(confirms[0].includes('projektové práci'));
  const sending=c.sendOwnedWork();await c.sendOwnedWork();assert.equal(posts.length,1);
  assert.equal(posts[0].body.continue_from_client_message_id,'parent-request-0001');assert(posts[0].body.write_intent);
  resolve({ok:true});await sending;assert.equal(c.armedContinuation,null);assert.equal(c.writeIntentArmed,false);
@@ -1018,7 +1018,9 @@ const wait=async predicate=>{for(let n=0;n<100;n++){if(predicate())return;await 
         self.assertIn("proud jsem nepřepnul", source)
         self.assertIn("Přepnout pracovní proud", source)
         self.assertIn("handoff a TVBCP", source)
-        self.assertIn("workspace se předem ověří a synchronizuje", source)
+        self.assertIn("ověří se kopie vybraného projektu", source)
+        self.assertIn("Rozpracované změny zůstanou ve své původní kopii", source)
+        self.assertNotIn("workspace se předem ověří a synchronizuje", source)
         self.assertIn('api("/api/human-adam/profile"', source)
         self.assertIn("{workstream_id:targetId,confirmed:true}", source)
         self.assertNotIn("{profile_id:targetId,confirmed:true}", source)

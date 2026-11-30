@@ -16,7 +16,8 @@ CORE_TESTS = ("tests.test_cockpit_http_security", "tests.test_cockpit_server",
 # expands domain/consumer contracts; it never selects the whole registry.
 SOURCES = {
     "human_adam_permissions": ("app/communication/human_adam_file_access.py",
-                               "config/human_adam_file_access.json", "tests/test_human_adam_file_access.py"),
+                               "config/human_adam_file_access.json", "tests/test_human_adam_file_access.py",
+                               "app/communication/human_adam_project_workspaces.py", "tests/test_human_adam_project_workspaces.py"),
     "photos": ("app/photo_library*.py", "app/cockpit_photo_library.py", "scripts/photo_library*", "app/frontend/photo_library/*", "tests/photo_library_native_contract.swift", "tests/test_photo_library*", "tests/test_cockpit_photo_library.py"),
     "vocabulary_fr_content": ("VocabularyFR/vocabulary_fr_*.py", "VocabularyFR/build_sentence_pictures.py"),
     "validation": ("app/communication/validation_*.py", "app/communication/checkpoint_quality_gate.py",
@@ -83,7 +84,7 @@ SOURCES = {
 }
 
 TEST_PREFIXES = {
-    "human_adam_permissions": ("tests.test_human_adam_file_access", "tests.test_human_adam_profiles",
+    "human_adam_permissions": ("tests.test_human_adam_file_access", "tests.test_human_adam_project_workspaces", "tests.test_human_adam_profiles",
                                "tests.test_human_adam_service", "tests.test_human_adam_workspace",
                                "tests.test_human_adam_work_http", "tests.test_human_adam_ui"),
     "photos": ("tests.test_photo_library", "tests.test_cockpit_photo_library"),

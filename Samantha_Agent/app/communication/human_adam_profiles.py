@@ -16,6 +16,7 @@ from typing import Any, Callable, Iterator
 from app.capabilities import RiskLevel, all_capabilities
 from app.codex_appserver import AppServerError
 from app.communication.human_adam_file_access import interactive_file_access
+from app.communication.human_adam_project_workspaces import ProjectWorkspaceRegistry
 from app.communication.development_semaphore import (
     TERMINAL_OWNER_ID,
     DevelopmentSemaphore,
@@ -393,6 +394,7 @@ class HumanAdamProfileManager:
         completion_fingerprint: Callable[[Path], str] = workspace_fingerprint,
         workstream_threads: WorkstreamThreadRegistry | None = None,
         workstream_memory: WorkstreamMemoryRegistry | None = None,
+        project_workspaces: ProjectWorkspaceRegistry | None = None,
         trusted_external_generation_consent: TrustedExternalGenerationConsentStore | None = None,
         github_batch_mode: bool = False,
     ):
@@ -431,6 +433,7 @@ class HumanAdamProfileManager:
         self.grouped_workstream_selection = GroupedWorkstreamSelection(
             backend_registry=self.workstream_backends,
         )
+        self.project_workspaces = project_workspaces
         self.workstream_memory = workstream_memory
         if self.workstream_memory is not None:
             for profile in self.profiles.values():
@@ -462,7 +465,7 @@ class HumanAdamProfileManager:
                 else self.state_path.with_name("simple_main_deployment.json")
             )
         )
-        self.deferred_integration_store = (
+        self._legacy_deferred_integration_store = (
             deferred_integration_store
             or DeferredIntegrationStore(
                 (
@@ -593,6 +596,12 @@ class HumanAdamProfileManager:
             self._state_error = ""
 
     @property
+    def deferred_integration_store(self):
+        if self.project_workspaces is not None:
+            return self.project_workspaces.wip_store(self.active_workstream_id)
+        return self._legacy_deferred_integration_store
+
+    @property
     def active_profile_id(self) -> str:
         with self._state_lock:
             if self._state_error or self._active_profile_id not in self.profiles:
@@ -633,7 +642,7 @@ class HumanAdamProfileManager:
             )
         service = HumanAdamService(
             runtime=base.runtime,
-            workspace=base.workspace,
+            workspace=(self.project_workspaces.manager(clean_id) if self.project_workspaces else base.workspace),
             state_path=state_root / "session.json",
             work_profile_id=clean_id,
             codex_binary=base.codex_binary,
@@ -765,6 +774,7 @@ class HumanAdamProfileManager:
         The method is intentionally not exposed through Cockpit API or UI yet.
         """
 
+        self._assert_project_integration_available()
         with self.profile_operation() as service:
             active_id = self.active_profile_id
             profile = self.profiles[active_id]
@@ -839,6 +849,7 @@ class HumanAdamProfileManager:
     ) -> dict[str, Any]:
         """Checkpoint the active lazy stream from server-owned memory metadata."""
 
+        self._assert_project_integration_available()
         if self.workstream_threads is None or self.workstream_memory is None:
             raise AppServerError("Lazy pracovní proud nemá kanonický checkpointový backend.")
         if not self._operation_lock.acquire(blocking=False):
@@ -1766,6 +1777,8 @@ class HumanAdamProfileManager:
 
     def connect(self) -> dict[str, Any]:
         with self.profile_operation() as service:
+            if self.project_workspaces is not None:
+                self.project_workspaces.prepare(self.active_workstream_id)
             continuing = self._interrupted_work_continuation(service, require_connected=False)
             workspace_synced = False if continuing else self._sync_clean_active_workspace_from_main(
                 service=service, advisory=True,
@@ -1850,7 +1863,9 @@ class HumanAdamProfileManager:
             return self._send_reserved(service, **kwargs)
 
     def _interrupted_work_continuation(self, service, *, require_connected=True):
-        """Read-only proof for the exact stopped owner, never generic dirty-WIP permission."""
+        """Read-only proof for the exact terminal owner, never generic dirty-WIP permission."""
+        if self.project_workspaces is not None:
+            return self._project_work_continuation(service, require_connected=require_connected)
         try:
             workspace = service.workspace.status()
             if (not workspace.get("dirty") or self.work_profile_id != "human_adam"
@@ -1887,7 +1902,51 @@ class HumanAdamProfileManager:
         except (AppServerError, OSError, ValueError, TypeError):
             return None
 
+    def _project_work_continuation(self, service, *, require_connected=True):
+        try:
+            workspace = service.workspace.status()
+            if (not workspace.get("ok") or not workspace.get("prepared")
+                    or not workspace.get("project_binding_ready")
+                    or workspace.get("project_migration_required") or workspace.get("remotes")
+                    or workspace.get("project_workstream_id") != self.active_workstream_id):
+                return None
+            marker = self.deferred_integration_store.verify_owned(
+                workstream_id=self.active_workstream_id, workspace_status=workspace,
+                allow_source_ahead=True, project_workspace=True)
+            session = service.hub.snapshot()
+            if ((require_connected and not session.get("connected")) or session.get("turn_busy")
+                    or session.get("active_turn") or self._has_uncertain_delivery(session)):
+                return None
+            entry = next((e for e in session.get("messages", [])
+                          if e.get("client_message_id") == marker.client_message_id), None)
+            if (not entry or entry.get("status") not in {"interrupted", "completed"}
+                    or (entry.get("status") == "interrupted" and entry.get("terminal_confirmed") is not True)
+                    or entry.get("recovery_required") or not entry.get("turn_id")
+                    or entry.get("thread_id") != session.get("thread_id")):
+                return None
+            from app.communication.human_adam_work import WorkStore, operation_id
+            identity = operation_id(self.active_workstream_id, marker.client_message_id)
+            parent = WorkStore(self.state_path.parent / "owned_work").load(identity)
+            if (not parent or parent["lifecycle_state"] != entry["status"]
+                    or parent["delivery_state"] != "confirmed"
+                    or parent["thread_id"] != entry["thread_id"] or parent["turn_id"] != entry["turn_id"]
+                    or parent["scope"]["profile_id"] != self.work_profile_id
+                    or parent["scope"]["workstream_id"] != self.active_workstream_id):
+                return None
+            return {"client_message_id":marker.client_message_id, "operation_id":identity,
+                    "thread_id":entry["thread_id"], "workstream_id":self.active_workstream_id,
+                    "integration_deferred":True,
+                    "continuation_kind":"interrupted" if entry["status"] == "interrupted" else "completed_wip"}
+        except (AppServerError, OSError, ValueError, TypeError, KeyError):
+            return None
+
     def _send_reserved(self, service: HumanAdamService, **kwargs: Any) -> dict[str, Any]:
+        if self.project_workspaces is not None and kwargs.get("write_intent") is True:
+            with self.project_workspaces.write_lease(self.active_workstream_id):
+                return self._send_reserved_in_workspace(service, **kwargs)
+        return self._send_reserved_in_workspace(service, **kwargs)
+
+    def _send_reserved_in_workspace(self, service: HumanAdamService, **kwargs: Any) -> dict[str, Any]:
         previous_client_id = kwargs.pop("continue_from_client_message_id", "")
         continuing = None
         previous_marker = None
@@ -1911,6 +1970,8 @@ class HumanAdamProfileManager:
         control_owner = "none"
         integration_deferred = False
         if write_intent:
+            if lazy_id:
+                self._assert_one_turn_writable_lazy_workstream(lazy_id)
             integration_deferred = continuing["integration_deferred"] if continuing else self._assert_one_turn_write_ready(
                 service=service,
                 active_id=active_id,
@@ -1934,6 +1995,12 @@ class HumanAdamProfileManager:
             f"writable={'true' if writable else 'false'}",
             f"integration_deferred={'true' if integration_deferred else 'false'}",
         ]
+        if self.project_workspaces is not None:
+            control_lines.extend(("workspace_scope=project_owned",
+                "workspace_workstream_id=" + self.active_workstream_id,
+                "rule=Use this project's own workspace and recorded base. Changes in other copies "
+                "or source main do not block this authorized edit. Never sync/reset/rebase preserved "
+                "work or run legacy direct-main integration; controlled integration is a separate step."))
         if continuing:
             control_lines.extend(("continuing_interrupted_work=true",
                 "rule=Continue the same explicitly resumed work with its preserved edits. "
@@ -2073,7 +2140,7 @@ class HumanAdamProfileManager:
         ownership_started = bool(
             write_intent
             and (
-                active_id == "human_adam"
+                self.project_workspaces is not None or active_id == "human_adam"
                 or (bool(lazy_id) and active_id == lazy_id)
             )
         )
@@ -2085,13 +2152,15 @@ class HumanAdamProfileManager:
                                           fields={"continuation_of": continuing["operation_id"]})
                 previous_marker = self.deferred_integration_store.continue_interrupted(
                     workstream_id=self.active_workstream_id, previous_client_id=previous_client_id,
-                    client_message_id=client_message_id, workspace_status=service.workspace.status())
+                    client_message_id=client_message_id, workspace_status=service.workspace.status(),
+                    **({"project_workspace":True} if self.project_workspaces else {}))
             else:
                 self.deferred_integration_store.begin(
                     workstream_id=self.active_workstream_id,
                     client_message_id=client_message_id,
                     workspace_status=service.workspace.status(),
                     integration_deferred=integration_deferred,
+                    **({"project_workspace":True} if self.project_workspaces else {}),
                 )
         from app.simple_development_portal import control_block
         delegation_token = None
@@ -2215,6 +2284,8 @@ class HumanAdamProfileManager:
         """Fast-forward clean work only; advisory work may use the recorded base."""
 
         workspace = service.workspace.status()
+        if self.project_workspaces is not None:
+            return False  # Each project keeps its recorded base until controlled integration.
         if not workspace.get("source_update_available"):
             return False
         session = service.hub.snapshot()
@@ -2290,6 +2361,17 @@ class HumanAdamProfileManager:
             )
 
         active_workspace = service.workspace.status()
+        if self.project_workspaces is not None:
+            if (not active_workspace.get("ok") or not active_workspace.get("project_binding_ready")
+                    or active_workspace.get("project_workstream_id") != self.active_workstream_id
+                    or active_workspace.get("head") != active_workspace.get("project_base_head")
+                    or active_workspace.get("project_migration_required")):
+                raise AppServerError("Projektová kopie vyžaduje ověření vlastnictví nebo migrace WIP.")
+            if active_workspace.get("dirty"):
+                raise AppServerError("Pro vlastní rozpracovanou práci použij ověřené Pokračovat ve vývoji.")
+            if active_workspace.get("workspace_relation") not in {"aligned", "source_ahead"}:
+                raise AppServerError("Projektový základ se rozešel s main; vyžaduje řízené začlenění.")
+            return True
         self._assert_target_workspace(active_workspace)
         if int(active_workspace.get("source_pending_changes") or 0) > 0:
             if active_id != "human_adam" or lazy_id:
@@ -2540,6 +2622,8 @@ class HumanAdamProfileManager:
         metadata: TurnCompletionMetadata,
         idempotency_key: str = "",
     ) -> dict[str, Any]:
+        if self.project_workspaces is not None:
+            raise AppServerError("Projektový checkpoint čeká na řízené začlenění; změny zůstávají v jeho kopii.")
         lazy_id = self.active_lazy_workstream_id
         if lazy_id:
             if (
@@ -3334,7 +3418,7 @@ class HumanAdamProfileManager:
             }
 
         if integration_deferred:
-            if parsed.state != "valid" or parsed.metadata is None:
+            if (parsed.state != "valid" or parsed.metadata is None) and self.project_workspaces is None:
                 detail = parsed.error or "Chybí platná dokončovací účtenka."
                 note = (
                     f"Změny zůstaly bezpečně v izolovaném workspace a jejich původ "
@@ -3372,12 +3456,14 @@ class HumanAdamProfileManager:
                         "completion_status_persisted": completion_status_persisted,
                     },
                 }
-            note = (
+            note = ("Změny a testy jsou zachované ve vlastní projektové kopii bez commitu. "
+                    "Další práci lze výslovně obnovit i po přepnutí projektu; začlenění do main "
+                    "zůstává samostatným krokem." if self.project_workspaces else (
                 "Změny a testy zůstaly bezpečně v izolovaném workspace bez commitu. "
                 "Zdrojový main obsahuje terminálový WIP; checkpoint, push a začlenění "
                 "čekají na čistý main, shodu private ownership markeru a samostatné "
                 "potvrzení integrace."
-            )
+            ))
             answer = self._completion_answer(parsed.visible_answer, note)
             answer_persisted = self._store_completed_answer(
                 service=service,
@@ -3393,7 +3479,7 @@ class HumanAdamProfileManager:
                 **result,
                 "entry": entry,
                 "automatic_completion": {
-                    "state": "deferred_source_wip",
+                    "state": "deferred_project_workspace" if self.project_workspaces else "deferred_source_wip",
                     "attempted": False,
                     "ownership_marker": bool(ownership_record),
                     "answer_persisted": answer_persisted,
@@ -3700,6 +3786,31 @@ class HumanAdamProfileManager:
             "handoff_proposal": self.handoff_proposal_status(work_review=work),
         }
 
+    def _assert_project_integration_available(self):
+        if self.project_workspaces is not None:
+            raise AppServerError("Projektové změny jsou zachované v jejich vlastní kopii. Řízené začlenění do main je další krok vývoje.")
+
+    def _project_pending_status(self):
+        try:
+            workspace = self.active_service.workspace.status()
+            continuation = self._project_work_continuation(self.active_service)
+            pending = bool(workspace.get("dirty"))
+            migration = bool(workspace.get("project_migration_required"))
+            verified = continuation is not None
+            return {"ok":True, "read_only":True, "writes_performed":False,
+                    "pending":pending, "state":"project_wip_preserved" if pending else "project_copy_ready",
+                    "label":"Projektová práce je zachovaná" if pending else "Vlastní projektová kopie",
+                    "message":("Původní WIP vyžaduje ověření migrace." if migration else
+                        "Projekt používá vlastní kopii na uloženém základu. Začlenění do main zůstává samostatným krokem."),
+                    "next_step":"Pokračuj ve vývoji." if verified else "Začlenění řeší následující bod vývoje.",
+                    "can_continue":verified, "ownership_marker_verified":verified,
+                    "ownership_marker_required":True, "requires_service_decision":pending and not verified,
+                    "can_integrate":False, "can_recover":False, "overlap_count":0, "overlap_paths":[]}
+        except (AppServerError, OSError, ValueError, TypeError):
+            return {"ok":False, "pending":True, "state":"project_identity_unverified",
+                    "can_integrate":False, "can_recover":False, "can_continue":False,
+                    "requires_service_decision":True}
+
     def pending_integration_status(
         self,
         *,
@@ -3707,6 +3818,8 @@ class HumanAdamProfileManager:
     ) -> dict[str, Any]:
         """Add profile-level fail-closed checks to the workspace-only audit."""
 
+        if self.project_workspaces is not None:
+            return self._project_pending_status()
         try:
             active_id = self.active_profile_id
             if active_id != "human_adam":
@@ -3980,6 +4093,7 @@ class HumanAdamProfileManager:
     ) -> dict[str, Any]:
         """Integrate one exact deferred Human–Adam or lazy turn on an unchanged base."""
 
+        self._assert_project_integration_available()
         if str(confirmation or "").strip() != DEFERRED_INTEGRATION_CONFIRMATION:
             raise AppServerError(
                 "Integrace odloženého WIP vyžaduje přesnou potvrzovací větu."
@@ -4028,6 +4142,7 @@ class HumanAdamProfileManager:
     ) -> dict[str, Any]:
         """Complete one exact Human–Adam or lazy WIP with missing model receipt."""
 
+        self._assert_project_integration_available()
         if str(confirmation or "").strip() != OWNED_WIP_RECOVERY_CONFIRMATION:
             raise AppServerError(
                 "Recovery vlastněného WIP vyžaduje přesnou potvrzovací větu."
@@ -4249,6 +4364,7 @@ class HumanAdamProfileManager:
             return fallback
 
     def checkpoint(self, **kwargs: Any) -> dict[str, Any]:
+        self._assert_project_integration_available()
         self._assert_legacy_only_backend(operation="Ruční WIP checkpoint")
         with self.profile_operation() as service:
             self.development_semaphore.assert_owner(self.active_profile_id)
@@ -4704,6 +4820,53 @@ class HumanAdamProfileManager:
                 ) from rollback_error
             raise target_error
 
+    def _activate_project_workspace_unlocked(self, target_id):
+        previous_id = self.active_workstream_id
+        previous_profile = self.active_profile_id
+        previous = self.active_service
+        previous_session = previous.hub.snapshot()
+        self._assert_session_can_leave(previous_session)
+        previous_connected = bool(previous_session.get("connected"))
+        target = None
+        self.project_workspaces.prepare(target_id)
+        binding = self.workstream_backends.binding(target_id)
+        previous_lazy = self.active_lazy_workstream_id
+        try:
+            if binding.compatibility_adapter is not None:
+                if previous_lazy:
+                    self.workstream_threads.close_active(confirmed=True)
+                target = self.profiles[binding.profile_id]["service"]
+                if target is not previous:
+                    previous.hub.close()
+                target.connect(advisory=True, recover_unreachable_runtime=self._target_recovery_allowed(target))
+                with self._state_lock:
+                    self._active_profile_id = binding.profile_id
+            else:
+                if not previous_lazy:
+                    previous.hub.close()
+                self.workstream_threads.open(workstream_id=target_id, confirmed=True)
+                with self._state_lock:
+                    self._active_profile_id = self.default_profile_id
+            self._set_active_workstream_id_unlocked(target_id)
+        except Exception:
+            if target is not None and target is not previous:
+                target.hub.close()
+            if self.active_lazy_workstream_id and self.active_lazy_workstream_id != previous_lazy:
+                self.workstream_threads.close_active(confirmed=True)
+            with self._state_lock:
+                self._active_profile_id = previous_profile
+            if previous_lazy:
+                if previous_connected:
+                    self.workstream_threads.open(workstream_id=previous_id, confirmed=True)
+                else:
+                    self.workstream_threads.restore_active(workstream_id=previous_id)
+            elif previous_connected:
+                previous.connect(advisory=True)
+            else:
+                previous.hub.close()
+            self._set_active_workstream_id_unlocked(previous_id)
+            raise
+
     def activate_grouped_workstream(
         self,
         *,
@@ -4727,7 +4890,9 @@ class HumanAdamProfileManager:
                 else ""
             )
             backend_binding = self.workstream_backends.binding(clean_id)
-            if backend_binding.compatibility_adapter is not None:
+            if self.project_workspaces is not None:
+                self._activate_project_workspace_unlocked(clean_id)
+            elif backend_binding.compatibility_adapter is not None:
                 profile_id = backend_binding.profile_id
                 if profile_id not in self.profiles:
                     raise AppServerError(
@@ -4992,7 +5157,23 @@ def human_adam_project_continuity_action(
 
 def build_human_adam_profiles() -> HumanAdamProfileManager:
     runtime = LocalAppServerProcessController()
-    human_workspace = HumanAdamWorkspaceManager()
+    legacy_human_workspace = HumanAdamWorkspaceManager()
+    legacy_knihovna_workspace = HumanAdamWorkspaceManager(
+        workspace_root=KNIHOVNA_PROFILE_ROOT / "workspace",
+        metadata_path=KNIHOVNA_PROFILE_ROOT / "workspace_meta.json",
+    )
+    try:
+        saved_selection = json.loads(DEFAULT_PROFILE_STATE_PATH.read_text(encoding="utf-8"))
+        legacy_active_id = str(saved_selection.get("active_workstream_id") or "") if isinstance(saved_selection, dict) else ""
+    except (OSError, ValueError, TypeError):
+        legacy_active_id = ""
+    project_workspaces = ProjectWorkspaceRegistry(
+        source_repo=legacy_human_workspace.source_repo, catalog=WORKSTREAM_CATALOG,
+        legacy={"layer-human-adam-development":legacy_human_workspace,
+                "project-knowledge-library":legacy_knihovna_workspace},
+        legacy_active_id=legacy_active_id,
+    )
+    human_workspace = project_workspaces.manager("layer-human-adam-development")
     human_service = HumanAdamService(
         runtime=runtime,
         workspace=human_workspace,
@@ -5004,10 +5185,7 @@ def build_human_adam_profiles() -> HumanAdamProfileManager:
             project_root=human_workspace.canonical_project_root,
         ),
     )
-    knihovna_workspace = HumanAdamWorkspaceManager(
-        workspace_root=KNIHOVNA_PROFILE_ROOT / "workspace",
-        metadata_path=KNIHOVNA_PROFILE_ROOT / "workspace_meta.json",
-    )
+    knihovna_workspace = project_workspaces.manager("project-knowledge-library")
     knihovna_service = HumanAdamService(
         runtime=runtime,
         workspace=knihovna_workspace,
@@ -5049,7 +5227,7 @@ def build_human_adam_profiles() -> HumanAdamProfileManager:
         )
         return human_service.detached_session_hub(
             state_path=state_path,
-            workspace=human_service.workspace.workspace_root,
+            workspace=project_workspaces.manager(record.workstream_id).workspace_root,
             developer_instructions=(
                 HUMAN_ADAM_DEVELOPER_INSTRUCTIONS
                 + " Lazy pracovni proud bezi z korene izolovane kopie repozitare PythonMF; "
@@ -5078,6 +5256,7 @@ def build_human_adam_profiles() -> HumanAdamProfileManager:
         state_root=PRIVATE_WORKSTREAM_THREAD_ROOT,
         hub_factory=lazy_workstream_hub,
         workspace_status=human_service.workspace.status,
+        project_workspaces=project_workspaces,
         reserved_workstream_ids={
             "layer-human-adam-development",
             "project-knowledge-library",
@@ -5116,6 +5295,7 @@ def build_human_adam_profiles() -> HumanAdamProfileManager:
         runtime=runtime,
         workstream_threads=workstream_threads,
         workstream_memory=workstream_memory,
+        project_workspaces=project_workspaces,
         github_batch_mode=True,
     )
 

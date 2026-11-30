@@ -1081,12 +1081,12 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     if (writeIntentBtn.disabled || writeIntentArmed) return;
     const resume=interruptedContinuation;
     const confirmed = window.confirm(resume
-      ? "Pokračovat v zastavené práci se zachováním jejích rozpracovaných změn?\n\nNásledující pokyn dostane jednorázové oprávnění k vývoji. Server znovu ověří původní práci a její změny."
-      : "Jednorázově povolit zápis pouze pro následující pokyn?\n\nServer před odesláním ověří čistý main a všechny vývojové workspaces. Oprávnění se po jednom pokusu zruší.");
+      ? "Pokračovat v projektové práci se zachováním jejích rozpracovaných změn?\n\nNásledující pokyn dostane jednorázové oprávnění k vývoji. Server znovu ověří původní práci a její změny."
+      : "Jednorázově povolit zápis pouze pro následující pokyn?\n\nServer před odesláním ověří pracovní kopii a oprávnění aktivního projektu. Oprávnění se po jednom pokusu zruší.");
     if (!confirmed) return;
     armedContinuation=resume;
     setWriteIntentArmed(true);
-    notice.textContent = resume ? "Pokračování je připravené. Napiš, jak má Adam navázat na zastavenou práci."
+    notice.textContent = resume ? "Pokračování je připravené. Napiš, jak má Adam navázat na zachovanou práci."
       : "Jednorázový vývoj je připravený pro následující odeslaný pokyn.";
     input.focus();
   }
@@ -2245,7 +2245,8 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     const workspace = payload && payload.workspace ? payload.workspace : {};
     const workspaceDiverged = workspace.workspace_relation === "diverged";
     const checkpointPreserved = workspaceDiverged && workspace.local_checkpoint_preserved === true;
-    if (workspace.has_git_remote) workspaceBadge.textContent = "POZOR: Git remote";
+    if (workspace.project_workspace && !workspaceDiverged) workspaceBadge.textContent = `Projektová kopie · ${workspace.project_base_head_short || "nepřipravená"}${workspace.dirty ? ` · ${workspace.change_count} změn` : ""}`;
+    else if (workspace.has_git_remote) workspaceBadge.textContent = "POZOR: Git remote";
     else if (checkpointPreserved) workspaceBadge.textContent = `WIP zachován: ${workspace.local_commit_count} · nutná obnova`;
     else if (workspaceDiverged) workspaceBadge.textContent = "Workspace rozvětvený · nutná kontrola";
     else if (workspace.sync_available) workspaceBadge.textContent = workspace.advisory_on_recorded_base
@@ -2443,7 +2444,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
       profileSelect.value = activeWorkstreamId;
       return;
     }
-    if (!window.confirm(`Přepnout pracovní proud na „${targetLabel}“?\n\nBezpečně se přepne vlákno, pracovní kontext, handoff a TVBCP; sdílený workspace se předem ověří a synchronizuje.`)) {
+    if (!window.confirm(`Přepnout pracovní proud na „${targetLabel}“?\n\nBezpečně se přepne vlákno, pracovní kontext, handoff a TVBCP; ověří se kopie vybraného projektu. Rozpracované změny zůstanou ve své původní kopii.`)) {
       profileSelect.value = activeWorkstreamId;
       return;
     }

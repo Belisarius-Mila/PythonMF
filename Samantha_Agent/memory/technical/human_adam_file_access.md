@@ -9,7 +9,9 @@ servírované /human-adam/ je byteově přesně ze zdroje. Fyzická přejímka �
 Samostatné následné narovnání dokumentace nemění běžící kód.
 
 Schválený plán: Human_Adam_analyza_a_navrh_opravneni_2026-11-30.txt v Downloads.
-Vlastník: layer-human-adam-development. Tento krok implementuje pouze bod 1.
+Vlastník: layer-human-adam-development. Tento dokument popisuje pouze bod 1.
+Navazující lokální bod 2 mění projektové kopie a WIP podle
+`human_adam_project_workspaces.md`; není zatím důkazem nového nasazení.
 
 ## Souborová práva
 

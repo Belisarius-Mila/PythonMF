@@ -1,39 +1,35 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
-## Aktuální stav — Human–Adam, bod 1 vydaný
+## Aktuální stav — Human–Adam, bod 2 lokálně
 
-Datum: 2026-11-30 12:59 CET
+Datum: 2026-11-30 13:30 CET
 Pracovní proud: layer-human-adam-development; priorita 1.
-Stav: Bod 1 je publikovaný a nasazený, commit 190c3910.
-Účtenka: cdd1a2a36163f81ad0615facc86f23f4; completed, push/deployment confirmed.
+Stav: Bod 1 je vydaný190c3910 (účtenka cdd1a2a36163f81ad0615facc86f23f4).
+Bod 2 je lokální implementace v Datově větvi nad996f351a, bez nového p+n.
 
-Hotovo: Čtení podkladů Downloads/Documents a výstupy Downloads oddělené od
-práv ke kódu. Poradní connect/send může při source_ahead a WIP zachovat
-známý základ bez sync. UI ukazuje souborová umístění a dostupný rozhovor.
-Původní vývoj e65927be je začleněný; dokumentační konflikty se slovníky
-vyřešené zachováním obou nezávislých záznamů.
+Hotovo: Vlastní spravované projektové kopie, připnuté základy, projektové
+zapisovací zámky a obsahově ověřené vlastnictví WIP. Lze odložit A, otevřít B
+a navázat po Stop/reconnect i po posunu main a při terminálovém WIP.
+Existující session/thread ID zůstávají; starý sdílený WIP se neschovává.
 
-Rozhodnutí: Míla schválil bod 1, následně p+n a po něm narovnání dokumentace.
-Body 2–3 se tímto vydáním neaktivují. Dosavadní zápisové, Gitové a delivery
-hranice zůstaly zachované; specializované read-only role nemají nový výstupní zápis.
+Rozhodnutí: Míla výslovně zadal bod 2. Nové projekty používají Git worktree;
+původní oddělené kopie zůstávají. Začlenění do main a případný souběh více
+Cockpit workerů patří do bodu 3. Projektové WIP zůstává bez commitu v kopii;
+starý přímý integrační backend se na něj nepoužije.
 
-Ověření: 734 testů PASS, registrované nasazení smoke 5/5, chráněné služby
-beze změny. Po restartu je Human–Adam připojený a nečinný; živý status
-uvádí čtení Downloads/Documents a zápis Downloads, včetně skutečné načtené
-workspaceWrite policy. Servírovaný /human-adam/ je přesně shodný se zdrojem
-s novou nápovědou. Fyzická uživatelská přejímka zůstává otevřená.
+Ověření: Skutečná malá Git repo a syntetický App Server protokol, bez modelu.
+Přesný finální rozsah/brána/commit: private human_adam_permissions_step2_20261130/completion.json.
+Původní bod 1 má734 PASS/smoke5/5; není to důkaz nové implementace bodu 2.
 
-Rizika: Tento bod neodstraňuje sdílený workspace a globální zámky vývoje
-nebo přepnutí do jiného projektu. To je bod 2, případně bod 3.
+Rizika: Globální worker Cockpitu zůstává jeden. Neověřený předchozí WIP vyžaduje
+servisní migraci. Sdílený Git common-dir není samostatný klon bez remote;
+model nepřebírá správu jeho metadat. Fyzická přejímka bodu 2 čeká na nasazení.
+Souběžné úpravy slovníků v main se tímto vývojem nemění ani neintegrují.
 
-Další krok: V běžném Cockpitu přejmout podklad a nový TXT výstup při skutečném
-terminálovém WIP. Dokončené vydání znovu nespouštět.
-Navrhované další kroky: Po přejímce bod 2 — vlastní projektové kopie a WIP;
-pak bod 3 — integrační fronta a případný souběh více úloh.
-
-Technický důkaz: private human_adam_permissions_step1_20261130/completion.json,
-release_result.json, live_permissions.json a live_html.json. Závěrečné
-narovnání dokumentace je samostatný lokální zápis po vydání; nejde o další
-změnu běžícího programu. Projektová paměť: technical/human_adam_file_access.md.
+Další krok: Předat ověřený lokální commit k začlenění s aktuálním main;
+následné nasazení vyžaduje samostatné p+n. Přehled a testovací scénář v Downloads.
+Navrhované další kroky: Bod 3 — řízené začlenění a případně více Cockpit úloh;
+bod 4 — skutečný App Server a fyzická přejímka. Bod 1 znovu nevydávat.
+Technický popis: technical/human_adam_project_workspaces.md.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 # TVBCP – Architektura komunikace Samantha
@@ -5750,3 +5746,22 @@ role beze změny. Původní nejistý souborový preflight nebyl opakovaný.
 Konečný stav, živé důkazy a lokální dokumentační commit jsou v private
 human_adam_permissions_step1_20261130/completion.json. Fyzická UI přejímka
 není nahrazená HTTP/smoke ověřením. Historické čekající stavy výše jsou historie.
+
+
+## 2026-11-30 13:30 CET — Bod 2: vlastní práce projektů
+
+Hotovo: Každý otevřený projekt má vlastní pracovní kopii a zaznamenaný základ.
+Cizí terminálová práce ani odložené změny jiného projektu neblokují editaci;
+Stop, reconnect a návrat do projektu zachovají ověřenou původní práci.
+Rozhodnutí: Míla výslovně zadal bod 2 schváleného plánu. Nové kopie jsou Git
+worktrees, původní thread ID a dvě oddělené legacy kopie se zachovávají.
+Další krok: Ověřený lokální commit začlenit s aktuálním main; p+n samostatně.
+Navrhované další kroky: Bod 3 — integrační fronta a případně projektoví workeři;
+bod 4 — skutečná Mac přejímka při souběžné práci, přepnutí a reconnect.
+Technický důkaz: Nové reálné Git testy a původní regrese; finální programová
+brána a SHA v private human_adam_permissions_step2_20261130/completion.json.
+Obsahový otisk odmítne i jiný obsah stejné cesty. Nejistá práce se neopakuje;
+před-dispatch chyba obnoví původní ownership. Projektové změny bez commitu
+čekají na řízené začlenění bodu 3; starý checkpoint je výslovně zablokovaný.
+Bez push/nasazení, produkční migrace, placeného modelu nebo restartu služeb.
+Podrobnosti a omezení v technical/human_adam_project_workspaces.md.
