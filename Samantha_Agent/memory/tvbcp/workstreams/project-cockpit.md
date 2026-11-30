@@ -1,5 +1,25 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Fotografie — po úklidu zastavit, čekání na kredit (30.11.2026)
+
+Míla upřesnil poslední pokyn: nyní jen smazat testovací data a potom zastavit.
+Jednorázové popisování celé knihovny se teď nesmí spustit; pokračování až po
+jeho novém pokynu a doplnění kreditu. Priorita zůstává1, bez nové aktivace/p+n.
+
+Připraven přesný úklid37 souborů /26,88MiB: syntetický20k index,6 syntetických
+obrázků,24 dočasných kopií12 snímků a HTML přehled. Zachovat12 hotových
+popisů a skutečný index, místní model/runtime, placené účtenky, originály a
+uživatelské výsledky. Seznam je připnutý SHA256, program odmítá změněné
+soubory, odkazy a opakované smazání nového souboru na již uklizené cestě.
+
+Smazání vyžaduje přesnou větu z global_safety_brake.md; samotný přípravný
+zápis nic nemaže. Aktuální výsledek určuje private photos_test_cleanup_20261130/
+receipt.json (done znamená dokončený úklid), bez ní čeká na potvrzení.
+Po úklidu nevytvářet žádný další modelový job, neobnovovat původní paused
+hledání a nepokračovat ve vývoji. Podklady a commit předchozího indexu jsou
+v private photos_caption_index_20261129/completion.json.
+
+
 ## Fotografie — místní textový/významový předvýběr, lokální vývoj
 
 Na pokyn Míly nahrazen textový modelový tah indexem SQLite FTS5 + místním
@@ -4016,3 +4036,24 @@ Hybridní medián20k syntetických záznamů ze128 šablon0,132s, maximum0,144s.
 Žádné nové obrazové vstupy ani placená volání. Původní top1 probe neprošel;
 pro kandidátní index doložen recall@3 se zachováním informace o chybě barvy.
 Konečná programová brána a commit podle private completion.json.
+
+
+## 2026-11-30 06:30 CET — Připravený úklid testů a přerušení kvůli kreditu
+
+Hotovo: přesně zmapovaný úklid37 testovacích souborů,26,88MiB; seznam i
+souhrn v Downloads. Připraven registrovaný hashově připnutý postup, nejprve
+ověří všechny soubory, pak každý unlink trvale eviduje. Pět syntetických
+bezpečnostních testů prošlo; skutečná data zatím čekají na globální větu.
+
+Rozhodnutí: novější pokyn Míly nahrazuje spouštění celého průchodu. Provést
+jen potvrzený úklid a skončit; další práce až po doplnění kreditu a pokynu.
+
+Další krok: přesné potvrzení úklidu, potom zkontrolovat jeho účtenku a zastavit.
+
+Navrhované další kroky: při pozdějším navázání rozšířit popisovací pilot na
+jednorázový řízený průchod a pak propojit index s Cockpitem. Teď je nespouštět.
+
+Technický důkaz: manifest636b8f7f1f73…, stav úklidu private
+photos_test_cleanup_20261130/receipt.json; konečná brána a lokální commit
+v completion.json téhož adresáře. Mazání adresářů/originálů ani nové placené
+volání nejsou součástí programu. Hotové popisy a účtenky zůstávají.

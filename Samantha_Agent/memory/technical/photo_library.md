@@ -1,5 +1,25 @@
 # Fotografie v Cockpitu
 
+## Fotografie — po úklidu zastavit, čekání na kredit (30.11.2026)
+
+Míla upřesnil poslední pokyn: nyní jen smazat testovací data a potom zastavit.
+Jednorázové popisování celé knihovny se teď nesmí spustit; pokračování až po
+jeho novém pokynu a doplnění kreditu. Priorita zůstává1, bez nové aktivace/p+n.
+
+Připraven přesný úklid37 souborů /26,88MiB: syntetický20k index,6 syntetických
+obrázků,24 dočasných kopií12 snímků a HTML přehled. Zachovat12 hotových
+popisů a skutečný index, místní model/runtime, placené účtenky, originály a
+uživatelské výsledky. Seznam je připnutý SHA256, program odmítá změněné
+soubory, odkazy a opakované smazání nového souboru na již uklizené cestě.
+
+Smazání vyžaduje přesnou větu z global_safety_brake.md; samotný přípravný
+zápis nic nemaže. Aktuální výsledek určuje private photos_test_cleanup_20261130/
+receipt.json (done znamená dokončený úklid), bez ní čeká na potvrzení.
+Po úklidu nevytvářet žádný další modelový job, neobnovovat původní paused
+hledání a nepokračovat ve vývoji. Podklady a commit předchozího indexu jsou
+v private photos_caption_index_20261129/completion.json.
+
+
 ## Fotografie — místní textový/významový předvýběr, lokální vývoj
 
 Na pokyn Míly nahrazen textový modelový tah indexem SQLite FTS5 + místním

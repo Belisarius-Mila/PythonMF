@@ -1,3 +1,13 @@
+## Fotografie — jednorázový úklid testů a stop (2026-11-30)
+
+photo_library_test_cleanup je destruktivní registrované workflow s přesnou
+globální větou. Pouze37 souborů z manifestu s připnutým SHA256; všechny
+identity a hashe se ověří před prvním unlink, žádné globy nebo adresáře.
+Operace ukládá intent před smazáním, bezpečně dočte původní nejistý krok,
+hotová účtenka nikdy nesmaže nový soubor na uvolněné cestě. Zachovává
+popisy, modely, účtenky i originály. Po dokončení vždy stop; nevytváří ani
+neobnovuje placené joby. Míla výslovně odložil další práci do doplnění kreditu.
+
 ## Fotografie — místní textový index (2026-11-29)
 
 photo_library_captions-search už je neplacené místní FTS5+E5 hledání; původní

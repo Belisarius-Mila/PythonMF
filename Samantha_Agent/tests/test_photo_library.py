@@ -606,3 +606,42 @@ class LocalCaptionIndexTests(unittest.TestCase):
         self.assertFalse(result['truncated']);self.assertEqual(set(result['owners']),{0,1})
         self.assertTrue(all(len(row)<=512 for row in seen));self.assertTrue(any(1299 in row for row in seen))
         self.assertTrue(all(abs(np.linalg.norm(row)-1)<1e-5 for row in result['vectors']))
+
+
+class PhotoTestCleanupTests(unittest.TestCase):
+    def setUp(self):
+        from app import photo_library_test_cleanup as cleanup
+        self.cleanup=cleanup;self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name).resolve();self.state=self.root/'state';self.state.mkdir()
+        self.files=[self.root/'fixture-a.txt',self.root/'fixture-b.txt']
+        for i,path in enumerate(self.files):path.write_text('synthetic-'+str(i))
+        entries=[]
+        for path in self.files:
+            info=path.stat();entries.append({'path':str(path),'bytes':info.st_size,'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),
+                'device':info.st_dev,'inode':info.st_ino,'mtime_ns':info.st_mtime_ns})
+        self.plan={'files':entries,'count':len(entries),'bytes':sum(x['bytes'] for x in entries)}
+        self.sha=cleanup.digest(self.plan);(self.state/'manifest.json').write_text(json.dumps(self.plan))
+        a=patch.object(cleanup,'ROOT',self.state);b=patch.object(cleanup,'EXPECTED_DIGEST',self.sha);a.start();b.start();self.addCleanup(a.stop);self.addCleanup(b.stop)
+    def run_cleanup(self):return self.cleanup.apply(manifest_digest=self.sha,confirmation=self.cleanup.CONFIRMATION)
+    def test_requires_exact_phrase_and_scope_before_any_unlink(self):
+        for digest,phrase in [(self.sha,'ano'),('a'*64,self.cleanup.CONFIRMATION)]:
+            with self.assertRaises(ValueError):self.cleanup.apply(manifest_digest=digest,confirmation=phrase)
+        self.assertTrue(all(path.exists() for path in self.files))
+    def test_changed_later_file_blocks_all_deletions(self):
+        self.files[1].write_text('changed')
+        with self.assertRaises(ValueError):self.run_cleanup()
+        self.assertTrue(all(path.exists() for path in self.files))
+    def test_symlink_is_rejected_and_other_files_remain(self):
+        original=self.root/'original.txt';original.write_text('keep')
+        self.files[1].unlink();self.files[1].symlink_to(original)
+        with self.assertRaises(ValueError):self.run_cleanup()
+        self.assertTrue(self.files[0].exists());self.assertEqual(original.read_text(),'keep')
+    def test_completed_request_does_not_delete_a_new_file_at_old_path(self):
+        result=self.run_cleanup();self.assertEqual(result['deleted_count'],2)
+        self.assertTrue(result['stop_after_cleanup']);self.assertEqual(result['paid_calls'],0)
+        self.files[0].write_text('new unrelated file')
+        self.assertEqual(self.run_cleanup(),result);self.assertTrue(self.files[0].exists())
+    def test_original_uncertain_unlink_resumes_without_repeating_it(self):
+        receipt={'manifest_digest':self.sha,'status':'deleting','deleted':[],'intent':str(self.files[0])}
+        (self.state/'receipt.json').write_text(json.dumps(receipt));self.files[0].unlink()
+        result=self.run_cleanup();self.assertEqual(result['status'],'done');self.assertEqual(result['deleted_count'],2)

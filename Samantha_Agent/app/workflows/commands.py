@@ -384,6 +384,18 @@ WORKFLOW_COMMANDS: tuple[WorkflowCommand, ...] = (
         writes="Pouze soukromý zmrazený vzorek, popisy a účtenky; žádná změna Fotek, mazání, zprávy nebo aktivace celé knihovny.",
         requires_confirmation=action not in {"captions-status","captions-search"},
     ) for action in ("captions-prepare","captions-run","captions-status","captions-search","captions-verify","captions-index-setup","captions-index-benchmark")),
+    WorkflowCommand(
+        command_id="photo_library_test_cleanup",
+        title="Smazat přesně připravená testovací data fotografií",
+        purpose="Jednorázově37 připnutých testovacích souborů; zachová popisy, modely, účtenky a originály. Potom se práce zastaví.",
+        aliases=("smazat připravená testovací data fotografií",),
+        argv=(str(PYTHON_BIN),str(SAMANTHA_DIR/'scripts/photo_library_test_cleanup.py'),'apply',
+              '--manifest-digest','636b8f7f1f73316a249c845cb95c9c05af73159222bdf46e93028ada0fe35b01',
+              '--confirmation','Potvrzuji globální brzdu: rozumím riziku a chci pokračovat.'),
+        cwd=SAMANTHA_DIR,risk="destructive",requires_confirmation=True,
+        confirmation_phrase="Potvrzuji globální brzdu: rozumím riziku a chci pokračovat.",
+        writes="Pouze přesný hashově zmrazený seznam37 testovacích souborů a vlastní privátní účtenka; žádné další zpracování.",
+    ),
     *(WorkflowCommand(
         command_id="photo_search_pilot_" + action,
         title="Čtecí prototyp hledání fotek: " + action,
