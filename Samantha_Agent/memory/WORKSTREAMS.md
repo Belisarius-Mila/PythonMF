@@ -22,12 +22,15 @@ Vocabulary EN není založený; vytvoření vyžaduje samostatnou výslovnou doh
 Markdown se za behu neparsuje a neni zdrojem UI, vlaken, workspace, semaforu
 ani nasazovaci logiky. Faze 4.1 sama nic soukromeho nezaklada.
 
-30.11.2026 — lokální bod 2 Human–Adam mění pracovní kopie podle
+30.11.2026 — lokální body 2–3 Human–Adam mění pracovní kopie podle
 `technical/human_adam_project_workspaces.md`: nový projekt používá vlastní
 Git worktree a připnutý základ; původní oddělené klony se zachovávají.
 Sdílená čistota v historickém popisu fáze 4.2 níže už v tomto novém režimu
 nepodmiňuje editaci. Konverzace a jejich ID zůstávají. Worker Cockpitu je
-stále jeden; řízené začlenění a případní další workeři patří do bodu 3.
+stále jeden. Lokální bod 3 přidává potvrzenou frontu začlenění s nezávislým
+serverovým workerem, kandidátem a ochranou vydání podle
+`technical/human_adam_project_integration.md`. Další modeloví workeři zůstávají
+volitelné rozšíření.
 Jde o místní vývoj, nikoli potvrzení nového produkčního nasazení.
 
 Faze 4.2 pridala neverejny soukromy lazy backend vlaken. Katalog pri nacteni

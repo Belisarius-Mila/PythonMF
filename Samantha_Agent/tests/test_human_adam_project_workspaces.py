@@ -277,7 +277,7 @@ class ProjectWorkspaceTests(unittest.TestCase):
                  lambda:manager.integrate_deferred_changes(confirmation='anything'),
                  lambda:manager.recover_owned_changes(confirmation='anything', commit_message='x', summary='x', next_step='x')]
         for call in calls:
-            with self.assertRaisesRegex(AppServerError, 'Začlenění|začlenění'): call()
+            with self.assertRaises(AppServerError): call()
 
     def test_completed_wip_continues_without_automatic_main_integration(self):
         manager, client = self.make_live_manager(); parent_client = 'completed-parent-request-0001'

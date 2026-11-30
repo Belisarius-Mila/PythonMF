@@ -187,6 +187,9 @@ class ProjectWorkspaceRegistry:
             raise AppServerError('Projektové kopie musí být mimo zdrojový repozitář.')
         self.ids = {r.workstream_id for r in validate_workstream_catalog(catalog) if r.mode != 'archived'}
         self.legacy = dict(legacy or {})
+        legacy_roots = [m.workspace_root.resolve() for m in self.legacy.values()]
+        if self.source_repo in legacy_roots or len(set(legacy_roots)) != len(legacy_roots):
+            raise AppServerError('Původní projektové kopie musejí být samostatné a odlišné od main.')
         self._managers = {}
         # Preserve a pre-upgrade shared WIP in its original directory. Never
         # silently open a clean replacement over that conversation's edits.
@@ -281,10 +284,10 @@ class ProjectWorkspaceRegistry:
             return manager.status()
 
     @contextmanager
-    def write_lease(self, workstream_id):
+    def write_lease(self, workstream_id, *, recovery=False):
         manager = self.manager(workstream_id)
         status = manager.status()
-        if not status.get('ok') or not status.get('project_binding_ready'):
+        if not recovery and (not status.get('ok') or not status.get('project_binding_ready')):
             raise AppServerError('Projekt nemá ověřenou vlastní kopii pro zápis.')
         try:
             if (manager.metadata_path.parent/'writer.lock').is_symlink():

@@ -320,6 +320,7 @@ class HumanAdamService:
                     "shared_git_remote_count": int(workspace.get("shared_git_remote_count") or 0),
                     "label": ("Vlastní projektová pracovní kopie" if workspace.get("project_workspace") else "Izolovaný lokální workspace bez Git remote"),
                     "project_workspace": bool(workspace.get("project_workspace")),
+                    "project_binding_ready": bool(workspace.get("project_binding_ready")),
                     "project_workstream_id": str(workspace.get("project_workstream_id") or ""),
                     "project_base_head_short": _safe_git_head_short(workspace.get("project_base_head")),
                 },

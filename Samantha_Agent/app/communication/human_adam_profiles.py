@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import atexit
+import hashlib
+from dataclasses import asdict
 import json
 import re
 import subprocess
@@ -434,6 +436,7 @@ class HumanAdamProfileManager:
             backend_registry=self.workstream_backends,
         )
         self.project_workspaces = project_workspaces
+        self._project_integration_queue = None
         self.workstream_memory = workstream_memory
         if self.workstream_memory is not None:
             for profile in self.profiles.values():
@@ -1093,9 +1096,23 @@ class HumanAdamProfileManager:
             peers.append(workspace)
         return tuple(peers)
 
-    def _main_remote_sync_workspaces(self) -> tuple[HumanAdamWorkspaceManager, ...]:
-        """Return unique clean profiles aligned with the current local main."""
+    def _publication_workspace(self, service):
+        if self.project_workspaces is None:
+            return service.workspace
+        from app.communication.main_publication_workspace import MainPublicationWorkspace
+        return MainPublicationWorkspace(self.project_workspaces.source_repo)
 
+    def _publication_peers(self, service):
+        return () if self.project_workspaces is not None else self._peer_workspaces(service.workspace)
+
+    def _main_remote_sync_workspaces(self) -> tuple[HumanAdamWorkspaceManager, ...]:
+        """Return compatible legacy peers; managed projects publish main independently."""
+
+        if self.project_workspaces is not None:
+            status = self.active_service.workspace.status()
+            if (not status.get('ok') or not status.get('project_binding_ready') or status.get('dirty')):
+                raise AppServerError("Nejdřív dokonči začlenění aktivního projektu do main.")
+            return ()
         unique: list[HumanAdamWorkspaceManager] = []
         seen: set[Path] = set()
         for profile in self.profiles.values():
@@ -1183,7 +1200,7 @@ class HumanAdamProfileManager:
             )
             self._main_remote_sync_workspaces()
             return push_daily_github_batch(
-                workspace=service.workspace,
+                workspace=self._publication_workspace(service),
                 expected_origin_head=expected_origin_head,
                 expected_local_head=expected_local_head,
                 confirmation=confirmation,
@@ -1206,7 +1223,7 @@ class HumanAdamProfileManager:
         """Shared validation policy when the exact batch is already on GitHub."""
         with self.profile_operation() as service:
             self._luna_release_preflight(expected_head=expected_head, workstream_id=workstream_id, service=service)
-            gate = run_checkpoint_quality_gate(workspace=service.workspace)
+            gate = run_checkpoint_quality_gate(workspace=self._publication_workspace(service))
             self._luna_release_preflight(expected_head=expected_head, workstream_id=workstream_id, service=service)
             return {"ok": True, "gate": gate.public_dict()}
 
@@ -1238,7 +1255,7 @@ class HumanAdamProfileManager:
         if audit.get("state") == "ready" and audit.get("ready") is True:
             commit_count = int(audit.get("commit_count") or 0)
             push_daily_github_batch(
-                workspace=service.workspace,
+                workspace=self._publication_workspace(service),
                 expected_origin_head=str(audit.get("origin_head") or ""),
                 expected_local_head=str(audit.get("local_head") or ""),
                 confirmation=GITHUB_BATCH_CONFIRMATION,
@@ -1331,9 +1348,9 @@ class HumanAdamProfileManager:
             self._assert_all_profile_sessions_idle()
             binding = self._active_canonical_binding()
             source_head = expected_head or str(service.workspace.status().get("source_head") or "")
-            peers = self._peer_workspaces(service.workspace)
+            peers = self._publication_peers(service)
             result = prepare_clean_main_deployment(
-                workspace=service.workspace,
+                workspace=self._publication_workspace(service),
                 request=SimpleMainDeploymentRequest(
                     workstream_id=binding.workstream_id,
                     expected_head=source_head,
@@ -1375,9 +1392,9 @@ class HumanAdamProfileManager:
         with self.profile_operation() as service:
             self._assert_all_profile_sessions_idle()
             binding = self._active_canonical_binding()
-            peers = self._peer_workspaces(service.workspace)
+            peers = self._publication_peers(service)
             result = audit_clean_main_deployment(
-                workspace=service.workspace,
+                workspace=self._publication_workspace(service),
                 workstream_id=binding.workstream_id,
                 peer_workspaces=peers,
                 allow_origin_behind=self.github_batch_mode,
@@ -1413,9 +1430,9 @@ class HumanAdamProfileManager:
             )
             workstream_id = str(receipt.get("workstream_id") or "")
             binding = self._canonical_binding(workstream_id)
-            peers = self._peer_workspaces(service.workspace)
+            peers = self._publication_peers(service)
             result = verify_clean_main_deployment(
-                workspace=service.workspace,
+                workspace=self._publication_workspace(service),
                 observed_pid=observed_pid,
                 observed_code_stamp=observed_code_stamp,
                 peer_workspaces=peers,
@@ -1736,6 +1753,8 @@ class HumanAdamProfileManager:
             }
             result["work_state"] = self._project_work_state(result, workstream_id, service)
             result["interrupted_work_continuation"] = self._interrupted_work_continuation(service)
+            integration = self._project_pending_status() if self.project_workspaces is not None else {}
+            result["project_integration_busy"] = bool((integration.get("integration_queue") or {}).get("active"))
             result["work_protocol"] = {"schema_version": 1, "server_owned": True,
                                        "start_path": "/api/human-adam/work/start",
                                        "read_path": "/api/human-adam/work",
@@ -3458,7 +3477,7 @@ class HumanAdamProfileManager:
                 }
             note = ("Změny a testy jsou zachované ve vlastní projektové kopii bez commitu. "
                     "Další práci lze výslovně obnovit i po přepnutí projektu; začlenění do main "
-                    "zůstává samostatným krokem." if self.project_workspaces else (
+                    "se zařadí přes potvrzenou frontu v panelu Práce." if self.project_workspaces else (
                 "Změny a testy zůstaly bezpečně v izolovaném workspace bez commitu. "
                 "Zdrojový main obsahuje terminálový WIP; checkpoint, push a začlenění "
                 "čekají na čistý main, shodu private ownership markeru a samostatné "
@@ -3790,22 +3809,97 @@ class HumanAdamProfileManager:
         if self.project_workspaces is not None:
             raise AppServerError("Projektové změny jsou zachované v jejich vlastní kopii. Řízené začlenění do main je další krok vývoje.")
 
+    @property
+    def project_integration_queue(self):
+        if self.project_workspaces is None:
+            raise AppServerError("Projektová fronta není v tomto režimu dostupná.")
+        with self._state_lock:
+            if self._project_integration_queue is None:
+                from app.communication.project_integration import ProjectIntegrationQueue
+                self._project_integration_queue = ProjectIntegrationQueue(self.project_workspaces,
+                    memory=self.workstream_memory, completion_callback=self._project_integration_completed)
+            return self._project_integration_queue
+
+    def _project_integration_completed(self, job):
+        record = self.completion_status_store.load(workstream_id=job['workstream_id'])
+        if record is not None and record.client_message_id == job['client_message_id']:
+            self.completion_status_store.update(workstream_id=job['workstream_id'],
+                client_message_id=job['client_message_id'], state=CHECKPOINT_COMPLETED,
+                checkpoint_head=job['checkpoint_head'], remote_push_deferred=True)
+
+    def _request_project_integration(self, *, metadata=None, expected_scope=None):
+        with self.profile_operation() as service:
+            if not isinstance(expected_scope,dict) or expected_scope.get('workstream_id') != self.active_workstream_id:
+                raise AppServerError("Potvrzení patří jinému projektu.")
+            previous = self.project_integration_queue.find_scope(expected_scope)
+            if previous is not None:
+                if metadata is not None and any(previous['request'].get(k) != (list(v) if isinstance(v,tuple) else v)
+                                                for k,v in asdict(metadata).items()):
+                    raise AppServerError("Stejnému potvrzení už patří jiné dokončovací údaje.")
+                if previous['state'] == 'completed':
+                    return {"ok":True, "duplicate_prevented":True, "queued":False,
+                            "checkpoint_head":previous['checkpoint_head'],
+                            "checkpoint_short":previous['checkpoint_head'][:12],
+                            "remote_push_deferred":True}
+                if previous['state'] in {'preparing','validating','applying'}:
+                    return {"ok":True, "duplicate_prevented":True, "queued":True,
+                            "integration_job_id":previous['id'], "remote_push_deferred":True}
+                if previous['state'] in {'conflict','attention','failed','stale'}:
+                    raise AppServerError("Původní integrace vyžaduje kontrolu; její kroky znovu nespouštím.")
+            proof = self._project_work_continuation(service, require_connected=False)
+            if proof is None:
+                raise AppServerError("Chybí přesný potvrzený konec původní práce a její vlastnictví.")
+            marker = self.deferred_integration_store.load()
+            scope = self._project_integration_scope(proof, marker, retry_of=expected_scope.get('retry_of'))
+            if expected_scope != scope:
+                raise AppServerError("Projekt nebo potvrzovaná práce se od zobrazení změnily.")
+            completion = metadata or marker.completion
+            job = self.project_integration_queue.enqueue(workstream_id=self.active_workstream_id,
+                proof=proof, metadata=completion, retry_of=expected_scope.get('retry_of'))
+            if job['state'] == 'queued':
+                self.project_integration_queue.start()
+        return {"ok":True, "queued":True, "integration_job_id":job['id'],
+                "remote_push_deferred":True, "pending_integration_audit":self._project_pending_status()}
+
+    @staticmethod
+    def _project_integration_scope(proof, marker, *, retry_of=None):
+        return {**({"retry_of":retry_of} if retry_of else {}),"workstream_id":proof['workstream_id'], "client_message_id":marker.client_message_id,
+                "operation_id":proof['operation_id'],
+                "revision":hashlib.sha256(json.dumps(asdict(marker),sort_keys=True,ensure_ascii=False).encode()).hexdigest()}
+
     def _project_pending_status(self):
         try:
             workspace = self.active_service.workspace.status()
-            continuation = self._project_work_continuation(self.active_service)
+            if not workspace.get("ok") or not workspace.get("project_binding_ready"):
+                raise AppServerError("Projektová kopie nemá ověřenou identitu.")
+            continuation = self._project_work_continuation(self.active_service, require_connected=False)
             pending = bool(workspace.get("dirty"))
-            migration = bool(workspace.get("project_migration_required"))
             verified = continuation is not None
+            job = self.project_integration_queue.current(self.active_workstream_id, workspace)
+            marker = self.deferred_integration_store.load() if verified else None
+            metadata = marker.completion if marker else None
+            fresh_candidate = bool(job and job['state']=='attention' and job.get('reason') in
+                {'main_changed_during_validation','release_started_during_validation'})
+            available = verified and (job is None or job.get('retry_allowed') or fresh_candidate)
+            recover = bool(available and metadata is None)
+            integrate = bool(available and metadata is not None)
             return {"ok":True, "read_only":True, "writes_performed":False,
-                    "pending":pending, "state":"project_wip_preserved" if pending else "project_copy_ready",
-                    "label":"Projektová práce je zachovaná" if pending else "Vlastní projektová kopie",
-                    "message":("Původní WIP vyžaduje ověření migrace." if migration else
-                        "Projekt používá vlastní kopii na uloženém základu. Začlenění do main zůstává samostatným krokem."),
-                    "next_step":"Pokračuj ve vývoji." if verified else "Začlenění řeší následující bod vývoje.",
-                    "can_continue":verified, "ownership_marker_verified":verified,
-                    "ownership_marker_required":True, "requires_service_decision":pending and not verified,
-                    "can_integrate":False, "can_recover":False, "overlap_count":0, "overlap_paths":[]}
+                    "pending":pending, "state":OWNED_WIP_MISSING_METADATA if recover else
+                        "ready_for_confirmed_integration" if integrate else
+                        "project_integration_"+job['state'] if job else "project_copy_ready",
+                    "label":job['label'] if job else "Projektová práce je zachovaná" if pending else "Vlastní projektová kopie",
+                    "message":"Potvrzené změny zpracuje trvalá fronta v odděleném kandidátu. Konfliktní práce zůstane zachovaná.",
+                    "next_step":"Doplň dokončovací údaje." if recover else "Potvrď zařazení do fronty." if integrate else
+                        "Push a nasazení zůstávají samostatně potvrzené." if job and job['state']=='completed' else
+                        "Sleduj stav fronty; nejistý krok neopakuj." if job else "Pokračuj podle plánu.",
+                    "can_continue":verified and not (job and job.get('active')),
+                    "ownership_marker_verified":verified, "ownership_marker_required":True,
+                    "requires_service_decision":bool(job and job['state'] in {'attention','conflict','failed','stale'}) or pending and not available and not (job and job.get('active')),
+                    "can_integrate":integrate, "can_recover":recover, "metadata_required":recover,
+                    "confirmation_text":OWNED_WIP_RECOVERY_CONFIRMATION if recover else DEFERRED_INTEGRATION_CONFIRMATION,
+                    "overlap_count":int(job.get('conflict_count') or 0) if job else 0,
+                    "overlap_paths":[], "integration_queue":job,
+                    "integration_scope":self._project_integration_scope(continuation,marker,retry_of=job['id'] if fresh_candidate else None) if verified else None}
         except (AppServerError, OSError, ValueError, TypeError):
             return {"ok":False, "pending":True, "state":"project_identity_unverified",
                     "can_integrate":False, "can_recover":False, "can_continue":False,
@@ -4090,10 +4184,14 @@ class HumanAdamProfileManager:
         self,
         *,
         confirmation: str,
+        expected_scope: dict | None = None,
     ) -> dict[str, Any]:
         """Integrate one exact deferred Human–Adam or lazy turn on an unchanged base."""
 
-        self._assert_project_integration_available()
+        if self.project_workspaces is not None:
+            if str(confirmation or "").strip() != DEFERRED_INTEGRATION_CONFIRMATION:
+                raise AppServerError("Začlenění vyžaduje přesné existující potvrzení.")
+            return self._request_project_integration(expected_scope=expected_scope)
         if str(confirmation or "").strip() != DEFERRED_INTEGRATION_CONFIRMATION:
             raise AppServerError(
                 "Integrace odloženého WIP vyžaduje přesnou potvrzovací větu."
@@ -4136,13 +4234,19 @@ class HumanAdamProfileManager:
         self,
         *,
         confirmation: str,
+        expected_scope: dict | None = None,
         commit_message: str,
         summary: str,
         next_step: str,
     ) -> dict[str, Any]:
         """Complete one exact Human–Adam or lazy WIP with missing model receipt."""
 
-        self._assert_project_integration_available()
+        if self.project_workspaces is not None:
+            if str(confirmation or "").strip() != OWNED_WIP_RECOVERY_CONFIRMATION:
+                raise AppServerError("Dokončení vyžaduje přesné existující potvrzení.")
+            metadata = self._recovery_completion_metadata(commit_message=commit_message,
+                summary=summary, next_step=next_step)
+            return self._request_project_integration(metadata=metadata, expected_scope=expected_scope)
         if str(confirmation or "").strip() != OWNED_WIP_RECOVERY_CONFIRMATION:
             raise AppServerError(
                 "Recovery vlastněného WIP vyžaduje přesnou potvrzovací větu."
@@ -5073,6 +5177,7 @@ def human_adam_deferred_integration_action(
             "ok": True,
             **service.integrate_deferred_changes(
                 confirmation=str(payload.get("confirmation") or ""),
+                **({"expected_scope":payload.get("scope")} if getattr(service,"project_workspaces",None) is not None else {}),
             ),
         }
     except (
@@ -5101,6 +5206,7 @@ def human_adam_owned_wip_recovery_action(
             "ok": True,
             **service.recover_owned_changes(
                 confirmation=str(payload.get("confirmation") or ""),
+                **({"expected_scope":payload.get("scope")} if getattr(service,"project_workspaces",None) is not None else {}),
                 commit_message=str(payload.get("commit_message") or ""),
                 summary=str(payload.get("summary") or ""),
                 next_step=str(payload.get("next_step") or ""),

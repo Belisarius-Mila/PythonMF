@@ -3128,3 +3128,17 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Ověření: Skutečná malá Git repo, Stop/reconnect a syntetický protokol;
   změněný obsah, cizí owner a unknown delivery odmítnout. Integrační cíl
   main kontrolovat až v jeho samostatné bráně, ne před nezávislou editací.
+
+
+### 2026-11-30 15:03 CET — Projektové začlenění potřebuje vlastní kandidát a trvalou identitu
+
+- Problém: přímý checkpoint předpokládal čistou shodu všech kopií s main;
+  nové projektové worktrees mají vlastní základ a nesmějí přepsat souběžný kód.
+- Typ: opakující se.
+- Řešení: Ověřený snapshot sloučit a validovat mimo původní kopii. Před FF
+  znovu ověřit main a vlastníka pod stejným state lockem jako release start.
+  Posun vlastního ref/indexu provést bez checkout/reset pracovních souborů.
+  Nový testovací registr načíst čerstvým procesem téže programové brány.
+- Ověření: Reálné malé Git transakce, konflikt a souběžný main; pád po FF
+  nebo při posunu vlastního indexu obnovit bez druhého main commitu. GET
+  pouze promítá stav, původní POST znovu neautorizuje nový pokus.

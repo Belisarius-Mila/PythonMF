@@ -15,6 +15,7 @@ CORE_TESTS = ("tests.test_cockpit_http_security", "tests.test_cockpit_server",
 # Full regression is a separate nightly/manual operation. Runtime selection
 # expands domain/consumer contracts; it never selects the whole registry.
 SOURCES = {
+    "project_integration": ("app/communication/project_integration.py", "tests/test_project_integration.py"),
     "human_adam_permissions": ("app/communication/human_adam_file_access.py",
                                "config/human_adam_file_access.json", "tests/test_human_adam_file_access.py",
                                "app/communication/human_adam_project_workspaces.py", "tests/test_human_adam_project_workspaces.py"),
@@ -26,6 +27,7 @@ SOURCES = {
     "release": ("app/communication/github_batch.py", "app/communication/luna_release*.py",
                 "app/communication/simple_main_*.py", "app/communication/human_adam_workspace.py",
                 "app/communication/main_remote_sync.py", "app/communication/agent_roles.py",
+                "app/communication/main_publication_workspace.py",
                 "app/communication/git_runtime.py",
                 "config/agent_roles.json"),
     "persistence": ("app/file_persistence.py", "app/work_repository.py", "app/document_tools.py",
@@ -84,6 +86,10 @@ SOURCES = {
 }
 
 TEST_PREFIXES = {
+    "project_integration": ("tests.test_project_integration", "tests.test_human_adam_project_workspaces",
+                            "tests.test_human_adam_profiles", "tests.test_human_adam_ui",
+                            "tests.test_human_adam_interrupt_http", "tests.test_luna_release",
+                            "tests.test_simple_main_checkpoint", "tests.test_github_batch"),
     "human_adam_permissions": ("tests.test_human_adam_file_access", "tests.test_human_adam_project_workspaces", "tests.test_human_adam_profiles",
                                "tests.test_human_adam_service", "tests.test_human_adam_workspace",
                                "tests.test_human_adam_work_http", "tests.test_human_adam_ui"),

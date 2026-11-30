@@ -6,6 +6,10 @@ Lokální vývoj v Datově existující pracovní kopii, nikoli nové nasazení.
 Kanonický handoff: memory/handoffs/human_adam_layer_workstream_start_2026_07_20.md;
 TVBCP: memory/tvbcp/architektura_komunikace_samantha.txt.
 
+Navazující lokální bod 3 nahrazuje odložené integrační brány potvrzenou
+frontou podle `human_adam_project_integration.md`. Následující text zachovává
+rozsah samotného bodu 2; nové produkční nasazení zatím nedokládá.
+
 ## Chování
 
 Každý otevřený projekt má vlastní spravovanou kopii a připnutý commit.

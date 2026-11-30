@@ -1,0 +1,92 @@
+# Human–Adam — řízená fronta začlenění (bod 3)
+
+Vlastník: layer-human-adam-development. Míla po dokončení bodu 2 výslovně
+zadal vývoj bodu 3 před nasazením. Jde o lokální pokračování nad494492fa,
+ve stejné Datově kopii, bez push, produkční migrace nebo restartu Cockpitu.
+
+## Uživatelský postup
+
+Po dokončeném vývoji panel Práce nabídne zařazení do fronty s dosavadní přesnou
+potvrzovací větou. Pokud chybí dokončovací účtenka modelu, dosavadní recovery
+formulář přijme git-safe název, shrnutí a další krok. Nové kořeny, Git příkazy,
+model, seznam přeskočených testů ani publikační cíl neposkytuje klient.
+
+POST je svázaný s přesným projektem, původním client/work ID a revizí private
+ownership markeru. Stará karta po přepnutí či změně obsahu nikoho neopravňuje
+začlenit jinou práci. Opakovaný dokončený POST vrátí původní výsledek; při
+nejistém běžícím kroku se pouze dohledává účtenka. GET nic nespouští.
+
+Fronta je trvalá, zpracovává ji vlastní serverový worker mimo modelový tah.
+Lze přepnout do jiného projektu a vést rozhovor či pracovat s terminálem,
+zatímco kandidát prochází kontrolami. Zámek aktuální kopie chrání její obsah.
+Jeden modelový worker Cockpitu zůstává zachovaný; více současně generujících
+modelů je volitelné rozšíření původního plánu, v tomto kroku se neaktivuje.
+
+## Transakce a vlastnictví
+
+Autorita app/communication/project_integration.py. Účtenky a privátní indexy
+jsou pod serverovou projektovou evidencí v Git common-dir. Import ani přehled
+je nevytváří. Řazení a worker mají samostatný souborový zámek napříč procesy.
+Veřejná projekce vrací jen ID, fázi, checkpoint SHA a počet konfliktů.
+
+1. Ověří se potvrzený konec původního tahu v serverovém journalu a obsahový
+   ownership marker. Cesty projdou dosavadními checkpointovými hranicemi.
+2. Privátní alternativní index vytvoří snapshot vlastních změn včetně nových
+   souborů. Původní soubory i jejich index zůstanou při přípravě beze změny.
+   Git objekty chrání interní ref; původní samostatný klon používá pouze
+   lokální fetch bez změny FETCH_HEAD. Nepřenáší se soukromý obsah ani chat.
+3. Na aktuálním čistém main vznikne oddělený kandidátní worktree. Git aplikuje
+   přesný binární diff se třícestnou kontrolou. Konflikt uchová kandidáta,
+   obě verze a původní projekt; ostatní projekty mohou pokračovat.
+4. V kandidátu se aktualizují kanonický handoff, stávající TVBCP a příslušný
+   řádek ACTIVE_PROJECTS.md. Chybějící TVBCP není automaticky založený;
+   platí project_tvbcp_rules.md a výslovná dohoda o jeho založení.
+5. Registrovaný run_checkpoint_quality_gate běží v čerstvém procesu nad
+   kandidátem. Načte i nový testovací registr; nepřebírá starý runtime
+   Cockpitu ani callerem vybraný rychlejší režim. Vyžaduje podepsanou účtenku.
+6. Znovu se ověří vlastní práce, index/strom kandidáta a přesný čistý main.
+   Pod týmž state lockem jako start_release se odmítne aktivní či nejisté
+   vydání. Main se posune jen fast-forwardem na ověřený slučovací commit.
+   Jeho rodiče jsou dosavadní main a vlastní projektový snapshot. Vztah main
+   a origin/main nadále kontroluje registrované vydání; divergence se neřeší.
+7. Projektový ref a index se posunou na snapshot vlastních změn. Nepoužívá se
+   checkout, reset, rebase ani přepis pracovních souborů cizím kódem. Kopie je
+   čistá na svém novém základu a může z něj dál vyvíjet, včetně vrácení změny.
+   Stav dokončení se aktualizuje jen původnímu client ID/projektu.
+
+## Čekání, konflikty a obnova
+
+Rozpracovaný main znamená waiting_main, aktivní vydání waiting_release.
+Před-aplikační posun main či nově zahájené vydání zachová kandidáta. Nová
+stavová karta může nabídnout výslovně potvrzeného nového kandidáta svázaného
+s původní účtenkou; starý POST tento nový pokus neautorizuje. Starý kandidát
+ani jeho důkaz se nemažou. Nejasná aplikace do main nemá automatický retry.
+
+Pád v preparing/validating vyžaduje servisní kontrolu. Při applying se nejdřív
+ověří, zda main skutečně obsahuje přesný checkpoint. Pokud ano, explicitní
+obnova pouze dokončí vlastní Git metadata a účtenku; druhý main commit ani
+opakovaný fast-forward nevznikne. Částečný posun vlastního ref/indexu chrání
+uložené otisky indexů a nové ověření skutečných pracovních bajtů. Změněná
+práce či neověřitelná metadata se nepřepisují. GET pouze ukáže pozornost.
+
+Konfliktní kandidáti čekají na ruční servisní řešení; automatický editor
+konfliktů ani nový modelový pokus se tímto krokem nepovoluje. Uchované
+kandidáty a interní refs nemaže žádný nový plánovač.
+
+## Publikování a provoz
+
+MainPublicationWorkspace je výslovný pohled na kanonický main pro stávající
+publikační backendy. Nezastírá jeho skutečné Git remotes a nedovoluje vývojový
+checkpoint/sync. Nasazovací preflight kontroluje skutečný čistý main a přesné
+SHA/origin, nikoli synchronizaci odložených kopií ostatních projektů. Aktivní
+vlastní WIP musí nejprve projít začleněním; existující kontroly aktivního či
+nejistého modelového tahu před sdíleným restartem zůstávají. P+n stále provádí
+jen registrované luna_release.submit_release s centrální rolí a vlastním
+potvrzením. Queue kód sám nic nepushuje, nepublikuje ani nerestartuje.
+
+Rozhodující finální brána, SHA a testované vstupy:
+private human_adam_permissions_step3_20261130/completion.json.
+Testy mají skutečné malé Git repo/worktrees a syntetický validační/protokolový
+vstup, bez placeného modelu. Fyzická Mac přejímka, skutečný App Server a
+běžící Cockpit zůstávají bodem 4 po samostatném p+n. Srozumitelný scénář:
+Human_Adam_bod3_stav_2026-11-30.txt v Downloads.

@@ -556,6 +556,7 @@ TEST_MODULES = (
     "tests.test_project_continuity",
     "tests.test_human_adam_file_access",
     "tests.test_human_adam_project_workspaces",
+    "tests.test_project_integration",
     "tests.test_human_adam_service",
     "tests.test_human_adam_images",
     "tests.test_human_adam_ui",
