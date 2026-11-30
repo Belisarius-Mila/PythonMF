@@ -1,5 +1,12 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-11-30 13:01 CET — Stejná šířka zájmen a sloves ve FR La Frase éclair
+
+- Zájmena rozšířená na dnešní šířku sloves; na desktopu se slovesný sloupec nezúží.
+- Platí pro sólo i dva hráče. Míla výslovně schválil implementaci a p+n.
+- Konečný head, brána, vydání a provozní účtenka: private fr_eclair_equal_columns_20261130/completion.json.
+
+
 ## 2026-11-30 12:20 CET — Větší obrázky pexesa schválené k p+n
 
 - IT/FR/EN,24 karet6×4; místní1–4 hráči, větší plocha i FR na dálku.
@@ -1561,3 +1568,17 @@ FR test odkazu nyní izoluje živou IT službu; původní selhání nebylo chybo
 Finální brána, SHA, všechny účtenky, provozní hranice a plány mají jedinou
 autoritu v private pexeso_large_images_20261130/completion.json.
 EN terminálový zápis používá stávající historický TVBCP, nový nevzniká.
+
+## 2026-11-30 13:01 CET — Širší sloupec zájmen ve francouzské La Frase éclair
+
+Hotovo: Dva stejně široké sloupce voleb. Zájmena jsou na desktopu o polovinu
+širší; blok voleb se rozšíří, takže dosavadní šířka sloves zůstává zachovaná.
+Rozhodnutí: Míla zadal tuto úzkou opravu FR a následné p+n, v sólo i duo rozložení.
+Další krok: Dokončit bránu a registrované FR vydání, připravit a přepnout vlastní
+zmrazenou FR kopii stávajícím schváleným postupem; potom obnovit stránku hry.
+Navrhované další kroky: Žádné nové.
+Technický důkaz: Výpočet podle skutečných starých/nových CSS při900/1200/1500px
+potvrzuje obě nové šířky rovné původním slovesům. Existující prezentační kontrakt
+přizpůsoben novému požadavku; žádná změna herního JS, dat ani zvuku.
+Finální brána/SHA/veřejné i soukromé soubory a provozní účtenky mají jedinou
+autoritu v private fr_eclair_equal_columns_20261130/completion.json.
