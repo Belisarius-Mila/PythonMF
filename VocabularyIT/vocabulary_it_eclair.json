@@ -1,0 +1,1465 @@
+{
+  "schemaVersion": 1,
+  "language": "it",
+  "description": "Reviewed present-tense personal subjects from existing sentences, excluding imperatives, impersonal subjects and past auxiliaries. Both recordings and complete sentences stay verbatim.",
+  "verbs": {
+    "mettere": [
+      "metto",
+      "metti",
+      "mette",
+      "mettiamo",
+      "mettete",
+      "mettono"
+    ],
+    "leggere": [
+      "leggo",
+      "leggi",
+      "legge",
+      "leggiamo",
+      "leggete",
+      "leggono"
+    ],
+    "venire": [
+      "vengo",
+      "vieni",
+      "viene",
+      "veniamo",
+      "venite",
+      "vengono"
+    ],
+    "stare": [
+      "sto",
+      "stai",
+      "sta",
+      "stiamo",
+      "state",
+      "stanno"
+    ],
+    "mangiare": [
+      "mangio",
+      "mangi",
+      "mangia",
+      "mangiamo",
+      "mangiate",
+      "mangiano"
+    ],
+    "comprare": [
+      "compro",
+      "compri",
+      "compra",
+      "compriamo",
+      "comprate",
+      "comprano"
+    ],
+    "avere": [
+      "ho",
+      "hai",
+      "ha",
+      "abbiamo",
+      "avete",
+      "hanno"
+    ],
+    "abitare": [
+      "abito",
+      "abiti",
+      "abita",
+      "abitiamo",
+      "abitate",
+      "abitano"
+    ],
+    "parlare": [
+      "parlo",
+      "parli",
+      "parla",
+      "parliamo",
+      "parlate",
+      "parlano"
+    ],
+    "essere": [
+      "sono",
+      "sei",
+      "è",
+      "siamo",
+      "siete",
+      "sono"
+    ],
+    "arrivare": [
+      "arrivo",
+      "arrivi",
+      "arriva",
+      "arriviamo",
+      "arrivate",
+      "arrivano"
+    ],
+    "andare": [
+      "vado",
+      "vai",
+      "va",
+      "andiamo",
+      "andate",
+      "vanno"
+    ],
+    "preferire": [
+      "preferisco",
+      "preferisci",
+      "preferisce",
+      "preferiamo",
+      "preferite",
+      "preferiscono"
+    ],
+    "portare": [
+      "porto",
+      "porti",
+      "porta",
+      "portiamo",
+      "portate",
+      "portano"
+    ],
+    "guardare": [
+      "guardo",
+      "guardi",
+      "guarda",
+      "guardiamo",
+      "guardate",
+      "guardano"
+    ],
+    "lavorare": [
+      "lavoro",
+      "lavori",
+      "lavora",
+      "lavoriamo",
+      "lavorate",
+      "lavorano"
+    ],
+    "volere": [
+      "voglio",
+      "vuoi",
+      "vuole",
+      "vogliamo",
+      "volete",
+      "vogliono"
+    ],
+    "prendere": [
+      "prendo",
+      "prendi",
+      "prende",
+      "prendiamo",
+      "prendete",
+      "prendono"
+    ],
+    "dormire": [
+      "dormo",
+      "dormi",
+      "dorme",
+      "dormiamo",
+      "dormite",
+      "dormono"
+    ],
+    "cercare": [
+      "cerco",
+      "cerchi",
+      "cerca",
+      "cerchiamo",
+      "cercate",
+      "cercano"
+    ],
+    "fare": [
+      "faccio",
+      "fai",
+      "fa",
+      "facciamo",
+      "fate",
+      "fanno"
+    ],
+    "potere": [
+      "posso",
+      "puoi",
+      "può",
+      "possiamo",
+      "potete",
+      "possono"
+    ],
+    "dovere": [
+      "devo",
+      "devi",
+      "deve",
+      "dobbiamo",
+      "dovete",
+      "devono"
+    ],
+    "capire": [
+      "capisco",
+      "capisci",
+      "capisce",
+      "capiamo",
+      "capite",
+      "capiscono"
+    ],
+    "partire": [
+      "parto",
+      "parti",
+      "parte",
+      "partiamo",
+      "partite",
+      "partono"
+    ],
+    "ascoltare": [
+      "ascolto",
+      "ascolti",
+      "ascolta",
+      "ascoltiamo",
+      "ascoltate",
+      "ascoltano"
+    ],
+    "sapere": [
+      "so",
+      "sai",
+      "sa",
+      "sappiamo",
+      "sapete",
+      "sanno"
+    ],
+    "scrivere": [
+      "scrivo",
+      "scrivi",
+      "scrive",
+      "scriviamo",
+      "scrivete",
+      "scrivono"
+    ],
+    "visitare": [
+      "visito",
+      "visiti",
+      "visita",
+      "visitiamo",
+      "visitate",
+      "visitano"
+    ],
+    "aprire": [
+      "apro",
+      "apri",
+      "apre",
+      "apriamo",
+      "aprite",
+      "aprono"
+    ],
+    "bere": [
+      "bevo",
+      "bevi",
+      "beve",
+      "beviamo",
+      "bevete",
+      "bevono"
+    ]
+  },
+  "rounds": [
+    {
+      "sourceUid": "vit-0001",
+      "infinitive": "mettere",
+      "person": 0,
+      "sentenceIt": "Metto un piatto bianco sul tavolo.",
+      "promptCs": "Dávám bílý talíř na stůl.",
+      "promptDuration": 3.48
+    },
+    {
+      "sourceUid": "vit-0003",
+      "infinitive": "leggere",
+      "person": 0,
+      "sentenceIt": "Leggo un libro su Roma.",
+      "promptCs": "Čtu knihu o Římě.",
+      "promptDuration": 2.616
+    },
+    {
+      "sourceUid": "vit-0016",
+      "infinitive": "venire",
+      "person": 0,
+      "sentenceIt": "Vengo da Praga.",
+      "promptCs": "Pocházím z Prahy.",
+      "promptDuration": 2.496
+    },
+    {
+      "sourceUid": "vit-0017",
+      "infinitive": "stare",
+      "person": 0,
+      "sentenceIt": "Io sto bene. E tu?",
+      "promptCs": "Já se mám dobře. A ty?",
+      "promptDuration": 3.768
+    },
+    {
+      "sourceUid": "vit-0027",
+      "infinitive": "mangiare",
+      "person": 3,
+      "sentenceIt": "Mangiamo a casa o fuori?",
+      "promptCs": "Jíme doma nebo venku?",
+      "promptDuration": 2.64
+    },
+    {
+      "sourceUid": "vit-0028",
+      "infinitive": "comprare",
+      "person": 0,
+      "sentenceIt": "Compro pane e latte.",
+      "promptCs": "Kupuji chleba a mléko.",
+      "promptDuration": 2.904
+    },
+    {
+      "sourceUid": "vit-0032",
+      "infinitive": "avere",
+      "person": 0,
+      "sentenceIt": "Ho due lezioni oggi.",
+      "promptCs": "Dnes mám dvě lekce.",
+      "promptDuration": 2.616
+    },
+    {
+      "sourceUid": "vit-0033",
+      "infinitive": "abitare",
+      "person": 2,
+      "sentenceIt": "Lui abita a Roma.",
+      "promptCs": "On bydlí v Římě.",
+      "promptDuration": 2.424
+    },
+    {
+      "sourceUid": "vit-0034",
+      "infinitive": "avere",
+      "person": 1,
+      "sentenceIt": "Hai un minuto?",
+      "promptCs": "Máš minutu?",
+      "promptDuration": 2.112
+    },
+    {
+      "sourceUid": "vit-0042",
+      "infinitive": "parlare",
+      "person": 1,
+      "sentenceIt": "Tu parli italiano bene.",
+      "promptCs": "Ty mluvíš italsky dobře.",
+      "promptDuration": 3.0
+    },
+    {
+      "sourceUid": "vit-0044",
+      "infinitive": "essere",
+      "person": 4,
+      "sentenceIt": "Voi siete pronti?",
+      "promptCs": "Vy jste připraveni?",
+      "promptDuration": 2.28
+    },
+    {
+      "sourceUid": "vit-0063",
+      "infinitive": "essere",
+      "person": 0,
+      "sentenceIt": "Sono stanco oggi.",
+      "promptCs": "Dnes jsem unavený.",
+      "promptDuration": 2.568
+    },
+    {
+      "sourceUid": "vit-0066",
+      "infinitive": "arrivare",
+      "person": 0,
+      "sentenceIt": "Arrivo sempre in orario.",
+      "promptCs": "Vždy přicházím včas.",
+      "promptDuration": 2.832
+    },
+    {
+      "sourceUid": "vit-0068",
+      "infinitive": "andare",
+      "person": 0,
+      "sentenceIt": "Vado fuori, ma piove.",
+      "promptCs": "Jdu ven, ale prší.",
+      "promptDuration": 3.072
+    },
+    {
+      "sourceUid": "vit-0072",
+      "infinitive": "preferire",
+      "person": 1,
+      "sentenceIt": "Preferisci la camicia a righe o quella blu?",
+      "promptCs": "Dáváš přednost pruhované košili, nebo té modré?",
+      "promptDuration": 4.92
+    },
+    {
+      "sourceUid": "vit-0090",
+      "infinitive": "essere",
+      "person": 0,
+      "sentenceIt": "Sono lì, vicino alla porta.",
+      "promptCs": "Jsem tam, u dveří.",
+      "promptDuration": 3.0
+    },
+    {
+      "sourceUid": "vit-0093",
+      "infinitive": "portare",
+      "person": 0,
+      "sentenceIt": "Porto il cane a fare una passeggiata ogni sera.",
+      "promptCs": "Beru psa na procházku každý večer.",
+      "promptDuration": 3.744
+    },
+    {
+      "sourceUid": "vit-0098",
+      "infinitive": "essere",
+      "person": 2,
+      "sentenceIt": "Lei è molto gentile e parla tre lingue.",
+      "promptCs": "Ona je moc milá a mluví třemi jazyky.",
+      "promptDuration": 4.008
+    },
+    {
+      "sourceUid": "vit-0100",
+      "infinitive": "guardare",
+      "person": 0,
+      "sentenceIt": "Guardo un film e poi vado a dormire.",
+      "promptCs": "Dívám se na film a pak jdu spát.",
+      "promptDuration": 3.84
+    },
+    {
+      "sourceUid": "vit-0102",
+      "infinitive": "andare",
+      "person": 0,
+      "sentenceIt": "Vado al supermercato per comprare il pane.",
+      "promptCs": "Jdu do supermarketu, abych koupil chleba.",
+      "promptDuration": 4.128
+    },
+    {
+      "sourceUid": "vit-0106",
+      "infinitive": "comprare",
+      "person": 0,
+      "sentenceIt": "Compro mele e fragole al supermercato.",
+      "promptCs": "Kupuju jablka a jahody v supermarketu.",
+      "promptDuration": 3.984
+    },
+    {
+      "sourceUid": "vit-0107",
+      "infinitive": "preferire",
+      "person": 1,
+      "sentenceIt": "Preferisci fragole o mirtilli?",
+      "promptCs": "Dáváš přednost jahodám, nebo borůvkám?",
+      "promptDuration": 4.584
+    },
+    {
+      "sourceUid": "vit-0111",
+      "infinitive": "lavorare",
+      "person": 0,
+      "sentenceIt": "Lavoro in ospedale e torno a casa la sera.",
+      "promptCs": "Pracuju v nemocnici a večer se vracím domů.",
+      "promptDuration": 4.44
+    },
+    {
+      "sourceUid": "vit-0112",
+      "infinitive": "arrivare",
+      "person": 2,
+      "sentenceIt": "Lui arriva spesso in ritardo.",
+      "promptCs": "On často chodí pozdě.",
+      "promptDuration": 2.712
+    },
+    {
+      "sourceUid": "vit-0113",
+      "infinitive": "volere",
+      "person": 1,
+      "sentenceIt": "Vuoi ballare con me stasera?",
+      "promptCs": "Chceš si se mnou dnes večer zatančit?",
+      "promptDuration": 3.6
+    },
+    {
+      "sourceUid": "vit-0115",
+      "infinitive": "prendere",
+      "person": 0,
+      "sentenceIt": "Prendo una brioche al cioccolato e un caffè.",
+      "promptCs": "Dám si čokoládovou briošku a kávu.",
+      "promptDuration": 3.984
+    },
+    {
+      "sourceUid": "vit-0117",
+      "infinitive": "andare",
+      "person": 0,
+      "sentenceIt": "Vado al mercato la mattina e compro frutta e verdura.",
+      "promptCs": "Ráno jdu na trh a koupím ovoce a zeleninu.",
+      "promptDuration": 4.536
+    },
+    {
+      "sourceUid": "vit-0125",
+      "infinitive": "essere",
+      "person": 2,
+      "sentenceIt": "Lei è impegnata con il lavoro e non ha tempo.",
+      "promptCs": "Ona je zaneprázdněná prací a nemá čas.",
+      "promptDuration": 4.344
+    },
+    {
+      "sourceUid": "vit-0135",
+      "infinitive": "mettere",
+      "person": 0,
+      "sentenceIt": "Metto i libri nello zaino e poi esco di casa.",
+      "promptCs": "Dám knihy do batohu a pak jdu z domu.",
+      "promptDuration": 3.888
+    },
+    {
+      "sourceUid": "vit-0141",
+      "infinitive": "mettere",
+      "person": 3,
+      "sentenceIt": "Mettiamo tutto insieme sul tavolo.",
+      "promptCs": "Dáme všechno dohromady na stůl.",
+      "promptDuration": 3.432
+    },
+    {
+      "sourceUid": "vit-0142",
+      "infinitive": "dormire",
+      "person": 3,
+      "sentenceIt": "Dormiamo in un albergo vicino alla stazione.",
+      "promptCs": "Spíme v hotelu blízko nádraží.",
+      "promptDuration": 3.6
+    },
+    {
+      "sourceUid": "vit-0146",
+      "infinitive": "cercare",
+      "person": 0,
+      "sentenceIt": "Cerco le chiavi, ma non le trovo.",
+      "promptCs": "Hledám klíče, ale nemůžu je najít.",
+      "promptDuration": 4.32
+    },
+    {
+      "sourceUid": "vit-0147",
+      "infinitive": "venire",
+      "person": 0,
+      "sentenceIt": "Vengo da Praga e lavoro in ospedale.",
+      "promptCs": "Jsem z Prahy a pracuju v nemocnici.",
+      "promptDuration": 3.6
+    },
+    {
+      "sourceUid": "vit-0150",
+      "infinitive": "fare",
+      "person": 0,
+      "sentenceIt": "Faccio un esercizio di italiano ogni giorno.",
+      "promptCs": "Dělám jedno cvičení z italštiny každý den.",
+      "promptDuration": 4.536
+    },
+    {
+      "sourceUid": "vit-0155",
+      "infinitive": "potere",
+      "person": 0,
+      "sentenceIt": "Posso pagare con la carta o in contanti?",
+      "promptCs": "Můžu zaplatit kartou nebo hotově?",
+      "promptDuration": 3.504
+    },
+    {
+      "sourceUid": "vit-0161",
+      "infinitive": "cercare",
+      "person": 0,
+      "sentenceIt": "Cerco di ricordare le parole con frasi semplici.",
+      "promptCs": "Snažím se pamatovat si slovíčka pomocí jednoduchých vět.",
+      "promptDuration": 5.208
+    },
+    {
+      "sourceUid": "vit-0163",
+      "infinitive": "arrivare",
+      "person": 0,
+      "sentenceIt": "Arrivo subito, aspetta un momento.",
+      "promptCs": "Hned přijdu, počkej chvilku.",
+      "promptDuration": 3.48
+    },
+    {
+      "sourceUid": "vit-0166",
+      "infinitive": "dovere",
+      "person": 0,
+      "sentenceIt": "Devo andare via adesso, a presto!",
+      "promptCs": "Musím teď jít pryč, brzy na viděnou!",
+      "promptDuration": 4.152
+    },
+    {
+      "sourceUid": "vit-0167",
+      "infinitive": "abitare",
+      "person": 0,
+      "sentenceIt": "Abito in un viale grande, pieno di alberi.",
+      "promptCs": "Bydlím na velké třídě plné stromů.",
+      "promptDuration": 3.912
+    },
+    {
+      "sourceUid": "vit-0177",
+      "infinitive": "essere",
+      "person": 0,
+      "sentenceIt": "Sono un po' stanco, ma continuo a studiare.",
+      "promptCs": "Jsem trochu unavený, ale pokračuji ve studiu.",
+      "promptDuration": 4.68
+    },
+    {
+      "sourceUid": "vit-0178",
+      "infinitive": "avere",
+      "person": 0,
+      "sentenceIt": "Ho poco tempo prima della lezione.",
+      "promptCs": "Mám málo času před hodinou.",
+      "promptDuration": 3.336
+    },
+    {
+      "sourceUid": "vit-0181",
+      "infinitive": "dovere",
+      "person": 0,
+      "sentenceIt": "Devo prendere il treno delle sette.",
+      "promptCs": "Musím stihnout vlak v sedm.",
+      "promptDuration": 3.216
+    },
+    {
+      "sourceUid": "vit-0185",
+      "infinitive": "potere",
+      "person": 1,
+      "sentenceIt": "Puoi rispondere al messaggio di mia sorella?",
+      "promptCs": "Můžeš odpovědět na vzkaz od mé sestry?",
+      "promptDuration": 3.984
+    },
+    {
+      "sourceUid": "vit-0186",
+      "infinitive": "comprare",
+      "person": 0,
+      "sentenceIt": "Compro una rivista italiana alla stazione.",
+      "promptCs": "Na nádraží si kupuji italský časopis.",
+      "promptDuration": 4.248
+    },
+    {
+      "sourceUid": "vit-0194",
+      "infinitive": "avere",
+      "person": 0,
+      "sentenceIt": "Ho una sorpresa per te dopo cena.",
+      "promptCs": "Po večeři pro tebe mám překvapení.",
+      "promptDuration": 3.504
+    },
+    {
+      "sourceUid": "vit-0199",
+      "infinitive": "avere",
+      "person": 0,
+      "sentenceIt": "Ho un contatto telefonico a Roma.",
+      "promptCs": "Mám telefonní kontakt v Římě.",
+      "promptDuration": 3.384
+    },
+    {
+      "sourceUid": "vit-0205",
+      "infinitive": "volere",
+      "person": 3,
+      "sentenceIt": "Vogliamo vincere questa partita.",
+      "promptCs": "Chceme vyhrát tento zápas.",
+      "promptDuration": 3.216
+    },
+    {
+      "sourceUid": "vit-0213",
+      "infinitive": "venire",
+      "person": 0,
+      "sentenceIt": "Vengo di solito qui a piedi.",
+      "promptCs": "Sem obvykle chodím pěšky.",
+      "promptDuration": 3.072
+    },
+    {
+      "sourceUid": "vit-0230",
+      "infinitive": "mettere",
+      "person": 0,
+      "sentenceIt": "Metto il limone nella borsa con una mela.",
+      "promptCs": "Dávám citron do tašky k jablku.",
+      "promptDuration": 3.552
+    },
+    {
+      "sourceUid": "vit-0233",
+      "infinitive": "prendere",
+      "person": 0,
+      "sentenceIt": "Prendo un'insalata mista per pranzo.",
+      "promptCs": "K obědu si dám míchaný salát.",
+      "promptDuration": 3.48
+    },
+    {
+      "sourceUid": "vit-0235",
+      "infinitive": "avere",
+      "person": 1,
+      "sentenceIt": "Hai un altro quaderno nello zaino?",
+      "promptCs": "Máš v batohu ještě další sešit?",
+      "promptDuration": 3.528
+    },
+    {
+      "sourceUid": "vit-0236",
+      "infinitive": "mangiare",
+      "person": 0,
+      "sentenceIt": "Mangio un'arancia dopo pranzo.",
+      "promptCs": "Po obědě sním pomeranč.",
+      "promptDuration": 2.928
+    },
+    {
+      "sourceUid": "vit-0238",
+      "infinitive": "avere",
+      "person": 1,
+      "sentenceIt": "Hai un vestito davvero bello.",
+      "promptCs": "Máš opravdu hezké šaty.",
+      "promptDuration": 3.072
+    },
+    {
+      "sourceUid": "vit-0239",
+      "infinitive": "parlare",
+      "person": 1,
+      "sentenceIt": "Parli benissimo italiano per essere all'inizio.",
+      "promptCs": "Mluvíš výborně italsky na to, že jsi na začátku.",
+      "promptDuration": 4.776
+    },
+    {
+      "sourceUid": "vit-0240",
+      "infinitive": "essere",
+      "person": 1,
+      "sentenceIt": "Sei bravo a spiegare le cose difficili.",
+      "promptCs": "Jsi šikovný ve vysvětlování těžkých věcí.",
+      "promptDuration": 4.32
+    },
+    {
+      "sourceUid": "vit-0251",
+      "infinitive": "lavorare",
+      "person": 0,
+      "sentenceIt": "Lavoro cinque giorni alla settimana.",
+      "promptCs": "Pracuji pět dní v týdnu.",
+      "promptDuration": 3.048
+    },
+    {
+      "sourceUid": "vit-0259",
+      "infinitive": "leggere",
+      "person": 0,
+      "sentenceIt": "Leggo un libro prima di dormire.",
+      "promptCs": "Před spaním čtu knihu.",
+      "promptDuration": 2.832
+    },
+    {
+      "sourceUid": "vit-0263",
+      "infinitive": "essere",
+      "person": 1,
+      "sentenceIt": "Sei molto gentile.",
+      "promptCs": "Jsi velmi milý.",
+      "promptDuration": 2.304
+    },
+    {
+      "sourceUid": "vit-0267",
+      "infinitive": "essere",
+      "person": 0,
+      "sentenceIt": "Sono un po’ stanco.",
+      "promptCs": "Jsem trochu unavený.",
+      "promptDuration": 2.664
+    },
+    {
+      "sourceUid": "vit-0271",
+      "infinitive": "preferire",
+      "person": 0,
+      "sentenceIt": "Preferisco il tè al caffè.",
+      "promptCs": "Dávám přednost čaji před kávou.",
+      "promptDuration": 3.672
+    },
+    {
+      "sourceUid": "vit-0277",
+      "infinitive": "guardare",
+      "person": 0,
+      "sentenceIt": "Guardo l'aereo dalla finestra della mia camera.",
+      "promptCs": "Dívám se z okna svého pokoje na letadlo.",
+      "promptDuration": 4.128
+    },
+    {
+      "sourceUid": "vit-0283",
+      "infinitive": "andare",
+      "person": 4,
+      "sentenceIt": "Andate in auto o in treno?",
+      "promptCs": "Jedete autem nebo vlakem?",
+      "promptDuration": 3.024
+    },
+    {
+      "sourceUid": "vit-0287",
+      "infinitive": "capire",
+      "person": 1,
+      "sentenceIt": "Capisci quando il dottore parla italiano?",
+      "promptCs": "Rozumíš, když doktor mluví italsky?",
+      "promptDuration": 3.792
+    },
+    {
+      "sourceUid": "vit-0292",
+      "infinitive": "dovere",
+      "person": 3,
+      "sentenceIt": "Dobbiamo vedere anche altre città interessanti.",
+      "promptCs": "Musíme vidět i další zajímavá města.",
+      "promptDuration": 4.008
+    },
+    {
+      "sourceUid": "vit-0295",
+      "infinitive": "mettere",
+      "person": 0,
+      "sentenceIt": "Metto il guanto destro nella borsa.",
+      "promptCs": "Dávám pravou rukavici do tašky.",
+      "promptDuration": 3.504
+    },
+    {
+      "sourceUid": "vit-0299",
+      "infinitive": "dovere",
+      "person": 0,
+      "sentenceIt": "Devo partire per Genova.",
+      "promptCs": "Musím jet do Janova.",
+      "promptDuration": 2.616
+    },
+    {
+      "sourceUid": "vit-0300",
+      "infinitive": "dovere",
+      "person": 4,
+      "sentenceIt": "Dovete andare sempre dritto.",
+      "promptCs": "Musíte jet pořád rovně.",
+      "promptDuration": 2.904
+    },
+    {
+      "sourceUid": "vit-0307",
+      "infinitive": "guardare",
+      "person": 0,
+      "sentenceIt": "Guardo la foto di Roma.",
+      "promptCs": "Dívám se na fotku Říma.",
+      "promptDuration": 3.048
+    },
+    {
+      "sourceUid": "vit-0308",
+      "infinitive": "partire",
+      "person": 3,
+      "sentenceIt": "Partiamo per la Francia.",
+      "promptCs": "Jedeme do Francie.",
+      "promptDuration": 2.496
+    },
+    {
+      "sourceUid": "vit-0310",
+      "infinitive": "parlare",
+      "person": 1,
+      "sentenceIt": "Parli troppo in fretta.",
+      "promptCs": "Mluvíš moc rychle.",
+      "promptDuration": 2.496
+    },
+    {
+      "sourceUid": "vit-0320",
+      "infinitive": "potere",
+      "person": 0,
+      "sentenceIt": "Posso lavarmi le mani?",
+      "promptCs": "Mohu si umýt ruce?",
+      "promptDuration": 2.52
+    },
+    {
+      "sourceUid": "vit-0340",
+      "infinitive": "ascoltare",
+      "person": 0,
+      "sentenceIt": "Ascolto la radio ogni mattina.",
+      "promptCs": "Každé ráno poslouchám rádio.",
+      "promptDuration": 3.552
+    },
+    {
+      "sourceUid": "vit-0360",
+      "infinitive": "venire",
+      "person": 0,
+      "sentenceIt": "Vengo con te.",
+      "promptCs": "Půjdu s tebou.",
+      "promptDuration": 2.232
+    },
+    {
+      "sourceUid": "vit-0366",
+      "infinitive": "partire",
+      "person": 0,
+      "sentenceIt": "Parto lunedì.",
+      "promptCs": "Odjíždím v pondělí.",
+      "promptDuration": 2.688
+    },
+    {
+      "sourceUid": "vit-0368",
+      "infinitive": "preferire",
+      "person": 1,
+      "sentenceIt": "Preferisci venerdì?",
+      "promptCs": "Raději v pátek?",
+      "promptDuration": 2.28
+    },
+    {
+      "sourceUid": "vit-0370",
+      "infinitive": "partire",
+      "person": 3,
+      "sentenceIt": "Partiamo mercoledì mattina.",
+      "promptCs": "Odjíždíme ve středu ráno.",
+      "promptDuration": 3.096
+    },
+    {
+      "sourceUid": "vit-0375",
+      "infinitive": "andare",
+      "person": 1,
+      "sentenceIt": "Vai in bicicletta?",
+      "promptCs": "Jezdíš na kole?",
+      "promptDuration": 2.328
+    },
+    {
+      "sourceUid": "vit-0386",
+      "infinitive": "avere",
+      "person": 4,
+      "sentenceIt": "Avete un dizionario italiano-ceco?",
+      "promptCs": "Máte italsko-český slovník?",
+      "promptDuration": 3.336
+    },
+    {
+      "sourceUid": "vit-0388",
+      "infinitive": "avere",
+      "person": 4,
+      "sentenceIt": "Avete fame?",
+      "promptCs": "Máte hlad?",
+      "promptDuration": 2.064
+    },
+    {
+      "sourceUid": "vit-0403",
+      "infinitive": "dovere",
+      "person": 0,
+      "sentenceIt": "Devo chiamare il medico?",
+      "promptCs": "Mám zavolat doktora?",
+      "promptDuration": 2.568
+    },
+    {
+      "sourceUid": "vit-0409",
+      "infinitive": "avere",
+      "person": 1,
+      "sentenceIt": "Hai tempo oggi pomeriggio?",
+      "promptCs": "Máš čas dnes odpoledne?",
+      "promptDuration": 2.904
+    },
+    {
+      "sourceUid": "vit-0410",
+      "infinitive": "prendere",
+      "person": 0,
+      "sentenceIt": "Prendo lezioni private da una professoressa.",
+      "promptCs": "Chodím na soukromé hodiny k jedné profesorce.",
+      "promptDuration": 4.416
+    },
+    {
+      "sourceUid": "vit-0414",
+      "infinitive": "andare",
+      "person": 1,
+      "sentenceIt": "Vai in quel nuovo ristorante?",
+      "promptCs": "Jdeš do té nové restaurace?",
+      "promptDuration": 3.048
+    },
+    {
+      "sourceUid": "vit-0420",
+      "infinitive": "prendere",
+      "person": 0,
+      "sentenceIt": "Prendo questo tascabile.",
+      "promptCs": "Vezmu si tenhle kapesní.",
+      "promptDuration": 2.952
+    },
+    {
+      "sourceUid": "vit-0426",
+      "infinitive": "andare",
+      "person": 4,
+      "sentenceIt": "Andate a fare due passi?",
+      "promptCs": "Jdete na procházku?",
+      "promptDuration": 2.472
+    },
+    {
+      "sourceUid": "vit-0430",
+      "infinitive": "preferire",
+      "person": 0,
+      "sentenceIt": "Preferisco la carne al pesce.",
+      "promptCs": "Dávám přednost masu před rybou.",
+      "promptDuration": 3.576
+    },
+    {
+      "sourceUid": "vit-0435",
+      "infinitive": "lavorare",
+      "person": 2,
+      "sentenceIt": "Lavora all’ambasciata italiana.",
+      "promptCs": "Pracuje na italské ambasádě.",
+      "promptDuration": 3.576
+    },
+    {
+      "sourceUid": "vit-0443",
+      "infinitive": "portare",
+      "person": 2,
+      "sentenceIt": "Porta un anello d’oro.",
+      "promptCs": "Nosí zlatý prsten.",
+      "promptDuration": 2.808
+    },
+    {
+      "sourceUid": "vit-0451",
+      "infinitive": "abitare",
+      "person": 0,
+      "sentenceIt": "Abito in un quartiere tranquillo.",
+      "promptCs": "Bydlím v klidné čtvrti.",
+      "promptDuration": 2.88
+    },
+    {
+      "sourceUid": "vit-0453",
+      "infinitive": "avere",
+      "person": 3,
+      "sentenceIt": "Abbiamo un piccolo giardino dietro la casa.",
+      "promptCs": "Máme malou zahradu za domem.",
+      "promptDuration": 3.288
+    },
+    {
+      "sourceUid": "vit-0484",
+      "infinitive": "avere",
+      "person": 2,
+      "sentenceIt": "Ha una voce dolce.",
+      "promptCs": "Má jemný hlas.",
+      "promptDuration": 2.376
+    },
+    {
+      "sourceUid": "vit-0495",
+      "infinitive": "abitare",
+      "person": 0,
+      "sentenceIt": "Abito in un piccolo paese vicino al mare.",
+      "promptCs": "Bydlím v malé vesnici poblíž moře.",
+      "promptDuration": 3.6
+    },
+    {
+      "sourceUid": "vit-0499",
+      "infinitive": "partire",
+      "person": 0,
+      "sentenceIt": "Parto domani mattina.",
+      "promptCs": "Odjíždím zítra ráno.",
+      "promptDuration": 2.928
+    },
+    {
+      "sourceUid": "vit-0505",
+      "infinitive": "avere",
+      "person": 5,
+      "sentenceIt": "Hanno due figli, un maschio e una femmina.",
+      "promptCs": "Mají dvě děti, chlapce a dívku.",
+      "promptDuration": 3.912
+    },
+    {
+      "sourceUid": "vit-0511",
+      "infinitive": "ascoltare",
+      "person": 0,
+      "sentenceIt": "Ascolto la radio nazionale.",
+      "promptCs": "Poslouchám národní rozhlas.",
+      "promptDuration": 3.288
+    },
+    {
+      "sourceUid": "vit-0516",
+      "infinitive": "comprare",
+      "person": 0,
+      "sentenceIt": "Compro qualche libro.",
+      "promptCs": "Kupuji několik knih.",
+      "promptDuration": 2.712
+    },
+    {
+      "sourceUid": "vit-0521",
+      "infinitive": "volere",
+      "person": 0,
+      "sentenceIt": "Voglio sapere la verità.",
+      "promptCs": "Chci znát pravdu.",
+      "promptDuration": 2.472
+    },
+    {
+      "sourceUid": "vit-0551",
+      "infinitive": "visitare",
+      "person": 3,
+      "sentenceIt": "Visitiamo un museo fiorentino.",
+      "promptCs": "Navštěvujeme florentské muzeum.",
+      "promptDuration": 3.432
+    },
+    {
+      "sourceUid": "vit-0568",
+      "infinitive": "visitare",
+      "person": 3,
+      "sentenceIt": "Visitiamo la mostra di pittura con una guida.",
+      "promptCs": "S průvodcem si prohlížíme výstavu maleb.",
+      "promptDuration": 4.08
+    },
+    {
+      "sourceUid": "vit-0571",
+      "infinitive": "volere",
+      "person": 1,
+      "sentenceIt": "Vuoi un tè oppure un caffè?",
+      "promptCs": "Chceš čaj, nebo kávu?",
+      "promptDuration": 3.096
+    },
+    {
+      "sourceUid": "vit-0573",
+      "infinitive": "mangiare",
+      "person": 0,
+      "sentenceIt": "Mangio una parte della torta al limone.",
+      "promptCs": "Jím část citronového dortu.",
+      "promptDuration": 3.312
+    },
+    {
+      "sourceUid": "vit-0585",
+      "infinitive": "potere",
+      "person": 0,
+      "sentenceIt": "Posso entrare?",
+      "promptCs": "Mohu vstoupit?",
+      "promptDuration": 2.232
+    },
+    {
+      "sourceUid": "vit-0588",
+      "infinitive": "abitare",
+      "person": 0,
+      "sentenceIt": "Abito in una zona residenziale.",
+      "promptCs": "Bydlím v obytné čtvrti.",
+      "promptDuration": 2.904
+    },
+    {
+      "sourceUid": "vit-0590",
+      "infinitive": "sapere",
+      "person": 0,
+      "sentenceIt": "So la risposta.",
+      "promptCs": "Znám odpověď.",
+      "promptDuration": 2.424
+    },
+    {
+      "sourceUid": "vit-0594",
+      "infinitive": "scrivere",
+      "person": 0,
+      "sentenceIt": "Scrivo una lettera a un amico.",
+      "promptCs": "Píšu dopis příteli.",
+      "promptDuration": 2.736
+    },
+    {
+      "sourceUid": "vit-0603",
+      "infinitive": "arrivare",
+      "person": 0,
+      "sentenceIt": "Arrivo tardi alla lezione.",
+      "promptCs": "Přicházím pozdě na hodinu.",
+      "promptDuration": 3.192
+    },
+    {
+      "sourceUid": "vit-0611",
+      "infinitive": "volere",
+      "person": 0,
+      "sentenceIt": "Voglio un bicchiere d'acqua.",
+      "promptCs": "Chci sklenici vody.",
+      "promptDuration": 2.496
+    },
+    {
+      "sourceUid": "vit-0612",
+      "infinitive": "volere",
+      "person": 0,
+      "sentenceIt": "Voglio bene a mia nonna.",
+      "promptCs": "Mám rád svou babičku.",
+      "promptDuration": 2.88
+    },
+    {
+      "sourceUid": "vit-0627",
+      "infinitive": "visitare",
+      "person": 0,
+      "sentenceIt": "Visito la capitale con una guida italiana.",
+      "promptCs": "Prohlížím si hlavní město s italským průvodcem.",
+      "promptDuration": 4.848
+    },
+    {
+      "sourceUid": "vit-0639",
+      "infinitive": "andare",
+      "person": 0,
+      "sentenceIt": "Vado direttamente a casa.",
+      "promptCs": "Jdu přímo domů.",
+      "promptDuration": 2.448
+    },
+    {
+      "sourceUid": "vit-0643",
+      "infinitive": "scrivere",
+      "person": 0,
+      "sentenceIt": "Scrivo un elenco di libri sul quaderno.",
+      "promptCs": "Píšu do sešitu seznam knih.",
+      "promptDuration": 3.336
+    },
+    {
+      "sourceUid": "vit-0644",
+      "infinitive": "fare",
+      "person": 0,
+      "sentenceIt": "Faccio fare una chiave nuova.",
+      "promptCs": "Nechávám si udělat nový klíč.",
+      "promptDuration": 3.528
+    },
+    {
+      "sourceUid": "vit-0648",
+      "infinitive": "visitare",
+      "person": 3,
+      "sentenceIt": "Visitiamo la galleria d'arte prima del concerto.",
+      "promptCs": "Před koncertem si prohlížíme galerii.",
+      "promptDuration": 3.816
+    },
+    {
+      "sourceUid": "vit-0649",
+      "infinitive": "fare",
+      "person": 3,
+      "sentenceIt": "Facciamo un giro del lago in bicicletta.",
+      "promptCs": "Objíždíme jezero na kole.",
+      "promptDuration": 3.048
+    },
+    {
+      "sourceUid": "vit-0652",
+      "infinitive": "scrivere",
+      "person": 0,
+      "sentenceIt": "Scrivo l'indirizzo nel messaggio per Luca.",
+      "promptCs": "Píšu adresu do zprávy pro Lukáše.",
+      "promptDuration": 3.864
+    },
+    {
+      "sourceUid": "vit-0655",
+      "infinitive": "leggere",
+      "person": 0,
+      "sentenceIt": "Leggo un libro giallo prima di dormire.",
+      "promptCs": "Před spaním čtu detektivku.",
+      "promptDuration": 3.24
+    },
+    {
+      "sourceUid": "vit-0670",
+      "infinitive": "visitare",
+      "person": 3,
+      "sentenceIt": "Visitiamo il museo con la nostra guida.",
+      "promptCs": "Prohlížíme si muzeum s naším průvodcem.",
+      "promptDuration": 4.344
+    },
+    {
+      "sourceUid": "vit-0671",
+      "infinitive": "ascoltare",
+      "person": 0,
+      "sentenceIt": "Ascolto la musica ogni sera.",
+      "promptCs": "Každý večer poslouchám hudbu.",
+      "promptDuration": 3.432
+    },
+    {
+      "sourceUid": "vit-0676",
+      "infinitive": "parlare",
+      "person": 0,
+      "sentenceIt": "Parlo non solo italiano, ma anche ceco.",
+      "promptCs": "Mluvím nejen italsky, ale i česky.",
+      "promptDuration": 4.176
+    },
+    {
+      "sourceUid": "vit-0682",
+      "infinitive": "portare",
+      "person": 0,
+      "sentenceIt": "Porto la valigia in camera.",
+      "promptCs": "Nesu kufr do pokoje.",
+      "promptDuration": 2.664
+    },
+    {
+      "sourceUid": "vit-0684",
+      "infinitive": "arrivare",
+      "person": 0,
+      "sentenceIt": "Arrivo prima di mezzogiorno.",
+      "promptCs": "Přijedu před polednem.",
+      "promptDuration": 2.808
+    },
+    {
+      "sourceUid": "vit-0697",
+      "infinitive": "fare",
+      "person": 2,
+      "sentenceIt": "Fa un sospiro di sollievo.",
+      "promptCs": "Úlevně si povzdechne.",
+      "promptDuration": 2.664
+    },
+    {
+      "sourceUid": "vit-0699",
+      "infinitive": "portare",
+      "person": 0,
+      "sentenceIt": "Porto l'ombrellone e l'asciugamano in spiaggia.",
+      "promptCs": "Nesu na pláž slunečník a ručník.",
+      "promptDuration": 3.768
+    },
+    {
+      "sourceUid": "vit-0773",
+      "infinitive": "cercare",
+      "person": 0,
+      "sentenceIt": "Cerco di capire la domanda.",
+      "promptCs": "Snažím se pochopit otázku.",
+      "promptDuration": 3.288
+    },
+    {
+      "sourceUid": "vit-0774",
+      "infinitive": "scrivere",
+      "person": 0,
+      "sentenceIt": "Scrivo la cifra quattro sul quaderno nuovo.",
+      "promptCs": "Píšu číslici čtyři do nového sešitu.",
+      "promptDuration": 4.032
+    },
+    {
+      "sourceUid": "vit-0783",
+      "infinitive": "avere",
+      "person": 3,
+      "sentenceIt": "Abbiamo gusti diversi.",
+      "promptCs": "Máme rozdílný vkus.",
+      "promptDuration": 2.808
+    },
+    {
+      "sourceUid": "vit-0787",
+      "infinitive": "potere",
+      "person": 1,
+      "sentenceIt": "Puoi figurarti la scena.",
+      "promptCs": "Můžeš si tu scénu představit.",
+      "promptDuration": 3.288
+    },
+    {
+      "sourceUid": "vit-0806",
+      "infinitive": "preferire",
+      "person": 0,
+      "sentenceIt": "Preferisco il colore naturale del legno.",
+      "promptCs": "Dávám přednost přírodní barvě dřeva.",
+      "promptDuration": 4.032
+    },
+    {
+      "sourceUid": "vit-0810",
+      "infinitive": "aprire",
+      "person": 3,
+      "sentenceIt": "Apriamo l'ombrellone bianco vicino al mare.",
+      "promptCs": "Otevíráme bílý slunečník blízko moře.",
+      "promptDuration": 4.224
+    },
+    {
+      "sourceUid": "vit-0822",
+      "infinitive": "volere",
+      "person": 0,
+      "sentenceIt": "Voglio provare questo esercizio.",
+      "promptCs": "Chci zkusit toto cvičení.",
+      "promptDuration": 3.024
+    },
+    {
+      "sourceUid": "vit-0847",
+      "infinitive": "cercare",
+      "person": 0,
+      "sentenceIt": "Cerco un posto tranquillo.",
+      "promptCs": "Hledám klidné místo.",
+      "promptDuration": 2.832
+    },
+    {
+      "sourceUid": "vit-0869",
+      "infinitive": "essere",
+      "person": 1,
+      "sentenceIt": "Sei bravissimo in italiano.",
+      "promptCs": "V italštině jsi vynikající.",
+      "promptDuration": 3.264
+    },
+    {
+      "sourceUid": "vit-0871",
+      "infinitive": "ascoltare",
+      "person": 3,
+      "sentenceIt": "Ascoltiamo una canzone prima di andare a letto.",
+      "promptCs": "Před spaním posloucháme píseň.",
+      "promptDuration": 3.528
+    },
+    {
+      "sourceUid": "vit-0949",
+      "infinitive": "potere",
+      "person": 0,
+      "sentenceIt": "Posso sbagliare, ma poi correggo l'errore.",
+      "promptCs": "Mohu se splést, ale pak chybu opravím.",
+      "promptDuration": 4.32
+    },
+    {
+      "sourceUid": "vit-0952",
+      "infinitive": "dovere",
+      "person": 3,
+      "sentenceIt": "Dobbiamo parlare di un problema serio.",
+      "promptCs": "Musíme mluvit o vážném problému.",
+      "promptDuration": 3.72
+    },
+    {
+      "sourceUid": "vit-0978",
+      "infinitive": "andare",
+      "person": 3,
+      "sentenceIt": "Andiamo ai bagni sul mare.",
+      "promptCs": "Jdeme na přímořské koupaliště.",
+      "promptDuration": 3.336
+    },
+    {
+      "sourceUid": "vit-0982",
+      "infinitive": "partire",
+      "person": 3,
+      "sentenceIt": "Partiamo per Roma domani.",
+      "promptCs": "Zítra odjíždíme do Říma.",
+      "promptDuration": 3.216
+    },
+    {
+      "sourceUid": "vit-0984",
+      "infinitive": "venire",
+      "person": 5,
+      "sentenceIt": "Vengono tutti e due.",
+      "promptCs": "Přijdou oba.",
+      "promptDuration": 2.184
+    },
+    {
+      "sourceUid": "vit-0992",
+      "infinitive": "dovere",
+      "person": 1,
+      "sentenceIt": "Devi usare la ragione.",
+      "promptCs": "Musíš používat rozum.",
+      "promptDuration": 3.0
+    },
+    {
+      "sourceUid": "vit-1013",
+      "infinitive": "sapere",
+      "person": 0,
+      "sentenceIt": "So nuotare bene.",
+      "promptCs": "Umím dobře plavat.",
+      "promptDuration": 2.544
+    },
+    {
+      "sourceUid": "vit-1017",
+      "infinitive": "fare",
+      "person": 0,
+      "sentenceIt": "Faccio la fila alla posta.",
+      "promptCs": "Stojím ve frontě na poště.",
+      "promptDuration": 2.928
+    },
+    {
+      "sourceUid": "vit-1027",
+      "infinitive": "fare",
+      "person": 0,
+      "sentenceIt": "Faccio nuove conoscenze al corso.",
+      "promptCs": "V kurzu navazuji nové známosti.",
+      "promptDuration": 3.552
+    },
+    {
+      "sourceUid": "vit-1033",
+      "infinitive": "essere",
+      "person": 1,
+      "sentenceIt": "Sei in gamba: trovi sempre una soluzione.",
+      "promptCs": "Jsi šikovný: vždy najdeš řešení.",
+      "promptDuration": 3.912
+    },
+    {
+      "sourceUid": "vit-1035",
+      "infinitive": "parlare",
+      "person": 3,
+      "sentenceIt": "Parliamo a lungo del viaggio.",
+      "promptCs": "Dlouho si povídáme o cestě.",
+      "promptDuration": 3.264
+    },
+    {
+      "sourceUid": "vit-1062",
+      "infinitive": "parlare",
+      "person": 0,
+      "sentenceIt": "Parlo sul serio.",
+      "promptCs": "Mluvím vážně.",
+      "promptDuration": 2.304
+    },
+    {
+      "sourceUid": "vit-1070",
+      "infinitive": "stare",
+      "person": 0,
+      "sentenceIt": "Sto di casa vicino alla stazione.",
+      "promptCs": "Bydlím blízko nádraží.",
+      "promptDuration": 3.024
+    },
+    {
+      "sourceUid": "vit-1080",
+      "infinitive": "fare",
+      "person": 3,
+      "sentenceIt": "Facciamo una passeggiata in macchina.",
+      "promptCs": "Jedeme na projížďku autem.",
+      "promptDuration": 3.264
+    },
+    {
+      "sourceUid": "vit-1085",
+      "infinitive": "ascoltare",
+      "person": 0,
+      "sentenceIt": "Ascolto musica classica mentre leggo.",
+      "promptCs": "Při čtení poslouchám vážnou hudbu.",
+      "promptDuration": 3.84
+    },
+    {
+      "sourceUid": "vit-1089",
+      "infinitive": "andare",
+      "person": 3,
+      "sentenceIt": "Andiamo in centro a piedi.",
+      "promptCs": "Jdeme do centra pěšky.",
+      "promptDuration": 2.784
+    },
+    {
+      "sourceUid": "vit-1095",
+      "infinitive": "arrivare",
+      "person": 1,
+      "sentenceIt": "Arrivi proprio a proposito.",
+      "promptCs": "Přicházíš právě vhod.",
+      "promptDuration": 2.976
+    },
+    {
+      "sourceUid": "vit-1101",
+      "infinitive": "bere",
+      "person": 0,
+      "sentenceIt": "Bevo un bicchiere d'acqua dopo la passeggiata.",
+      "promptCs": "Po procházce piju sklenici vody.",
+      "promptDuration": 3.408
+    }
+  ]
+}

@@ -1,3 +1,44 @@
+## 2026-11-30 09:09 CET — La Frase éclair pro Vocabulary IT připravená místně
+
+Hotovo: Italština má samostatný vstup La Frase éclair a aktuální průběh
+francouzské předlohy pro jednoho i dva vzdálené hráče.151 původních vět,
+31 sloves, všech šest osob: io, tu, lui / lei, noi, voi, loro.10/20/30/50
+kol,4/6/8/10/15s, změna času od dalšího kola,2s příprava a1s penalizace.
+České zadání nejprve dohraje všem účastníkům, potom běží celý čas; výsledek
+čte přesnou původní italskou MP3. Dvě správné volby znamenají dva body.
+Obrázkové nápovědy a pořadí pokračování věty přebírají ověřené IT vazby.
+
+Rozhodnutí: Míla zadal obdobu Francouzštiny Jana a maximálně samostatnou
+přípravu. První sada využívá výlučně hotové věty a obě nahrávky, bez nové
+syntézy, placeného volání nebo obrázku. Zastoupení osob není rovnoměrné:
+io90, tu23, třetí singulár8, noi22, voi6, loro2. Nejde o kompletní šestici
+nových vět ke každému slovesu. Zdrojové věty se nepřepisují, rozkazovací,
+neosobní a minulé pomocné tvary jsou záměrně vyřazené. Italské klíče,
+SQLite/API a browser sessions jsou oddělené od FR. Vstup v Přehledu se ukáže
+jen při dostupném slučitelném italském API; veřejné Pages bez služby nic
+neslibují. Dosavadních1116 hesel,
+A–D/Jen obtížná, témata, obrázky, zvuky, Pexeso a francouzské klientské
+soubory zachované. Sdílený engine má pouze výchozími hodnotami zachované
+konfigurační body pro jazyk, šestici zájmen a HTTP cestu.
+
+Další krok: Samostatně schválit publikaci a způsob zpřístupnění italské
+herní služby. Místní příprava neprovedla p+n, veřejný endpoint, LaunchAgent,
+Tailscale změnu ani restart dosavadní FR služby. Pages samy nemají herní API.
+Navrhované další kroky: Po zpřístupnění fyzická přejímka na Macu/iPhonu se
+skutečným zvukem. Podklad LEDA1–2 zůstává odložený.
+
+Technický důkaz: Reprodukovatelný privátní prepared-v2:151 přesných IT MP3,
+151 českých MP3 a211 obsahově adresovaných obrázků, celkem513 médií.
+Nové IT scénáře pokrývají celé sólo, duo2:2/druhé kolo, změnu4→10s,
+ended/ACK obou, reload a nejistou odpověď bez druhého odeslání, ochranu
+osobních voleb, zdrojový drift, SHA médií, HTTP403/404/Range206 a oddělení FR.
+82 stávajících FR testů prošlo. Finální programem vybraná brána, SHA,
+počet čekajících commitů a provozní hranice: private
+vocabulary_it_eclair_20261130/completion.json. Browser host unavailable a
+Safari cgWindowNotFound; automatický DOM/HTTP není fyzická vizuální ani
+akustická přejímka. Nový TVBCP nevzniká, používá se project-vocabulary-it.
+
+
 ## 2026-11-21 09:57 CET — Italské pexeso podle EN a FR včetně velké odměnové karty
 
 Hotovo: Vocabulary IT má Pexeso,24 očíslovaných kartiček6×4/12 různých

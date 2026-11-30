@@ -1,41 +1,45 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
-## 2026-11-21 09:57 CET — Italské pexeso podle EN a FR včetně velké odměnové karty
 
-Hotovo: Vocabulary IT má Pexeso,24 očíslovaných kartiček6×4/12 různých
-dvojic,1–4 hráče s krátkými jmény a vlastními skóre i sbírkami. Otočení
-ukáže obrázek a IT slovo, přečte italskou MP3 od začátku a na2 sekundy
-přidá češtinu. Neshoda střídá hráče; správná dvojice se započítá jednou,
-zanechá dvě šedá místa a ponechá hráče na tahu. Po shodě přijde na2 sekundy
-velký původní obrázek s italským nápisem a dalším IT poslechem bez českého
-překladu; delší nahrávka dohraje před dalším tahem. Poslední odměna
-předchází výsledku. Obnovení po reloadu je ruční bez autoplay a bez
-opakovaného bodování. Nabízí větší herní plochu i opakování stejné sady.
+## 2026-11-30 09:09 CET — La Frase éclair pro Vocabulary IT připravená místně
 
-Rozhodnutí: Míla zadal stejný způsob jako EN/FR. Převzatý aktuální FR
-herní modul, dialog a styly; IT čte pouze své významy, kanál a vlastní
-sessionStorage klíč vocabulary-it.memory-pairs.v1. Platí současné filtry
-Přehledu včetně A–D/Jen obtížná. Osobní výběry se hrou nepřepisují;
-obnovení zachová výběr původní partie.1116 hesel,2631 větných obrazových
-vazeb a všechna dosavadní média zůstávají. Žádná výroba ilustrací/MP3,
-nový TVBCP ani zásah do EN/FR. Tento pokyn je vývojový, nové p+n neobsahuje.
+Hotovo: Italština má samostatný vstup La Frase éclair a aktuální průběh
+francouzské předlohy pro jednoho i dva vzdálené hráče.151 původních vět,
+31 sloves, všech šest osob: io, tu, lui / lei, noi, voi, loro.10/20/30/50
+kol,4/6/8/10/15s, změna času od dalšího kola,2s příprava a1s penalizace.
+České zadání nejprve dohraje všem účastníkům, potom běží celý čas; výsledek
+čte přesnou původní italskou MP3. Dvě správné volby znamenají dva body.
+Obrázkové nápovědy a pořadí pokračování věty přebírají ověřené IT vazby.
 
-Další krok: Mílova přejímka místního pexesa; případné p+n samostatně
-autorizovat a provést registrovaným postupem přes centrální Terru.
-Navrhované další kroky: Fyzická přejímka při výuce a na iPhonu. Dřívější
-odložení podkladu LEDA1–2 zůstává v platnosti.
+Rozhodnutí: Míla zadal obdobu Francouzštiny Jana a maximálně samostatnou
+přípravu. První sada využívá výlučně hotové věty a obě nahrávky, bez nové
+syntézy, placeného volání nebo obrázku. Zastoupení osob není rovnoměrné:
+io90, tu23, třetí singulár8, noi22, voi6, loro2. Nejde o kompletní šestici
+nových vět ke každému slovesu. Zdrojové věty se nepřepisují, rozkazovací,
+neosobní a minulé pomocné tvary jsou záměrně vyřazené. Italské klíče,
+SQLite/API a browser sessions jsou oddělené od FR. Vstup v Přehledu se ukáže
+jen při dostupném slučitelném italském API; veřejné Pages bez služby nic
+neslibují. Dosavadních1116 hesel,
+A–D/Jen obtížná, témata, obrázky, zvuky, Pexeso a francouzské klientské
+soubory zachované. Sdílený engine má pouze výchozími hodnotami zachované
+konfigurační body pro jazyk, šestici zájmen a HTTP cestu.
 
-Technický důkaz:19 nových herních JS scénářů PASS: výběr12 různých významů,
-reálná média,24 čísel,1–4 hráči, skóre, neshoda, čekání na skutečný konec
-IT audia,2s čeština, obnova, ochrana A–D, filtry, zamítnutí odchodu,
-nedostupný zvuk/úložiště, remíza, poslední dvojice a přesné2s odměny.
-Nativní Safari Mac: číselná6×4, skutečné IT poslechy, dvě neshody a střídání,
-shoda sciare1+5, dvě šedá místa, skóre1 a pokračuje Míla. Krátký odměnový
-dialog se nepodařilo zachytit na screenshotu; vzhled převzatý z ověřeného
-FR dialogu, obsah a časování kryjí JS scénáře.49/49 místních HTTP souborů
-bajtově přesných,37 datových/EN/FR souborů zachovaných. Finální programem
-vybraná brána, SHA a lokální commit jsou autoritativně v private
-vocabulary_it_memory_20261121/completion.json; bez push/publikace/nasazení.
-HTTP a Safari Mac nejsou fyzická iPhone ani úplná lidská akustická přejímka.
+Další krok: Samostatně schválit publikaci a způsob zpřístupnění italské
+herní služby. Místní příprava neprovedla p+n, veřejný endpoint, LaunchAgent,
+Tailscale změnu ani restart dosavadní FR služby. Pages samy nemají herní API.
+Navrhované další kroky: Po zpřístupnění fyzická přejímka na Macu/iPhonu se
+skutečným zvukem. Podklad LEDA1–2 zůstává odložený.
+
+Technický důkaz: Reprodukovatelný privátní prepared-v2:151 přesných IT MP3,
+151 českých MP3 a211 obsahově adresovaných obrázků, celkem513 médií.
+Nové IT scénáře pokrývají celé sólo, duo2:2/druhé kolo, změnu4→10s,
+ended/ACK obou, reload a nejistou odpověď bez druhého odeslání, ochranu
+osobních voleb, zdrojový drift, SHA médií, HTTP403/404/Range206 a oddělení FR.
+82 stávajících FR testů prošlo. Finální programem vybraná brána, SHA,
+počet čekajících commitů a provozní hranice: private
+vocabulary_it_eclair_20261130/completion.json. Browser host unavailable a
+Safari cgWindowNotFound; automatický DOM/HTTP není fyzická vizuální ani
+akustická přejímka. Nový TVBCP nevzniká, používá se project-vocabulary-it.
+
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ## 2026-11-19 07:58 CET — Schválené společné p+n všech čekajících commitů přes Terru
@@ -787,3 +791,44 @@ přesný rozsah91, dvojici Ecco, homografy a audio; historické šedesátkové
 kontroly obnovují předchozí stav pouze přes schválené změny. Finální bránu
 vybírá program, její výsledek je v completion.json. HTTP/JS/Safari Mac nejsou
 fyzická iPhone ani úplná lidská akustická přejímka. Cockpit se nerestartuje.
+
+
+## 2026-11-30 09:09 CET — La Frase éclair pro Vocabulary IT připravená místně
+
+Hotovo: Italština má samostatný vstup La Frase éclair a aktuální průběh
+francouzské předlohy pro jednoho i dva vzdálené hráče.151 původních vět,
+31 sloves, všech šest osob: io, tu, lui / lei, noi, voi, loro.10/20/30/50
+kol,4/6/8/10/15s, změna času od dalšího kola,2s příprava a1s penalizace.
+České zadání nejprve dohraje všem účastníkům, potom běží celý čas; výsledek
+čte přesnou původní italskou MP3. Dvě správné volby znamenají dva body.
+Obrázkové nápovědy a pořadí pokračování věty přebírají ověřené IT vazby.
+
+Rozhodnutí: Míla zadal obdobu Francouzštiny Jana a maximálně samostatnou
+přípravu. První sada využívá výlučně hotové věty a obě nahrávky, bez nové
+syntézy, placeného volání nebo obrázku. Zastoupení osob není rovnoměrné:
+io90, tu23, třetí singulár8, noi22, voi6, loro2. Nejde o kompletní šestici
+nových vět ke každému slovesu. Zdrojové věty se nepřepisují, rozkazovací,
+neosobní a minulé pomocné tvary jsou záměrně vyřazené. Italské klíče,
+SQLite/API a browser sessions jsou oddělené od FR. Vstup v Přehledu se ukáže
+jen při dostupném slučitelném italském API; veřejné Pages bez služby nic
+neslibují. Dosavadních1116 hesel,
+A–D/Jen obtížná, témata, obrázky, zvuky, Pexeso a francouzské klientské
+soubory zachované. Sdílený engine má pouze výchozími hodnotami zachované
+konfigurační body pro jazyk, šestici zájmen a HTTP cestu.
+
+Další krok: Samostatně schválit publikaci a způsob zpřístupnění italské
+herní služby. Místní příprava neprovedla p+n, veřejný endpoint, LaunchAgent,
+Tailscale změnu ani restart dosavadní FR služby. Pages samy nemají herní API.
+Navrhované další kroky: Po zpřístupnění fyzická přejímka na Macu/iPhonu se
+skutečným zvukem. Podklad LEDA1–2 zůstává odložený.
+
+Technický důkaz: Reprodukovatelný privátní prepared-v2:151 přesných IT MP3,
+151 českých MP3 a211 obsahově adresovaných obrázků, celkem513 médií.
+Nové IT scénáře pokrývají celé sólo, duo2:2/druhé kolo, změnu4→10s,
+ended/ACK obou, reload a nejistou odpověď bez druhého odeslání, ochranu
+osobních voleb, zdrojový drift, SHA médií, HTTP403/404/Range206 a oddělení FR.
+82 stávajících FR testů prošlo. Finální programem vybraná brána, SHA,
+počet čekajících commitů a provozní hranice: private
+vocabulary_it_eclair_20261130/completion.json. Browser host unavailable a
+Safari cgWindowNotFound; automatický DOM/HTTP není fyzická vizuální ani
+akustická přejímka. Nový TVBCP nevzniká, používá se project-vocabulary-it.

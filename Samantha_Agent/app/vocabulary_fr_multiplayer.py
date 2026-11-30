@@ -145,6 +145,10 @@ class EclairCatalog:
     """Private answer key and opaque media; never expose this catalog via HTTP."""
     PRONOUNS = ("je", "tu", "il", "elle", "nous", "vous", "ils", "elles")
     PRONOUN_GROUPS = (("je",), ("tu",), ("il", "elle"), ("nous",), ("vous",), ("ils", "elles"))
+    ROUND_ID = r"fr-pe-[0-9]{4}"
+    KIND = "la-phrase-eclair"
+    SENTENCE = "sentenceFr"
+    VARIANT = "variantFr"
     MEDIA = re.compile(r"[a-f0-9]{64}\.(?:mp3|webp|png|svg)\Z")
 
     def __init__(self, directory: Path, *, prompt_audio: Path | None = None):
@@ -155,8 +159,8 @@ class EclairCatalog:
         blob = (self.directory / "rounds.json").read_bytes()
         manifest_blob = (self.directory / "manifest.json").read_bytes()
         data, manifest = json.loads(blob), json.loads(manifest_blob)
-        if (data.get("schemaVersion") != 1 or data.get("kind") != "la-phrase-eclair-runtime-v1"
-                or manifest.get("kind") != "la-phrase-eclair-private-bundle-v1"
+        if (data.get("schemaVersion") != 1 or data.get("kind") != self.KIND + "-runtime-v1"
+                or manifest.get("kind") != self.KIND + "-private-bundle-v1"
                 or manifest.get("files", {}).get("rounds.json") != hashlib.sha256(blob).hexdigest()):
             raise ValueError("Invalid sealed Eclair catalog")
         self.revision = hashlib.sha256(blob + b"\0" + manifest_blob).hexdigest()
@@ -176,15 +180,15 @@ class EclairCatalog:
                 self.media[filename] = path
         for item in data["rounds"]:
             uid = item["id"]
-            if (not re.fullmatch(r"fr-pe-[0-9]{4}", uid) or uid in self.items
+            if (not re.fullmatch(self.ROUND_ID, uid) or uid in self.items
                     or not isinstance(item["verbForms"], list) or len(item["verbForms"]) != 6
                     or any(not isinstance(v, str) or not v.strip() for v in item["verbForms"])
                     or self.norm(item["acceptedVerb"]) not in [self.norm(v) for v in item["verbForms"]]
                     or not item["acceptedPronouns"] or not set(item["acceptedPronouns"]).issubset(self.PRONOUNS)
                     or set(item["variants"]) != set(item["acceptedPronouns"])
                     or item["canonicalPronoun"] not in item["acceptedPronouns"]
-                    or item["variants"][item["canonicalPronoun"]] != item["sentenceFr"]
-                    or not all(isinstance(item[k], str) and 0 < len(item[k]) <= 500 for k in ("infinitive", "promptCs", "sentenceFr"))):
+                    or item["variants"][item["canonicalPronoun"]] != item[self.SENTENCE]
+                    or not all(isinstance(item[k], str) and 0 < len(item[k]) <= 500 for k in ("infinitive", "promptCs", self.SENTENCE))):
                 raise ValueError("Invalid Eclair round")
             references = [item.get("audio")] + [s.get("image") for s in item["segments"]]
             if any(v is not None and (not isinstance(v, str) or not self.MEDIA.fullmatch(v)
@@ -207,7 +211,7 @@ class EclairCatalog:
         manifest = json.loads(blob)
         records, files = manifest.get("records", {}), manifest.get("files", {})
         if (not isinstance(records, dict) or not isinstance(files, dict)
-                or manifest.get("kind") != "la-phrase-eclair-czech-audio-v1" or manifest.get("schemaVersion") != 1
+                or manifest.get("kind") != self.KIND + "-czech-audio-v1" or manifest.get("schemaVersion") != 1
                 or manifest.get("catalogRevision") != self.revision or set(records) != set(self.items)
                 or manifest.get("voice") != "cs-CZ-VlastaNeural" or manifest.get("rate") != "-10%"):
             raise ValueError("Czech audio does not match this Eclair catalog")
@@ -565,7 +569,7 @@ class Rooms:
             result = [{"id": prefix + secrets.token_hex(8), "text": v} for v in values]
             self.shuffle(result)
             return result
-        room.update(pronounCards=cards([" / ".join(group) for group in EclairCatalog.PRONOUN_GROUPS], "p"),
+        room.update(pronounCards=cards([" / ".join(group) for group in self.eclair.PRONOUN_GROUPS], "p"),
                     verbCards=cards(item["verbForms"], "v"),
                     prepared=[], promptReady=[], promptHeard=[], promptAudioRound=False, columns=[{c: {"solved": False, "lockUntil": 0, "chosen": None, "wrong": None}
                                            for c in ("pronoun", "verb")} for _ in self._eclair_players(room)],
@@ -673,7 +677,7 @@ class Rooms:
             item = self.eclair.items[room["plan"][room["question"]]]
             chosen = card["text"]
             if column == "pronoun":
-                members = EclairCatalog.pronoun_members(card["text"])
+                members = self.eclair.pronoun_members(card["text"])
                 chosen = next((p for p in (item["canonicalPronoun"], *item["acceptedPronouns"]) if p in members), None)
                 correct = chosen is not None
             else:
@@ -705,7 +709,7 @@ class Rooms:
         # ID valid for in-flight requests and preserving stored concrete choices.
         pronouns, representatives, aliases = [], {}, {}
         for card in room.get("pronounCards", []):
-            label = " / ".join(EclairCatalog.pronoun_members(card["text"])) or card["text"]
+            label = " / ".join(self.eclair.pronoun_members(card["text"])) or card["text"]
             if label not in representatives:
                 representatives[label] = card["id"]
                 pronouns.append({"id": card["id"], "text": label})
@@ -733,7 +737,7 @@ class Rooms:
                  "ownColumns": own, "paused": False, "expires": room["expires"]}
         if result:
             pronoun = own["pronoun"].get("chosen") or item["canonicalPronoun"]
-            value["result"] = {"sentenceFr": item["sentenceFr"], "variantFr": item["variants"].get(pronoun, item["sentenceFr"]),
+            value["result"] = {self.eclair.SENTENCE: item[self.eclair.SENTENCE], self.eclair.VARIANT: item["variants"].get(pronoun, item[self.eclair.SENTENCE]),
                                "audio": self.eclair.href(item.get("audio")), "audioLabel": "Vzor",
                                "points": [sum(int(v["solved"]) for v in cols.values()) for cols in room["columns"]]}
         return value
@@ -879,10 +883,10 @@ class Rooms:
 class GameServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, rooms: Rooms, public_origin: str | None = None):
+    def __init__(self, address, rooms: Rooms, public_origin: str | None = None, *, handler=None):
         self.rooms = rooms
         self.rate_lock, self.rate = threading.Lock(), {}
-        super().__init__(address, Handler)
+        super().__init__(address, handler or Handler)
         self.origin = public_origin or f"http://127.0.0.1:{self.server_port}"
         url = urlsplit(self.origin)
         if url.path or url.query or url.fragment or url.username or url.scheme not in ("http", "https") or not url.netloc:
@@ -895,6 +899,12 @@ class GameServer(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     server: GameServer
+    API = API
+    INDEX = "/vocabulary-fr/"
+    STATIC_PREFIXES = ("/vocabulary-fr/", "/assets/vocabulary-fr-v2/", "/assets/vocabulary-fr-audio/", "/assets/vocabulary-fr-sentences/")
+    STATIC_FILES = frozenset({"/data/vocabulary-fr-v2.json", "/data/vocabulary-fr-audio.json", "/data/vocabulary-fr-quiz.json",
+                              "/data/vocabulary-fr-sentence-audio.json", "/data/vocabulary-fr-sentence-pictures.json"})
+    GAMES = ("pairs", "duel")
 
     def setup(self):
         super().setup()
@@ -934,9 +944,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self._host()
             path = unquote(urlsplit(self.path).path)
-            if path == API + "/health":
+            if path == self.API + "/health":
                 catalog, eclair = self.server.rooms.catalog, self.server.rooms.eclair
-                health = {"protocol": PROTOCOL, "available": True, "games": ["pairs", "duel"] + (["eclair"] if eclair else []), "catalog": catalog.revision}
+                health = {"protocol": PROTOCOL, "available": True, "games": list(self.GAMES) + (["eclair"] if eclair else []), "catalog": catalog.revision}
                 if eclair:
                     sample = next(iter(catalog.items.values()), {})
                     health["eclair"] = {"catalog": eclair.revision, "roundCount": len(eclair.items), "solo": True,
@@ -945,11 +955,9 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.dumps(health).encode()
                 self._headers(200, "application/json", len(body))
             else:
-                if path in ("/", "/vocabulary-fr/"):
-                    path = "/vocabulary-fr/index.html"
-                allowed = path.startswith("/vocabulary-fr/") or path.startswith(("/assets/vocabulary-fr-v2/", "/assets/vocabulary-fr-audio/", "/assets/vocabulary-fr-sentences/")) or path in {
-                    "/data/vocabulary-fr-v2.json", "/data/vocabulary-fr-audio.json", "/data/vocabulary-fr-quiz.json",
-                    "/data/vocabulary-fr-sentence-audio.json", "/data/vocabulary-fr-sentence-pictures.json"}
+                if path in ("/", self.INDEX):
+                    path = self.INDEX + "index.html"
+                allowed = path.startswith(self.STATIC_PREFIXES) or path in self.STATIC_FILES
                 docs = self.server.rooms.catalog.docs
                 target = (docs / path.lstrip("/")).resolve()
                 if path.startswith("/eclair-media/") and self.server.rooms.eclair:
@@ -1001,11 +1009,11 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 raise GameError("Požadavek musí být objekt JSON.")
             path = urlsplit(self.path).path
-            if path == API:
+            if path == self.API:
                 self._rate()
                 value = self.server.rooms.create(payload)
             else:
-                match = re.fullmatch(re.escape(API) + r"/([a-f0-9]{24})/(join|sync|ready|leave|start|flip|heard|rematch|restart|answer|closed|next|timing|confirm|prepared)", path)
+                match = re.fullmatch(re.escape(self.API) + r"/([a-f0-9]{24})/(join|sync|ready|leave|start|flip|heard|rematch|restart|answer|closed|next|timing|confirm|prepared)", path)
                 if not match:
                     raise GameError("Herní akce nebyla nalezena.", 404)
                 room, action = match.groups()

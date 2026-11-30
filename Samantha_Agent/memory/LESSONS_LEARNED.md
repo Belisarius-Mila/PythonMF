@@ -3078,3 +3078,10 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Problém: Přidání audioCs do zapečetěného katalogu mění jeho revizi a odmítne existující místnosti; odeslání ACK během timing požadavku se může zahodit.
 - Řešení: Český poslech jako samostatný hashově ověřený soukromý manifest s přesným promptCs a původní revizí. Každý aktualizovaný účastník nabídne podporu v prepared; společná fáze listen čeká na skutečné ended, pak teprve2s příprava a plný čas. Potvrzení má stabilní ID a čeká na uvolnění požadavku, chyba žádá retry nebo explicitní skip. Staré/smíšené klienty dál hrají původním způsobem s vysvětlením pro aktualizovaného hráče. U už načítaného starého kola doplnit chybějící pole promptHeard při prvním ACK; staré tělo se předem nepřepisuje.
 - Ověření:49 cílených Python/24 HTTP-JS scénářů, skutečné MP3 a dva poslechy v nativním Safari. Doplněk zmrazený v privátním exportu, základní revize zachovaná; finální důkaz private la_phrase_eclair_czech_audio_20261129/completion.json.
+
+
+### 2026-11-30 09:18 CET — Historický vstup a společné rozšiřované mapování
+
+- Problém: IT migrační test očekával starý úplný SHA společného Pict/mapping.json i po schváleném FR rozšíření; nová hra kvůli tomu měla dvě nesouvisející chyby brány.
+- Řešení: původní mapování uchovat jako přesnou testovací fixture se SHA z neměnného IT manifestu. Dále ověřovat všechny jeho původní vazby proti současnému mapování; další klíče jiných jazyků je nesmějí přepsat. Ostatní původní soubory dál porovnávat byteově. Produkční data ani historickou účtenku nepřepisovat novým SHA.
+- Ověření: před/po1136→1175,39 přidaných,0 změněných/odebraných; negativní regrese mění a maže původní vazbu. Finální programová brána v private vocabulary_it_eclair_20261130/completion.json.

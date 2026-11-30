@@ -1,9 +1,10 @@
 /* Real Eclair client, synthetic DOM/audio, and an injected HTTP transport. */
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {Element,storage,flush}=require('./vocabulary_fr_dom.js');
-const eclair=require('../../../docs/vocabulary-fr/eclair.js');
-const html=fs.readFileSync(path.resolve(__dirname,'../../../docs/vocabulary-fr/eclair.html'),'utf8');
-async function browser(origin,{url=origin+'/vocabulary-fr/eclair.html',session=storage(),name='Jana',imageHold=false,audioHold=false,fetcher,blockedStorage=false}={}){
+async function browser(origin,{game='fr',url=origin+'/vocabulary-'+game+'/eclair.html',session=storage(),name='Jana',imageHold=false,audioHold=false,fetcher,blockedStorage=false}={}){
+ if(!['fr','it'].includes(game))throw Error('Unknown test language');
+ const eclair=require('../../../docs/vocabulary-'+game+'/eclair.js');
+ const html=fs.readFileSync(path.resolve(__dirname,'../../../docs/vocabulary-'+game+'/eclair.html'),'utf8');
  class Node extends Element{appendChild(node){this.append(node);return node;}select(){this.selected=true;}}
  const doc=new Node('document');doc.doc=doc;doc.hidden=false;doc.body=doc;
  doc.getElementById=id=>doc.descendants().find(n=>n.id===id);doc.createElement=tag=>new Node(tag,doc);

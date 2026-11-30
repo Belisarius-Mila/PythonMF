@@ -19,6 +19,16 @@ it = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(it)
 
 
+def assert_original_mapping(test, expected_sha, current=None):
+    """Later shared FR additions must preserve every pinned IT-era binding."""
+    frozen = (ROOT / "Samantha_Agent/tests/fixtures/vocabulary_it_mapping_20261115.json").read_bytes()
+    test.assertEqual(hashlib.sha256(frozen).hexdigest(), expected_sha)
+    original = json.loads(frozen)
+    if current is None:
+        current = json.loads((ROOT / "Pict/mapping.json").read_text())
+    test.assertEqual({key: current.get(key) for key in original}, original)
+
+
 def catalog_before_ecco(current):
     """Undo only the approved sentence fields before checking earlier batches."""
     batch = json.loads((ROOT / 'VocabularyIT/batches/ecco_refresh_20261119.json').read_text())
@@ -285,7 +295,20 @@ class VocabularyItalianCatalogTests(unittest.TestCase):
             self.assertRegex(record["sha256"], r"^[0-9a-f]{64}$")
             self.assertGreater(record["width"], 0)
             self.assertGreater(record["height"], 0)
-        self.assertEqual(it.digest(ROOT / "Pict/mapping.json"), self.snapshot["files"]["Pict/mapping.json"]["sha256"])
+        assert_original_mapping(self, self.snapshot["files"]["Pict/mapping.json"]["sha256"])
+
+    def test_historical_mapping_check_still_rejects_changed_or_missing_original_bindings(self):
+        current = json.loads((ROOT / "Pict/mapping.json").read_text())
+        expected = self.snapshot["files"]["Pict/mapping.json"]["sha256"]
+        key = next(iter(json.loads((ROOT / "Samantha_Agent/tests/fixtures/vocabulary_it_mapping_20261115.json").read_text())))
+        for change in ("missing", "changed"):
+            modified = dict(current)
+            if change == "missing":
+                modified.pop(key)
+            else:
+                modified[key] = "changed-image"
+            with self.subTest(change=change), self.assertRaises(AssertionError):
+                assert_original_mapping(self, expected, modified)
 
     def fixture(self, root):
         files = {"Pict/Photo.webp": b"fixture-image", "VocabularyIT/source.txt": b"source"}
@@ -389,7 +412,10 @@ class VocabularyItalianLedaBatchTests(unittest.TestCase):
         original_spelling={uid:value for uid,value in spelling["entries"].items() if int(uid.split("-")[1])<=b["baseCount"]}
         self.assertEqual(leda_canonical(original_spelling), b["baseSpellingEntriesSha256"])
         for relative, sha in b["preservedSources"].items():
-            self.assertEqual(it.digest(ROOT / relative), sha, relative)
+            if relative == "Pict/mapping.json":
+                assert_original_mapping(self, sha)
+            else:
+                self.assertEqual(it.digest(ROOT / relative), sha, relative)
 
     def test_all_599_identities_and_relations_validate_together(self):
         b = self.batch
