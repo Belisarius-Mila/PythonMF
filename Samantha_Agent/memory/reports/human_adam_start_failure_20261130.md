@@ -39,3 +39,17 @@ po přesunu není použitelný; konečný důkaz se pořizuje nad izolovaným ka
 rozpracovanou UI verzí. Není to registrované nové vydání; source main je209b2065,
 runtime proto nelze označit za potvrzeně nasazený commit. Bez samostatného
 rozhodnutí o vydání/nebo návratu se služba znovu nerestartuje.
+
+
+## 2026-11-30 22:56 CET — Oprava skutečně vydaná
+
+Míla samostatně schválil narovnání runtime. Čistý FF do7c9d1478 a jediné
+nové registrované p+n všech4 čekajících commitů dokončené, c78f44311399e4095de81a7abce6aed6.
+Push/deploy confirmed,1237 PASS z přesné podepsané účtenky, smoke5/5,
+chráněné služby beze změny. Živé HTML přesně shodné, PID11772 a stamp
+4188cac0d35dd69b odpovídají účtence. Human–Adam připojený ke stejnému vláknu.
+Dřívější pracovní runtime je tím nahrazený potvrzeným kódem; příčinu původního
+zániku procesu toto vydání neurčuje. Původní odmítnuté požadavky ani staré
+vydání se neopakovaly. Fyzický Mac/iPhone bod4 zůstává otevřený. Konečný
+provozní důkaz je private human_adam_runtime_alignment_20261130/completion.json.
+Závěrečný zápis je místní pro další balíček, ne další nevydaná oprava kódu.

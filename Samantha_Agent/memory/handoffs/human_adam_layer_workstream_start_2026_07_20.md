@@ -1,61 +1,59 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
-## Human–Adam — oprava zahájení vývoje
+## Human–Adam — oprava nasazená, fyzická přejímka otevřená
 
 Nazev: Human–Adam / vývojové prostředí
 Priorita: 1
-Stav: ceka na vydani
+Stav: ceka na retest
 Pripomenout pri startu: ano
-Datum: 2026-11-30 22:27 CET
+Datum: 2026-11-30 22:56 CET
 Pracovni proud: layer-human-adam-development
 
 Co se resilo:
-- Fyzická přejímka odhalila odmítnutí vývoje a zmizení zadání; mobilní
-  dohledání nové práce a posun po zavření Práce.
+- Odmítnutý vývoj při nesouladu legacy HEAD/base, ztracené zadání a mobilní
+  dohledání práce/fokus. Poté Míla samostatně schválil okamžité narovnání runtime.
 
 Co je hotove:
-- Původní pokus30.11.22:10:33 CET i pozdější22:14:44 jsou not_dispatched /
-  not_started. Jejich uložený text zůstává zachovaný; nic se neopakovalo.
-- Příčina reprodukovaná bez modelu původním nasazeným guardem: čistý legacy
-  klon byl posunutý na novější main, projektový base_head zůstal2a058b20.
-  Samotný rozdíl novějšího main není důvodem k blokaci vlastního vývoje.
-- Lokální oprava potvrzuje pouze doložený čistý FF legacy klonu pod writer
-  zámkem; nepřesouvá soubory/ref/index ani nové projektové worktrees.
-- Odmítnutí má bezpečný důvod a přesné čtení původního zadání. UI ho vrátí
-  bez přepsání nového draftu a bez automatického sendu, fokusování či scrollu.
-- Mobilní monitor přes GET objevuje novou práci po dokončení staré; návrat
-  na stránku obnoví serverový scope. Zavření Práce používá preventScroll.
+- Oprava7c9d1478 začleněná čistým FF. Nové jediné p+n všech4 čekajících
+  commitů dokončené: c78f44311399e4095de81a7abce6aed6, push/deploy confirmed.
+- Převzatá přesná podepsaná brána1237 PASS, smoke5/5, chráněné služby beze
+  změny. GitHub potvrzuje7c9d1478; živé HTML je přesně shodné se zdrojem.
+- Nový proces11772 a stamp4188cac0d35dd69b odpovídají účtence. Human–Adam
+  znovu připojený ke stejnému původnímu vláknu, správný pracovní proud.
+- Oprava potvrzuje bezpečný čistý legacy FF pod writer zámkem. Odmítnutí
+  vrací důvod a vlastní text bez přepsání nového draftu či automatického sendu.
+- Monitor přes GET objevuje práci druhého klienta; návrat ze skryté stránky
+  obnoví scope. Práce používá preventScroll; odmítnutí neotevírá klávesnici.
+- Původní pokusy22:10:33/22:14:44 a staré vydání b52cf456 se neopakovaly.
+  Příčina původního zániku procesu zůstává nedoložená, pracovní snímek už
+  je nahrazený tímto potvrzeným vydáním.
 
 Co neni hotove:
-- Rozhodující finální brána a lokální SHA jsou v soukromé completion.json;
-  tento krok se považuje za místně ověřený až podle jejího potvrzeného výsledku.
-- Oprava není pushnutá ani nasazená. Fyzická Mac/iPhone přejímka zůstává
-  otevřená; předchozí syntetické testy tento legacy souběh nepokryly.
+- Fyzická Mac/iPhone přejímka: vývoj po posunu mainu, návrat odmítnutého
+  textu, Mac→iPhone průběh a zavření Práce s otevřenou mobilní klávesnicí.
+- Závěrečný dokumentační zápis je místní pro další balíček; nejde o další
+  nevydanou opravu kódu ani důvod opakovat hotové p+n.
 
 Dalsi krok:
-[PRIPOMENOUT] Po finální bráně ponechat lokální opravu pro samostatně
-schválené vydání. Původní p+n b52cf456 se neopakuje; fyzický bod4 naváže
-na nový schválený balíček.
+[PRIPOMENOUT] Přejmout skutečný Mac/iPhone bod4. Nové p+n c78f4431
+neopakovat. Žádné automatické nové odeslání původních zadání.
 
 Navrhovane dalsi kroky:
-- Ověřit nový vývoj, návrat odmítnutého textu a Mac→iPhone průběh.
-- Fotografie pokračují samostatně. Ateliér zůstává paused, priorita2.
+- Podle přejímky opravit pouze skutečné další chyby.
+- Fotografie pokračují samostatně; Ateliér zůstává paused, priorita2.
 
 Zmenene nebo relevantni soubory:
-- technical/human_adam_project_workspaces.md; technical/human_adam_project_integration.md.
-- reports/human_adam_start_failure_20261130.md.
-- Soukromý důkaz human_adam_start_failure_20261130/diagnosis.json a completion.json.
+- technical/human_adam_project_workspaces.md; reports/human_adam_start_failure_20261130.md.
+- Soukromý konečný důkaz human_adam_runtime_alignment_20261130/completion.json,
+  release-result.json a verification.json. Vývojový důkaz zůstává oddělený
+  v human_adam_start_failure_20261130/completion.json.
 
 Bezpecnost / neukladat:
-- Původní private účtenky/texty neměnit; nic neodesílat znovu. Žádné obsahy
-  rozhovorů v Gitu. Neznámé doručení zůstává připnuté k původní identitě.
-- Zachovat ebbd a ostatní WIP; projektové kopie plošně nesynchronizovat.
-- Kandidát je v existující Data kopii, větev data/human-adam-start-fix-20261130.
-  Spravovaný launcher po zániku procesu načetl zdroje main; příčina zániku
-  není doložená. Main byl
-  obnoven na čistý209b2065. Nezačleňovat opravu do živého main před samostatným
-  rozhodnutím o vydání. Agent žádný restart ani p+n nespustil.
-- Body1–3 byly vydané do2a058b20:1121 PASS/smoke5/5. Tato nová oprava sama
-  není potvrzením nového push/nasazení ani dokončené fyzické přejímky.
+- Vrácení callerovi je u nativního vydání správné i s returned_to_adam=false.
+- Zachovat původní private účtenky/texty, ebbd a ostatní WIP. Projektové
+  kopie mají vlastní základ a plošně se nesynchronizují.
+- Existující Data kopie zachovaná; vnořený kořen neodstraňovat silou.
+- Žádné obsahy rozhovorů ani tajemství do Gitu. Fyzické přijetí se neodvozuje
+  ze zelené brány, HTTP ani tohoto potvrzeného nasazení.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 Nazev: Human–Adam / vyvojove prostredi - zalozeni pracovniho proudu Layer
@@ -3965,3 +3963,25 @@ neuchoval; journal dokládá preflight_failed/not_dispatched/not_started.
 Živé HTML odpovídalo přesně2a058b20. Novější209b2065 přidal úklid/dokumentaci,
 ne opravu tohoto toku. Finální brána a lokální SHA budou v soukromé
 human_adam_start_failure_20261130/completion.json; report bez obsahu rozhovorů.
+
+
+## 2026-11-30 22:56 CET — Potvrzené narovnání běžícího kódu
+
+Hotovo: Cockpit běží z přesně ověřené opravy7c9d1478; pracovní snímek
+nahrazený potvrzeným vydáním. Human–Adam znovu připojený ke stejnému vláknu.
+
+Rozhodnutí: Mílovo „Můžeš to udělat hned?“ autorizovalo samostatné narovnání
+runtime. Použité jediné registrované submit_release(wait=True), celý přesný
+čtyřcommitový balíček, bez nového vývoje a bez opakování starých pokusů.
+
+Další krok: Fyzická Mac/iPhone přejímka bod4 včetně mobilní klávesnice.
+
+Navrhované další kroky: Podle přejímky řešit konkrétní další chyby; fotografie
+samostatně a Ateliér nadále paused/P2.
+
+Technický důkaz: c78f44311399e4095de81a7abce6aed6 completed, push/deploy
+confirmed,1237 PASS z převzaté podepsané účtenky, smoke5/5 a chráněné služby
+beze změny. Živý HTML SHA256 a24a80c302cab34859981cd782bd85fe544a8426b81ab8de3888f4f89fac0059,
+PID11772/stamp4188cac0d35dd69b přesně odpovídají vydání. GitHub7c9d1478.
+Nativní returned_to_adam=false není důvod retry. Závěrečná dokumentace
+zůstává místní pro další balíček; nové p+n se kvůli ní nespouští.
