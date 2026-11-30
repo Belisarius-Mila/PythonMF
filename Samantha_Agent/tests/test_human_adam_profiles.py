@@ -3178,10 +3178,10 @@ class HumanAdamProfileManagerTests(unittest.TestCase):
             "never infer its absence from the isolated workspace",
             model_input,
         )
-        self.assertEqual(sandbox_policy["writableRoots"], [str(expected_root)])
+        self.assertEqual(sandbox_policy["writableRoots"], [str(expected_root), str((Path.home()/"Downloads").resolve())])
         self.assertTrue(sandbox_policy["networkAccess"])
 
-    def test_knihovna_policy_allows_read_only_research_network_and_one_writable_root(self) -> None:
+    def test_knihovna_policy_keeps_archive_and_adds_explicit_download_outputs(self) -> None:
         capabilities = workstream_capabilities("project-knowledge-library")
         sandbox_policy = workstream_sandbox_policy(capabilities)
         archive_root = private_archive_root(capabilities)
@@ -3189,7 +3189,7 @@ class HumanAdamProfileManagerTests(unittest.TestCase):
         self.assertTrue(sandbox_policy["networkAccess"])
         self.assertEqual(
             sandbox_policy["writableRoots"],
-            [str(archive_root)],
+            [str(archive_root), str((Path.home()/"Downloads").resolve())],
         )
         self.assertIn("HTTPS GET nebo HEAD", KNIHOVNA_DEVELOPER_INSTRUCTIONS)
         self.assertIn(
@@ -3221,7 +3221,7 @@ class HumanAdamProfileManagerTests(unittest.TestCase):
         self.assertTrue(sandbox_policy["networkAccess"])
         self.assertEqual(
             sandbox_policy["writableRoots"],
-            [str((project_root / "data" / "private").resolve())],
+            [str((project_root / "data" / "private").resolve()), str((Path.home()/"Downloads").resolve())],
         )
 
     def test_one_turn_write_preflight_rejects_dirty_active_workspace_before_send(self) -> None:
@@ -4363,6 +4363,73 @@ class HumanAdamProfileManagerTests(unittest.TestCase):
             "auto-sync-send-001",
         )
 
+    def test_advisory_send_uses_recorded_base_during_terminal_wip(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            manager, workspace, _, hub, _ = self.make_manager(Path(temp_dir))
+            manager.connect()
+            workspace.source_ahead = True
+            workspace.source_pending_changes = 2
+            with patch("app.communication.human_adam_profiles.complete_simple_main_checkpoint") as checkpoint:
+                result = manager.send(text="Vysvětli stav", client_message_id="stale-advisory")
+            self.assertFalse(result["workspace_synced"])
+            self.assertEqual(workspace.sync_count, 0)
+            self.assertFalse(workspace.dirty)
+            checkpoint.assert_not_called()
+            text = hub.last_send["model_input_text"]
+            self.assertIn("writable=false", text)
+            self.assertIn("advisory_base=recorded_workspace_head", text)
+            self.assertIn("source_uncommitted_change_count=2", text)
+
+    def test_advisory_connect_preserves_own_wip_and_terminal_wip(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            manager, workspace, _, hub, _ = self.make_manager(Path(temp_dir))
+            workspace.source_ahead = True
+            workspace.source_pending_changes = 2
+            workspace.dirty = True
+            result = manager.connect()
+            self.assertTrue(result["session"]["connected"])
+            self.assertTrue(workspace.dirty)
+            self.assertEqual(workspace.sync_count, 0)
+            self.assertTrue(manager.status()["ok"])
+
+    def test_lazy_advisory_during_source_wip_does_not_unlock_development(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            manager, workspace, _, _, _ = self.make_manager(Path(temp_dir))
+            lazy = FakeLazyThreads(Path(temp_dir) / "lazy")
+            manager.workstream_threads = lazy
+            manager.activate_grouped_workstream(workstream_id="project-lekarna", confirmed=True)
+            workspace.source_ahead = True
+            workspace.source_pending_changes = 2
+            result = manager.send(text="Jen přečti stav", client_message_id="lazy-advisory")
+            self.assertFalse(result["workspace_synced"])
+            self.assertIn("writable=false", lazy.hubs["project-lekarna"].last_send["model_input_text"])
+            with self.assertRaises(AppServerError):
+                manager.send(text="Změň kód", client_message_id="lazy-write-still-blocked", write_intent=True)
+            self.assertEqual(workspace.sync_count, 0)
+
+    def test_advisory_download_output_is_separate_from_workspace_writes(self) -> None:
+        from app.communication.human_adam_file_access import LocalFileAccess
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir).resolve()
+            manager, workspace, _, hub, _ = self.make_manager(root)
+            downloads = root / "Downloads"
+            downloads.mkdir()
+            access = LocalFileAccess((downloads,), (downloads,))
+            manager.active_service.sandbox_policy["writableRoots"].append(str(downloads))
+            manager.connect()
+            workspace.source_ahead = True
+            workspace.source_pending_changes = 1
+            def output():
+                access.require(downloads / "result.txt", operation="write").write_text("result")
+            hub.on_send = output
+            with patch("app.communication.human_adam_profiles.interactive_file_access", return_value=access):
+                result = manager.send(text="Ulož výsledek do TXT", client_message_id="local-output")
+            self.assertEqual((downloads / "result.txt").read_text(), "result")
+            self.assertFalse(workspace.dirty)
+            self.assertIn("writable=false", hub.last_send["model_input_text"])
+            self.assertIn("local_file_access=explicit_user_request", hub.last_send["model_input_text"])
+            self.assertEqual(result["automatic_completion"]["state"], "not_needed")
+
     def test_send_reports_no_sync_when_active_workspace_is_aligned(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             manager, human_workspace, _library_workspace, _human_hub, _library_hub = (
@@ -4399,6 +4466,7 @@ class HumanAdamProfileManagerTests(unittest.TestCase):
                         manager.send(
                             text="Tento pokyn se nesmí odeslat",
                             client_message_id=f"blocked-auto-sync-{case}",
+                            write_intent=True,
                         )
 
                 self.assertEqual(human_workspace.sync_count, 0)
@@ -4430,12 +4498,13 @@ class HumanAdamProfileManagerTests(unittest.TestCase):
                         manager.send(
                             text="Tento pokyn se nesmí odeslat",
                             client_message_id=f"blocked-auto-sync-{case}",
+                            write_intent=True,
                         )
 
                 self.assertEqual(human_workspace.sync_count, 0)
                 self.assertEqual(human_hub.last_send, {})
 
-    def test_connect_does_not_sync_unsafe_active_workspace(self) -> None:
+    def test_advisory_connect_keeps_unsynced_own_changes(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             manager, human_workspace, _library_workspace, human_hub, _library_hub = (
                 self.make_manager(Path(temp_dir))
@@ -4443,11 +4512,11 @@ class HumanAdamProfileManagerTests(unittest.TestCase):
             human_workspace.source_ahead = True
             human_workspace.dirty = True
 
-            with self.assertRaises(AppServerError):
-                manager.connect()
+            result = manager.connect()
+            self.assertTrue(result["session"]["connected"])
 
         self.assertEqual(human_workspace.sync_count, 0)
-        self.assertFalse(human_hub.connected)
+        self.assertTrue(human_hub.connected)
 
     def test_connect_does_not_sync_active_workspace_during_uncertain_delivery(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

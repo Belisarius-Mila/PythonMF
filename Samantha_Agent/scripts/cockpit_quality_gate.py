@@ -554,6 +554,7 @@ TEST_MODULES = (
     "tests.test_development_semaphore",
     "tests.test_development_branch_lifecycle",
     "tests.test_project_continuity",
+    "tests.test_human_adam_file_access",
     "tests.test_human_adam_service",
     "tests.test_human_adam_images",
     "tests.test_human_adam_ui",

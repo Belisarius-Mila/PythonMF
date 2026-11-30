@@ -1,34 +1,37 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
-## Aktuální stav
+## Aktuální stav — Human–Adam, souborová oprávnění a poradní režim
 
-- Obnoveno potvrzeným checkpointem: 2026-11-15 22:02 CET
+Datum: 2026-11-30 12:24 CET
+Pracovní proud: layer-human-adam-development; priorita 1.
+Stav: bod 1 implementovaný a ověřený. Míla dodatečně schválil začlenění a p+n.
+Přesné aktuální vydání určuje private completion.json; původní vývoj e65927be.
 
-### Hotovo
-- Vocabulary IT je zařazené mezi aktivní pracovní proudy se zachovanou historií
-- Předchozí stav main byl před tímto checkpointem serverově nasazený a ověřený.
+Hotovo: Centrální konfigurace čtení Downloads/Documents a výstupů Downloads.
+Modelový kontext a zapisovatelné kořeny používají stejný zmrazený grant;
+read-only role nedostávají nový zápis. Poradní connect/send při source_ahead
+může zachovat známý základ a vlastní změny i rozpracovaný main bez sync.
+UI uvádí souborová umístění a odlišuje dostupný rozhovor od čekajícího sync.
 
-### Otevřeno
-- Pozdější nasazení nového checkpointu zatím není tímto snapshotem doložené.
+Rozhodnutí: Míla schválil analýzu a vývoj podle bodu 1 z TXT v Downloads.
+Pravidla pro vývoj kódu, nejisté doručení, začlenění a p+n zůstávají oddělená.
+Bod 2 (vlastní pracovní kopie projektů) se tímto krokem neprovádí.
 
-### Rizika
-- Žádné další doložené provozní riziko.
+Rizika: Současné kopie a globální pracovní zámky dál omezují vývoj a přepnutí
+projektů. Čtecí lokace nejsou příslib OS izolace čtení. Živou aktivaci
+dokládá až finální účtenka vydání; fyzická přejímka UI zůstává otevřená.
 
-### Další krok
-- Samostatně nasadit změnu katalogu a obnovit nabídku pracovních proudů v Cockpitu
+Další krok: Po ověření finální účtenky přejmout bod 1 v Cockpitu.
+Neopakovat vydání nebo modelový tah s nejistým výsledkem.
+Navrhované další kroky: Bod 2 — oddělené projektové kopie a pokračování WIP;
+bod 3 — začlenění a případný souběh více Cockpit úloh.
 
-### Rozhodnutí
-- Znovu aktivovat existující proud Vocabulary IT místo zakládání nového
-
-### Navrhované další kroky
-- Žádné další návrhy nad rámec bezprostředního kroku.
-
-### Technický stav checkpointu
-- Změna je otestovaná (558 testů).
-- Git před checkpointem: lokální `main` na `2f3dc305b95d`; GitHub může být starší a čeká na denní balíček.
-- Poslední serverově potvrzené nasazení: `2f3dc305b95d` · odpovídá ověřenému main před tímto checkpointem · 494 testů · smoke 5/5 · 2026-11-15T20:40:25+00:00.
-- Read-only živý stav: main=`aligned`, deployment=`verified_current`, runtime=`connected`.
-- Tento snapshot je součástí lokálního checkpointu; push na GitHub zůstává odložený do potvrzeného denního balíčku.
-- Tato sekce nahrazuje pouze předchozí aktuální souhrn; chronologické bloky níže zůstávají historickými snapshoty.
+Technický důkaz: Základní regrese 166 PASS, nové testy filesystem hranic,
+poradního režimu i zachovaných vývojových blokací. Neplacený příkaz přes
+sdílený App Server vytvořil původní kontrolní TXT v Downloads; po chybě
+serializace hostitelské účtenky byl ověřen původní soubor bez opakování.
+Konečný výběr brány, commit a přesná omezení důkazu:
+`data/private/human_adam_permissions_step1_20261130/completion.json`.
+Projektová paměť: `memory/technical/human_adam_file_access.md`.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 # TVBCP – Architektura komunikace Samantha
@@ -5700,3 +5703,32 @@ FR test odkazu nyní izoluje živou IT službu; původní selhání nebylo chybo
 Finální brána, SHA, všechny účtenky, provozní hranice a plány mají jedinou
 autoritu v private pexeso_large_images_20261130/completion.json.
 EN terminálový zápis používá stávající historický TVBCP, nový nevzniká.
+
+
+## 2026-11-30 12:24 CET — Bod 1: osobní soubory a nezávislý poradní režim
+
+Hotovo: Osobní podklady a výstupy mají samostatná deklarovaná práva.
+Poradní rozhovor může použít dosavadní pracovní základ při souběžném WIP
+main bez přepisování nebo synchronizace vlastních změn. V nápovědě je přehled
+umístění a status rozlišuje rozhovor od čekající aktualizace kódu.
+Rozhodnutí: Výslovně schválený bod 1 plánu z 30.11.; nasazení samostatně.
+Další krok: Bezpečná integrace ověřeného lokálního výsledku a následné p+n.
+Navrhované další kroky: Bod 2 a bod 3 schváleného plánu, po přejímce bodu 1.
+Technický důkaz: Cílené regrese, filesystem/symlink/hardlink kontroly,
+neplacený skutečný souborový App Server preflight. Rozhodující brána a commit
+jsou v private human_adam_permissions_step1_20261130/completion.json.
+Dosavadní záznamy jsou historie; původní souhrn Vocabulary IT nenahrazoval
+aktuální stav tohoto projektu. Žádný reset soukromých vláken ani modelový tah.
+
+
+## 2026-11-30 12:47 CET — Schválené začlenění a p+n bodu 1
+
+Hotovo: Připravený bod 1 sloučený s aktuálními změnami main. Souběžné
+zápisy pexesa zachované; tři dokumentační konflikty vyřešené zachováním obou
+nezávislých záznamů. Programový kód původního bodu 1 je beze změny.
+Rozhodnutí: Míla nyní výslovně schválil p+n po dokončeném bodu 1.
+Další krok: Dokončit přesný registrovaný release a fyzicky přejmout Cockpit.
+Navrhované další kroky: Po přejímce navázat bodem 2; neaktivovat jej tímto vydáním.
+Technický důkaz: Původních 734 PASS; finální integrační brána, commit,
+job ID, push, nasazení a živé ověření mají jedinou autoritu v
+private human_adam_permissions_step1_20261130/completion.json.

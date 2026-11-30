@@ -43,10 +43,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SESSION_STATE_PATH = PROJECT_ROOT / "data" / "private" / "communication" / "canonical_session.json"
 DEVELOPMENT_CONTROL_DEVELOPER_INSTRUCTIONS = (
     " Pred jakoukoli zmenou souboru nebo Gitu se rid blokem [DEVELOPMENT_CONTROL] "
-    "vlozenym pred aktualni zpravu. Zapis je povolen jen pri writable=true. Pri "
+    "vlozenym pred aktualni zpravu. Zapis do kodu je povolen jen pri writable=true. Pri "
     "writable=false nemen izolovany workspace ani Git. Jedinou vyjimkou je bezna "
     "nedestruktivni private operace, pokud aktualni blok vyslovne obsahuje "
-    "canonical_private_access nebo private_archive_access a Mila ji jasne zadal. "
+    "canonical_private_access, private_archive_access nebo local_file_access a Mila ji jasne zadal. "
     "Jinak zustan read-only a pouze analyzuj, vysvetluj nebo navrhuj dalsi krok."
 )
 CANONICAL_PRIVATE_DEVELOPER_INSTRUCTIONS = (
@@ -124,6 +124,7 @@ def workspace_model_input(
         f"workspace_head={_safe_git_head(workspace.get('head'))}",
         f"workspace_relation={relation}",
         f"uncommitted_change_count={_safe_snapshot_count(workspace.get('change_count'))}",
+        f"source_uncommitted_change_count={_safe_snapshot_count(workspace.get('source_pending_changes'))}",
         f"local_commit_count={_safe_snapshot_count(workspace.get('local_commit_count'))}",
         "[/SAFE_WORKSPACE_SNAPSHOT]",
         "",
@@ -262,7 +263,7 @@ class HumanAdamService:
             transport_factory=transport_factory,
         )
 
-    def _workspace_status(self, *, allow_source_ahead: bool = False) -> dict[str, Any]:
+    def _workspace_status(self, *, allow_source_ahead: bool = False, advisory: bool = False) -> dict[str, Any]:
         status = self.workspace.status()
         if not status.get("prepared") or not status.get("project_ready"):
             raise AppServerError("Izolovaný workspace Human–Adam není připravený.")
@@ -270,7 +271,8 @@ class HumanAdamService:
             raise AppServerError("Izolovaný workspace není v bezpečném stavu bez Git remote.")
         continued = (allow_source_ahead and status.get("workspace_relation") == "source_ahead"
                      and status.get("dirty") and not int(status.get("source_pending_changes") or 0))
-        if (status.get("source_update_available") and not continued) or status.get("workspace_relation") == "diverged":
+        stale_advisory = advisory and status.get("workspace_relation") == "source_ahead"
+        if (status.get("source_update_available") and not (continued or stale_advisory)) or status.get("workspace_relation") == "diverged":
             raise AppServerError("Izolovaný workspace čeká na bezpečnou aktualizaci z main.")
         return status
 
@@ -293,7 +295,6 @@ class HumanAdamService:
                 and workspace.get("prepared")
                 and workspace.get("project_ready")
                 and not workspace.get("remotes")
-                and not workspace.get("source_update_available")
                 and workspace.get("workspace_relation") != "diverged"
             )
             session = self.hub.snapshot()
@@ -309,6 +310,7 @@ class HumanAdamService:
                         workspace.get("source_head")
                     ),
                     "sync_available": bool(workspace.get("source_update_available")),
+                    "advisory_on_recorded_base": bool(workspace.get("source_update_available")),
                     "workspace_relation": str(workspace.get("workspace_relation") or "unknown"),
                     "local_checkpoint_ahead": bool(workspace.get("local_checkpoint_ahead")),
                     "local_checkpoint_preserved": bool(workspace.get("local_checkpoint_preserved")),
@@ -324,8 +326,8 @@ class HumanAdamService:
             return {"ok": False, "status": "human_adam_status_failed", "message": str(exc)}
 
     def connect(self, *, recover_unreachable_runtime: bool = False,
-                preserve_interrupted_workspace: bool = False) -> dict[str, Any]:
-        workspace = self._workspace_status(allow_source_ahead=preserve_interrupted_workspace)
+                preserve_interrupted_workspace: bool = False, advisory: bool = False) -> dict[str, Any]:
+        workspace = self._workspace_status(allow_source_ahead=preserve_interrupted_workspace, advisory=advisory)
         self.runtime.start(recover_unreachable_owned=recover_unreachable_runtime)
         if not self._profile:
             self._profile = {
@@ -359,6 +361,7 @@ class HumanAdamService:
         observed_code_stamp: str = "",
         work_observer: Any = None,
         preserve_interrupted_workspace: bool = False,
+        advisory: bool = False,
     ) -> dict[str, Any]:
         del observed_code_stamp
         if write_intent:
@@ -375,7 +378,7 @@ class HumanAdamService:
         if preserve_interrupted_workspace and (work_observer is None or not
                 work_observer.store.load(work_observer.identity).get("continuation_of")):
             raise SessionHubError("Pokračování nemá původní zastavenou práci v serverovém journalu.")
-        workspace = self._workspace_status(allow_source_ahead=preserve_interrupted_workspace)
+        workspace = self._workspace_status(allow_source_ahead=preserve_interrupted_workspace, advisory=advisory)
         result = self.hub.send(
             text=clean_text,
             client_message_id=client_message_id,

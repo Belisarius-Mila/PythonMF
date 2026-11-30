@@ -3101,3 +3101,16 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Řešení: ve FR testu nahradit italský URL helper identitou; skutečné IT
   propojení nadále ověřuje vlastní integrační test skutečného katalogu.
 - Ověření: původní selhání při běžící IT službě, poté stejný cílený test PASS.
+
+
+### 2026-11-30 12:24 CET — Poradní zpráva nepotřebuje čistý integrační cíl
+
+- Problém: connect/send před každou zprávou synchronizoval kopii a při source
+  WIP zastavil i rozhovor. Zapisovací guard byl použitý i pro nezapisovací práci.
+- Typ: opakující se.
+- Řešení: Poradní režim může použít zaznamenaný source_ahead základ bez sync;
+  práva k osobním výstupům jsou samostatná a shodná s reálnou sandbox policy.
+  Vývojové a nejisté delivery hranice zůstanou zachované.
+- Ověření: Regrese původního/lazy proudu, zachování vlastního WIP, Downloads
+  výstupu bez checkpointu a filesystem aliasů. Nezaměňovat čtecí autorizované
+  lokace za úplnou OS izolaci čtení; fyzické UI následuje po p+n.

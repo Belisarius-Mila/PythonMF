@@ -15,6 +15,7 @@ from typing import Any, Callable, Iterator
 
 from app.capabilities import RiskLevel, all_capabilities
 from app.codex_appserver import AppServerError
+from app.communication.human_adam_file_access import interactive_file_access
 from app.communication.development_semaphore import (
     TERMINAL_OWNER_ID,
     DevelopmentSemaphore,
@@ -239,7 +240,9 @@ def workstream_sandbox_policy(
     policy = {
         **HUMAN_ADAM_SANDBOX_POLICY,
         "networkAccess": capabilities.network_read_only_research,
-        "writableRoots": writable_roots,
+        "writableRoots": writable_roots + list(map(str, interactive_file_access(
+            Path(project_root).resolve(), writable=not capabilities.source_data_read_only
+        ).write_roots)),
     }
     return policy
 
@@ -289,7 +292,7 @@ def private_archive_developer_instructions(
         "systemovy zasah vyzaduji samostatne Milovo potvrzeni; pouzij existujici "
         "presnou potvrzovaci branu prislusneho API. Nikdy tyto operace neobchazej "
         "primym zapisem nebo obecnym shellovym prikazem. Mimo deklarovany koren "
-        "zustava vse mimo workspace bez zapisu, sit se ridi samostatnou capability "
+        "je dalsi zapis mozny jen podle local_file_access; sit se ridi samostatnou capability "
         "pracovniho proudu a Git, "
         "checkpoint, commit, push i nasazeni dale obsluhuje pouze Cockpit. Pri cteni "
         "nebo uprave nevypisuj do terminalu cely soukromy fulltext; vrat jen redigovany "
@@ -333,6 +336,9 @@ def workstream_capability_developer_instructions(
             project_root=project_root,
         )
         + network_read_only_developer_instructions(capabilities)
+        + interactive_file_access(
+            Path(project_root).resolve(), writable=not capabilities.source_data_read_only
+        ).developer_instructions()
     )
 
 
@@ -1708,6 +1714,9 @@ class HumanAdamProfileManager:
                 "workstream_selection": selection,
                 "workstream_capabilities": self._workstream_capabilities(),
                 "trusted_external_generation": self.trusted_external_generation_consent.status(),
+                "local_file_access": interactive_file_access(
+                    service.workspace.canonical_project_root
+                ).bound_to(service.sandbox_policy).public_status(),
                 "github_batch_mode": self.github_batch_mode,
                 "development_semaphore": self.development_status(),
                 "last_simple_main_deployment": last_deployment,
@@ -1759,7 +1768,7 @@ class HumanAdamProfileManager:
         with self.profile_operation() as service:
             continuing = self._interrupted_work_continuation(service, require_connected=False)
             workspace_synced = False if continuing else self._sync_clean_active_workspace_from_main(
-                service=service,
+                service=service, advisory=True,
             )
             session = service.hub.snapshot()
             runtime_recovery_allowed = bool(
@@ -1770,6 +1779,7 @@ class HumanAdamProfileManager:
             result = service.connect(
                 recover_unreachable_runtime=runtime_recovery_allowed,
                 **({"preserve_interrupted_workspace": True} if continuing else {}),
+                advisory=True,
             )
         return {
             **result,
@@ -1886,7 +1896,9 @@ class HumanAdamProfileManager:
             if (kwargs.get("write_intent") is not True or continuing is None
                     or continuing["client_message_id"] != previous_client_id):
                 raise AppServerError("Zastavená práce nebo její změny už neodpovídají potvrzenému pokračování.")
-        workspace_synced = False if continuing else self._sync_clean_active_workspace_from_main(service=service)
+        workspace_synced = False if continuing else self._sync_clean_active_workspace_from_main(
+            service=service, advisory=kwargs.get("write_intent") is not True
+        )
         observed_code_stamp = str(
             kwargs.pop("observed_code_stamp", "") or ""
         )
@@ -2005,8 +2017,14 @@ class HumanAdamProfileManager:
                 )
             else:
                 control_lines.append(
-                    "rule=When writable=false, remain read-only and do not change files or Git."
+                    "rule=When writable=false, do not change workspace files or Git. "
+                    "Explicit private and local_file_access exceptions remain separate."
                 )
+        if not writable:
+            control_lines.append("advisory_base=recorded_workspace_head; source changes do not authorize workspace edits")
+        control_lines.extend(interactive_file_access(
+            service.workspace.canonical_project_root
+        ).bound_to(service.sandbox_policy).control_lines())
         control_lines.append("[/DEVELOPMENT_CONTROL]")
         live_status_block = workstream_live_status_model_block(
             self.workstream_live_status(
@@ -2086,6 +2104,7 @@ class HumanAdamProfileManager:
             result = service.send(
                 **kwargs,
                 development_control_block=development_control_block,
+                advisory=not writable,
                 **({"preserve_interrupted_workspace": True} if continuing else {}),
             )
         except Exception:
@@ -2191,8 +2210,9 @@ class HumanAdamProfileManager:
         self,
         *,
         service: HumanAdamService,
+        advisory: bool = False,
     ) -> bool:
-        """Fast-forward one clean idle active workspace before connect or send."""
+        """Fast-forward clean work only; advisory work may use the recorded base."""
 
         workspace = service.workspace.status()
         if not workspace.get("source_update_available"):
@@ -2206,6 +2226,11 @@ class HumanAdamProfileManager:
             raise SessionBusyError(
                 "Workspace nelze aktualizovat, dokud není vyřešené nejisté doručení."
             )
+        if advisory and workspace.get("workspace_relation") == "source_ahead" and (
+            workspace.get("dirty") or workspace.get("local_checkpoint_ahead")
+            or int(workspace.get("source_pending_changes") or 0) > 0
+        ):
+            return False
         if int(workspace.get("source_pending_changes") or 0) > 0:
             raise AppServerError(
                 "Zdrojový main má pracovní změny; aktivní profil nyní nelze "

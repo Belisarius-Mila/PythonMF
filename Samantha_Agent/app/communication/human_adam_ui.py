@@ -365,6 +365,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
         <ol>
           <li>Vyber správný pracovní proud a klikni na <strong>Připojit</strong>.</li>
           <li>Před změnou kódu nebo projektových souborů klikni na <strong>Zahájit vývoj</strong> a potvrď jednorázové oprávnění. Platí pouze pro následující odeslaný pokyn; bez něj Adam zůstává pro workspace a Git read-only.</li>
+          <li id="localFileAccessHelp" hidden></li>
           <li id="privateArchiveHelp" hidden><strong>Soukromý archiv aktivního proudu:</strong> čtení, diagnostiku a jednu jasně zadanou běžnou nedestruktivní úpravu pošli přímo bez tlačítka Zahájit vývoj. Samostatné potvrzení zůstává pro mazání, hromadné změny, odesílání ven a systémové zásahy.</li>
           <li>Vývojový úkol napiš přímo Adamovi do textového pole. Nový projekt, tool nebo layer se zakládá pouze v terminálovém dialogu s Adamem.</li>
           <li>Po úspěšné změně Adam spustí odpovídající testy, vytvoří samostatný lokální commit přímo v <code>main</code> a synchronizuje čisté profily. Nic tím ještě neposílá na GitHub ani nenačítá do běžícího Cockpitu.</li>
@@ -633,6 +634,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
   const workHelpPanel = document.getElementById("workHelpPanel");
   const workHelpCloseBtn = document.getElementById("workHelpCloseBtn");
   const privateArchiveHelp = document.getElementById("privateArchiveHelp");
+  const localFileAccessHelp = document.getElementById("localFileAccessHelp");
   const batchWorkflowBox = document.getElementById("batchWorkflowBox");
   const batchWorkflowNext = document.getElementById("batchWorkflowNext");
   const batchWorkflowLocal = document.getElementById("batchWorkflowLocal");
@@ -2246,7 +2248,8 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     if (workspace.has_git_remote) workspaceBadge.textContent = "POZOR: Git remote";
     else if (checkpointPreserved) workspaceBadge.textContent = `WIP zachován: ${workspace.local_commit_count} · nutná obnova`;
     else if (workspaceDiverged) workspaceBadge.textContent = "Workspace rozvětvený · nutná kontrola";
-    else if (workspace.sync_available) workspaceBadge.textContent = "Workspace čeká na sync";
+    else if (workspace.sync_available) workspaceBadge.textContent = workspace.advisory_on_recorded_base
+      ? "Rozhovor dostupný · kód čeká na sync" : "Workspace čeká na sync";
     else if (workspace.dirty) workspaceBadge.textContent = `Workspace: ${workspace.change_count} změn`;
     else if (workspace.local_checkpoint_ahead) workspaceBadge.textContent = `WIP checkpoint: ${workspace.local_commit_count}`;
     else workspaceBadge.textContent = "Workspace čistý";
@@ -2327,6 +2330,13 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     imageGenerationEnabled = capabilities.image_generation === true;
     renderTrustedExternalGeneration(generationConsent);
     privateArchiveHelp.hidden = capabilities.private_archive_direct !== true;
+    const files = payload && payload.local_file_access;
+    localFileAccessHelp.hidden = !files;
+    if (files) {
+      const reads = Array.isArray(files.read_locations) ? files.read_locations.join(", ") : "žádné";
+      const writes = Array.isArray(files.write_locations) && files.write_locations.length ? files.write_locations.join(", ") : "žádné";
+      localFileAccessHelp.textContent = `Soubory na tvůj pokyn: čtení ${reads}; ukládání výstupů ${writes}. Zahájit vývoj potřebuješ pro změny kódu.`;
+    }
     activeWorkstreamId = nextWorkstreamId;
     activeWorkstreamBackend = String(activeWorkstream.backend || "lazy_private_thread");
     profileSelect.replaceChildren();
