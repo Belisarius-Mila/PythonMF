@@ -2319,3 +2319,29 @@ Technický důkaz: Syntetické Git fixtures ověřují uchování pracovních/in
 verzí, nedotčenou hodinovou politiku, odmítnutí změn/symlinků/vazeb a
 nejisté odstranění bez replay. Přesná finální brána, commit a živý plán
 mají soukromou autoritu data/private/selected_worktree_cleanup_20261130/completion.json.
+
+
+## 2026-11-30 22:13 CET — Tři dokončené pracovní kopie odstraněné
+
+Hotovo: Po novém konkrétním globálním potvrzení byly jednorázově odstraněné
+kopie rozhraní interiéru z25.11., foto vyhledávacího PoC z29.11. a opravy
+režimů z30.11. Skutečně přibylo6.419GiB; bezprostředně po odstranění
+bylo volných28.356GiB. Podklady i odlišné pracovní/index verze jsou
+uchované a po odstranění znovu ověřené.
+
+Rozhodnutí: Tímto je schválený přesný rozsah uzavřený. Hodinová politika,
+služby, větve, chráněný stálý/současný Data, nezačleněný adaptér a profily
+zůstaly zachované. Souhlas se nepřenáší na další mazání.
+
+Další krok: Před dalším úklidem vybrat a analyzovat nový konkrétní rozsah.
+
+Navrhované další kroky: Další kandidáti z původního SSD plánu zůstávají
+pouze návrhem. Nové p+n ani změny služeb nejsou tímto krokem schválené.
+
+Technický důkaz: completed účtenka původního requestu, všechny Git reference
+před/po shodné, pět chráněných kořenů včetně WIP beze změny. Archiv plně
+ověřen; Cockpit HTTP200, registrované FR/IT statusy active/running s platnou
+owned routou a health200. Prostý localhost Host byl správně odmítnut403
+před i po; nešlo o výpadek služby. Implementace e1c25ac5/brána853 PASS.
+Přesné bajty, lokální záznamová brána/commit a důkazy mají autoritu
+ data/private/selected_worktree_cleanup_20261130/completion.json.

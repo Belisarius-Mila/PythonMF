@@ -3156,3 +3156,16 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Ověření: skutečné české popisy a syntetický index20k/128 šablon,0 nových
   placených volání. Testy aktualizace, filtru před limitem, dlouhých textů,
   lexical injection a neplatných vektorů; brána podle private index completion.
+
+
+### 2026-11-30 22:13 CET — Vnořená dokončená kopie potřebuje přesný jednorázový plán
+
+- Problém: starší linked worktrees mají kořen jméno/PythonMF a někdy will-*,
+  takže nespadají do přímých data-* povolených hodinovou politikou.
+- Řešení: registrovaný SelectedCleanup.prepare/execute se zmrazeným výběrem,
+  zdrojem a inventářem; nejdřív ověřený kompaktní archiv, pak nová globální
+  věta a běžný Git remove bez force. Hodinovou aktivaci nerozšiřovat.
+- Ověření:853 programových PASS a živé odstranění3 kopií, +6.419GiB;
+  reference, archiv i chráněný WIP zachované. Při kontrole privátních FR/IT
+  služeb používat jejich registrovaný status se správným Host; localhost403
+  sám neznamená nefunkční službu.
