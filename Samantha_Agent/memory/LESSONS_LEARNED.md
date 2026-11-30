@@ -3169,3 +3169,24 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
   reference, archiv i chráněný WIP zachované. Při kontrole privátních FR/IT
   služeb používat jejich registrovaný status se správným Host; localhost403
   sám neznamená nefunkční službu.
+
+
+### 2026-11-30 22:30 CET — Legacy sync nesmí zneplatnit projektový základ
+
+- Problém: starší čistý FF původního klonu posunul HEAD bez nového base_head;
+  asynchronní vývoj skončil před dispatch, worker uložil jen obecný kód a UI
+  po202 smazalo zadání. Mobil si dál držel dokončené staré ID.
+- Řešení: pod writer lease potvrdit pouze čistý legacy FF bez WIP/migrace či
+  ownership markeru a s ověřenou návazností na kanonický main. GET nemutuje.
+  Statický důvod a vlastní odmítnutý text vracet jen přesným GET; bulk bez
+  textu, unknown bez návratu do editoru, nikdy replay. Po doloženém konci
+  dohledávat novou práci i z druhého klienta. Fokus panelu preventScroll.
+- Ověření: reálný Git FF + skutečná asynchronní pipeline se syntetickým
+  App Serverem; záporný rewind/divergence/WIP/ownership, odmítnutí po ACK a
+  reloadu bez přepsání nového draftu, GET-only mobilní discovery a focus test.
+  Finální brána v private human_adam_start_failure_20261130/completion.json;
+  fyzický iPhone s klávesnicí zůstává samostatný.
+- Provozní poznatek: spravovaný launcher po zániku původního procesu načetl
+  rozpracovaný main; příčina zániku není doložená. Vývoj přesunut do již existující kopie Data, main obnoven;
+  nový commit držet izolovaný do samostatně schváleného vydání. Nespouštět
+  ruční restart a nezaměňovat tento zásah správce za potvrzené p+n.

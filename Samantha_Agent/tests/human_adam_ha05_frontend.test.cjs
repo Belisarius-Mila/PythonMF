@@ -54,13 +54,26 @@ async function test(name,fn){await fn();passed++;console.log(`PASS ${name}`);}
     assert.equal(h.monitor.snapshot().operation.events.at(-1).kind,'tool_started');
     assert(h.reads[1].at-h.reads[0].at<2000);assert(h.monitor.snapshot().blocked);
   });
-  await test('terminal state stops reads and notification happens once',async()=>{
+  await test('terminal notification happens once while idle discovery continues through GET',async()=>{
     const h=harness(frame(null));h.monitor.configure(protocol,scope);await h.advance();h.monitor.expect(client);
     h.monitor.accepted(frame(operation(),{accepted:true,read_only:false,writes_performed:true}));
     h.setResponse(frame(operation({lifecycle_state:'completed',delivery_state:'confirmed',revision:4,cursor:4,events:[]})));
-    await h.advance();const count=h.reads.length;await h.advance(60000);
-    assert.equal(h.reads.length,count);assert.equal(h.ends.length,1);assert.equal(h.ends[0].flags.notify,true);
-    h.monitor.configure(protocol,{...scope});await h.advance(5000);assert.equal(h.reads.length,count);
+    await h.advance();const count=h.reads.length;await h.advance(15000);
+    assert.equal(h.reads.length,count+3);assert.equal(h.ends.length,1);assert.equal(h.ends[0].flags.notify,true);
+    assert(!h.reads.at(-1).query.operation_id);assert(!h.reads.at(-1).query.client_message_id);
+  });
+  await test('phone discovers work started elsewhere after terminal, wake and refresh',async()=>{
+    for (const action of ['idle','wake','refresh','resume']) {
+      const h=harness(frame(operation({lifecycle_state:'completed',delivery_state:'confirmed'})));
+      h.monitor.configure(protocol,scope);await h.advance();
+      const next=operation({operation_id:'b'.repeat(32),client_request_id:'human-adam-request-2'});
+      h.setResponse(frame(next));
+      if(action==='idle')await h.advance(5000);
+      else {if(action==='resume')h.monitor.pause();h.monitor[action]();await h.advance();}
+      assert.equal(h.monitor.snapshot().operation.operation_id,next.operation_id);
+      assert(h.monitor.snapshot().blocked);assert.equal(h.ends.length,1);
+      assert(!h.reads.at(-1).query.operation_id);
+    }
   });
   await test('reload resumes reference through GET without replay or terminal sound',async()=>{
     const first=harness(frame(null));first.monitor.configure(protocol,scope);await first.advance();first.monitor.expect(client);
@@ -248,6 +261,50 @@ async function test(name,fn){await fn();passed++;console.log(`PASS ${name}`);}
         current_job_id:id,jobs:[{job_id:id,kind:'checkpoint',state:'running',phase:'checkpoint_validation',reported_active:true,current:true}],...changed};
       assert.equal(context.humanAdamServerJobs({scope,server_jobs:progress}).focus,null);
     }
+  });
+  await test('actual terminal callback restores a refused draft after ACK or reload without a POST',async()=>{
+    const begin=html.indexOf('    onTerminal:async (operation,{notify})=>{');
+    const end=html.indexOf('\n  });\n  steerMonitor=',begin);
+    assert(begin>0 && end>begin);
+    const callback=html.slice(begin+'    onTerminal:'.length,end).replace(/,\s*$/,'');
+    const helpers=html.slice(html.indexOf('  function showSendFailure('),html.indexOf('  function preferredVoiceMimeType('));
+    for (const mode of ['ack','reload','existing-draft','foreign','new-work','unknown']) {
+      const op=operation({lifecycle_state:'not_dispatched',delivery_state:'not_started',failure_code:'preflight_failed'});
+      const proof={...op,rejection:{code:'project_workspace',message:'Ověř základ projektu.',text:'Původní přesné zadání'}};
+      const calls=[],focus=[],scrolls=[],nodes=new Map();let current=op;
+      const s={URLSearchParams,console,activeWorkstreamId:scope.workstream_id,lastSession:{thread_id:scope.thread_id},
+        input:{value:mode==='existing-draft'?'Nový rozepsaný text':'',maxLength:12000,focus:()=>focus.push(1)},
+        notice:{},pendingSubmission:mode==='reload'?{clientId:client,threadId:scope.thread_id}:null,deliveryUncertain:mode==='reload',
+        document:{getElementById:id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',hidden:true,scrollIntoView:()=>scrolls.push(1)});return nodes.get(id);}},
+        syncControls(){},updateMobileStatusSummary(){},updateComposerLayout(){},renderStatus(){},
+        runSendUiBestEffort:fn=>fn(),workMonitor:{snapshot:()=>({operation:current})},
+        api:async(path)=>{
+          calls.push(path);
+          if(path.endsWith('/status'))return {session:{thread_id:scope.thread_id,messages:[]}};
+          if(mode==='foreign')return frame({...proof,scope:{...scope,workstream_id:'project-other'}});
+          if(mode==='new-work')current=operation({operation_id:'b'.repeat(32)});
+          return frame(proof);
+        }};
+      vm.createContext(s);vm.runInContext(helpers+'\nglobalThis.terminal='+callback,s);
+      if(mode==='unknown'){op.lifecycle_state='unverified';op.delivery_state='unknown';}
+      await s.terminal(op,{notify:false});
+      assert(calls.every(path=>!path.includes('/start')));
+      assert.equal(focus.length,0);assert.equal(scrolls.length,0);
+      if(['foreign','new-work','unknown'].includes(mode))assert.equal(s.input.value,'');
+      else {
+        assert.equal(s.input.value,mode==='existing-draft'?'Nový rozepsaný text':'Původní přesné zadání');
+        assert.equal(nodes.get('sendFailureDraft').textContent,'Původní přesné zadání');
+        assert.match(nodes.get('sendFailureText').textContent,/Ověř základ projektu/);
+        if(mode==='reload')assert.equal(s.pendingSubmission,null);
+      }
+    }
+  });
+  await test('closing actual Work panel restores focus without scrolling or touching the draft',async()=>{
+    const begin=html.indexOf('  function closeWork()'),end=html.indexOf('  async function createCheckpoint()',begin);
+    const focus=[],s={setWorkHelpOpen(){},hidePanel:p=>p.hidden=true,workPanel:{hidden:false},
+      mobileStatusSummary:{setAttribute(){},focus:options=>focus.push(options)},panelReturnFocus:null,input:{value:'Draft'}};
+    vm.createContext(s);vm.runInContext(html.slice(begin,end),s);s.closeWork();
+    assert.equal(focus.length,1);assert.equal(focus[0].preventScroll,true);assert.equal(s.input.value,'Draft');
   });
   console.log(`HA-05 monitor: ${passed} scenarios PASS`);
 })().catch(error=>{console.error(error);process.exitCode=1;});

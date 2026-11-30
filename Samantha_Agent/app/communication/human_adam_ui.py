@@ -1330,7 +1330,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     if(typeof interruptMonitor !== "undefined" && interruptMonitor)interruptMonitor.saveDrafts();
   }
 
-  function showSendFailure(message, originalText="") {
+  function showSendFailure(message, originalText="", scroll=true) {
     const panel = document.getElementById("sendFailure");
     const detail = document.getElementById("sendFailureText");
     const draft = document.getElementById("sendFailureDraft");
@@ -1339,7 +1339,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     draft.hidden = !originalText;
     panel.hidden = false;
     notice.textContent = message;
-    runSendUiBestEffort(() => panel.scrollIntoView({block:"nearest",behavior:"auto"}));
+    if (scroll) runSendUiBestEffort(() => panel.scrollIntoView({block:"nearest",behavior:"auto"}));
   }
 
   function reconcilePendingSubmission(session) {
@@ -1362,15 +1362,15 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     }
   }
 
-  function restoreRejectedMessage(text) {
+  function restoreRejectedMessage(text, focus=true) {
     if (input.value) return;
     input.value = String(text || "").slice(0, Number(input.maxLength) || 12000);
     input.defaultValue = "";
-    input.focus();
+    if (focus) input.focus({preventScroll:true});
   }
 
   function restoreComposerOnPageShow(event) {
-    if (event.persisted && typeof workMonitor !== "undefined" && workMonitor && workMonitor.snapshot().enabled) return;
+    if (typeof workMonitor !== "undefined" && workMonitor && workMonitor.snapshot().enabled) return;
     clearMessageInput();
   }
 
@@ -3810,7 +3810,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     for (const child of document.querySelector("main").children) child.inert = child !== panel;
     panel.hidden = false;
     workOpenBtn.setAttribute("aria-expanded", panel === workPanel ? "true" : "false");
-    focusTarget.focus();
+    focusTarget.focus({preventScroll:true});
   }
 
   function hidePanel(panel) {
@@ -3824,13 +3824,14 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     workOpenBtn.disabled = true;
     setWorkView("Current");
     showPanel(workPanel, workCloseBtn);
+    if (workMonitor) workMonitor.refresh();
     await loadWork();
     workOpenBtn.disabled = busy;
     if (workPanel.hidden) return;
     threadRotationPanel.hidden = true;
     tvbcpPanel.hidden = true;
     mobileStatusSummary.setAttribute("aria-expanded", "true");
-    if (!workPanel.hidden) workCloseBtn.focus();
+    if (!workPanel.hidden) workCloseBtn.focus({preventScroll:true});
   }
 
   function setWorkHelpOpen(open) {
@@ -3844,7 +3845,7 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
     setWorkHelpOpen(false);
     hidePanel(workPanel);
     mobileStatusSummary.setAttribute("aria-expanded", "false");
-    (panelReturnFocus || mobileStatusSummary).focus();
+    (panelReturnFocus || mobileStatusSummary).focus({preventScroll:true});
   }
 
   async function createCheckpoint() {
@@ -4368,10 +4369,28 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
         const payload=await api("/api/human-adam/status");
         if (activeWorkstreamId !== workstream || String(payload.session && payload.session.thread_id || "") !== scope.thread_id) return;
         renderStatus(payload);
-        if (operation.lifecycle_state === "not_dispatched" && operation.delivery_state === "not_started"
-          && pendingSubmission && pendingSubmission.clientId === operation.client_request_id && pendingSubmission.threadId === scope.thread_id) {
-          pendingSubmission=null; deliveryUncertain=false;
-          showSendFailure("Server potvrdil, že původní pokyn nebyl spuštěn. Text zůstává k dispozici v detailu.");
+        if (operation.lifecycle_state === "not_dispatched" && operation.delivery_state === "not_started") {
+          let rejection=operation.rejection;
+          if (!rejection || typeof rejection.text !== "string") {
+            const exact=await api(`/api/human-adam/work?${new URLSearchParams({workstream_id:workstream,operation_id:operation.operation_id,cursor:"0"})}`);
+            const proof=exact && exact.ok && exact.read_only === true && exact.writes_performed === false
+              && Array.isArray(exact.operations) && exact.operations.length === 1 && exact.operations[0];
+            if (proof && proof.operation_id === operation.operation_id && proof.client_request_id === operation.client_request_id
+              && proof.scope && proof.scope.workstream_id === workstream && proof.scope.thread_id === scope.thread_id
+              && proof.scope.connection_generation === scope.connection_generation
+              && proof.lifecycle_state === "not_dispatched" && proof.delivery_state === "not_started") rejection=proof.rejection;
+          }
+          if (activeWorkstreamId !== workstream || String(lastSession && lastSession.thread_id || "") !== scope.thread_id
+            || (workMonitor.snapshot().operation || {}).operation_id !== operation.operation_id) return;
+          const text=rejection && typeof rejection.text === "string" && rejection.text.length <= 12000 ? rejection.text : "";
+          const reason=rejection && typeof rejection.message === "string" && rejection.message.length <= 2000
+            ? rejection.message : "Kontrola před zahájením práce selhala. Obnov stav nebo použij servisní kontrolu.";
+          if (pendingSubmission && pendingSubmission.clientId === operation.client_request_id && pendingSubmission.threadId === scope.thread_id) {
+            pendingSubmission=null; deliveryUncertain=false;
+          }
+          if (text) restoreRejectedMessage(text, false);
+          showSendFailure(`Pokyn nebyl spuštěn. ${reason} Nové odeslání vyžaduje tvůj pokyn.`,text,false);
+          runSendUiBestEffort(updateComposerLayout);
           syncControls(); updateMobileStatusSummary();
         }
         if (notify && operation.lifecycle_state === "completed" && operation.delivery_state === "confirmed") {
@@ -4414,9 +4433,9 @@ HUMAN_ADAM_HTML = r"""<!doctype html>
   document.getElementById("steerForm").addEventListener("submit",event=>{event.preventDefault();void steerMonitor.submit();});
   document.getElementById("steerVerifyBtn").addEventListener("click",()=>steerMonitor.verify());
   document.getElementById("liveWorkRefreshBtn").addEventListener("click",()=>workMonitor.refresh());
-  document.addEventListener("visibilitychange",()=>{workMonitor.wake();scheduleServerJobPoll();});
-  window.addEventListener("online",()=>{workMonitor.wake();scheduleServerJobPoll();});
-  window.addEventListener("pageshow",()=>{workMonitor.resume();if(steerMonitor)steerMonitor.resume();});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="hidden")void loadStatus();workMonitor.wake();scheduleServerJobPoll();});
+  window.addEventListener("online",()=>{void loadStatus();workMonitor.wake();scheduleServerJobPoll();});
+  window.addEventListener("pageshow",()=>{void loadStatus();workMonitor.resume();if(steerMonitor)steerMonitor.resume();});
 
 
 

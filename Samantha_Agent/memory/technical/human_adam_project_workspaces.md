@@ -85,3 +85,25 @@ Aktuální živé údaje bodu 1 tato lokální změna nepřepisuje. Bez push/nas
 restartu služby, migrace produkčních kopií a fyzické přejímky. Před uvedením
 bodu 2 je nutné samostatné p+n; pak ověřit efektivní cwd/sandbox na skutečném
 App Serveru a projít scénář z TXT Human_Adam_bod2_stav_2026-11-30.txt.
+
+
+## 2026-11-30 22:27 CET — Čistý legacy FF a projektová evidence
+
+Starší synchronizace klonu může posunout HEAD bez změny nového projektového
+base_head. Původní příprava metadata opravovala až při connect; první další
+vývoj proto končil před dispatch. Oprava pod projektovým writer zámkem
+potvrzuje pouze čistý původní klon bez ownership markeru/migračního příznaku,
+s ověřeným původním base jako předkem HEAD a HEAD jako předkem kanonického
+main. GET metadata nemění. Neprovádí fetch, sync, reset ani přepis souborů.
+Rewind, odbočený commit, WIP a nové linked worktrees se automaticky nepřebírají.
+
+HA-04 zachová statický whitelist důvodů odmítnutí bez raw exception textu.
+Přesný GET existujícího operation/client ID smí u potvrzeného preflight
+not_dispatched/not_started vrátit vlastní uložený rejected input; hromadný
+přehled jej nevrací a unknown/dispatched nikdy není návratový draft.
+Browser ukládá nadále jen identity, ne text zadání; nový draft se nepřepíše.
+Mobilní monitor po doloženém konci/ověřeném prázdnu každých5s (skrytý15s)
+dohledá nové práce. Unknown zůstává přesně připnutý bez automatického retry.
+Po pageshow/online/viditelnosti GET status obnoví scope. Práce při návratu
+fokusu používá preventScroll, odmítnutí neotevírá klávesnici ani neposouvá UI.
+Oprava je zatím lokální, fyzické zařízení se přejímá až po schváleném vydání.

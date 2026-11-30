@@ -8,6 +8,7 @@ function createHumanAdamWorkMonitor(host) {
   let operation = null, identity = "", clientId = "", cursor = 0, serverGeneration = "";
   let error = "", failures = 0, suspended = false, finished = false, submitted = false;
   let observedAt = "", lastTerminal = "";
+  let sealedProof = null;
   const key = () => `human-adam:work-reference:v1:${scope.workstream_id}`;
   const sameScope = (a, b) => a && b && a.workstream_id === b.workstream_id
     && a.thread_id === b.thread_id && a.connection_generation === b.connection_generation;
@@ -41,9 +42,20 @@ function createHumanAdamWorkMonitor(host) {
     request = null;
   }
   function schedule(delay) {
-    if (!enabled || suspended || finished) return;
+    if (!enabled || suspended || finished && operation && !sealed(operation)) return;
     if (timer !== null) host.clearTimeout(timer);
     timer = host.setTimeout(() => { timer = null; void poll(); }, delay);
+  }
+  function sealed(value) {
+    return value && (value.lifecycle_state === "not_dispatched" ? value.delivery_state === "not_started"
+      : ["completed","interrupted","failed"].includes(value.lifecycle_state) && value.delivery_state === "confirmed");
+  }
+  function discoverAfterTerminal() {
+    if (operation && sealed(operation)) {
+      sealedProof = {id:operation.operation_id,state:operation.lifecycle_state,revision:operation.revision};
+      identity=""; clientId=""; cursor=0; serverGeneration=""; remember();
+    }
+    finished=false;
   }
   function readableScope(value, admission = false) {
     if (sameScope(value && value.scope, scope)) return true;
@@ -68,6 +80,12 @@ function createHumanAdamWorkMonitor(host) {
       || typeof value.resync_required !== "boolean" || typeof value.event_gap !== "boolean"
       || !Number.isFinite(Date.parse(value.created_at)) || !Number.isFinite(Date.parse(value.updated_at))) throw new Error("invalid_view");
     if (["completed","interrupted"].includes(value.lifecycle_state) && value.delivery_state !== "confirmed") throw new Error("unconfirmed_completion");
+    if (value.lifecycle_state === "not_dispatched" && value.delivery_state !== "not_started") throw new Error("unconfirmed_rejection");
+    if (sealedProof && value.operation_id === sealedProof.id
+      && (value.lifecycle_state !== sealedProof.state || value.revision < sealedProof.revision)) throw new Error("terminal_changed");
+    if (value.rejection && (value.lifecycle_state !== "not_dispatched" || value.delivery_state !== "not_started"
+      || typeof value.rejection.message !== "string" || value.rejection.message.length > 2000
+      || value.rejection.text !== undefined && (typeof value.rejection.text !== "string" || value.rejection.text.length > 12000))) throw new Error("invalid_rejection");
     if (identity && value.operation_id !== identity || clientId && value.client_request_id !== clientId) throw new Error("other_identity");
     let previous = 0;
     for (const event of value.events) {
@@ -106,7 +124,8 @@ function createHumanAdamWorkMonitor(host) {
     }
     if (operation && next.revision === operation.revision && serverGeneration === payload.server_generation
       && next.lifecycle_state !== operation.lifecycle_state && next.lifecycle_state !== "unverified") throw new Error("conflicting_revision");
-    if (operation && terminal.has(operation.lifecycle_state) && next.lifecycle_state !== operation.lifecycle_state) throw new Error("terminal_changed");
+    if (operation && operation.operation_id === next.operation_id && terminal.has(operation.lifecycle_state)
+      && next.lifecycle_state !== operation.lifecycle_state) throw new Error("terminal_changed");
     const oldEvents = operation && operation.operation_id === next.operation_id && !next.resync_required ? operation.events : [];
     const events = new Map(oldEvents.map(value => [value.cursor, value]));
     for (const event of next.events) {
@@ -127,7 +146,8 @@ function createHumanAdamWorkMonitor(host) {
     }
   }
   async function poll() {
-    if (!enabled || suspended || finished || request) return;
+    if (!enabled || suspended || request || finished && operation && !sealed(operation)) return;
+    if (finished) discoverAfterTerminal();
     const token = epoch, controller = new AbortController();
     const active = {controller}; request = active;
     const timeout = host.setTimeout(() => controller.abort(), 5000);
@@ -147,7 +167,8 @@ function createHumanAdamWorkMonitor(host) {
       host.clearTimeout(timeout);
       if (request === active) {
         request = null;
-        schedule(failures ? Math.min(10000, 1000 * 2 ** Math.min(failures - 1, 4)) : host.visible() ? 750 : 5000);
+        schedule(failures ? Math.min(10000, 1000 * 2 ** Math.min(failures - 1, 4))
+          : finished ? host.visible() ? 5000 : 15000 : host.visible() ? 750 : 5000);
       }
     }
   }
@@ -161,7 +182,7 @@ function createHumanAdamWorkMonitor(host) {
       if (supported === enabled && sameScope(scope, nextScope)) return;
       epoch += 1; cancel(); enabled = supported; scope = {...nextScope};
       operation = null; identity = ""; clientId = ""; cursor = 0; serverGeneration = "";
-      error = ""; failures = 0; finished = false; submitted = false; observedAt = ""; lastTerminal = "";
+      error = ""; failures = 0; finished = false; submitted = false; observedAt = ""; lastTerminal = ""; sealedProof=null;
       if (enabled) { restore(); schedule(0); }
       changed();
     },
@@ -177,10 +198,10 @@ function createHumanAdamWorkMonitor(host) {
       schedule(0); return true;
     },
     uncertain() { error = "Přijetí zatím není ověřené. Pouze hledám původní práci; zadání neposílej znovu."; changed(); schedule(0); },
-    refresh() { if (!enabled) return; finished = false; failures = 0; schedule(0); },
+    refresh() { if (!enabled) return; if (finished) discoverAfterTerminal(); failures = 0; schedule(0); },
     pause() { epoch += 1; suspended = true; cancel(); changed(); },
     resume() { suspended = false; changed(); schedule(0); },
-    wake() { if (!suspended && enabled && !finished) schedule(0); },
+    wake() { if (!suspended && enabled && (!finished || !operation || sealed(operation))) schedule(0); },
   };
 }
 
@@ -294,6 +315,7 @@ function renderHumanAdamLiveCard(doc, view, now = Date.now()) {
   const events = operation && !view.error ? operation.events : [];
   const latest = [...events].reverse().find(item => labels[item.kind]);
   set("liveWorkActivity", operation && operation.lifecycle_state === "awaiting_completion" ? "Čekám na dokončovací kontrolu."
+    : operation && operation.rejection ? operation.rejection.message
     : latest ? labels[latest.kind] : "Aktuální činnost není doložena.");
   set("liveWorkGap", operation && (operation.event_gap || operation.resync_required)
     ? "Historie má mezeru. Zobrazený stav vychází z úplného aktuálního snímku." : "");

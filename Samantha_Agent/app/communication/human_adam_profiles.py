@@ -2381,15 +2381,16 @@ class HumanAdamProfileManager:
 
         active_workspace = service.workspace.status()
         if self.project_workspaces is not None:
+            from app.communication.human_adam_work import WorkPreflightError
             if (not active_workspace.get("ok") or not active_workspace.get("project_binding_ready")
                     or active_workspace.get("project_workstream_id") != self.active_workstream_id
                     or active_workspace.get("head") != active_workspace.get("project_base_head")
                     or active_workspace.get("project_migration_required")):
-                raise AppServerError("Projektová kopie vyžaduje ověření vlastnictví nebo migrace WIP.")
+                raise WorkPreflightError('project_workspace')
             if active_workspace.get("dirty"):
-                raise AppServerError("Pro vlastní rozpracovanou práci použij ověřené Pokračovat ve vývoji.")
+                raise WorkPreflightError('project_wip')
             if active_workspace.get("workspace_relation") not in {"aligned", "source_ahead"}:
-                raise AppServerError("Projektový základ se rozešel s main; vyžaduje řízené začlenění.")
+                raise WorkPreflightError('project_diverged')
             return True
         self._assert_target_workspace(active_workspace)
         if int(active_workspace.get("source_pending_changes") or 0) > 0:

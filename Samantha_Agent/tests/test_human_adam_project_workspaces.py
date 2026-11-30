@@ -169,6 +169,72 @@ class ProjectWorkspaceTests(unittest.TestCase):
         fresh = self.new_registry(legacy={HUMAN:legacy}, legacy_active_id=HUMAN)
         self.assertEqual(fresh.manager(A).workspace_root, clone)
 
+    def legacy_registry(self):
+        from app.communication.human_adam_workspace import HumanAdamWorkspaceManager
+        clone = self.root/'old-human'
+        git(self.source, 'clone', '--no-hardlinks', str(self.source), str(clone))
+        git(clone, 'remote', 'remove', 'origin')
+        legacy = HumanAdamWorkspaceManager(source_repo=self.source, workspace_root=clone, metadata_path=self.root/'legacy.json')
+        registry = self.new_registry(legacy={HUMAN:legacy})
+        registry.prepare(HUMAN)
+        return registry, clone
+
+    def test_terminal_legacy_ff_is_acknowledged_under_writer_without_moving_files(self):
+        registry, clone = self.legacy_registry()
+        manager = registry.manager(HUMAN); original_base = manager.status()['project_base_head']
+        self.advance_source()
+        git(clone, 'fetch', str(self.source), 'main'); git(clone, 'merge', '--ff-only', 'FETCH_HEAD')
+        before = (clone/'Samantha_Agent/other.py').read_bytes()
+        self.assertTrue(manager.status()['project_base_update_available'])
+        self.assertEqual(manager._metadata()['base_head'], original_base, 'GET must not adopt a base')
+        with registry.write_lease(HUMAN):
+            self.assertEqual(manager.status()['head'], manager.status()['project_base_head'])
+        self.assertEqual((clone/'Samantha_Agent/other.py').read_bytes(), before)
+        self.assertTrue((self.source/'Samantha_Agent/other.py').read_text().endswith('WIP\n'))
+
+    def test_legacy_rewind_divergence_dirty_and_ownership_cannot_be_adopted(self):
+        for mode in ('rewind', 'diverged', 'dirty', 'ownership', 'migration'):
+            with self.subTest(mode=mode):
+                # Independent real repositories for each rejected state.
+                fixture = ProjectWorkspaceTests('test_inspection_is_inert_and_catalog_paths_are_validated')
+                fixture.setUp(); self.addCleanup(fixture.doCleanups)
+                registry, clone = fixture.legacy_registry(); manager = registry.manager(HUMAN)
+                old_meta = manager.metadata_path.read_bytes()
+                fixture.advance_source()
+                git(clone, 'fetch', str(fixture.source), 'main')
+                if mode == 'rewind':
+                    git(clone, 'merge', '--ff-only', 'FETCH_HEAD')
+                    registry.prepare(HUMAN)
+                    old_meta = manager.metadata_path.read_bytes()
+                    git(clone, 'update-ref', 'refs/heads/main', git(clone, 'rev-parse', 'HEAD~1'))
+                    # Preserve a clean worktree at the rewound ref in this fixture.
+                    git(clone, 'read-tree', '-u', '--reset', 'HEAD')
+                elif mode == 'diverged':
+                    git(clone, 'config', 'user.name', 'Synthetic'); git(clone, 'config', 'user.email', 'synthetic@example.invalid')
+                    (clone/'private.txt').write_text('foreign commit\n'); git(clone, 'add', 'private.txt'); git(clone, 'commit', '-m', 'Foreign')
+                else:
+                    git(clone, 'merge', '--ff-only', 'FETCH_HEAD')
+                    if mode == 'dirty': (clone/'Samantha_Agent/app.py').write_text('preserved WIP\n')
+                    elif mode == 'ownership': registry.wip_store(HUMAN).path.write_text('{}')
+                    else:
+                        metadata = manager._metadata(); metadata['migration_required'] = True
+                        manager._write_metadata(metadata); old_meta = manager.metadata_path.read_bytes()
+                with self.assertRaises(AppServerError):
+                    with registry.write_lease(HUMAN): self.fail('unsafe writer admitted')
+                self.assertEqual(manager.metadata_path.read_bytes(), old_meta)
+
+    def test_async_write_after_terminal_legacy_ff_uses_updated_evidence_without_reconnect(self):
+        registry, clone = self.legacy_registry(); self.registry = registry
+        manager, client = self.make_live_manager()
+        self.advance_source()
+        git(clone, 'fetch', str(self.source), 'main'); git(clone, 'merge', '--ff-only', 'FETCH_HEAD')
+        old_base = registry.manager(HUMAN).status()['project_base_head']
+        self.assertNotEqual(old_base, git(clone, 'rev-parse', 'HEAD'))
+        identity = self.start_turn(manager, 'legacy-ff-development-0001')
+        self.assertEqual(registry.manager(HUMAN).status()['project_base_head'], git(clone, 'rev-parse', 'HEAD'))
+        self.stop(manager, client, identity)
+        self.assertEqual(client.count('turn/start'), 1)
+
     def make_manager(self):
         root = self.root/'profiles'; root.mkdir()
         manager, *_ = fixtures.HumanAdamProfileManagerTests().make_manager(root)

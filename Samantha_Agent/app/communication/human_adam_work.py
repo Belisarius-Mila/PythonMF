@@ -41,6 +41,21 @@ class WorkUnavailable(WorkError):
     pass
 
 
+PREFLIGHT_REASONS = {
+    'project_workspace': 'Projektová kopie vyžaduje ověření vlastnictví nebo připnutého základu. Použij Připojit; při zachovaném WIP servisní kontrolu.',
+    'project_wip': 'Projekt má rozpracované změny. Použij ověřené Pokračovat ve vývoji.',
+    'project_diverged': 'Projektový základ se rozešel s main. Je nutné řízené začlenění.',
+    'busy': 'Původní práce ještě běží nebo její stav vyžaduje ověření.',
+    'preflight': 'Kontrola před zahájením vývoje selhala. Obnov stav projektu; při trvající chybě použij servisní kontrolu.',
+}
+
+
+class WorkPreflightError(WorkError):
+    def __init__(self, reason):
+        self.reason = reason if reason in PREFLIGHT_REASONS else 'preflight'
+        super().__init__(PREFLIGHT_REASONS[self.reason])
+
+
 def operation_id(workstream_id: str, client_message_id: str) -> str:
     if not PROJECT.fullmatch(workstream_id) or not CLIENT.fullmatch(client_message_id):
         raise WorkError("Práce nemá platný projekt nebo identitu požadavku.")
@@ -229,13 +244,24 @@ class WorkStore:
         return (result.result, result.changed) if with_effect else result.result
 
     @staticmethod
-    def public(value: dict, *, cursor: int = 0, owned: bool = False) -> dict:
+    def public(value: dict, *, cursor: int = 0, owned: bool = False, include_rejected_input: bool = False) -> dict:
         if type(cursor) is not int or cursor < 0:
             raise WorkError("Neplatný cursor práce.")
         keys = ("schema_version", "operation_id", "client_request_id", "scope", "thread_id", "turn_id",
                 "kind", "lifecycle_state", "delivery_state", "created_at", "updated_at", "revision",
                 "completion", "failure_code", "event_gap")
         view = {k: copy.deepcopy(value[k]) for k in keys}
+        if (value['lifecycle_state'] == 'not_dispatched' and value['delivery_state'] == 'not_started'
+                and value['failure_code'] == 'preflight_failed' and not value.get('_dispatch_started')):
+            reason = value.get('_preflight_reason', 'preflight')
+            if reason not in PREFLIGHT_REASONS:
+                reason = 'preflight'
+            view['rejection'] = {'code':reason, 'message':PREFLIGHT_REASONS[reason]}
+            # Restore only this exact rejected input, never bulk conversation
+            # contents or an uncertain/dispatched request. No second dispatch.
+            text = value.get('_accepted_input')
+            if include_rejected_input and isinstance(text, str) and len(text) <= 12000:
+                view['rejection']['text'] = text
         if isinstance(value.get("continuation_of"), str) and ID.fullmatch(value["continuation_of"]):
             view["continuation_of"] = value["continuation_of"]
         view["completion"] = {key: value["completion"][key] for key in ("kind", "job_id", "state") if key in value["completion"]}
@@ -383,7 +409,8 @@ class WorkController:
                 raise WorkConflict("Práce patří jinému projektu.")
             operations = []
             for value in values:
-                public = self.store.public(value, cursor=cursor, owned=self._owned(value["operation_id"]))
+                public = self.store.public(value, cursor=cursor, owned=self._owned(value["operation_id"]),
+                                           include_rejected_input=bool(identity))
                 try:
                     self._command_target(value, value["turn_id"], check_scope=False)
                     public["capabilities"]["steer"] = not self.commands.blocked(workstream_id, value["operation_id"]) and not self.interrupts.blocked(value)
@@ -545,7 +572,9 @@ class WorkController:
                 self.store.change(identity, self.owner, "execution_unverified",
                                   fields={"lifecycle_state": "unverified" if confirmed or dispatched else "not_dispatched",
                                           "delivery_state": "confirmed" if confirmed else "unknown" if dispatched else "not_started",
-                                          "failure_code": "execution_unverified" if dispatched else "preflight_failed"})
+                                          "failure_code": "execution_unverified" if dispatched else "preflight_failed",
+                                          "_preflight_reason": exc.reason if isinstance(exc, WorkPreflightError)
+                                              else 'busy' if isinstance(exc, SessionBusyError) else 'preflight'})
             except Exception:
                 pass  # Original durable admission still blocks a second dispatch.
         finally:

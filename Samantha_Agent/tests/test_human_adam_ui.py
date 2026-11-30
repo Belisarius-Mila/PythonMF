@@ -1777,7 +1777,7 @@ const wait=async predicate=>{for(let n=0;n<100;n++){if(predicate())return;await 
         self.assertLess(submit_listener, first_auxiliary_listener)
 
     def test_confirmed_rejection_restores_draft_but_unknown_delivery_never_does(self) -> None:
-        helper_start = HUMAN_ADAM_HTML.index("function restoreRejectedMessage(text)")
+        helper_start = HUMAN_ADAM_HTML.index("function restoreRejectedMessage(text, focus=true)")
         helper_end = HUMAN_ADAM_HTML.index("function preferredVoiceMimeType()", helper_start)
         helper_source = HUMAN_ADAM_HTML[helper_start:helper_end]
         send_start = HUMAN_ADAM_HTML.index("async function sendMessage(event)")
@@ -1790,7 +1790,7 @@ const wait=async predicate=>{for(let n=0;n<100;n++){if(predicate())return;await 
 
         self.assertIn("if (input.value) return;", helper_source)
         self.assertIn('input.value = String(text || "").slice', helper_source)
-        self.assertIn("input.focus();", helper_source)
+        self.assertIn("if (focus) input.focus({preventScroll:true});", helper_source)
         self.assertIn("if (!confirmedRejection)", send_source[unknown_start:rejected_start])
         self.assertNotIn("restoreRejectedMessage", send_source[unknown_start:rejected_start])
         self.assertIn("restoreRejectedMessage(text);", send_source[rejected_start:rejected_end])

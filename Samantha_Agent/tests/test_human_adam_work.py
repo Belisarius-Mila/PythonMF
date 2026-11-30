@@ -11,7 +11,7 @@ import sys
 from unittest.mock import patch
 
 from app.communication.human_adam_work import (
-    WorkController, WorkStore, WorkReservation, WorkConflict, WorkError,
+    WorkController, WorkStore, WorkReservation, WorkConflict, WorkError, WorkPreflightError,
     normalized_request, operation_id, MAX_EVENTS,
 )
 from app.communication.session_hub import SessionBusyError
@@ -30,6 +30,39 @@ class WorkTests(unittest.TestCase):
 
     def admit(self, owner="owner-a"):
         return self.store.admit(self.payload, self.scope, owner, session_path=self.session)[0]
+
+    def test_preflight_refusal_keeps_exact_draft_without_private_exception_or_replay(self):
+        for error in (WorkPreflightError('project_workspace'), RuntimeError('SECRET unsafe exception')):
+            with self.subTest(error=type(error).__name__):
+                controller = WorkController(self.root / type(error).__name__)
+                self.addCleanup(controller.close)
+                calls = []
+                def execute(observer):
+                    calls.append(1)
+                    raise error
+                def reserve():
+                    return WorkReservation(self.scope, self.session, execute, lambda: None)
+                response = controller.submit('project-a', self.payload, reserve)
+                identity = response['operations'][0]['operation_id']
+                self.assertTrue(controller._handles[identity].finished.wait(3))
+                exact = controller.view('project-a', identity=identity)['operations'][0]
+                self.assertEqual(exact['lifecycle_state'], 'not_dispatched')
+                self.assertEqual(exact['delivery_state'], 'not_started')
+                self.assertEqual(exact['rejection']['text'], self.payload['text'])
+                self.assertNotIn('SECRET', json.dumps(exact))
+                bulk = controller.view('project-a')['operations'][0]
+                self.assertNotIn('text', bulk['rejection'])
+                controller.submit('project-a', self.payload, lambda: self.fail('must not reserve twice'))
+                self.assertEqual(calls, [1])
+                with self.assertRaises(WorkConflict):
+                    controller.view('project-other', identity=identity)
+
+    def test_unknown_delivery_never_exposes_a_rejected_draft(self):
+        value = self.admit()
+        value = self.store.change(value['operation_id'], 'owner-a', 'model_dispatching',
+            fields={'_dispatch_started':True, 'lifecycle_state':'unverified', 'delivery_state':'unknown',
+                    'failure_code':'execution_unverified'})
+        self.assertNotIn('rejection', self.store.public(value, include_rejected_input=True))
 
     def test_absent_lookup_is_inert(self):
         self.assertEqual(self.store.recent("project-a"), [])

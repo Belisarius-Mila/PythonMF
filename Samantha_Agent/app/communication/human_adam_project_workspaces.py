@@ -156,9 +156,10 @@ class ProjectWorkspace(HumanAdamWorkspaceManager):
         if metadata and not binding_ok:
             result['ok'] = False
         if binding_ok and result.get('head') != metadata.get('base_head'):
-            # A clean legacy profile may have been explicitly fast-forwarded by
-            # the terminal. Its new base is adopted only at the next prepare.
-            if not self.legacy or result.get('dirty') or self.registry.wip_store(self.workstream_id).path.exists():
+            # Inspection never updates evidence. A verified terminal FF can be
+            # acknowledged at explicit prepare or under the next writer lease.
+            result['project_base_update_available'] = self.registry.legacy_base_update_ready(self, result, metadata)
+            if not result['project_base_update_available']:
                 result['ok'] = False
         if result.get('dirty'):
             result['changes'] = content_changes(self.workspace_root)
@@ -226,6 +227,24 @@ class ProjectWorkspaceRegistry:
             raise AppServerError('Metadata projektu obsahují alias.')
         path.mkdir(parents=True, exist_ok=True, mode=0o700)
 
+    def legacy_base_update_ready(self, manager, state, metadata):
+        base, head = metadata.get('base_head', ''), state.get('head', '')
+        if (not manager.legacy or not state.get('project_binding_ready') or state.get('dirty')
+                or state.get('project_migration_required')
+                or state.get('remotes') or state.get('branch') != 'main' or state.get('source_branch') != 'main'
+                or self.wip_store(manager.workstream_id).path.exists()
+                or not all(isinstance(value, str) and re.fullmatch(r'[a-f0-9]{40}', value) for value in (base, head))):
+            return False
+        return (_run_git(manager.workspace_root, ['merge-base', '--is-ancestor', base, head]).returncode == 0
+                and _run_git(self.source_repo, ['merge-base', '--is-ancestor', head, 'refs/heads/main']).returncode == 0)
+
+    def _adopt_legacy_base(self, manager, state):
+        metadata = manager._metadata()
+        if state.get('head') != metadata.get('base_head'):
+            if not self.legacy_base_update_ready(manager, state, metadata):
+                raise AppServerError('Posun projektového základu nelze bezpečně potvrdit.')
+            manager._write_metadata({**metadata, 'base_head':state['head'], 'migration_required':False})
+
     def prepare(self, workstream_id):
         if _git_output(self.source_repo, ["branch", "--show-current"]) != "main":
             raise AppServerError("Projektové kopie lze připravit jen z kanonického main.")
@@ -238,8 +257,11 @@ class ProjectWorkspaceRegistry:
             if metadata.get('state') == 'ready':
                 if not state.get('ok') or not state.get('project_binding_ready'):
                     raise AppServerError('Identita projektové kopie se změnila.')
-                if manager.legacy and not state.get('dirty') and not self.wip_store(workstream_id).path.exists():
-                    manager._write_metadata({**metadata, 'base_head':state['head'], 'migration_required':False})
+                if manager.legacy and state.get('head') != metadata.get('base_head'):
+                    if (manager.metadata_path.parent/'writer.lock').is_symlink():
+                        raise AppServerError('Projektový zámek nesmí být alias.')
+                    with exclusive_file_lock(manager.metadata_path.parent/'writer', timeout=0):
+                        self._adopt_legacy_base(manager, manager.status())
                 return manager.status()
             if manager.legacy:
                 if not state.get('prepared'):
@@ -286,13 +308,17 @@ class ProjectWorkspaceRegistry:
     @contextmanager
     def write_lease(self, workstream_id, *, recovery=False):
         manager = self.manager(workstream_id)
-        status = manager.status()
-        if not recovery and (not status.get('ok') or not status.get('project_binding_ready')):
-            raise AppServerError('Projekt nemá ověřenou vlastní kopii pro zápis.')
         try:
             if (manager.metadata_path.parent/'writer.lock').is_symlink():
                 raise AppServerError('Projektový zámek nesmí být alias.')
             with exclusive_file_lock(manager.metadata_path.parent/'writer',timeout=0):
+                status = manager.status()
+                if not recovery:
+                    if not status.get('ok') or not status.get('project_binding_ready'):
+                        from app.communication.human_adam_work import WorkPreflightError
+                        raise WorkPreflightError('project_workspace')
+                    if status.get('project_base_update_available'):
+                        self._adopt_legacy_base(manager, status)
                 yield
         except FileLockTimeoutError as exc:
             raise SessionBusyError('Tuto projektovou kopii už upravuje jiná práce.') from exc
