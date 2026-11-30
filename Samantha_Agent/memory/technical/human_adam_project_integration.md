@@ -1,8 +1,10 @@
 # Human–Adam — řízená fronta začlenění (bod 3)
 
 Vlastník: layer-human-adam-development. Míla po dokončení bodu 2 výslovně
-zadal vývoj bodu 3 před nasazením. Jde o lokální pokračování nad494492fa,
-ve stejné Datově kopii, bez push, produkční migrace nebo restartu Cockpitu.
+zadal vývoj bodu 3 před nasazením. Lokální pokračování nad494492fa bylo
+začleněné251ef728 a společně vydané do2a058b20. Účtenka
+b52cf456a1416ed378d24344a18a9c30 potvrzuje push/nasazení,1121 PASS a smoke5/5.
+Kanonický handoff zachycuje předání před /new; zbývá fyzická Mac přejímka bod4.
 
 ## Uživatelský postup
 

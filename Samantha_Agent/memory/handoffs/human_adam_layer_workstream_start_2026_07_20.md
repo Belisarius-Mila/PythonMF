@@ -1,40 +1,57 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
-## Aktuální stav — Human–Adam, body 2 a 3 ve společném main
+## Human–Adam — předání před /new
 
-Datum: 2026-11-30 15:03 CET
-Pracovní proud: layer-human-adam-development; priorita 1.
-Stav: Bod 2 uložený494492fa a bod 3 f0888836 začleněné do společného main.
-Míla nyní výslovně schválil p+n všech hotových commitů. Společná brána1043 PASS/0 skip. Provozní stav vydání určuje pouze
-přesná účtenka v private human_adam_permissions_release_20261130;
-zápis zdrojů sám neprokazuje push ani nasazení.
+Nazev: Human–Adam / vývojové prostředí
+Priorita: 1
+Stav: ceka na retest
+Pripomenout pri startu: ano
+Datum: 2026-11-30 18:39 CET
+Pracovni proud: layer-human-adam-development
 
-Hotovo: Potvrzená trvalá fronta projektového začlenění, oddělený kandidát,
-kontrola konfliktů, programová validace a přesné převzetí do čistého main.
-Ochrana vlastníka a vydání, zachování pracovních souborů, obnova bez druhého
-main commitu a stav fronty v panelu Práce. Publikace má výslovný pohled na
-main a nesynchronizuje cizí rozpracované projekty.
+Co se resilo:
+- Rozšíření oprávnění, oddělené projektové kopie a řízené začlenění práce.
 
-Rozhodnutí: Míla výslovně zadal bod 3 před nasazením. Fronta používá vlastní
-serverový worker, modelový worker Cockpitu zůstává jeden. Projektová práce
-se publikuje až po začlenění a samostatném p+n. Slučovací commit má rodiče
-main a vlastní snapshot; main se přebírá jen fast-forwardem, bez rebase.
+Co je hotove:
+- Body 1–3 implementované; body 2/3 a tři foto commity začleněné251ef728.
+- Společné p+n všech7 commitů do2a058b20 dokončené. Účtenka
+  b52cf456a1416ed378d24344a18a9c30: push/deployment confirmed,1121 PASS,
+  smoke5/5, Camino/autosave beze změny. Živé HTML přesně odpovídalo zdroji.
+- Při konečné kontrole Human–Adam připojený, správný proud a vazba kopie;
+  main/GitHub čisté a zarovnané. Jde o důkaz ukončeného vydání, ne trvalý
+  příslib aktuálního provozu; při navázání ověř čerstvý lehký stav.
 
-Ověření: Reálné malé Git repo, konflikty, drift main, vlastnictví, fronta a
-obnova po pádu. Rozhodující finální rozsah/brána/commit je v private
-human_adam_permissions_step3_20261130/completion.json. Původní bod 2 má658
-PASS; jeho výsledek sám nedokládá bod 3 ani fyzickou přejímku.
+Co neni hotove:
+- Bod 4: fyzická Mac přejímka přepínání, pokračování WIP, konzultace při
+  cizím WIP a potvrzeného začlenění. HTTP ani testy ji nenahrazují.
 
-Rizika: Konfliktní či nejisté kandidáty řeší servis; GET nikdy znovu nespustí
-operaci. Chybějící TVBCP vyžaduje projektovou dohodu, automaticky nevzniká.
-Bod 1 je historicky vydaný190c3910; zdejší lokální vývoj běžící kód nemění.
+Dalsi krok:
+[PRIPOMENOUT] Přejmout bod4 podle Human_Adam_bod3_stav_2026-11-30.txt
+v Downloads; vydání už neopakovat. Bez nového zadání nezačínat další vývoj.
 
-Další krok: Dokončit schválené společné p+n přes submit_release(wait=True).
-Pak bod 4 — skutečná Mac přejímka. Lokálně bod 3 ověřen762 testy/0 skip,
-32 nových integračních scénářů. Finální společná brána má vlastní účtenku.
-Navrhované další kroky: Ověřit skutečný App Server a scénář souběhu/konfliktu;
-více modelových workerů jen podle další potřeby.
-Technický popis: technical/human_adam_project_integration.md. Přehled a scénář
-v Human_Adam_bod3_stav_2026-11-30.txt v Downloads.
+Navrhovane dalsi kroky:
+- Teprve podle přejímky řešit skutečné chyby; více modelových workerů nyní
+  není aktivováno, jeden modelový a samostatný integrační worker zůstávají.
+- K fotografiím se vrátit zvlášť po dohodě kritérií a referencí. Jejich kód
+  byl vydaný, nové UI/celoknihovní popisování hotové nejsou a žádný placený
+  průchod se nespustil. Ateliér zůstává paused, priorita2.
+
+Zmenene nebo relevantni soubory:
+- technical/human_adam_project_integration.md; technical/human_adam_project_workspaces.md.
+- Kanonický handoff human_adam_layer_workstream_start_2026_07_20.md a TVBCP
+  architektura_komunikace_samantha.txt; jejich platná vazba je v registrech.
+- private human_adam_permissions_release_20261130/completion.json.
+- Downloads/Human_Adam_pn_stav_2026-11-30.txt a scénář bodu3.
+
+Bezpecnost / neukladat:
+- P+n mělo jedinou skutečnou úlohu. Předstartovní chyby nevytvořily job/model;
+  vazba byla připravena registrovaným connect a Git stat cache obnovena.
+  returned_to_adam=false je u nativního návratu caller v pořádku, není retry.
+- Handoff dokumentace před /new je nový místní krok pro příští balíček;
+  sama nepovoluje další push, restart ani p+n. Nejistý POST neopakovat.
+- Zachovat původní cizí WIP v ebbd. Používat existující kopii Data; nevytvářet
+  další celou kopii. Její dřívější úklid odmítl vnořený kořen; nic neodstraňovat
+  silou. Projektové kopie mají vlastní základ, nesynchronizovat je plošně.
+- Žádná tajemství, fotografie ani obsah konverzací do Gitu.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 Nazev: Human–Adam / vyvojove prostredi - zalozeni pracovniho proudu Layer
@@ -3908,3 +3925,15 @@ nebo nová soukromá služba není součástí. Staré varianty již vydaného b
 se znovu nezačleňují. Důkaz společné brány/headu a konečného vydání je
 v private human_adam_permissions_release_20261130. Fyzická přejímka otevřená.
 Další krok: registrované vydání, přesná kontrola účtenky a Mac scénář bodu 4.
+
+## 2026-11-30 18:39 CET — Dokončené vydání a předání před /new
+
+Hotovo: Nové projektové kopie a řízené začlenění jsou nasazené; Human–Adam
+byl po vydání připojený. Vydaný je i připravený foto index, bez placeného běhu.
+Rozhodnutí: Míla přechází na /new; žádný nový vývoj ani opakování p+n.
+Další krok: fyzicky přejmout bod4 na Macu podle uloženého scénáře.
+Navrhované další kroky: řešit pouze konkrétní zjištění; fotografie zvlášť,
+Ateliér zůstává pozastavený s prioritou2.
+Technický důkaz:1121 PASS, smoke5/5, účtenka b52cf456a1416ed378d24344a18a9c30
+confirmed/confirmed pro2a058b20. Soukromý completion.json ve složce
+human_adam_permissions_release_20261130; tento handoff je místní dokumentace.
