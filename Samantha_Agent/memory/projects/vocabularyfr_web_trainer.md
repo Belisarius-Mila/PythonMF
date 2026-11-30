@@ -9,6 +9,15 @@
 
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-11-30 13:29 CET — Adaptivní obrázky La Frase éclair FR/IT
+
+- Jedna až dvě karty zůstávají velké; tři a více se vejdou do souvislé řady podle dostupné šířky. Přepočet také při změně okna, sólo i duo.
+- Safari na skutečných větách: FR2–4/IT2–5 karet v jedné řadě bez přetečení při plné i1050px ploše. FR rozšířená zájmena zachovaná.
+- Navazuje na zadané p+n; předchozí FR šířka996f351a je již na Pages, soukromé kopie dosud1ea3890a. Nové plány služeb vyžadují nové konkrétní globální potvrzení.
+- Konečný head, programová brána, vydání a aktivace: private eclair_adaptive_images_20261130/completion.json. Nejistou operaci neopakovat.
+
+
+
 ## 2026-11-30 13:01 CET — Stejná šířka zájmen a sloves ve FR La Frase éclair
 
 - Zájmena rozšířená na dnešní šířku sloves; na desktopu se slovesný sloupec nezúží.
@@ -1347,3 +1356,19 @@ potvrzuje obě nové šířky rovné původním slovesům. Existující prezenta
 přizpůsoben novému požadavku; žádná změna herního JS, dat ani zvuku.
 Finální brána/SHA/veřejné i soukromé soubory a provozní účtenky mají jedinou
 autoritu v private fr_eclair_equal_columns_20261130/completion.json.
+
+## 2026-11-30 13:29 CET — Obrázky delších vět v jedné řadě
+
+Hotovo: Ve FR i IT se velikost tří a více vizuálních karet přizpůsobuje šířce
+věty; jedna až dvě zůstávají původně velké. Text a obrázky drží pořadí při
+změně velikosti okna. Na velmi úzké ploše je vodorovný posun místo dalšího řádku.
+Rozhodnutí: Míla požádal o tuto úpravu obou jazyků během dokončovaného p+n.
+Zachována širší FR zájmena, obsah, zvuk, odpovědi i samostatné session.
+Další krok: Dokončit registrované FR/IT Pages vydání a připravit konkrétní plány
+soukromých kopií; jejich přepnutí čeká na nové přesné globální potvrzení.
+Navrhované další kroky: Žádné nové.
+Technický důkaz: Safari ověřil skutečné FR2–4 a IT2–5 vizuální karty, plnou
+a1050px plochu, souvislou řadu bez přetečení; dvojice zachovala252,8px obrázky.
+Regrese pokrývají počet, šířku, přepočet a návrat na dva velké obrázky.
+Finální programová brána/SHA/Pages/plány a provozní účtenky mají jedinou
+autoritu v private eclair_adaptive_images_20261130/completion.json.

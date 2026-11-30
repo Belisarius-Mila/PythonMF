@@ -20,3 +20,19 @@
 .eclair-timing{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem 1rem;margin:.2rem 0 .6rem;font-size:.95rem}.eclair-timing label{display:flex;align-items:center;gap:.5rem;font-weight:650}.eclair-timing select{font:inherit;padding:.4rem .6rem;min-height:2.75rem;border:1px solid #9db4c5;border-radius:.5rem;background:#fff;color:#15374b}.eclair-timing p{margin:0}
 .eclair-modes{display:flex;flex-wrap:wrap;gap:.5rem;margin:.7rem 0}.eclair-modes a{display:inline-flex;align-items:center;min-height:2.75rem;padding:.5rem .8rem;border:1px solid #9db4c5;border-radius:.5rem;color:#184b69;background:#fff;text-decoration:none}.eclair-modes a[aria-current=page]{background:#184b69;color:#fff}.eclair-solo .eclair-scores{grid-template-columns:minmax(0,1fr);max-width:30rem}.eclair-in-game .eclair-modes{margin:.4rem 0}
 .eclair-prompt-audio{margin:.5rem 0;padding:.6rem .8rem;background:#fff;border:1px solid #9db4c5;border-radius:.6rem}.eclair-prompt-audio p{margin:0 0 .4rem}
+
+/* Keep one or two large cards; fit longer illustrated sentences in reading order. */
+.eclair-hints.eclair-many-pictures{
+  --eclair-picture-size:min(var(--eclair-fit-picture,160px),clamp(10rem,20vw,18rem));
+  display:grid;grid-template-columns:max-content minmax(0,1fr);overflow-x:auto;
+}
+.eclair-many-pictures h2{grid-column:1/-1}
+.eclair-many-pictures .eclair-verb-hint{width:calc(var(--eclair-picture-size) + 1rem + 4px);max-width:none;margin-bottom:0}
+.eclair-many-pictures .eclair-segments{min-width:0;flex-wrap:nowrap;font-size:clamp(1.2rem,1.8vw,1.8rem)}
+.eclair-many-pictures .eclair-segment{flex:0 0 auto}
+.eclair-many-pictures .eclair-picture{flex:0 0 auto;width:calc(var(--eclair-picture-size) + 1rem + 4px);max-width:none;padding:.5rem;gap:.35rem;border-radius:.9rem}
+.eclair-many-pictures .eclair-picture img{width:var(--eclair-picture-size);height:var(--eclair-picture-size)}
+.eclair-many-pictures .eclair-picture figcaption{max-width:100%;font-size:clamp(1rem,calc(var(--eclair-picture-size)/7 + .25rem),1.5rem)}
+.eclair-many-pictures .eclair-visual{display:grid;place-items:center;min-width:0;width:var(--eclair-picture-size);height:var(--eclair-picture-size);font-size:clamp(2rem,calc(var(--eclair-picture-size)/2),4rem)}
+.eclair-many-pictures.eclair-no-verb-hint{grid-template-columns:minmax(0,1fr)}
+.eclair-many-pictures.eclair-no-verb-hint .eclair-verb-hint{display:none}

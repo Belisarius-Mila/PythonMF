@@ -344,3 +344,34 @@ test('malformed invite and unavailable service cannot silently create a differen
  assert.equal(invalid.element('Enter').disabled,true);assert.match(invalid.element('Status').textContent,/Pozvánka/);assert.equal(invalid.requests.length,0);
  const unavailable=await browser('http://localhost',{fetcher:async()=>({ok:true,json:async()=>({protocol:1,games:['pairs','duel']})})});t.after(()=>unavailable.close());assert.equal(unavailable.element('Enter').disabled,true);assert.match(unavailable.element('Status').textContent,/zatím/);
 });
+
+
+test('three to five picture cards fit the available row while two keep their original size',()=>{
+ const {fittedPictureSize}=require('../../docs/vocabulary-fr/eclair.js');
+ for(const count of [0,1,2])assert.equal(fittedPictureSize(count,1000,100,20),null);
+ assert.equal(fittedPictureSize(3,0),null);
+ for(const width of [650,900,1200]){
+  let previous=Infinity;
+  for(const count of [3,4,5]){
+   const size=fittedPictureSize(count,width,100,20);
+   assert.ok(size>=96&&size<=288);assert.ok(size<=previous);previous=size;
+   if(size>96)assert.ok(count*(size+20)+100<=width);
+  }
+ }
+ assert.equal(fittedPictureSize(5,300,100,20),96);
+});
+
+test('picture layout responds to row resizing and restores the large two-picture layout',()=>{
+ const {layoutPictures}=require('../../docs/vocabulary-fr/eclair.js');
+ const {Element}=require('./fixtures/vocabulary_fr_dom.js');
+ const hints=new Element('section'),hint=new Element('div'),segments=new Element('div');
+ const properties={};hints.style={setProperty:(k,v)=>{properties[k]=v;},getPropertyValue:k=>properties[k]||'',removeProperty:k=>{delete properties[k];}};
+ hints.clientWidth=1200;
+ const figure=()=>{const n=new Element('figure');n.className='eclair-picture';return n;};
+ hint.append(figure());segments.append(figure(),figure(),figure(),figure());
+ const text=new Element('span');text.className='eclair-segment';text.getBoundingClientRect=()=>({width:100});segments.append(text);
+ const win={getComputedStyle:n=>n.classList.contains('eclair-picture')?{paddingLeft:'8px',paddingRight:'8px',borderLeftWidth:'2px',borderRightWidth:'2px'}:{columnGap:n===hints?'12px':'2.4px'}};
+ const large=layoutPictures(hints,hint,segments,win);assert.equal(hints.dataset.pictureCount,'5');assert.ok(hints.classList.contains('eclair-many-pictures'));assert.equal(properties['--eclair-fit-picture'],large+'px');
+ hints.clientWidth=900;const small=layoutPictures(hints,hint,segments,win);assert.ok(small<large);
+ segments.replaceChildren(figure());assert.equal(layoutPictures(hints,hint,segments,win),null);assert.equal(hints.dataset.pictureCount,'2');assert.equal(hints.classList.contains('eclair-many-pictures'),false);assert.equal(properties['--eclair-fit-picture'],undefined);
+});

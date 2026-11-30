@@ -11,8 +11,34 @@
     const a=s.players[0].name,b=s.players[1].name,[x,y]=s.scores;
     return x===y?`Remíza! ${a} i ${b}: ${x} z ${s.maxScore} bodů.`:`Vyhrává ${x>y?a:b}. ${a}: ${x}, ${b}: ${y}. Maximum pro každého: ${s.maxScore} bodů.`;
   }
+  function fittedPictureSize(count,width,occupied=0,chrome=20){
+    if(!Number.isInteger(count)||count<=2||!Number.isFinite(width)||width<=0)return null;
+    return Math.max(96,Math.min(288,Math.floor((width-Math.max(0,occupied))/count-chrome)));
+  }
+  function layoutPictures(hints,hint,segments,win){
+    if(!hints||!hint||!segments||!hints.style?.setProperty)return null;
+    const pictures=[...hint.querySelectorAll('.eclair-picture'),...segments.querySelectorAll('.eclair-picture')];
+    const count=pictures.length,many=count>2;
+    hints.dataset.pictureCount=String(count);hints.classList.toggle('eclair-many-pictures',many);
+    hints.classList.toggle('eclair-no-verb-hint',many&&!hint.children.length);
+    if(!many){hints.style.removeProperty('--eclair-fit-picture');return null;}
+    const width=hints.clientWidth||hints.getBoundingClientRect().width;
+    if(!width)return null;
+    const style=node=>win.getComputedStyle?.(node);
+    const pixels=(value,fallback=0)=>Number.isFinite(parseFloat(value))?parseFloat(value):fallback;
+    const card=style(pictures[0]);
+    const chrome=card?['paddingLeft','paddingRight','borderLeftWidth','borderRightWidth'].reduce((sum,key)=>sum+pixels(card[key]),0):20;
+    const text=[...hint.children,...segments.children].filter(node=>!node.classList.contains('eclair-picture'));
+    const textWidth=text.reduce((sum,node)=>sum+(node.getBoundingClientRect().width||0),0);
+    const groupGap=hint.children.length&&segments.children.length?pixels(style(hints)?.columnGap,12):0;
+    const segmentGap=Math.max(0,segments.children.length-1)*pixels(style(segments)?.columnGap,2.4);
+    const size=fittedPictureSize(count,width,textWidth+groupGap+segmentGap,chrome);
+    const value=size+'px';
+    if(hints.style.getPropertyValue('--eclair-fit-picture')!==value)hints.style.setProperty('--eclair-fit-picture',value);
+    return size;
+  }
   function create({doc,win,fetcher=root.fetch.bind(root),AudioClass=root.Audio,ImageClass=root.Image}){
-    const ids=['Back','HeaderMode','SoloLink','DuoLink','ModeRules','Status','Storage','Setup','Name','Options','Rounds','Seconds','Rules','Enter','Room','InvitePanel','Invite','Copy','Scores','Progress','Timer','Timing','TimeLabel','NextSeconds','TimeNotice','Confirm','Start','Resume','Next','Again','PromptAudio','PromptNotice','PromptRetry','PromptSkip','Play','Prompt','Pronouns','Verbs','PronounNotice','VerbNotice','Hint','Segments','Feedback','Sentence','Variant','RoundPoints','Repeat','AudioNotice','End','Final'];
+    const ids=['Back','HeaderMode','SoloLink','DuoLink','ModeRules','Status','Storage','Setup','Name','Options','Rounds','Seconds','Rules','Enter','Room','InvitePanel','Invite','Copy','Scores','Progress','Timer','Timing','TimeLabel','NextSeconds','TimeNotice','Confirm','Start','Resume','Next','Again','PromptAudio','PromptNotice','PromptRetry','PromptSkip','Play','Prompt','Pronouns','Verbs','PronounNotice','VerbNotice','Hints','Hint','Segments','Feedback','Sentence','Variant','RoundPoints','Repeat','AudioNotice','End','Final'];
     const ui=Object.fromEntries(ids.map(v=>[v,doc.getElementById('eclair'+v)]));
     const pageURL=new URL(win.location.href),soloRoute=pageURL.searchParams.get('solo')==='1',sessionKey=soloRoute?KEY+'.solo':KEY;
     const route=new URLSearchParams(pageURL.hash.slice(1));
@@ -178,10 +204,12 @@
       }
       const span=doc.createElement('span');span.className='eclair-segment';span.textContent=s.text;return span;
     }
+    function fitPictures(){if(!exited)layoutPictures(ui.Hints,ui.Hint,ui.Segments,win);}
     function renderHints(){
       const key=snapshot?resultKey(snapshot)+':'+(snapshot.phase==='waiting'?'waiting':'shown'):'';if(key===hintKey)return;hintKey=key;
       ui.Hint.replaceChildren();ui.Segments.replaceChildren();
       for(const segment of snapshot?.segments||[])(segment.role==='hint_only'?ui.Hint:ui.Segments).appendChild(segmentNode(segment));
+      if(win.requestAnimationFrame)win.requestAnimationFrame(fitPictures);else fitPictures();
     }
     function renderChoices(){
       const s=snapshot,on=s?.phase==='eclair_active';
@@ -290,9 +318,12 @@
       catch(error){disconnected(error);}finally{busy=false;render();phaseWork();}
     }
     function leave(){
-      if(exited)return;exited=true;active=false;recovering=false;epoch++;win.clearTimeout(pollTimer);win.clearTimeout(recoveryTimer);win.clearInterval(ticker);stopAudio();
+      if(exited)return;pictureObserver?.disconnect();exited=true;active=false;recovering=false;epoch++;win.clearTimeout(pollTimer);win.clearTimeout(recoveryTimer);win.clearInterval(ticker);stopAudio();
       if(session?.complete)void fetcher(API+'/'+session.room+'/leave',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.token},body:'{}',keepalive:true,credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{});
     }
+    const pictureObserver=typeof win.ResizeObserver==='function'?new win.ResizeObserver(fitPictures):null;
+    if(ui.Hints)pictureObserver?.observe(ui.Hints);
+    win.addEventListener('resize',fitPictures);
     ui.Enter.addEventListener('click',()=>{void enter();});ui.Resume.addEventListener('click',()=>{void resume();});
     ui.Confirm.addEventListener('click',()=>{void mutate('confirm');});ui.Start.addEventListener('click',()=>{void mutate('start');});
     ui.Next.addEventListener('click',()=>{void mutate('next');});ui.Again.addEventListener('click',()=>{void mutate('rematch');});ui.Repeat.addEventListener('click',()=>{void playResult();});
@@ -306,7 +337,7 @@
     ui.Copy.addEventListener('click',()=>{void Promise.resolve().then(()=>win.navigator.clipboard.writeText(ui.Invite.value)).then(()=>status('Pozvánka je zkopírovaná.'),()=>{ui.Invite.focus();ui.Invite.select();status('Vyber a zkopíruj celý odkaz v poli pozvánky.');});});
     ui.Back.addEventListener('click',leave);win.addEventListener('pagehide',leave);
     win.addEventListener('online',()=>{if(recovering)void recover();});
-    win.addEventListener('pageshow',event=>{if(event.persisted&&exited){exited=false;epoch++;active=false;connected=false;ticker=win.setInterval(tick,100);render();status('Po návratu do panelu pokračuj a zapni zvuk.');}});
+    win.addEventListener('pageshow',event=>{if(event.persisted&&exited){exited=false;epoch++;active=false;connected=false;if(ui.Hints)pictureObserver?.observe(ui.Hints);ticker=win.setInterval(tick,100);render();status('Po návratu do panelu pokračuj a zapni zvuk.');}});
     doc.addEventListener('visibilitychange',()=>{
       if(doc.hidden){win.clearTimeout(pollTimer);stopAudio();promptPlaying='';return;}
       if(recovering)void recover();else if(active)void poll();
@@ -330,6 +361,6 @@
     }
     return {init,leave,enter,resume,poll,recover,mutate,get state(){return snapshot;},get session(){return session;}};
   }
-  const api={create,finalText,mediaPath,resultKey};if(typeof module==='object'&&module.exports)module.exports=api;else root.VocabularyFREclair=api;
+  const api={create,finalText,mediaPath,resultKey,fittedPictureSize,layoutPictures};if(typeof module==='object'&&module.exports)module.exports=api;else root.VocabularyFREclair=api;
   if(root.document?.getElementById('eclairSetup')){const app=create({doc:root.document,win:root});void app.init();}
 })(typeof window!=='undefined'?window:globalThis);

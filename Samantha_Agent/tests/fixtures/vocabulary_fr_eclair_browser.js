@@ -5,7 +5,10 @@ async function browser(origin,{game='fr',url=origin+'/vocabulary-'+game+'/eclair
  if(!['fr','it'].includes(game))throw Error('Unknown test language');
  const eclair=require('../../../docs/vocabulary-'+game+'/eclair.js');
  const html=fs.readFileSync(path.resolve(__dirname,'../../../docs/vocabulary-'+game+'/eclair.html'),'utf8');
- class Node extends Element{appendChild(node){this.append(node);return node;}select(){this.selected=true;}}
+ class Node extends Element{
+  constructor(...args){super(...args);const values={};this.style={setProperty:(key,value)=>{values[key]=String(value);},getPropertyValue:key=>values[key]||'',removeProperty:key=>{delete values[key];}};}
+  appendChild(node){this.append(node);return node;}select(){this.selected=true;}
+ }
  const doc=new Node('document');doc.doc=doc;doc.hidden=false;doc.body=doc;
  doc.getElementById=id=>doc.descendants().find(n=>n.id===id);doc.createElement=tag=>new Node(tag,doc);
  for(const [,id] of html.matchAll(/\bid="([^"]+)"/g)){const n=new Node('div',doc);n.id=id;doc.append(n);}
