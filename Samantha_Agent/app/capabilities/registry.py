@@ -330,6 +330,21 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         notes="Preserves original payload, unknown model job and full reserved budget. No retry, publication, thread or paid request.",
     ),
     CapabilityRecord(
+        capability_id="workspace_housekeeping_prepare_selected", label="Preserve explicitly selected completed worktrees",
+        risk=RiskLevel.LOCAL_WRITE, reads=("exact direct or nested disposable roots", "published history and ownership"),
+        writes=("verified compact archive and frozen one-shot plan",), tool="app.worktree_cleanup_selected.SelectedCleanup.prepare",
+        audit=AuditPolicy.REDACTED,
+        notes="Explicit data/will names only. Protects managed projects, active/unpublished work and unknown layouts. No deletion or hourly policy change.",
+    ),
+    CapabilityRecord(
+        capability_id="workspace_housekeeping_execute_selected", label="Remove only the exact approved worktree selection",
+        risk=RiskLevel.DESTRUCTIVE, reads=("frozen source, inventory and verified archive", "current global confirmation"),
+        writes=("ordinary Git worktree removal and durable one-shot receipt",),
+        tool="app.worktree_cleanup_selected.SelectedCleanup.execute", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_PHRASE, audit=AuditPolicy.REDACTED,
+        notes="No force, branch deletion, autosave, service or hourly scope change. Source and all candidates are rechecked before removal. Uncertain operations never replay.",
+    ),
+    CapabilityRecord(
         capability_id="workspace_housekeeping_prepare_v2", label="Prepare compact preservation and published-work cleanup",
         risk=RiskLevel.LOCAL_WRITE, reads=("published main history", "exact disposable worktrees", "approved archive cache roots"),
         writes=("private exact cleanup proposal",), tool="app.worktree_cleanup_v2.PublishedCleanup.prepare",

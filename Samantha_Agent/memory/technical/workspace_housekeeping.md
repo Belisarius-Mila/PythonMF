@@ -132,3 +132,27 @@ aktuální náhled; existující problematické kopie vyžadují zachování dat
 Otevřené soubory ověřuje lsof; chyba auditu blokuje. Všichni autoři musí před
 opětovným použitím uzavřené kopie zavolat cancel; dokončení není pouze čas nečinnosti.
 Součet st_blocks není příslib uvolnění kvůli APFS; důkazem je rozdíl disk_usage.
+
+## Jednorázový přesný výběr starších kopií — 2026-11-30
+
+Registrované `app.worktree_cleanup_selected.SelectedCleanup.prepare/execute`
+řeší explicitně dokončené `data-*` a `will-*` linked worktrees v přímém
+nebo vnořeném tvaru `<jméno>/<název-repozitáře>`. Nemění aktivaci ani rozsah
+hodinové v2 a nespouštějí retenci autosave či úklid archivovaných cache.
+CLI: `workspace_housekeeping.py prepare-selected|execute-selected`;
+příprava vyžaduje opakované `--completed-name` a stabilní `--request-id`.
+Mazání vyžaduje tento request, přesný `--proposal-sha256` a novou globální větu.
+
+Příprava soukromě uchová a plně ověří pracovní/připravené unikáty i manifest.
+Historické Git bloby nekopíruje znovu. Platí limit100MiB na kopii, lsof,
+symlink/index/locked kontroly a ochrana projektových vazeb. Každý cílový HEAD
+musí být již v origin/main. Kanonický main může obsahovat čistý místní
+servisní commit, ale nesmí divergovat a jeho přesný HEAD i kód se zmrazí.
+Aktivní vydání blokuje přípravu i vykonání.
+
+Vykonání nejprve znovu ověří všechny cíle a archivy; až potom zaznamená
+jediný pokus. Před každou normalizací kontroluje zdroj a konkrétní kopii.
+Odstranění provádí běžný `git worktree remove` bez force, větve zachová.
+Dokončený request vrátí původní účtenku; attention se nikdy automaticky
+neopakuje. Skutečný zisk místa doloží disk_usage před/po.
+Soukromé plány, archiv a účtenky jsou pod workspace_housekeeping/selected.

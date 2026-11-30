@@ -34,7 +34,7 @@ SOURCES = {
                     "app/documents/transactions.py"),
     "backup": ("app/backup/*.py", "scripts/backup*.py"),
     "recovery_guide": ("app/recovery_guide*.py", "scripts/recovery_guide*.py", "tests/test_recovery_guide*.py"),
-    "housekeeping": ("app/worktree_cleanup.py", "scripts/workspace_housekeeping.py",
+    "housekeeping": ("app/worktree_cleanup.py", "app/worktree_cleanup_selected.py", "scripts/workspace_housekeeping.py",
                      "app/autosave_service.py", "scripts/autosave_*.py", "scripts/cleanup_session_autosave.py"),
     "vocabulary_content": ("VocabularyEN/VocabularyEN.csv", "VocabularyEN/vocabulary_en_catalog.json",
                            "VocabularyEN/Pict/*.png", "VocabularyEN/Pict/*.webp", "VocabularyEN/Pict/*.jpg",

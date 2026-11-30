@@ -91,13 +91,14 @@ def activate(housekeeping, *, confirmation, proposal_sha256, agents=None, runner
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("preview", "prepare", "activate", "retire", "cancel", "tick", "status", "prepare-v2", "activate-v2"))
+    parser.add_argument("action", choices=("preview", "prepare", "activate", "retire", "cancel", "tick", "status", "prepare-v2", "activate-v2", "prepare-selected", "execute-selected"))
     parser.add_argument("--name", default="")
     parser.add_argument("--head", default="")
     parser.add_argument("--confirmation", default="")
     parser.add_argument("--proposal-sha256", default="")
     parser.add_argument("--approval-ref", default="")
     parser.add_argument("--completed-name", action="append", default=[])
+    parser.add_argument("--request-id", default="")
     args = parser.parse_args(argv)
     service = Housekeeping()
     try:
@@ -113,6 +114,15 @@ def main(argv=None):
             result = service.cancel(args.name)
         elif args.action == "tick":
             result = service.tick()
+        elif args.action in {"prepare-selected", "execute-selected"}:
+            from app.worktree_cleanup_selected import SelectedCleanup
+            cleaner = SelectedCleanup(service)
+            if args.action == "prepare-selected":
+                result = cleaner.prepare(completed_names=args.completed_name, request_id=args.request_id) if args.completed_name else {
+                    "state": "selection_required", "message": "Supply explicitly completed --completed-name entries and a stable --request-id; preparation never deletes."}
+            else:
+                result = cleaner.execute(request_id=args.request_id, proposal_sha256=args.proposal_sha256,
+                                         confirmation=args.confirmation)
         elif args.action in {"prepare-v2", "activate-v2"}:
             from app.worktree_cleanup_v2 import PublishedCleanup
             cleaner = PublishedCleanup(service)

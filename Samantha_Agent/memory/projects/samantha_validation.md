@@ -64,3 +64,28 @@ Finální důkaz: data/private/validation_reuse_fix_20261115/completion.json.
 Rizika: Staré účtenky jiného formátu se nepřebírají. První ověření nové
 politiky musí proběhnout; fyzické/runtime ověření nenahrazuje testovací cache.
 Tento vývoj sám nezahrnuje push, restart ani HA-09.
+
+
+## 2026-11-30 21:55 CET — Příprava přesného jednorázového úklidu SSD
+
+Hotovo: Připravený lokální postup pro tři dokončené vnořené pracovní kopie,
+předběžně6,408GiB alokovaných bloků. Umí uchovat pracovní i připravené
+podklady před odstraněním. Dosavadní skutečný zisk z iOS runtime/cache
+byl14,007GiB a ze tří starých Codex rozšíření3,055GiB.
+
+Rozhodnutí: Míla schválil pokračování v přípravě. Jednorázový výběr nemění
+hodinový úklid. Stálý Data s WIP, současný Data pro přejímku, nezačleněný
+interiérový adaptér a provozní profily zůstávají chráněné. Nové mazání dosud
+nebylo zahájeno; vyžaduje čerstvé potvrzení konkrétního zmrazeného plánu.
+
+Další krok: Po místní bráně a commitu uchovat živé podklady a předložit
+přesný plán tří kopií ke globálnímu potvrzení.
+
+Navrhované další kroky: Po potvrzení jednorázově odstranit vybrané kopie,
+ověřit zachované reference/archiv a změřit skutečně volné místo. Nové p+n
+ani další úklid soukromých dat nejsou součástí tohoto kroku.
+
+Technický důkaz: Syntetické Git fixtures ověřují uchování pracovních/index
+verzí, nedotčenou hodinovou politiku, odmítnutí změn/symlinků/vazeb a
+nejisté odstranění bez replay. Přesná finální brána, commit a živý plán
+mají soukromou autoritu data/private/selected_worktree_cleanup_20261130/completion.json.

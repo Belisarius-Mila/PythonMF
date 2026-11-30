@@ -23,6 +23,8 @@ class WorkflowCommandTests(unittest.TestCase):
             self.assertIn("workspace_housekeeping.py", command.argv[1])
         self.assertNotIn("workspace_housekeeping_tick", commands)
         self.assertNotIn("workspace_housekeeping_activate", commands)
+        self.assertIn("workspace_housekeeping_prepare_selected", commands)
+        self.assertNotIn("workspace_housekeeping_execute_selected", commands)
 
     def test_validation_uses_fixed_policy_entrypoint_without_publish_flags(self):
         command = next(c for c in workflow_commands.WORKFLOW_COMMANDS if c.command_id == "validate_project")

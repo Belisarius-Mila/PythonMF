@@ -602,3 +602,187 @@ class HousekeepingCardTests(unittest.TestCase):
         result = subprocess.run([node_binary(), str(Path(__file__).with_name("housekeeping_frontend.test.cjs"))],
                                 capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class SelectedCleanupTests(unittest.TestCase):
+    command = WorktreeCleanupTests.command
+
+    def setUp(self):
+        import shutil
+        from app.worktree_cleanup_selected import SelectedCleanup
+        WorktreeCleanupTests.setUp(self)
+        source = Path(__file__).resolve().parents[1]
+        for relative in ("app/worktree_cleanup.py", "app/worktree_cleanup_v2.py",
+                         "app/worktree_cleanup_selected.py", "scripts/workspace_housekeeping.py"):
+            target = self.project / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / relative, target)
+        self.command(self.repo, "add", "Samantha_Agent/app", "Samantha_Agent/scripts")
+        self.command(self.repo, "commit", "-m", "cleanup tool fixture")
+        self.command(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        self.name = "will-reviewed"
+        parent = self.base / self.name
+        parent.mkdir()
+        nested = parent / self.repo.name
+        self.command(self.repo, "worktree", "move", str(self.path), str(nested))
+        self.path = nested
+        self.cleaner = SelectedCleanup(self.service)
+        self.request_id = "selected-fixture-20261130"
+
+    def prepare(self, names=None):
+        return self.cleaner.prepare(completed_names=names or [self.name], request_id=self.request_id)
+
+    def execute(self, plan, confirmation=CONFIRMATION):
+        return self.cleaner.execute(request_id=self.request_id, proposal_sha256=plan["sha256"],
+                                    confirmation=confirmation)
+
+    def test_prepare_preserves_all_versions_without_changing_original_or_hourly_policy(self):
+        (self.path / "tracked.txt").write_text("staged")
+        self.command(self.path, "add", "tracked.txt")
+        (self.path / "tracked.txt").write_text("working")
+        (self.path / "note.secret").write_text("local receipt")
+        self.service._write("activation.json", {"enabled": True, "policy_version": 2})
+        before = (self.service.root / "activation.json").read_bytes()
+        plan = self.prepare()
+        self.assertEqual(self.prepare(), plan)
+        objects = {p.read_bytes() for p in (self.cleaner.root / "preserved/objects").iterdir()}
+        self.assertEqual(objects, {b"staged", b"working", b"local receipt"})
+        self.assertEqual((self.path / "tracked.txt").read_text(), "working")
+        self.assertEqual(self.command(self.path, "show", ":tracked.txt"), "staged")
+        self.assertEqual((self.service.root / "activation.json").read_bytes(), before)
+        self.assertFalse((self.service.root / "state.json").exists())
+
+    def test_exact_execution_removes_nested_copy_preserves_branch_and_never_replays(self):
+        (self.path / "tracked.txt").write_text("finished change")
+        (self.path / "new.txt").write_text("local note")
+        (self.path / "note.secret").write_text("original")
+        plan = self.prepare()
+        result = self.execute(plan)
+        self.assertEqual(result["state"], "completed")
+        self.assertEqual(result["removed"], [self.name])
+        self.assertFalse(self.path.exists())
+        self.assertEqual(self.command(self.repo, "rev-parse", "data/finished").strip(), self.head)
+        with patch.object(self.service, "_git", side_effect=AssertionError("must not replay")):
+            self.assertEqual(self.execute(plan), result)
+        objects = {p.read_bytes() for p in (self.cleaner.root / "preserved/objects").iterdir()}
+        self.assertEqual(objects, {b"finished change", b"local note"})
+
+    def test_wrong_confirmation_or_digest_never_mutates(self):
+        plan = self.prepare()
+        with self.assertRaises(ValueError):
+            self.execute(plan, "ano")
+        with self.assertRaises(ValueError):
+            self.execute({"sha256": "0" * 64})
+        self.assertTrue(self.path.exists())
+
+    def test_changed_second_copy_blocks_entire_batch_before_first_removal(self):
+        second = self.base / "data-second"
+        self.command(self.repo, "worktree", "add", "--detach", str(second), self.head)
+        plan = self.prepare([self.name, "data-second"])
+        (self.path / "tracked.txt").write_text("new work")
+        with self.assertRaises(ValueError):
+            self.execute(plan)
+        self.assertTrue(second.exists())
+        self.assertEqual((self.path / "tracked.txt").read_text(), "new work")
+        self.assertFalse((self.cleaner.root / "operations" / (self.request_id + ".json")).exists())
+
+    def test_corrupted_archive_blocks_before_normalization(self):
+        (self.path / "tracked.txt").write_text("finished change")
+        plan = self.prepare()
+        next((self.cleaner.root / "preserved/objects").iterdir()).write_bytes(b"corrupt")
+        with self.assertRaises(ValueError):
+            self.execute(plan)
+        self.assertEqual((self.path / "tracked.txt").read_text(), "finished change")
+
+    def test_dirty_source_or_changed_clean_source_requires_new_plan(self):
+        plan = self.prepare()
+        (self.repo / "tracked.txt").write_text("new main change")
+        with self.assertRaises(ValueError):
+            self.execute(plan)
+        self.command(self.repo, "commit", "-am", "new source commit")
+        with self.assertRaises(ValueError):
+            self.execute(plan)
+        self.assertTrue(self.path.exists())
+
+    def test_local_tool_commit_is_allowed_but_unpublished_target_is_not(self):
+        (self.repo / "tracked.txt").write_text("local main")
+        self.command(self.repo, "commit", "-am", "local tool maintenance")
+        self.assertTrue(self.prepare()["plan"]["preservation_verified"])
+        self.command(self.path, "merge", "--ff-only", "main")
+        with self.assertRaisesRegex(ValueError, "not been published"):
+            self.cleaner.prepare(completed_names=[self.name], request_id="unpublished-target-fixture")
+
+    def test_busy_locked_and_managed_bindings_are_protected(self):
+        self.service.busy_probe = lambda _: True
+        with self.assertRaises(ValueError):
+            self.prepare()
+        self.service.busy_probe = lambda _: False
+        self.command(self.repo, "worktree", "lock", str(self.path))
+        with self.assertRaises(ValueError):
+            self.prepare()
+        self.command(self.repo, "worktree", "unlock", str(self.path))
+        record = self.repo / ".git/human-adam-projects/profile/project/workspace.json"
+        record.parent.mkdir(parents=True)
+        record.write_text(json.dumps({"workspace_root": str(self.path)}))
+        with self.assertRaisesRegex(ValueError, "Managed project"):
+            self.prepare()
+
+    def test_aliased_parent_and_protected_names_are_rejected(self):
+        from app.worktree_cleanup_selected import _SelectedRoots
+        alias = self.base / "will-alias"
+        alias.symlink_to(self.path.parent, target_is_directory=True)
+        adapter = _SelectedRoots(self.service, {"will-alias": str(alias / self.repo.name)})
+        with self.assertRaises(ValueError):
+            adapter._path("will-alias")
+        for name in ("ebbd", "../will-reviewed", "main", "will-reviewed/extra"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.prepare([name])
+
+    def test_uncertain_removal_is_durable_and_cannot_replay(self):
+        plan = self.prepare()
+        from app.worktree_cleanup_v2 import PublishedCleanup
+        original = PublishedCleanup._git
+        def fail(cleaner, root, *args):
+            if args[:2] == ("worktree", "remove"):
+                raise OSError("fixture removal failure")
+            return original(cleaner, root, *args)
+        with patch.object(PublishedCleanup, "_git", fail), self.assertRaises(OSError):
+            self.execute(plan)
+        receipt = self.cleaner._read("operations/" + self.request_id + ".json")
+        self.assertEqual(receipt["state"], "attention")
+        self.assertEqual(receipt["stage"], "removal")
+        with self.assertRaisesRegex(ValueError, "never replay"):
+            self.execute(plan)
+        self.assertTrue(self.path.exists())
+
+    def test_hidden_index_and_changed_marker_are_rejected(self):
+        self.command(self.path, "update-index", "--assume-unchanged", "tracked.txt")
+        with self.assertRaises(ValueError):
+            self.prepare()
+        self.command(self.path, "update-index", "--no-assume-unchanged", "tracked.txt")
+        plan = self.prepare()
+        marker = self.path / ".git"
+        marker.write_bytes(marker.read_bytes() + b"\n")
+        with self.assertRaises(ValueError):
+            self.execute(plan)
+        self.assertTrue(self.path.exists())
+
+    def test_active_release_and_foreign_worktree_are_protected(self):
+        with patch("app.communication.luna_release.LunaReleaseStore.status",
+                   return_value={"job": {"active": True}}), self.assertRaises(ValueError):
+            self.prepare()
+        foreign = self.base / "data-foreign"
+        foreign.mkdir()
+        self.command(foreign, "init", "-b", "main")
+        with self.assertRaises(ValueError):
+            self.prepare([foreign.name])
+
+    def test_cli_preparation_requires_explicit_selection_and_hourly_preview_is_unchanged(self):
+        from scripts.workspace_housekeeping import main
+        from io import StringIO
+        with patch("scripts.workspace_housekeeping.Housekeeping", return_value=self.service), \
+             patch("sys.stdout", new_callable=StringIO) as output:
+            self.assertEqual(main(["prepare-selected"]), 0)
+            self.assertEqual(json.loads(output.getvalue())["state"], "selection_required")
+        self.assertFalse(self.cleaner.root.exists())
+        self.assertEqual(self.service.preview()["worktrees"], [])

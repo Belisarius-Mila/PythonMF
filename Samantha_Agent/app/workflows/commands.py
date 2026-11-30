@@ -330,12 +330,12 @@ WORKFLOW_COMMANDS: tuple[WorkflowCommand, ...] = (
     ) for action in ('status', 'preview', 'tick')),
     *(WorkflowCommand(
         command_id="workspace_housekeeping_" + action.replace("-", "_"), title=f"Úklid pracovních kopií: {action}",
-        purpose="Čtecí přehled bezpečných kandidátů nebo příprava neaktivního návrhu hodinového úklidu.",
+        purpose="Čtecí přehled nebo příprava neaktivního plánu úklidu; výběr kopií vyžaduje samostatné pojmenování.",
         aliases=(f"úklid pracovních kopií {action}",),
         argv=(str(PYTHON_BIN), str(SAMANTHA_DIR / "scripts/workspace_housekeeping.py"), action),
         cwd=SAMANTHA_DIR, risk="private_write" if action.startswith("prepare") else "read_only_preview",
-        writes="pouze soukromý návrh; bez aktivace a mazání" if action.startswith("prepare") else "nic",
-    ) for action in ("preview", "prepare", "prepare-v2", "status")),
+        writes="soukromý návrh a u vybraných kopií ověřený archiv; bez aktivace a mazání" if action.startswith("prepare") else "nic",
+    ) for action in ("preview", "prepare", "prepare-v2", "prepare-selected", "status")),
     *(WorkflowCommand(
         command_id="science_news_" + action.replace("-", "_"), title=f"ScienceNews: {action}",
         purpose="Stav, čtecí náhled zdrojů nebo neinstalovaný náhled plánovače vědeckých novinek.",

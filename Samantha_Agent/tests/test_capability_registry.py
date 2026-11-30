@@ -13,6 +13,14 @@ from app.capabilities import (
 
 
 class CapabilityRegistryTests(unittest.TestCase):
+    def test_selected_cleanup_separates_preservation_and_exact_confirmation(self):
+        prepare = get_capability("workspace_housekeeping_prepare_selected")
+        execute = get_capability("workspace_housekeeping_execute_selected")
+        self.assertEqual(prepare.risk, RiskLevel.LOCAL_WRITE)
+        self.assertEqual(execute.risk, RiskLevel.DESTRUCTIVE)
+        self.assertTrue(execute.requires_confirmation)
+        self.assertEqual(execute.confirmation_policy, ConfirmationPolicy.EXACT_PHRASE)
+
     def test_registry_is_valid_and_ids_are_unique(self) -> None:
         records = all_capabilities()
         ids = [record.capability_id for record in records]

@@ -580,3 +580,13 @@ Label com.samantha.vocabulary-it, soukromá8444→8794 a vlastní SQLite.
 FR8443/8792, Cockpit443/8770 a ostatní cesty se zachovají; žádný Funnel nebo
 placené generování. Při nejistotě pouze verify původní identity. Podrobně
 vocabulary_it_online.md. Vývoj/p+n nenahrazují systémové potvrzení.
+
+## Jednorázový výběr kopií — 2026-11-30
+
+`workspace_housekeeping_prepare_selected` zapisuje ověřený soukromý archiv
+přesně pojmenovaných dokončených kopií a neměnný plán. Nemaže.
+`workspace_housekeeping_execute_selected` je destruktivní schopnost s novou
+globální větou, digestem plánu a stabilním requestem. Vykonavatel
+`app.worktree_cleanup_selected.SelectedCleanup` nemění hodinovou aktivaci,
+autosave ani větve. Podrobnosti a hranice: workspace_housekeeping.md.
+Generický shell registr obsahuje pouze přípravu, nikoli vykonání mazání.
