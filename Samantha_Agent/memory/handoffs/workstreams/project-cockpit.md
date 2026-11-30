@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+Fotografie byly30.11. na výslovný pokyn Míly vyčleněné do samostatného
+projektu project-photo-library (Knihovna fotografií). Jejich aktuální stav je
+v memory/projects/photo_library.md a vlastním handoffu/TVBCP. Historie níže
+zůstává zachovaná; nové fotografické kroky už zapisovat k novému projektu.
+
+
 ### E-mail 2026-11-29 22:38 CET: potvrzená obnova pošty a vyčištění
 Filtr odesílatele nasazený;145 původních pravidel zachovaných,183 vyřazených payloadů vyčištěno/6 zdrojů ponecháno. Hodinová0109311e,377 souborů exact, první kontrola completed/8 bez chyby. Konečné důkazy a dokumentační p+n v private email_visibility_sender_scope_20261129/completion.json; fyzický telefon čeká.
 
@@ -3745,3 +3751,15 @@ Další krok: Obnovit Cockpit a u další reklamy využít novou odesílatelskou
 Navrhované další kroky: Fyzická přejímka na iPhonu. Již uložená úzká pravidla dál nešířit hromadně; nové kliknutí vytvoří odesílatelské pravidlo.
 
 Technický důkaz:638testová brána PASS a Terra d1c99c88509a4e6af99af5b53386d8c4 potvrdila2 commity/Cockpit5/5, přesné živé HTML. Cleanup183/6, pracovní soubor −365370 B; všechny původní identity/145 pravidel/6 ručních záležitostí/zdroje a doklady SMTP/archivu zachované. Instalovaná0109311e377/377 hashově přesná, readiness ready, owned/loaded/enabled, první původní check a633473ad7bc4f6daaab92683c9079c8 completed/8 bez chyby;8 nových položek448 celkem. Role a nastavení byteově beze změny; UID epochy stejné, kurzory pouze postoupily. Finální p+n a podrobné redigované účtenky: private email_visibility_sender_scope_20261129/completion.json, preservation-verification.json, first-check-result.json. Fyzický telefon neověřený.
+
+
+## 2026-11-30 10:17 CET — Fotografie získaly vlastní projekt
+
+Hotovo: vyčlenění Knihovny fotografií do project-photo-library s vlastní
+pamětí, handoffem a TVBCP. Historické zápisy zůstávají na místě.
+Rozhodnutí: Míla výslovně požádal o regulérní projekt a večerní návrat.
+Další krok: fotografické navázání vést pod novým ID, Cockpit dál vlastní
+společnou infrastrukturu.
+Navrhované další kroky: podle handoffu project-photo-library.
+Technický důkaz: katalog, registr a zdrojové dokumenty; potvrzení založení
+v private photo_library_project_20261130/completion.json.

@@ -1,0 +1,115 @@
+# Knihovna fotografií
+
+ID: `project-photo-library`
+Typ: Project
+Priorita:1
+Režim: active (evidence projektu, nikoli běžící úloha)
+Stav: rozpracováno; čeká na večerní navázání a doplnění kreditu
+Připomenout při startu: ano
+Založeno:30.11.2026 na výslovný pokyn Míly
+
+## Účel a vlastnictví
+
+Samostatný projekt pro soukromou knihovnu fotografií, doposud vedený pod
+project-cockpit. Navigace Knihovna → Fotografie zůstává součástí Cockpitu;
+nejde o přejmenování Knihovny článků ani Family Memory Films. Kanonický stav
+je nyní v tomto projektu, handoffu a TVBCP project-photo-library. Historie
+vývoje zůstává v dokumentech Cockpitu. Nový projekt se otevírá lazy a sám
+nezakládá modelové vlákno ani nespouští placené operace.
+
+## Cílové chování
+
+Textový dotaz a období měsíc/rok nad systémovou knihovnou Fotek na Macu
+s iCloudem. Oba krajní měsíce včetně, výchozí leden2000 až aktuální měsíc.
+Hlavní ovládání Mac/Linux Mint. Prohlédnout dostupné snímky ve zvoleném
+období, nabídnout nejvýše50 relevantních zmenšených náhledů. PhotoKit čte
+metadata a obrazy; obsahové hledání Apple se nepoužívá. Zachovat výběr,
+pracovní schránku/kopie, kopírování a stahování, WhatsApp podle možností
+prohlížeče nebo ruční přiložení. Samostatná potvrzení mazání kopií a iCloud
+originálů. Přístup stejný jako Cockpit, bez vlastního párovacího kódu;
+systémové oprávnění Macu zůstává.
+
+## Současná implementace
+
+- Vydaná původní aplikace a úplná Terra prohlídka existují. Uživatel úplné
+  hledání pozastavil kvůli délce; nyní žádná fotografická úloha neběží.
+- V pracovní větvi existuje popisovač: věcný český text, objekty s vlastními
+  barvami a polohou, prostředí, čitelné nápisy, nejistoty. Pilot nejvýše12.
+- Trvale zůstalo12 skutečných popisů. Popisy se vážou na verzi snímku,
+  obrazový hash a model/protokol; při novém dotazu se neregenerují.
+- Místní FTS5 + E5 index vybírá podle slov a významu bez vzdáleného modelu.
+  Mění se jen nové/změněné texty; dlouhé texty se dělí s překryvem bez ořezu.
+  CPU model a závislosti jsou oddělené od sdílené venv Samanthy.
+- Nové ovládání popisování a místního indexu ještě není napojené do živého UI.
+  Řízený průchod celé knihovny ještě není implementovaný ani spuštěný.
+
+## Důkazy a meze
+
+12 popisů:111s +18s příprava, odhad1,67 kreditu. Původní placený textový
+předvýběr nad12 popisy měl10s; byl nahrazen místním indexem. Celý původní
+pilot včetně textu a ověření obrazů měl4 volání a odhad2,54 kreditu.
+Místní dotaz nad12 skutečnými popisy po startu12–16ms včetně předání; první
+start s hotovým indexem2,4s, první příprava indexu4,4s. Syntetický test20k
+záznamů ze128 opakovaných textů: hybridní medián0,132s, maximum0,144s pro6
+dotazů a výběr200 kandidátů. Nejde o přesnost nebo čas indexace20k různých
+reálných popisů. Při místním hledání0 dalších placených volání/obrazů.
+Lineární přepočet prvního popisování16673 snímků kolem50h a2324 kreditů
+je pouze orientační extrapolace malého vzorku, ne cenový závazek nebo povolení.
+
+Text může vynechat drobný motiv. Ve vzorku chyběl známý kontrolní živý bílý
+pták; dekorace byly různě interpretované textem a obrazovým ověřením. Místní
+model může zaměnit barvu pozadí za barvu objektu. Přijatá syntetická zkouška
+je kandidátní recall@3, nikoli správná top1 klasifikace. Skóre není pravděpodobnost.
+
+## Připravovaná rozšíření — zatím návrhy
+
+- Obsah: běžná fotografie, dokument, smíšený obsah, neurčeno.
+- Podoba: fotografie, sken, screenshot; vyfocený dokument má obě informace.
+- Druh dokumentu: účtenka, faktura, dopis, smlouva, poznámky atd.
+- Skutečný objekt versus figurka/kresba/obrázek na předmětu.
+- Známé osoby rodiny podle uživatelem označených referencí; vlastní oddělené
+  identifikátory/štítky, nejisté přiřazení ověřit. Příbuzenství ani jména nehádat.
+- Další vlastní kritéria podle dohody. Co v popisu chybí, může později
+  vyžadovat nové prohlédnutí obrazu; kritéria dohodnout před celým průchodem.
+
+Míla připravuje `~/Downloads/Reference_rodina/<jméno>/`:5–8 různorodých ostrých
+snímků na osobu, pro archiv2–3 z dřívějšího období, případně celkem8–10.
+Přibližný rok může být v názvu souboru. Reference zatím nejsou převzaté ani
+rozpoznávání implementované/testované. Všechny reference, jména a případné
+biometrické příznaky patří jen do soukromého úložiště, nikdy do Gitu.
+
+## Dokončený úklid a pauza
+
+30.11. po přesné globální větě smazáno37 testovacích souborů /26,9MiB:
+syntetický index, testovací obrázky, dočasné kopie a HTML přehled. Zachovány
+originály, uživatelské výsledky/schránka,12 skutečných popisů, reálný index,
+model/runtime a účtenky. Úklid done, původní hledání paused; další placené
+zpracování se po úklidu nespustilo. Do večera nic automaticky nespouštět.
+
+## Večerní návrat [PRIPOMENOUT]
+
+1. Otevřít handoff tohoto projektu, ověřit kredit a převzít rodinné reference.
+2. Dohodnout konečné položky popisu a ověření známých osob na kontrolním vzorku.
+3. Rozšířit pilot na jednorázový řízený průchod: průběh, odhad/spotřeba,
+   stop/resume, cache, žádné opakování nejistých placených tahů; hotovou část
+   umožnit hledat průběžně. Doplnit potřebné UI.
+4. Samostatně vyřešit integraci pracovních commitů a autorizaci p+n.
+
+## Technické převzetí
+
+Pracovní větev `data/photo-search-poc-20261129`, HEAD4ce11623,3 místní commity:
+d28bccd9 pilot (374 PASS), c979fd31 místní index (383 PASS),4ce11623 úklid
+(388 PASS). Dosud nejsou začleněné do main. Main se mezitím vyvíjel; bez
+vyhodnocení nevynucovat merge/rebase/push. Tato registrace projektu je
+samostatný lokální krok, nevydává předchozí větev ani neaktivuje nový UI.
+
+Zdroje ve větvi: app/photo_library_captions.py, app/photo_library_caption_index.py,
+app/photo_library_vision.py, scripts/photo_library_caption_encoder.py,
+scripts/photo_library_test_cleanup.py. Soukromé důkazy jsou i v hlavní kopii:
+`data/private/photos_caption_pilot_20261129/completion.json`,
+`data/private/photos_caption_index_20261129/completion.json`,
+`data/private/photos_test_cleanup_20261130/completion.json`.
+Důkaz založení projektu: `data/private/photo_library_project_20261130/completion.json`.
+
+Uživatelský TXT: `~/Downloads/Knihovna_fotografii_stav_a_navazani_2026-11-30.txt`.
+Původní technický popis: `memory/technical/photo_library.md`.

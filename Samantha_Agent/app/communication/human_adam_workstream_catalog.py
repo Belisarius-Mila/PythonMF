@@ -391,6 +391,15 @@ WORKSTREAM_CATALOG = validate_workstream_catalog(
             "Tomik video iMovie / FamilyVideoOrganizer",
         ),
         _record(
+            "project-photo-library",
+            "Project",
+            "Knihovna fotografií",
+            "active",
+            "1",
+            "Knihovna fotografií",
+            query_aliases=("Fotografie", "Knihovna fotek", "Photo Library"),
+        ),
+        _record(
             "project-family-memory-films",
             "Project",
             "Family Memory Films / USA 2019",

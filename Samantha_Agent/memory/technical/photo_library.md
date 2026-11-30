@@ -1,5 +1,9 @@
 # Fotografie v Cockpitu
 
+Od30.11.2026 patří oblast samostatnému projektu `project-photo-library`
+(Knihovna fotografií). Aktuální stav a večerní návrat: `memory/projects/photo_library.md`
+a jeho vlastní handoff/TVBCP. Následující technická historie zůstává zachovaná.
+
 Vydání29.11.: d44ef706 publikované a nasazené; Luna účtenka
 f6e081016b5fae605fc6131500ff8019, smoke5/5. Panel přístupu opravuje starou
 informaci: zmenšené snímky se po potvrzení předávají Terře. Nový helper má
@@ -12,10 +16,11 @@ runtime byl načten před změnou JSON, přijatý privátní role proof je v hla
 instalaci. Skutečný finální commit/push/nasazení/PhotoKit stav určuje
 private photos_terra_release_20261129/completion.json; základ byl319f7822.
 
-Vlastník je project-cockpit, navigace Knihovna → Fotografie. Schváleno 29.11.2026:
+Vlastník je project-photo-library; původní vývoj vedl project-cockpit, navigace Knihovna → Fotografie. Schváleno 29.11.2026:
 vyhledávání v systémové knihovně Fotek na Macu, dočasná schránka, konkrétní soubory
 pro kopírování/stahování/WhatsApp a obě oddělené možnosti mazání. Desktop Mac a
-Linux Mint jsou hlavní ovládací prostředí. Nový TVBCP se nezakládá.
+Linux Mint jsou hlavní ovládací prostředí. K 29.11. se vlastní TVBCP ještě
+nezakládal; výslovný pokyn z 30.11. zakládá vlastní pár project-photo-library.
 
 ## Uživatelský tok
 

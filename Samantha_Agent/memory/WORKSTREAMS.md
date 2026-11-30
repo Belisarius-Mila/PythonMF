@@ -12,7 +12,7 @@ prace.
 
 Katalog zahrnuje oblasti z `ACTIVE_PROJECTS.md`, samostatné projekty
 Vocabulary EN/FR/IT a dva dohodnuté výchozí proudy `Misc`. Výsledkem je
-34 proudů: 28 projektů, 4 tooly a 2 `Misc`. Jeden projekt je nyní `paused`.
+35 proudů: 29 projektů, 4 tooly a 2 `Misc`. Jeden projekt je nyní `paused`.
 
 2026-11-13: Vocabulary EN je nově registrovaný pro samostatné vydání galerie
 na existujícím Pages publisheru s přesnou cestou `vocabulary-en/`. Tato místní
@@ -59,6 +59,7 @@ nesmi smesovat s Knihovnou clanku.
 | `project-email-cases` | `Project` | iCloud Mail / Email Cases | active | 1 | iCloud Mail read-only / Email Cases |
 | `project-lekarna` | `Project` | Lékárna | active | 1 | Lekarna |
 | `project-tomik-video` | `Project` | Tomík video / FamilyVideoOrganizer | active | 1 | Tomik video iMovie / FamilyVideoOrganizer |
+| `project-photo-library` | `Project` | Knihovna fotografií | active | 1 | Knihovna fotografií; vyčleněná z Cockpitu, vlastní handoff/TVBCP, připomenout večerní návrat |
 | `project-family-memory-films` | `Project` | Family Memory Films / USA 2019 | active | 1 | Family Memory Films / USA 2019 |
 | `project-multilo` | `Project` | MultiLO | active | 2 | MultiLO |
 | `project-tax-2025` | `Project` | Daňové přiznání 2025 | active | 3 | Tax |
@@ -137,3 +138,10 @@ dva zachovane legacy pary; dalsi vzniknou az prvnim skutecnym checkpointem.
   a vyresene doruceni; archivni proud se neotevira.
 - Zalozeni nebo prekvalifikovani zaznamu samo nemeni UI, API, Git workflow,
   nasazeni ani bezici relaci Human–Adam.
+
+## 2026-11-30 10:17 CET — Knihovna fotografií
+
+Na výslovný pokyn Míly samostatný Project project-photo-library, priorita1.
+Kanonická paměť v projects/photo_library.md, handoff a TVBCP pod vlastním ID.
+Historie Cockpitu zůstává. Registrace sama nezakládá vlákno, nevydává runtime
+ani nespouští placené zpracování. Večer navázat na rodinné reference.

@@ -1,0 +1,60 @@
+<!-- SAMANTHA_CURRENT_STATUS_START -->
+# TVBCP — Knihovna fotografií
+
+ID: project-photo-library
+Priorita:1
+Stav: rozpracováno; přerušeno do večera
+Pripomenout pri startu: ano
+Kanonický handoff: memory/handoffs/workstreams/project-photo-library.md
+Projektová paměť: memory/projects/photo_library.md
+
+Samostatný projekt založený na výslovný pokyn Míly30.11.2026. Převzal věcnou
+oblast Fotografií z project-cockpit; historii ponechává na původním místě.
+
+## Přijatá rozhodnutí
+
+- Jedna knihovna fotografií, vstup Knihovna → Fotografie, Mac/Mint jako hlavní UI.
+- PhotoKit pro data, bez obsahového hledání Apple; nanejvýš50 finálních náhledů.
+- Trvalé věcné popisy využitelné pro více dotazů. Místní slovní a významový
+  předvýběr bez vzdáleného modelového tahu; obrazové ověření až u kandidátů.
+- Jednorázové popisování celé knihovny je zamýšlený další krok po doplnění
+  kreditu a potřebného řízení. Dosavadní pilot je omezený na12 snímků.
+- Úklid testovacích podkladů dokončený; nyní nic dalšího nespouštět.
+- Míla připravuje označené rodinné reference v Downloads/Reference_rodina.
+
+## Dohodnuté téma k návrhu, dosud neimplementované
+
+Typ obsahu fotografie/dokument/smíšený/neurčeno, podoba foto/sken/screenshot,
+případný druh dokumentu; skutečný objekt versus figurka nebo kresba; osoby
+podle označených referencí s nejistými výsledky k ověření. Konečnou podobu
+kritérií dohodnout před velkým průchodem. Opravy jmen mají být samostatné
+štítky; nehádat příbuzenství, totožnost ani chybějící detaily.
+
+## Otevřené kroky
+
+1. [PRIPOMENOUT] Večer převzít reference a ověřit doplnění kreditu.
+2. Stanovit kritéria a přejímku osob i drobných objektů.
+3. Doplnit řízení celého průchodu, spotřebu, stop/resume a nové UI.
+4. Samostatně integrovat3 pracovní commity a vyřešit autorizaci p+n.
+
+## Důkazy a rizika
+
+12 popisů111s +18s příprava. Místní dotazy12–16ms po startu2,4s.
+20k syntetických záznamů ze128 opakovaných popisů0,132s medián; nevydávat
+za obecnou přesnost nebo rychlost tvorby20k různých popisů. Model stále
+zaměňuje některé vlastní barvy a pozadí; popis může ztratit malé detaily.
+Žádný známý živý bílý pták nebyl pozitivním kontrolním vzorkem pilotu.
+
+Historické implementační testy374/383/388 PASS jsou pro tři lokální commity,
+ne pro živé nasazení. Soukromé completion receipts jsou uvedené v projektové
+paměti. Fotografie, jména, reference a citlivý obsah patří mimo Git.
+<!-- SAMANTHA_CURRENT_STATUS_END -->
+
+## 2026-11-30 10:17 CET — Založení regulérního projektu a přerušení
+
+Hotovo: samostatná identita, vlastní stav, rozhodnutí a přejímací kroky.
+Rozhodnutí: výslovné založení projektu Mílou; návrat k tématu večer.
+Další krok: reference a kritéria po doplnění kreditu, nic automaticky nespouštět.
+Navrhované další kroky: celoknihovní řízení, ověření osob a UI.
+Technický důkaz: katalog project-photo-library, kanonický handoff/TVBCP,
+TXT v Downloads. Přesná brána a commit v private project completion.json.

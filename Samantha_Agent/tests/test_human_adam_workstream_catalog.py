@@ -81,6 +81,30 @@ class WorkstreamCatalogTests(unittest.TestCase):
             with self.subTest(workstream_id=record.workstream_id):
                 self.assertEqual(registry_names.count(primary_name), 1)
 
+    def test_photo_library_is_a_distinct_project_with_its_own_memory(self) -> None:
+        from app.communication.human_adam_workstream_memory import WorkstreamMemoryRegistry
+
+        record = next(
+            item for item in WORKSTREAM_CATALOG
+            if item.workstream_id == "project-photo-library"
+        )
+        self.assertEqual(
+            (record.name, record.workstream_type, record.priority, record.mode),
+            ("Knihovna fotografií", "Project", "1", "active"),
+        )
+        binding = WorkstreamMemoryRegistry().binding(record.workstream_id)
+        self.assertEqual(
+            binding.handoff_relative_path,
+            "memory/handoffs/workstreams/project-photo-library.md",
+        )
+        self.assertEqual(
+            binding.tvbcp_relative_path,
+            "memory/tvbcp/workstreams/project-photo-library.md",
+        )
+        for relative in (binding.handoff_relative_path, binding.tvbcp_relative_path):
+            self.assertTrue((PROJECT_ROOT / relative).is_file())
+        self.assertFalse(record.capabilities.private_archive_enabled)
+
     def test_vocabulary_en_is_a_distinct_pages_project(self) -> None:
         record = next(
             item for item in WORKSTREAM_CATALOG
@@ -126,6 +150,9 @@ class WorkstreamCatalogTests(unittest.TestCase):
                 "iPhone Shortcuts / Mobile Input Layer",
                 "Vocabulary FR",
                 "Vocabulary IT",
+                # Retained catalog identities with paused/pending legacy registry rows.
+                "Interiérový architekt",
+                "iCloud Mail read-only / Email Cases",
             },
         )
         self.assertEqual(
@@ -144,16 +171,16 @@ class WorkstreamCatalogTests(unittest.TestCase):
             misc_ids,
             {"misc-brainstorm", "misc-unclassified-development"},
         )
-        self.assertEqual(len(WORKSTREAM_CATALOG), 34)
+        self.assertEqual(len(WORKSTREAM_CATALOG), 35)
 
     def test_catalog_has_expected_type_distribution(self) -> None:
         self.assertEqual(
             Counter(record.workstream_type for record in WORKSTREAM_CATALOG),
-            {"Project": 28, "Tool": 4, "Misc": 2},
+            {"Project": 29, "Tool": 4, "Misc": 2},
         )
         self.assertEqual(
             Counter(record.mode for record in WORKSTREAM_CATALOG),
-            {"active": 33, "paused": 1},
+            {"active": 34, "paused": 1},
         )
 
     def test_to_be_to_have_is_an_active_project_with_legacy_name_aliases(self) -> None:
