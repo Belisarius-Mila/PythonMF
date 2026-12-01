@@ -201,6 +201,9 @@
     const scheduledTaskResults = document.getElementById("scheduledTaskResults");
     const scheduledTaskArchiveCount = document.getElementById("scheduledTaskArchiveCount");
     const scheduledTaskArchiveResults = document.getElementById("scheduledTaskArchiveResults");
+    const scheduledTaskActionStatus = document.getElementById("scheduledTaskActionStatus");
+    let scheduledTaskActionBusy = false;
+    let scheduledTaskObservedAt = 0;
     let familyCalendarDeliveryRequest = 0;
     const familyCalendarPreviewForm = document.getElementById("familyCalendarPreviewForm");
     const familyCalendarRecipientOne = document.getElementById("familyCalendarRecipientOne");
@@ -885,6 +888,7 @@
     let quickNotesRefreshInFlight = false;
     let urgentRemindersRefreshInFlight = false;
     let decisionCockpitRefreshInFlight = false;
+    let decisionCockpitRefreshQueued = false;
     let emailIntakeMonitorInFlight = false;
     let lastMainRefreshStartedAt = 0;
     let lastCodexApprovalActive = false;
@@ -991,7 +995,10 @@
     }
 
     async function refreshDecisionCockpit() {
-      if (decisionCockpitRefreshInFlight) return;
+      if (decisionCockpitRefreshInFlight) {
+        decisionCockpitRefreshQueued = true;
+        return;
+      }
       decisionCockpitRefreshInFlight = true;
       if (!dashboardStatusSignals.decision) setDashboardStatusSignal("decision", "loading", "Co teď: načítám priority");
       try {
@@ -1010,6 +1017,10 @@
         decisionCockpitSuggestionStatus.textContent = "Návrhy z paměti nyní nejsou ověřené.";
       } finally {
         decisionCockpitRefreshInFlight = false;
+        if (decisionCockpitRefreshQueued) {
+          decisionCockpitRefreshQueued = false;
+          refreshDecisionCockpit();
+        }
       }
     }
 
@@ -3619,6 +3630,8 @@ Soubor nebude trvale smazán.`);
 
     function renderScheduledTasks(report) {
       const verified = isVerifiedScheduledTaskReport(report);
+      if (verified && Date.parse(report.checked_at) < scheduledTaskObservedAt) return;
+      if (verified) scheduledTaskObservedAt = Date.parse(report.checked_at);
       const active = verified ? Number(report.active_problem_count || 0) : 0;
       const level = !verified ? "unknown" : active ? "bad" : "ok";
       const message = verified ? report.message : "Výsledek rodinných SMS se nepodařilo ověřit.";
@@ -3626,7 +3639,7 @@ Soubor nebude trvale smazán.`);
         ? new Date(value).toLocaleString("cs-CZ") : "chybí doklad";
       scheduledTaskAlert.classList.toggle("hidden", verified && !active);
       scheduledTaskAlertTitle.textContent = message;
-      scheduledTaskStatus.textContent = `${message}${verified ? ` Ověřeno: ${formatTime(report.checked_at)}. Dnes odesláno ${report.today_sent_count || 0}/${report.today_expected_count || 0}, doručeno ${report.today_delivered_count || 0}.` : ""}`;
+      scheduledTaskStatus.textContent = `${message}${verified ? ` Ověřeno: ${formatTime(report.checked_at)}. Dnes odesláno ${report.today_sent_count || 0}/${report.today_expected_count || 0}, doručeno ${report.today_delivered_count || 0}, uzavřeno bez potvrzeného doručení ${report.today_closed_count || 0}.` : ""}`;
       scheduledTaskResults.replaceChildren();
       scheduledTaskArchiveResults.replaceChildren();
       scheduledTaskArchiveCount.textContent = verified ? `(${report.archive_count || 0})` : "";
@@ -3638,11 +3651,20 @@ Soubor nebude trvale smazán.`);
           const row = document.createElement("div");
           row.className = "dashboard-row";
           const text = document.createElement("span");
-          text.textContent = `${issue.historical ? "Zmeškané upozornění" : "Vyžaduje kontrolu"} · plán ${formatTime(issue.expected_at)} · poslední pokus ${formatTime(issue.last_attempt_at)} · pokusů ${issue.attempt_count || 0}. ${issue.reason || "Výsledek neověřený."}`;
+          text.textContent = `${issue.historical ? "Archiv" : issue.state === "sent" ? "Odesláno · doručení lze prověřit" : "Vyžaduje kontrolu"} · plán ${formatTime(issue.expected_at)} · poslední pokus ${formatTime(issue.last_attempt_at)} · pokusů ${issue.attempt_count || 0}. ${issue.reason || ""}`;
           row.appendChild(text);
+          const labels = {verify: "Prověřit výsledek", close: "Uzavřít bez dalšího odesílání", reopen: "Vrátit k prověření"};
+          (Array.isArray(issue.actions) ? issue.actions : []).filter((action) => labels[action]).forEach((action) => {
+            const button = document.createElement("button");
+            button.type = "button"; button.className = "secondary"; button.textContent = labels[action];
+            button.disabled = scheduledTaskActionBusy;
+            button.addEventListener("click", () => reviewScheduledSMS(issue, action));
+            row.appendChild(button);
+          });
           target.appendChild(row);
         };
         (Array.isArray(report.issues) ? report.issues : []).forEach((issue) => appendIssue(scheduledTaskResults, issue));
+        (Array.isArray(report.pending_verifications) ? report.pending_verifications : []).forEach((issue) => appendIssue(scheduledTaskResults, issue));
         (Array.isArray(report.archive) ? report.archive : []).forEach((issue) => appendIssue(scheduledTaskArchiveResults, issue));
         if (!report.archive_count) {
           const empty = document.createElement("p");
@@ -3663,6 +3685,27 @@ Soubor nebude trvale smazán.`);
         scheduledTaskArchiveResults.textContent = "Archiv se nepodařilo ověřit.";
       }
       setDashboardStatusSignal("scheduledTasks", level, message);
+    }
+
+    async function reviewScheduledSMS(issue, action) {
+      if (scheduledTaskActionBusy) return;
+      if (action === "close" && !window.confirm("Uzavřít toto upozornění bez dalšího odesílání? Pokud je výsledek nejistý, uzavření nepotvrdí doručení. Zpráva se už automaticky znovu neodešle.")) return;
+      scheduledTaskActionBusy = true;
+      document.getElementById("scheduledTaskPanel").querySelectorAll("button").forEach((button) => { button.disabled = true; });
+      scheduledTaskActionStatus.textContent = action === "verify" ? "Ověřuji pouze původní zprávu…" : "Ukládám rozhodnutí…";
+      try {
+        const data = await postJson("/api/family-calendar/sms-review", {
+          action, incident_ref: issue.incident_ref, fingerprint: issue.fingerprint, confirmed: true
+        });
+        scheduledTaskActionStatus.textContent = data.message || "Výsledek požadavku se nepodařilo ověřit. Obnov stav.";
+        if (data.sms_monitor) renderScheduledTasks(data.sms_monitor);
+        await refreshDecisionCockpit();
+      } catch (_err) {
+        scheduledTaskActionStatus.textContent = "Výsledek požadavku není ověřený. Obnov stav; požadavek automaticky neopakuji.";
+      } finally {
+        scheduledTaskActionBusy = false;
+        document.getElementById("scheduledTaskPanel").querySelectorAll("button").forEach((button) => { button.disabled = false; });
+      }
     }
 
     document.getElementById("scheduledTaskAlertBtn").addEventListener("click", openScheduledTasks);

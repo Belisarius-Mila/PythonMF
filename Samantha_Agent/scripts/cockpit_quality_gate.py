@@ -585,6 +585,7 @@ TEST_MODULES = (
     "tests.test_family_calendar_delivery",
     "tests.test_family_calendar_delivery_automatic",
     "tests.test_family_calendar_hourly",
+    "tests.test_family_calendar_sms_review",
     "tests.test_messages_outbound_tools",
     "tests.test_family_calendar_delivery_automation_activation",
     "tests.test_family_calendar_delivery_automation_preview",

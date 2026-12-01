@@ -246,6 +246,14 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         notes="Different exact confirmations for one test and enabling. Verify inspects the original receipt without sending; exact decoded text permits the Mac's SMS-to-RCS upgrade. Activation needs a matching successful test, loaded compatible runtime and active hourly schedule. No retry of uncertain/test sends; per-event durable intent precedes transport. Development/p+n grants no send consent.",
     ),
     CapabilityRecord(
+        capability_id="family_calendar_sms_review", label="Verify, close or reopen one pinned SMS incident without resending",
+        risk=RiskLevel.LOCAL_WRITE, reads=("pinned original event receipt", "read-only exact Messages correlation within original send day"),
+        writes=("verified outcome or explicit incident review in the original private ledger",),
+        requires_confirmation=True, confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE,
+        tool="app.family_calendar_sms_review.review_sms_incident", audit=AuditPolicy.REDACTED,
+        notes="No sender, preflight, activation or retry. Stale fingerprints and busy workers are rejected. Closing unverified preserves uncertainty; cancelled notifications never resume sending when reopened.",
+    ),
+    CapabilityRecord(
         capability_id="shared_chat_library_context", label="Prepare local library evidence for the original Samantha question",
         risk=RiskLevel.READ_ONLY, reads=("explicit original question and prior room-scoped library results", "canonical stored library sources"), writes=(),
         tool="app.shared_chat_library.LibraryReader.prepare", audit=AuditPolicy.REDACTED,

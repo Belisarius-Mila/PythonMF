@@ -235,10 +235,11 @@
             <h3 id="scheduledTaskTitle">Plánované úlohy · rodinné SMS</h3>
             <p class="status-line">Ověřuje výsledky rodinných SMS. Ostatní automatizace tento přehled zatím neověřuje.</p>
             <p id="scheduledTaskStatus" class="status-line" role="status">Načítám výsledky…</p>
+            <p id="scheduledTaskActionStatus" class="status-line" role="status" aria-live="polite"></p>
             <div id="scheduledTaskResults" class="dashboard-list"></div>
             <details id="scheduledTaskArchive">
-              <summary>Archiv zmeškaných upozornění <span id="scheduledTaskArchiveCount"></span></summary>
-              <p class="project-meta">Minulé prokazatelné neúspěchy jsou archivované automaticky. Záznamy zůstávají zachované; otevření archivu zprávy neopakuje.</p>
+              <summary>Archiv upozornění <span id="scheduledTaskArchiveCount"></span></summary>
+              <p class="project-meta">Minulé známé neúspěchy, vyřešené a výslovně uzavřené problémy. Uzavření neznamená potvrzené doručení. Vrácení k prověření ani otevření archivu zprávu znovu neposílá.</p>
               <div id="scheduledTaskArchiveResults" class="dashboard-list"></div>
             </details>
             <button id="scheduledTaskRefreshBtn" type="button" class="secondary">Obnovit výsledky</button>

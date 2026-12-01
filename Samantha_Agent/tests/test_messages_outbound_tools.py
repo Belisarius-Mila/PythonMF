@@ -225,6 +225,23 @@ class CalendarSMSCorrelationTests(unittest.TestCase):
         self.transport.decoder.side_effect=ValueError('synthetic malformed body')
         self.assertEqual(self.transport.verify(self.phone,self.text,1,attempts=1).state,'unknown')
 
+    def test_review_cannot_attribute_next_years_identical_message_to_old_attempt(self):
+        from datetime import datetime, timedelta, timezone
+        from app.messages.outbound import MACOS_MESSAGES_EPOCH
+        from unittest.mock import Mock
+        sent_at=datetime(2026,12,1,9,tzinfo=timezone.utc)
+        def ns(at):return int((at-MACOS_MESSAGES_EPOCH).total_seconds()*1_000_000_000)
+        with sqlite3.connect(self.path) as db:
+            db.execute('ALTER TABLE message ADD COLUMN date INTEGER')
+            db.execute('INSERT INTO message VALUES(?,1,\'RCS\',1,1,1,0,?)',(self.text,ns(sent_at+timedelta(days=365))))
+        self.transport.sender=Mock(side_effect=AssertionError('no send during review'))
+        self.assertEqual(self.transport.verify(self.phone,self.text,1,sent_at=sent_at,attempts=1).state,'unknown')
+        with sqlite3.connect(self.path) as db:
+            db.execute('INSERT INTO message VALUES(?,1,\'RCS\',1,1,1,0,?)',(self.text,ns(sent_at+timedelta(seconds=2))))
+        result=self.transport.verify(self.phone,self.text,1,sent_at=sent_at,attempts=1)
+        self.assertEqual((result.state,result.row_id),('delivered',3))
+        self.transport.sender.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -371,6 +371,7 @@ from app.cockpit_status_service import (
 )
 from app.decision_cockpit import build_decision_cockpit, load_handoff_next_steps
 from app.family_calendar_sms_monitor import inspect_calendar_sms
+from app.family_calendar_sms_review import review_sms_incident
 from app.memory_truth_audit import run_memory_truth_audit
 from app.reminders.query_tools import mark_reminder_done_text
 from app.reminders.store import (
@@ -1280,6 +1281,12 @@ def family_calendar_delivery_status_action(
         return {**result, "ok": True, "state": state, "message": message}
     except Exception:  # Private configuration and Keychain errors must remain redacted.
         return result
+
+
+def family_calendar_sms_review_action(payload: dict[str, Any], *, service=None) -> dict[str, Any]:
+    if not isinstance(payload, dict) or set(payload) != {'action', 'incident_ref', 'fingerprint', 'confirmed'}:
+        return {'ok': False, 'status': 'blocked', 'message': 'Požadavek nemá platný rozsah.', 'transport_called': False}
+    return review_sms_incident(**payload, service=service)
 
 
 def family_calendar_status_action(
@@ -9560,6 +9567,14 @@ COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
         "test_level": "direct",
     },
     {
+        "path": "/api/family-calendar/sms-review",
+        "label": "Overit nebo uzavrit puvodni vysledek SMS bez noveho odeslani",
+        "risk": "private_write",
+        "confirmation": "explicit_current_sms_review",
+        "handler_name": "family_calendar_sms_review_action",
+        "test_level": "direct",
+    },
+    {
         "path": "/api/family-calendar/save",
         "label": "Ulozit osobu do rodinneho kalendare",
         "risk": "private_write",
@@ -11000,6 +11015,10 @@ class CockpitServer:
                 if parsed.path == "/api/library/reextract-preview":
                     payload = self.read_json()
                     self.respond_json(library_article_reextract_preview_action(payload))
+                    return
+                if parsed.path == "/api/family-calendar/sms-review":
+                    payload = self.read_json()
+                    self.respond_json(family_calendar_sms_review_action(payload))
                     return
                 if parsed.path == "/api/family-calendar/save":
                     payload = self.read_json()

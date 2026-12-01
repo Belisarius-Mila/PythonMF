@@ -99,3 +99,38 @@ projektovaný attention_count nezahrnuje archiv. Auditní status původní
 doručovací evidence se nepřepisuje. Archiv je rozbalovací část v Servis →
 Provoz → Plánované úlohy. Neověřený zdroj zůstává varováním, nikoli
 potvrzením prázdného archivu. Žádné sender/tick, migrace ani reset účtenek.
+
+
+## 2026-12-01 19:25 CET — Ověření a ruční vyřízení původního incidentu
+
+Registrovaná `family_calendar_sms_review` volá
+`app.family_calendar_sms_review.review_sms_incident`; Cockpit používá POST
+`/api/family-calendar/sms-review`. Povinné action, incident_ref, fingerprint,
+confirmed=true. Přesný otisk zahrnuje pravidlo a celý původní záznam; u
+chybějícího dnešního pokusu zahrnuje událost a místní datum. Worker lock,
+kontrola dostupné akce a atomická transakce chrání souběh. Stará identita
+se odmítne a vrátí nový čtecí přehled; nejistý zápis se automaticky neopakuje.
+
+- verify pouze čte Messages a doplní původní účtenku. Přesný kontakt/text,
+  odchozí SMS/RCS, row>anchor, již známý řádek se nesmí změnit. Časové okno
+  od původního záměru−5s do konce jeho místního dne+5s brání shodě s dalším
+  ročníkem stejné zprávy. Jen prokázané SENT/DELIVERED vyřeší nejistotu;
+  FAILED zůstane k rozhodnutí, UNKNOWN nic nepřepíše. Žádný sender/preflight.
+- close potřebuje potvrzení konkrétního případu; zapíše review_state=closed,
+  čas a důvod. UNKNOWN/SENDING/FAILED ponechá původní. NOT_SENT se změní
+  na CANCELLED se stejným počtem pokusů; dnešní chybějící pokus lze zrušit
+  po10:00 jako CANCELLED/attempt0. To není záznam o odeslání. Všechny tyto
+  případy přestanou vytvářet živý alarm a zůstanou v archivu.
+- reopen vrátí problém k prověření. Stav CANCELLED se nezruší a žádný
+  automatický resend se nepovolí. Výslovně otevřený starý FAILED/NOT_SENT
+  zůstane aktivní přes půlnoc. Uzavřené/ověřené výsledky se stále nemažou.
+
+Čtecí monitor nabízí akce s neprůhlednou identitou, bez jména, telefonu nebo
+textu. SENT má samostatnou možnost prověřit doručení a není živý problém.
+Po akci se ihned obnoví detail i Co teď; starší odpověď nesmí výsledek vrátit.
+Počet uzavřených bez doručení je oddělený od skutečně odeslaných/doručených.
+Nové CANCELLED je fail-closed i pro starší reader, nikdy důvod k novému sendu.
+Dnešní původní SENT účtenka byla tímto registrovaným ověřením doplněna na
+DELIVERED bez senderu; historický oddělený audit výše už není jediný důkaz.
+Tato úprava nemění konfiguraci, autorizaci ani plánovač. Nové UI čeká p+n.
+Soukromý důkaz: family_calendar/sms_review_completion_20261201/.

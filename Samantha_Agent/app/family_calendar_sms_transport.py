@@ -9,9 +9,10 @@ import re
 import sqlite3
 import subprocess
 import time
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
-from app.messages.outbound import DEFAULT_MESSAGES_DB_PATH, send_via_messages_app
+from app.messages.outbound import DEFAULT_MESSAGES_DB_PATH, send_via_messages_app, MACOS_MESSAGES_EPOCH
 
 
 @dataclass(frozen=True)
@@ -59,17 +60,25 @@ class MessagesSMS:
         self.sender(phone, text, 'SMS')
         return self.verify(phone, text, anchor)
 
-    def verify(self, phone, text, anchor, *, attempts=None):
+    def verify(self, phone, text, anchor, *, attempts=None, sent_at=None):
         """Inspect only the original attempt; never invoke the sender."""
         attempts = self.attempts if attempts is None else attempts
+        bounds = ()
+        if sent_at is not None:
+            if not isinstance(sent_at, datetime) or sent_at.tzinfo is None:
+                raise ValueError('Verification time must contain a timezone.')
+            end = sent_at.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1, seconds=5)
+            bounds = tuple(int((t.astimezone(timezone.utc) - MACOS_MESSAGES_EPOCH).total_seconds() * 1_000_000_000)
+                           for t in (sent_at - timedelta(seconds=5), end))
         decoded = {}
         for attempt in range(attempts):
             with self._connect() as db:
                 columns = {row[1] for row in db.execute('PRAGMA table_info(message)')}
                 body = 'm.attributedBody' if 'attributedBody' in columns else 'NULL'
+                time_filter = ' AND m.date >= ? AND m.date < ?' if bounds else ''
                 rows = db.execute(f'''SELECT m.ROWID, h.id, m.service, m.is_sent, m.is_delivered, m.error, m.text, {body}
                     FROM message m JOIN handle h ON h.ROWID=m.handle_id
-                    WHERE m.ROWID > ? AND m.is_from_me=1''', (anchor,)).fetchall()
+                    WHERE m.ROWID > ? AND m.is_from_me=1{time_filter}''', (anchor, *bounds)).fetchall()
             exact = []
             for row in rows:
                 if re.sub(r'\D', '', row[1] or '') != phone.removeprefix('+'):

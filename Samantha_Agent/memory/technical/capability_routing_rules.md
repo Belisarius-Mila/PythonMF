@@ -45,6 +45,12 @@ vlastněným dispatcherem, záznam sending před transportem a přesná SQL kore
 nového výsledku. Nejistý výsledek ani nový test ID neopravňují nový send. Control verify
 ověří původní účtenku bez senderu; přesně dekódovaný text dovoluje i RCS
 převod provedený Macem.
+family_calendar_sms_review → app.family_calendar_sms_review.review_sms_incident
+je potvrzený místní zápis nad přesným incident_ref/fingerprint. Akce verify
+pouze ověří původní Messages výsledek, close uzavře bez dalšího odesílání,
+reopen pouze vrátí k prověření. Žádná z těchto akcí nevolá sender, test,
+tick ani aktivaci. Uzavření nikdy není důkaz doručení a reopen nepovoluje
+retry; nejasný výsledek se neopakuje. UI používá registrovaný sms-review POST.
 Podrobně family_calendar_sms.md; žádná změna SMTP, Keychain nebo LaunchAgentu.
 
 ## Samantha — čtecí Knihovna (2026-11-17)

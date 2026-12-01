@@ -67,16 +67,20 @@ class FamilyCalendarCockpitTests(unittest.TestCase):
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 class Element {
-  constructor(){this.textContent='';this.children=[];this.hidden=true;this.classList={toggle:(_,v)=>this.hidden=v};}
+  constructor(tag='DIV'){this.tagName=tag.toUpperCase();this.textContent='';this.children=[];this.hidden=true;this.listeners={};this.classList={toggle:(_,v)=>this.hidden=v};}
   replaceChildren(){this.children=[];this.textContent='';}
   appendChild(x){this.children.push(x);}
   scrollIntoView(){this.scrolled=true;}
   focus(){this.focused=true;}
+  addEventListener(name,fn){this.listeners[name]=fn;}
+  querySelectorAll(){return this.children.flatMap(x=>[x,...x.querySelectorAll()]).filter(x=>x.tagName==='BUTTON');}
 }
 const elements=Object.fromEntries(['servicePanel','serviceOperationsPanel','scheduledTaskPanel'].map(k=>[k,new Element()]));
-const ctx={document:{createElement:()=>new Element(),getElementById:k=>elements[k]},
+const ctx={document:{createElement:tag=>new Element(tag),getElementById:k=>elements[k]},
  scheduledTaskAlert:new Element(),scheduledTaskAlertTitle:new Element(),scheduledTaskStatus:new Element(),
- scheduledTaskResults:new Element(),scheduledTaskArchiveResults:new Element(),scheduledTaskArchiveCount:new Element(),signals:[]};
+ scheduledTaskResults:new Element(),scheduledTaskArchiveResults:new Element(),scheduledTaskArchiveCount:new Element(),
+ scheduledTaskActionStatus:new Element(),scheduledTaskActionBusy:false,scheduledTaskObservedAt:0,signals:[]};
+elements.scheduledTaskPanel.children=[ctx.scheduledTaskResults,ctx.scheduledTaskArchiveResults];
 ctx.setDashboardStatusSignal=(...args)=>ctx.signals.push(args);
 vm.createContext(ctx);
 vm.runInContext(SOURCE,ctx);
@@ -125,11 +129,60 @@ ctx.fetchJsonWithTimeout=async()=>({ok:true,state:'active',message:'E-mail zapnu
  assert.match(ctx.familyCalendarDeliveryStatus.textContent,/nepodařilo ověřit/);
  assert.doesNotMatch(ctx.familyCalendarDeliveryStatus.textContent,/Nepodložené tvrzení/);
  assert.equal(ctx.scheduledTaskAlert.hidden,false);
+ const incident={incident_ref:'a'.repeat(64),fingerprint:'b'.repeat(64),state:'unknown',reason:'Neověřeno',actions:['verify','close']};
+ const active={...report,checked_at:'2026-12-01T11:00:00+01:00',active_problem_count:1,issues:[incident],archive:[],archive_count:0};
+ ctx.renderScheduledTasks(active);
+ const posts=[];let resolvePost;let refreshes=0;
+ ctx.window={confirm:()=>false};
+ ctx.refreshDecisionCockpit=async()=>{refreshes++;};
+ ctx.postJson=(url,payload)=>{posts.push({url,payload});return new Promise(r=>resolvePost=r);};
+ const closeButton=elements.scheduledTaskPanel.querySelectorAll().find(x=>x.textContent==='Uzavřít bez dalšího odesílání');
+ await closeButton.listeners.click();assert.equal(posts.length,0);
+ ctx.window.confirm=()=>true;
+ const close=closeButton.listeners.click();
+ await ctx.reviewScheduledSMS(incident,'verify');
+ assert.equal(posts.length,1);
+ assert.ok(elements.scheduledTaskPanel.querySelectorAll().every(x=>x.disabled));
+ const archived={...incident,historical:true,archive_reason:'closed',actions:['verify','reopen'],fingerprint:'c'.repeat(64)};
+ const closed={...active,checked_at:'2026-12-01T11:01:00+01:00',active_problem_count:0,issues:[],archive:[archived],archive_count:1};
+ resolvePost({ok:true,message:'Uzavřeno bez dalšího odesílání.',sms_monitor:closed});await close;
+ assert.equal(ctx.scheduledTaskAlert.hidden,true);assert.equal(refreshes,1);
+ assert.equal(posts[0].url,'/api/family-calendar/sms-review');
+ assert.deepEqual(JSON.parse(JSON.stringify(posts[0].payload)),{action:'close',incident_ref:incident.incident_ref,fingerprint:incident.fingerprint,confirmed:true});
+ ctx.renderScheduledTasks(active);assert.equal(ctx.scheduledTaskAlert.hidden,true); // late old GET cannot resurrect it
+ const reopen=elements.scheduledTaskPanel.querySelectorAll().find(x=>x.textContent==='Vrátit k prověření').listeners.click();
+ const reopened={...incident,fingerprint:'d'.repeat(64)};
+ resolvePost({ok:true,message:'Vráceno k prověření.',sms_monitor:{...active,issues:[reopened],checked_at:'2026-12-01T11:02:00+01:00'}});await reopen;
+ assert.equal(ctx.scheduledTaskAlert.hidden,false);
+ const verify=elements.scheduledTaskPanel.querySelectorAll().find(x=>x.textContent==='Prověřit výsledek').listeners.click();
+ assert.equal(posts.at(-1).payload.fingerprint,reopened.fingerprint);
+ resolvePost({ok:true,message:'Doručení potvrzené.',sms_monitor:{...closed,checked_at:'2026-12-01T11:03:00+01:00'}});await verify;
+ assert.equal(ctx.scheduledTaskAlert.hidden,true);
+ const count=posts.length;
+ ctx.postJson=async()=>{posts.push({});throw new Error('lost response');};
+ await ctx.reviewScheduledSMS(incident,'verify');
+ assert.equal(posts.length,count+1);assert.equal(ctx.scheduledTaskActionBusy,false);
+ assert.match(ctx.scheduledTaskActionStatus.textContent,/není ověřený/);
+ vm.runInContext(DECISION,ctx);
+ ctx.decisionCockpitRefreshInFlight=false;ctx.decisionCockpitRefreshQueued=false;
+ ctx.dashboardStatusSignals={decision:{}};
+ let renders=0;const requests=[];
+ ctx.renderDecisionCockpit=()=>{renders++;};
+ ctx.fetchJsonWithTimeout=()=>new Promise(resolve=>requests.push(resolve));
+ const first=ctx.refreshDecisionCockpit();await ctx.refreshDecisionCockpit();
+ assert.equal(requests.length,1);
+ requests[0]({ok:true,items:[],source_status:'ok'});await first;
+ assert.equal(requests.length,2); // review during an older GET forces one fresh follow-up
+ requests[1]({ok:true,items:[],source_status:'ok'});await Promise.resolve();await Promise.resolve();
+ assert.equal(renders,2);assert.equal(ctx.decisionCockpitRefreshInFlight,false);
 })().catch(err=>{console.error(err);process.exitCode=1;});
 '''.replace('SOURCE', json.dumps(source[start:end]))
         refresh_start = source.index('    async function refreshFamilyCalendarDeliveryStatus() {')
         refresh_end = source.index('    async function openFamilyCalendarModal()', refresh_start)
         script = script.replace('REFRESH', json.dumps(source[refresh_start:refresh_end]))
+        decision_start = source.index('    async function refreshDecisionCockpit()')
+        decision_end = source.index('    async function refreshUrgentRemindersSummary()', decision_start)
+        script = script.replace('DECISION', json.dumps(source[decision_start:decision_end]))
         result = subprocess.run([node, '-e', script], capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
 

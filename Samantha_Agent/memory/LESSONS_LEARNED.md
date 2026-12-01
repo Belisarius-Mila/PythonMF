@@ -3221,3 +3221,19 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Ověření: 60 cílených PASS, místní půlnoc, nejistota, velká historie
   nevytlačující aktivní problém, JS i starší klient. Reálné 2 položky pouze
   v archivu a 0 aktivních; shodné hashe pravidla a evidence před/po čtení.
+
+
+### 2026-12-01 19:25 CET — Dohled musí mít dokončené vyřízení incidentu
+
+- Problém: samotná výstraha a archiv minulých neúspěchů neřešily, jak se
+  aktuální problém po kontrole uzavře a zmizí z Co teď.
+- Řešení: oddělit důkaz původního výsledku od výslovného uzavření bez
+  dalšího odesílání. Připnout akci k původní účtence/pravidlu, použít stejný
+  worker lock a atomický zápis. Zrušení před transportem nesmí mít stav,
+  který další hodinový tick zopakuje. Návrat k prověření není povolení resend.
+  Ověření omezit i původním datem, protože stejný narozeninový text se opakuje.
+- Ověření: 126 cílených PASS, reálné HTTP/JS ovládání a návazná fronta,
+  nejasný zápis bez replay, původní row pin a výslovně znovu otevřený starý
+  případ zůstává aktivní. Živě jen doplnění původní účtenky SENT→DELIVERED,
+  sender0, pravidlo i ostatní účtenky shodné. Finální brána a commit:
+  private family_calendar/sms_review_completion_20261201/completion.json.

@@ -386,3 +386,39 @@ shodné. Povinná programová brána je doložená v soukromém
 `family_calendar/sms_archive_fix_20261201/validation.json`; živý čtecí důkaz
 v `readonly_live_projection.json`. Fyzická browserová přejímka tohoto doplnění
 není součástí tohoto důkazu. Úspěšná dnešní zpráva se neopakuje.
+
+
+## 2026-12-01 19:25 CET — Úplné vyřízení incidentu SMS bez opakovaného odesílání
+
+Hotovo: Místně dokončené ověření původního výsledku, výslovné uzavření bez
+odesílání a návrat k prověření. Detail je v Servis → Provoz → Plánované
+úlohy. Aktuální problém zůstává nahoře a v „Co teď?“; po prokázaném výsledku
+nebo potvrzeném uzavření přejde do „Archivu upozornění“. Minulé známé
+NOT_SENT/FAILED se archivují automaticky po konci dne. Výslovně znovu
+otevřený případ zůstane aktivní i po tomto termínu.
+
+Rozhodnutí: Uzavření není důkaz doručení. UNKNOWN/SENDING/FAILED si zachovají
+původní výsledek; NOT_SENT a dosud chybějící pokus dostanou výslovné zrušení
+CANCELLED. Pokus0 znamená pouze zrušení před prvním pokusem. Návrat
+k prověření nikdy nepovoluje nový send. Všechny akce jsou připnuté k přesné
+původní evidenci a pravidlu, zamčené proti workeru a atomicky zapsané.
+Nejistý požadavek se neopakuje. Pravidlo, plánovač ani e-mailová větev se nemění.
+
+Další krok: Samostatně schválené p+n obou místních oprav (archivní
+662c7e5f a tento navazující krok) a obnova Cockpitu. Poslední potvrzené
+nasazení je 6f45cc57, job67adfedaeb26980908765c2ef3585cfd. Nové p+n nebylo
+zadáno. Žádné další odesílání SMS.
+
+Navrhované další kroky: Po vydání fyzicky převzít ovládání v Cockpitu.
+Ostatní automatizace připojit k dohledu až samostatně.
+
+Technický důkaz: 126 cílených testů PASS včetně skutečného HTTP endpointu,
+JS tlačítek, dvojkliku, staré odpovědi a obnovy Co teď, zámku, změněného
+otisku, nejistého zápisu, časové korelace Messages a zákazu resend po
+uzavření i znovuotevření. Dnešní původní účtenka byla registrovanou čtecí
+kontrolou doplněna ze SENT na DELIVERED; tentýž řádek, sender_calls0,
+pravidlo i ostatní účtenky beze změny. Soukromý důkaz:
+family_calendar/sms_review_completion_20261201/live_verification.json.
+Konečný výsledek povinné programové brány a lokálního commitu je v témže
+soukromém adresáři ve validation.json a completion.json. Fyzická browserová
+přejímka nového ovládání tím není prokázaná.

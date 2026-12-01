@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1] / 'data/private/family_calendar/sms'
 TZ = ZoneInfo('Europe/Prague')
 TEST_CONFIRMATION = 'POTVRZUJI JEDNU ZKUSEBNI SMS RODINNEHO KALENDARE'
 ENABLE_CONFIRMATION = 'POTVRZUJI AUTOMATICKE SMS RODINNEHO KALENDARE'
-STATES = {'sending', 'sent', 'delivered', 'not_sent', 'unknown', 'failed'}
+STATES = {'sending', 'sent', 'delivered', 'not_sent', 'unknown', 'failed', 'cancelled'}
 SMS_TEMPLATE = 'Speciálně pro Vás {salutation}: Dnes má {event_label} {person}.'
 TEST_TEMPLATE = 'Speciálně pro Vás {salutation}: Zkušební upozornění rodinného kalendáře.'
 
@@ -101,7 +101,8 @@ class CalendarSMS:
         for key, record in value['records'].items():
             if (not re.fullmatch('[0-9a-f]{64}', key) or not isinstance(record, dict)
                     or record.get('state') not in STATES or type(record.get('attempt')) is not int
-                    or not 1 <= record['attempt'] <= 24 or record.get('kind') not in ('event', 'test')
+                    or not (0 <= record['attempt'] <= 24 if record.get('state') == 'cancelled' else 1 <= record['attempt'] <= 24)
+                    or record.get('kind') not in ('event', 'test')
                     or not isinstance(record.get('event_key'), str)
                     or key != digest(['calendar-sms-1', record['event_key']])
                     or not isinstance(record.get('phone'), str) or not re.fullmatch(r'\+[1-9][0-9]{7,14}', record['phone'])
@@ -109,6 +110,24 @@ class CalendarSMS:
                     or not isinstance(record.get('policy'), str) or not re.fullmatch('[0-9a-f]{64}', record['policy'])
                     or datetime.fromisoformat(record['at']).tzinfo is None):
                 raise ValueError('Doručovací evidenci SMS nelze ověřit.')
+            if record.get('review_state') is not None:
+                if (record['review_state'] not in ('open', 'closed')
+                        or record.get('closed_from_state') not in ('not_attempted', 'not_sent', 'unknown', 'sending', 'failed')
+                        or record.get('closure_reason') != 'user_closed_without_resend'
+                        or not isinstance(record.get('closed_at'), str)
+                        or datetime.fromisoformat(record['closed_at']).tzinfo is None):
+                    raise ValueError('Uzavření SMS nelze ověřit.')
+            if record['state'] == 'cancelled' and (not record.get('review_state')
+                    or record.get('kind') != 'event'
+                    or record.get('closed_from_state') not in ('not_attempted', 'not_sent')
+                    or ((record['attempt'] == 0) != (record.get('closed_from_state') == 'not_attempted'))):
+                raise ValueError('Zrušení SMS nelze ověřit.')
+            if record.get('resolved_at') is not None and (
+                    record['state'] not in ('sent', 'delivered')
+                    or record.get('resolved_from_state') not in ('unknown', 'sending', 'failed')
+                    or not isinstance(record['resolved_at'], str)
+                    or datetime.fromisoformat(record['resolved_at']).tzinfo is None):
+                raise ValueError('Vyřešení SMS nelze ověřit.')
         return value
 
     def prepare(self, *, phone, salutation):
@@ -300,10 +319,13 @@ class CalendarSMS:
                     attempt = self._attempt(config, event.event_key, message_for(config, event), now)
                     called |= attempt['transport_called']; written |= attempt['writes_performed']
                 receipts = self._ledger()['records']
-                outcomes = [receipts.get(digest([config['recipient_id'], e.event_key]), {}).get('state', 'not_sent')
-                            for e in events]
+                outcomes = []
+                for event in events:
+                    receipt = receipts.get(digest([config['recipient_id'], event.event_key]), {})
+                    outcomes.append('closed' if receipt.get('review_state') == 'closed'
+                                    else receipt.get('state', 'not_sent'))
             return {**self.status(), 'candidate_count': len(events), 'transport_called': called, 'writes_performed': written,
-                    'run_status': 'attention' if any(s not in ('sent', 'delivered') for s in outcomes) else 'ok'}
+                    'run_status': 'attention' if any(s not in ('sent', 'delivered', 'closed') for s in outcomes) else 'ok'}
         except FileLockTimeoutError:
             return {'status': 'busy', 'transport_called': False, 'redacted': True}
         except SMSAttemptError as error:
