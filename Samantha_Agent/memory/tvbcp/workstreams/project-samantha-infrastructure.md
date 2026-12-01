@@ -2605,3 +2605,33 @@ Všech15 supervisor obsahů je v historii main. Profily čisté/aligned a jejich
 base_head potvrzený. Podrobný rozsah reports/repo_alignment_20261201.md;
 finální brána, main, manifesty, schválený plán a skutečný výsledek mají
 soukromou autoritu data/private/repo_alignment_20261201/completion.json.
+
+
+## 2026-12-01 06:47 CET — Srovnání repa přerušeno na přání Míly
+
+Hotovo: Archiv WIP, ověřené bundly tří větví a srovnání čistých profilů.
+Rozhodnutí: Míla musí odjet a výslovně přerušil práci. Nepokračovat automaticky.
+Další krok: Čekat na nový pokyn k pokračování.
+Navrhované další kroky: Po návratu obnovit kontext, ověřit Data a zdroj;
+nový přesný plán po checkpointu zápisů, poté globální potvrzení. Push zvlášť.
+Technický důkaz: Main74d3fcc8,108 PASS +7 fixture zkoušek; původní plán
+v1 pouze připravený. Živé WIP nepozměněné, push/deploy neprovedené.
+Soukromá autorita data/private/repo_alignment_20261201/completion.json;
+tento zápis přerušení zůstává místní/necommitovaný.
+
+
+## 2026-12-01 08:50 CET — Obnovení srovnání po přerušení
+
+Hotovo: Na Mílův pokyn k pokračování obnovený kontext. Živý WIP i archiv
+znovu ověřené beze změny; původní srovnávací operace se nikdy nespustila.
+Nevykonaný plán v1 a jeho zdroje zachované; připravuje se nová identita v2
+pro main po checkpointu záznamů přerušení.
+Rozhodnutí: Obnovena původní příprava. Chybí čerstvé globální potvrzení
+konkrétního přepisu archivovaných změn a ověření nečinnosti otevřeného Data.
+Další krok: Zvalidovat/commitnout záznamy, zarovnat čisté profily a připnout
+nový plán k přesnému main; potom vyžádat potřebné konkrétní potvrzení.
+Navrhované další kroky: Provést povolené srovnání a ověřit všechny kopie.
+Push či nasazení vyžadují vlastní výslovný pokyn, staré p+n se neobnovuje.
+Technický důkaz:253 Data položek,15 pracovních/15 index verzí supervisoru
+a ověřené bundly beze změny. Konečný head/brána/nový plán mají autoritu
+ data/private/repo_alignment_20261201/completion.json.

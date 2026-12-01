@@ -2368,3 +2368,51 @@ Všech15 supervisor obsahů je v historii main. Profily čisté/aligned a jejich
 base_head potvrzený. Podrobný rozsah reports/repo_alignment_20261201.md;
 finální brána, main, manifesty, schválený plán a skutečný výsledek mají
 soukromou autoritu data/private/repo_alignment_20261201/completion.json.
+
+
+## 2026-12-01 06:47 CET — Ruční přerušení srovnání repa
+
+Nazev: Srovnání pracovních kopií a uchování WIP
+Priorita: 1
+Stav: rozpracovane
+Pripomenout pri startu: ne
+Datum: 2026-12-01 06:47 CET
+
+Co se resilo: Sjednotit pracovní kopie, zachovat jedinečné podklady a
+pravdivě rozlišit čistotu main, vedlejší WIP a GitHub.
+Co je hotove: Main74d3fcc8,108 programových PASS,7 destruktivních zkoušek
+jen na fixtures. Human–Adam/Knihovna čisté a zarovnané na74d3fcc8 včetně
+projektového base_head. Data253 položek, supervisor15 pracovních/15 index
+verzí i indexy ověřeně archivované; tři nezačleněné větve zachované s bundlem.
+Co neni hotove: Živé WIP nebylo přepsané ani promazané. Čtyři další kopie
+zatím nezarovnané, žádný push/nasazení. Data má otevřený Codex a dvě konzole;
+Míla dosud nepotvrdil nečinnost. V1 plánu je pouze návrh, nikdy se nespustil.
+Dalsi krok: Čekat na Mílův výslovný pokyn k pokračování; jeho odjezd má přednost.
+Navrhovane dalsi kroky: Po obnovení ověřit aktuální stav, zvalidovat/commitnout
+zápisy tohoto přerušení a připravit nový přesný plán na novém main. Původní
+v1 zachovat; nepouštět jej proti změněným vstupům. Před živým přepisem nové
+globální potvrzení a ověření nečinnosti Data; GitHub pouze po pokynu push.
+Zmenene nebo relevantni soubory: reports/repo_alignment_20261201.md;
+infrastructure/git_branch_archive.md; soukromé completion.json, plan.json,
+manifesty/objects a helpery pod data/private/repo_alignment_20261201/.
+Bezpecnost / neukladat: Nezahazovat WIP, archivy ani původní větve; žádný
+reset --hard, force, automatický replay nebo pokračování při nejistotě.
+Zápis přerušení je místní a zatím necommitovaný. Otevřenou otázku ani starý
+souhlas nepovažovat za nové oprávnění po tomto zastavení.
+
+
+## 2026-12-01 08:50 CET — Obnovení srovnání po přerušení
+
+Hotovo: Na Mílův pokyn k pokračování obnovený kontext. Živý WIP i archiv
+znovu ověřené beze změny; původní srovnávací operace se nikdy nespustila.
+Nevykonaný plán v1 a jeho zdroje zachované; připravuje se nová identita v2
+pro main po checkpointu záznamů přerušení.
+Rozhodnutí: Obnovena původní příprava. Chybí čerstvé globální potvrzení
+konkrétního přepisu archivovaných změn a ověření nečinnosti otevřeného Data.
+Další krok: Zvalidovat/commitnout záznamy, zarovnat čisté profily a připnout
+nový plán k přesnému main; potom vyžádat potřebné konkrétní potvrzení.
+Navrhované další kroky: Provést povolené srovnání a ověřit všechny kopie.
+Push či nasazení vyžadují vlastní výslovný pokyn, staré p+n se neobnovuje.
+Technický důkaz:253 Data položek,15 pracovních/15 index verzí supervisoru
+a ověřené bundly beze změny. Konečný head/brána/nový plán mají autoritu
+ data/private/repo_alignment_20261201/completion.json.
