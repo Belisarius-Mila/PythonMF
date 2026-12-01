@@ -145,6 +145,68 @@ class IntegrationTests(unittest.TestCase):
         self.release.load.return_value={'state':'completed'}
         self.assertEqual(self.queue.process(job['id'])['state'],'completed')
 
+    def historical_release_pair(self):
+        newer = self.commit_source('other.py', 'confirmed later release\n')
+        old = {'state':'attention', 'phase':'done', 'push_state':'uncertain',
+               'deployment_state':'not_started', 'target_head':self.base,
+               'deployment_target':'cockpit', 'updated_at':'2026-11-30T09:00:00+00:00'}
+        completed = {'state':'completed', 'phase':'done', 'pushed':True, 'deployed':True,
+                     'push_state':'confirmed', 'deployment_state':'confirmed',
+                     'target_head':newer, 'deployment_target':'cockpit',
+                     'created_at':'2026-11-30T10:00:00+00:00',
+                     'verification':{'state':'deployed', 'main_head':newer}}
+        self.release.root.mkdir(exist_ok=True)
+        rows = {'a'*32:old, 'b'*32:completed}
+        for identity in rows:
+            (self.release.root/(identity+'.json')).write_text('{}')
+        self.release.load=Mock(side_effect=rows.__getitem__)
+        return old, completed
+
+    def test_confirmed_descendant_supersedes_historical_uncertainty_without_rewriting_receipts(self):
+        self.historical_release_pair()
+        before = {p.name:p.read_bytes() for p in self.release.root.glob('*.json')}
+        self.assertFalse(self.queue._release_frozen())
+        self.assertEqual(before, {p.name:p.read_bytes() for p in self.release.root.glob('*.json')})
+
+    def test_historical_deployment_uncertainty_needs_confirmed_same_target_descendant(self):
+        old, completed = self.historical_release_pair()
+        old.update(push_state='confirmed', deployment_state='uncertain')
+        self.assertFalse(self.queue._release_frozen())
+        completed['deployment_target']='github_pages'
+        self.assertTrue(self.queue._release_frozen())
+
+    def test_active_or_requested_release_still_freezes_with_later_receipt(self):
+        old, _ = self.historical_release_pair()
+        old['state']='running'
+        self.assertTrue(self.queue._release_frozen())
+        old.update(state='attention', push_state='requested')
+        self.assertTrue(self.queue._release_frozen())
+
+    def test_missing_older_or_unverified_successor_does_not_clear_uncertainty(self):
+        _, completed = self.historical_release_pair()
+        original = dict(completed)
+        for change in ({'created_at':'2026-11-30T08:00:00+00:00'}, {'deployed':False},
+                       {'verification':{'state':'deployed', 'main_head':self.base}},
+                       {'created_at':'malformed'}, {'created_at':'2026-11-30T10:00:00'},
+                       {'deployment_state':'uncertain'}):
+            completed.clear(); completed.update(original); completed.update(change)
+            self.assertTrue(self.queue._release_frozen(), change)
+
+    def test_unrelated_git_history_does_not_supersede_uncertainty(self):
+        old, _ = self.historical_release_pair()
+        sibling = git(self.source, 'commit-tree', self.base+'^{tree}', '-p', self.base,
+                      '-m', 'Separate unpublished candidate')
+        old['target_head']=sibling
+        self.assertTrue(self.queue._release_frozen())
+
+    def test_confirmed_receipt_outside_current_main_does_not_supersede_uncertainty(self):
+        _, completed = self.historical_release_pair()
+        sibling = git(self.source, 'commit-tree', self.base+'^{tree}', '-p', self.base,
+                      '-m', 'Separate published history')
+        completed['target_head']=sibling
+        completed['verification']={'state':'deployed', 'main_head':sibling}
+        self.assertTrue(self.queue._release_frozen())
+
     def test_release_start_during_validation_keeps_frozen_main(self):
         workspace,_,job=self.enqueue();gate=self.gate.return_value
         self.gate.side_effect=lambda **kw:(self.freeze_release(),gate)[1]

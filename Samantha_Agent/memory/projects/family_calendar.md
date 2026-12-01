@@ -440,3 +440,28 @@ Technický důkaz: branch_audit.json, validation.json (1414 PASS),
 release_result.json a release_verification.json v soukromém
 family_calendar/sms_review_completion_20261201. Výsledek vydání je doložený
 až konečnou programovou účtenkou, původní zprávy se neopakují.
+
+
+## 2026-12-01 19:59 CET — Uvolnění integrace po prokázaném pozdějším vydání
+
+Hotovo: Připravená oprava předpublikačního blokátoru. Integrační fronta
+rozlišuje běžící/požadovanou publikaci od staré nejisté účtenky, kterou
+prokazatelně překrylo pozdější potvrzené vydání stejného cíle.
+
+Rozhodnutí: Staré účtenky se nepřepisují ani neoznačují zpětně za úspěšné.
+Překrytí vyžaduje dokončené push i deploy, přesnou ověřovací účtenku,
+pozdější čas, návaznost obou commitů a přítomnost úspěšného nástupce v main.
+Aktivní/requested, nesouvisející historie, jiný cíl nebo chybějící důkaz dál
+blokují. Jde o nezbytnou opravu pro Mílou zadané začlenění a vše p+n.
+
+Další krok: Dokončit ověření, pokračovat původní integrační účtenkou
+90add0fa943ddb0c8b714ac6bd7ff195 a vydat společný balíček registrovanou cestou.
+Navrhované další kroky: Fyzická přejímka Cockpitu po dokončeném vydání.
+
+Technický důkaz: Čtecí audit našel36 takto prokázaně překrytých historických
+nejistot; všechny soubory účtenek mají shodné hashe před/po. Nové regresní
+scénáře kontrolují aktivní požadavek, jiný cíl, čas, neúplný důkaz i skutečnou
+Git návaznost. Soukromé výsledky v
+family_calendar/sms_review_completion_20261201/release_lock_readonly_audit.json,
+integration_lock_validation.json, integration_result.json a release_result.json.
+První předání p+n skončilo před vytvořením úlohy: žádný push/deploy ani model.

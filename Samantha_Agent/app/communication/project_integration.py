@@ -275,12 +275,53 @@ class ProjectIntegrationQueue:
 
     def _release_frozen(self):
         # Do not use status(): it may mutate stale release receipts.
-        for path in self.release_store.root.glob('*.json'):
-            if not ID.fullmatch(path.stem):
-                continue
-            job = self.release_store.load(path.stem)
-            if job['state'] in ACTIVE_STATES or any(job.get(k) in {'requested','uncertain'}
-                    for k in ('push_state','deployment_state')):
+        jobs = [self.release_store.load(path.stem) for path in self.release_store.root.glob('*.json')
+                if ID.fullmatch(path.stem)]
+        # A requested operation may still be running, regardless of older proof.
+        if any(job['state'] in ACTIVE_STATES or any(job.get(k) == 'requested'
+               for k in ('push_state', 'deployment_state')) for job in jobs):
+            return True
+        uncertain = [job for job in jobs if any(job.get(k) == 'uncertain'
+                     for k in ('push_state', 'deployment_state'))]
+        if not uncertain:
+            return False
+        confirmed = sorted((job for job in jobs if job['state'] == 'completed'
+            and job.get('pushed') is True and job.get('deployed') is True
+            and job.get('push_state') in {'confirmed', 'already_aligned'}
+            and job.get('deployment_state') == 'confirmed'
+            and job.get('verification', {}).get('state') == 'deployed'
+            and job.get('verification', {}).get('main_head') == job.get('target_head')),
+            key=lambda job: job.get('created_at', ''), reverse=True)
+        main = _text(self.registry.source_repo, 'rev-parse', 'refs/heads/main')
+        ancestry = {}
+        def ancestor(left, right):
+            if not HEAD.fullmatch(str(left)) or not HEAD.fullmatch(str(right)):
+                return False
+            key = left, right
+            if key not in ancestry:
+                ancestry[key] = _ancestor(self.registry.source_repo, left, right)
+            return ancestry[key]
+        def release_time(value):
+            parsed = datetime.fromisoformat(value)
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise ValueError('Release evidence needs an aware timestamp.')
+            return parsed
+        for job in uncertain:
+            # Preserve the old uncertainty. Only a later, fully confirmed release
+            # of the same target containing it can supersede its integration lock.
+            if job['state'] != 'attention' or job.get('phase') != 'done':
+                return True
+            try:
+                old_time = release_time(job['updated_at'])
+                superseded = any(new.get('deployment_target') == job.get('deployment_target')
+                    and bool(job.get('deployment_target'))
+                    and release_time(new['created_at']) > old_time
+                    and ancestor(new.get('target_head'), main)
+                    and ancestor(job.get('target_head'), new.get('target_head'))
+                    for new in confirmed)
+            except (KeyError, TypeError, ValueError):
+                return True
+            if not superseded:
                 return True
         return False
 

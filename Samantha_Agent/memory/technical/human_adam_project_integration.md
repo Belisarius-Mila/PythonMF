@@ -92,3 +92,21 @@ Testy mají skutečné malé Git repo/worktrees a syntetický validační/protok
 vstup, bez placeného modelu. Fyzická Mac přejímka, skutečný App Server a
 běžící Cockpit zůstávají bodem 4 po samostatném p+n. Srozumitelný scénář:
 Human_Adam_bod3_stav_2026-11-30.txt v Downloads.
+
+
+## 2026-12-01 19:59 CET — Historická nejistota a pozdější potvrzený nástupce
+
+_release_frozen stále blokuje jakýkoli ACTIVE_STATES nebo requested bez ohledu
+na ostatní historii. Pro attention/done s uncertain může existovat důkaz
+překrytí: pozdější completed stejného deployment_target, pushed/deployed=true,
+push confirmed/already_aligned, deploy confirmed, verification deployed a
+přesný main_head==target_head. Čas created_at nástupce musí být po updated_at
+původní nejistoty. Původní target musí být předkem nástupce a nástupce předkem
+aktuálního main. Všechny podmínky jsou povinné; vadný čas nebo cizí historie
+blokuje. Účtenky se pouze čtou, starý nejistý výsledek zůstává historicky nejistý.
+Překrytý zámek nepotvrzuje zpětně původní odeslání/deploy a nic neopakuje.
+Při prvním zavedení může původní potvrzená čekající práce pokračovat v čerstvém
+terminálovém procesu přes stejnou ProjectIntegrationQueue a stejné ID; běžící
+server načte opravu až následným schváleným p+n. Žádné vypnutí brzdy nebo
+alternativní release_store není dovoleno. Důkaz součástí aktuální kalendářové
+publikace v private family_calendar/sms_review_completion_20261201/.

@@ -3237,3 +3237,17 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
   případ zůstává aktivní. Živě jen doplnění původní účtenky SENT→DELIVERED,
   sender0, pravidlo i ostatní účtenky shodné. Finální brána a commit:
   private family_calendar/sms_review_completion_20261201/completion.json.
+
+
+### 2026-12-01 19:59 CET — Historická nejistá publikace nesmí trvale blokovat integraci
+
+- Problém: fronta kontrolovala všechny staré uncertain účtenky, přestože
+  jejich commity již zahrnovalo pozdější potvrzené vydání stejného cíle.
+- Řešení: bez změny historických účtenek uznat pouze úplný pozdější důkaz,
+  čas a obě Git návaznosti až do aktuálního main. Aktivní/requested vydání
+  nikdy nepřekrýt. Ověřit i necommitované projektové WIP; samotná historie
+  větví neprokazuje, že je vše začleněné.
+- Ověření: čtecí audit36 starých nejistot, hashe účtenek beze změny. Regrese
+  skutečné Git historie, nesouvisejícího commitu, jiného cíle, času,
+  neúplného důkazu a aktivního requested. Finální brána/integrační výsledek:
+  private family_calendar/sms_review_completion_20261201/.
