@@ -6,7 +6,10 @@ v backticku; `scripts/git_safety_check.py` je pak bere jako vedome osetrene.
 
 ## Aktivni archivovane neintegrovane vetve
 
-Zadne.
+- `data/interior-api-adapter-20261124` — e0a0e8c5; uchovaná neintegrovaná funkce pozastaveného projektu, bez sloučení či aktivace. Ověřený bundle a plán pracovních kopií viz reports/repo_alignment_20261201.md; samotný ref se nemaže.
+
+- `data/human-adam-permissions-step1-20261130` — e65927be; historická varianta bodu1, finální řízené začlenění/vydání je v main. Nezačleňovat znovu; původní větev a ověřený bundle zachované.
+- `data/human-adam-permissions-step1-release-20261130` — 0d96378f; starší dokumentační varianta vydání bodu1, zachovaná k dohledání. Vydání ani původní požadavek neopakovat.
 
 ## Smazane vetve
 

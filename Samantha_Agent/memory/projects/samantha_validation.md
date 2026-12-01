@@ -115,3 +115,26 @@ owned routou a health200. Prostý localhost Host byl správně odmítnut403
 před i po; nešlo o výpadek služby. Implementace e1c25ac5/brána853 PASS.
 Přesné bajty, lokální záznamová brána/commit a důkazy mají autoritu
  data/private/selected_worktree_cleanup_20261130/completion.json.
+
+
+## 2026-12-01 06:35 CET — Sjednocení pracovních kopií a uchování starého WIP
+
+Hotovo: Čisté profily jsou zarovnané včetně projektových základů. Ověřený
+archiv zachoval253 pracovních položek Data,15 pracovních a15 index verzí
+supervisoru; jedinečný interiérový commit má ověřený bundle a svou větev.
+
+Rozhodnutí: Míla zadal čisté a sjednocené prostředí. Nedokončené funkce
+pozastavených projektů se neslučují. Nahrazení archivovaného WIP vyžaduje
+nový konkrétní globální souhlas; živý Data nesmí právě pracovat.
+
+Další krok: Dokončit přípravu přesného plánu a vyžádat globální potvrzení.
+
+Navrhované další kroky: Po povoleném sjednocení ověřit všechny kopie;
+GitHub srovnat pouze výslovně schváleným pushem, bez samovolného nasazení.
+
+Technický důkaz: Obsahový audit:229 Data položek shodných s aktuálním main,
+247 v jeho historii; šest jedinečných dokumentů plně zachovaných v private.
+Všech15 supervisor obsahů je v historii main. Profily čisté/aligned a jejich
+base_head potvrzený. Podrobný rozsah reports/repo_alignment_20261201.md;
+finální brána, main, manifesty, schválený plán a skutečný výsledek mají
+soukromou autoritu data/private/repo_alignment_20261201/completion.json.
