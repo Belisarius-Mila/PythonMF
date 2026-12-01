@@ -3205,3 +3205,7 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Ověření: čtecí background probe potvrdil automatizaci OSStatus 0 a
   zamítnutou databázi; místní Touch ID/heslo stále chybí. 58 cílených testů
   PASS, vývoj dohledu nepředstírá dokončenou opravu nebo odeslanou SMS.
+
+- Doplnění 2026-12-01 12:02 CET: stejný čtecí launchd probe po místním ověření
+  prokázal obě oprávnění. Následující jediná zpráva má přesnou RCS SENT
+  shodu a následné DELIVERED se ověřilo nad stejným řádkem bez nového sendu.

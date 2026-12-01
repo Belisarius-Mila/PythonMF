@@ -67,3 +67,18 @@ neúspěšném výsledku vrací nenulový kód i po úspěšném e-mailu. Pro no
 preflight problém ukládá pouze allowlisted failure_code, nikdy výjimku.
 Hodinové retry a původní idempotence se nemění. Nasazení frontendového
 hlášení zatím není autorizované; oprava oprávnění čeká místní ověření.
+
+
+## 2026-12-01 12:02 CET — Provozní ověření opravy oprávnění
+
+Místní systémové ověření dokončené. Stejný launchd interpreter prokázal
+přístup do Messages DB a oprávnění automatizovat skutečný cíl Zpráv
+(OSStatus 0). Jediný potvrzený registrovaný tick po hodinové prodlevě
+odeslal jednu dnešní RCS zprávu. Přesná korelace potvrdila SENT a následné
+čtecí ověření téhož řádku potvrdilo DELIVERED; žádný další send. Původní plánovač a policy beze
+změn, dočasný čtecí probe odpojen. Nové hlášení není nasazené a čeká
+na samostatný pokyn p+n. Soukromý důkaz sms_diagnostics_20261201.
+
+Původní běhová účtenka má SENT; pozdější DELIVERED je doložené živým
+čtecím auditem v soukromé diagnostice. Nový přehled čte počty doručení
+z původních účtenek; automatické dočítání stavu telefonu zde není zavedené.
