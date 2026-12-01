@@ -51,3 +51,17 @@ patche ani jednotlivé souborové hashe nejsou v Gitu. Pro interiér je navíc
 interior-adapter.bundle s ověřeným předpokladem v kanonické historii.
 Skutečný průběh, dokončení a případná attention mají vlastní jednorázovou
 účtenku; nejistá operace se automaticky neopakuje.
+
+
+## 2026-12-01 09:47 CET — Ověřený výsledek
+
+Míla potvrdil globální brzdu a nečinnost Data. Operace v2 provedena právě
+jednou a skončila completed. Všechny čtyři cíle čisté na02be81f8; nezávislá
+kontrola všech7 checkoutů/klonů potvrdila shodné HEAD a nulový pracovní stav.
+Data:253 archivovaných pracovních položek a index;226 nesledovaných souborů
+po ověření odstraněných. Supervisor:15 pracovních/15 index verzí zachovaných.
+Tři archivované větve a všechny další reference kromě tří schválených
+fast-forwardů beze změny. Interiérový checkout má odpojený HEAD, původní
+neintegrovaná větev zůstává na e0a0e8c5. Soukromá ignorovaná data zůstala.
+Závěrečná dokumentace může mít nový vlastní head; přesný konečný commit,
+kontroly a zarovnání má completion.json. Push ani nasazení nebyly provedené.

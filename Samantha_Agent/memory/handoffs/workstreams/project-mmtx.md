@@ -1511,3 +1511,19 @@ Technický důkaz: v3 vlastní207 testů PASS, Datův hotový rozcestník má sv
 původní ověření; nezměněné části se znovu netestují. Před integračním commitem
 pouze statika. Výsledky a přesné job ID/časy/úklidový manifest budou v
 private focused_pn_cleanup_20261115/. Tento zápis sám nepotvrzuje publikaci.
+
+
+## 2026-12-01 09:47 CET — Uchování starých rozpracovaných podkladů při srovnání Data
+
+Hotovo: Původní návrh obsazení animací šesté scény z18.11. a související
+pracovní zápisy jsou uchované v ověřeném archivu. Nejde o nové pokračování
+animace ani její přijetí do hry. Zůstává zachovaný i tehdejší pokyn práci
+pozastavit; žádné nové generování, placené volání či zveřejnění draftu.
+Rozhodnutí: Pouze uchování podkladů při výslovně schváleném srovnání repa.
+Další krok: K animaci navázat až na nový konkrétní pokyn Míly.
+Navrhované další kroky: Při návratu obnovit plán z18.11. z přesného manifestu,
+nejprve přijmout konkrétní dílnu/postavu podle původního zadání.
+Technický důkaz: data/private/repo_alignment_20261201/data-preserved.json
+mapuje původní cesty včetně memory/reports/mmtx_scene06_animation_cast_20261118.md
+na ověřené SHA256 objekty v objects/. Zachované jsou úplné pracovní dokumenty,
+nikoli jen tento souhrn; samotné původní obsahy zůstávají mimo nový Git zápis.

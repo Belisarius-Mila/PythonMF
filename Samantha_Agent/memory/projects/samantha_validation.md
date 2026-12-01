@@ -138,3 +138,30 @@ Všech15 supervisor obsahů je v historii main. Profily čisté/aligned a jejich
 base_head potvrzený. Podrobný rozsah reports/repo_alignment_20261201.md;
 finální brána, main, manifesty, schválený plán a skutečný výsledek mají
 soukromou autoritu data/private/repo_alignment_20261201/completion.json.
+
+
+## 2026-12-01 09:47 CET — Dokončené místní srovnání všech pracovních kopií
+
+Hotovo: Čtyři starší pracovní kopie sjednocené na aktuální main. Všech sedm
+existujících pracovních kopií včetně hlavního checkoutu a obou profilů bylo
+po operaci čistých na02be81f8. Původní WIP a indexy jsou uchované a znovu
+ověřené; Data i supervisor zůstaly ve svých cestách se soukromými daty.
+
+Rozhodnutí: Míla potvrdil přesnou globální brzdu a zvlášť nečinnost Data.
+Použitý jediný zmrazený plán v2. Tři archivované nezačleněné větve a jejich
+bundly zachované, nehotové funkce se neslučovaly. Push/nasazení nebyly zadány.
+
+Další krok: Při výslovném pokynu odeslat dokončený dokumentační balíček
+na GitHub; místní srovnání je hotové.
+
+Navrhované další kroky: Při návratu k rozpracované animaci MMTX využít
+archivované dokumenty z18.11.; tímto srovnáním se projekt ani placená práce
+neobnovují. Další mazání není součástí tohoto dokončení.
+
+Technický důkaz: completed repo-alignment-20261201-v2, čtyři dokončené kroky,
+226 přesně archivovaných nesledovaných souborů odstraněných jen v Data.
+Žádný reset --hard/force/stash ani mazání větví/pracovních kopií.
+Všechny ostatní reference nezměněné, archivy po operaci ověřené. Původní
+108 PASS, aktuální záznamy67 PASS a7 Git fixture zkoušek. Závěrečný commit,
+kontrola jeho dokumentů a konečné zarovnání jsou v soukromé autoritě
+ data/private/repo_alignment_20261201/completion.json.
