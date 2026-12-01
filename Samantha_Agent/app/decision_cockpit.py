@@ -17,6 +17,7 @@ from app.memory_truth_audit import (
 
 MAX_DECISION_ITEMS = 3
 ALLOWED_NAVIGATION_ACTIONS = {
+    "open_scheduled_tasks",
     "open_projects",
     "open_recovery",
     "open_reminders",

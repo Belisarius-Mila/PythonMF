@@ -43,3 +43,27 @@ Ruční tick navíc vyžaduje potvrzení workflow a respektuje vypnutý policy.
 
 Soukromý vývojový důkaz: family_calendar/sms_development_20261117/completion.json.
 Vývoj, lokální commit ani p+n nepovolují testovací SMS nebo aktivaci.
+
+
+## 2026-12-01 11:06 CET — Čtecí dohled nad splněním SMS
+
+`app/family_calendar_sms_monitor.py` čte pouze kanonické pravidlo, dnešní
+události a původní ledger. Nikdy nevolá transport, preflight ani tick a
+neukládá soukromá data. Ven vrací počty, stavy a časy, žádný telefon, jméno
+ani text. Po 10:00 rozpozná dnešní chybějící pokus; předtím ho nepovažuje
+za selhání. Dny bez kandidáta ani zkušební SMS nejsou splněním události.
+Staré prokazatelné NOT_SENT/FAILED mají vlastní historii; UNKNOWN/SENDING
+zůstávají aktivním problémem bez automatického opakování. Přehled ověřuje
+jen rodinné SMS, neslibuje dohled ostatních plánovačů.
+
+Cockpit čte přes hlavní status/frontu a existující delivery-status GET:
+trvalá karta nahoře, bezpečná navigace open_scheduled_tasks v Co teď a
+detail v Servis → Provoz. Pravidelné obnovení aktualizuje také Co teď.
+Neověřený/selhaný zdroj se nesmí zobrazit zeleně. Doručení vychází jen z
+původní doručovací účtenky; SENT se nepřejmenuje na DELIVERED.
+
+Dispatcher posuzuje dnešní SMS odděleně od e-mailu a při neověřeném nebo
+neúspěšném výsledku vrací nenulový kód i po úspěšném e-mailu. Pro nový
+preflight problém ukládá pouze allowlisted failure_code, nikdy výjimku.
+Hodinové retry a původní idempotence se nemění. Nasazení frontendového
+hlášení zatím není autorizované; oprava oprávnění čeká místní ověření.

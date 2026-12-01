@@ -461,6 +461,82 @@ class PersonalCalendarSMSTests(unittest.TestCase):
         self.assertEqual(scheduled_main(['--today','2020-01-01'],email_runner=lambda *a,**k:7,sms_runner=sms,output=io.StringIO()),7)
         sms.assert_not_called()
 
+    def test_sms_monitor_detects_missing_receipts_only_after_grace_without_transport(self):
+        from app.family_calendar_sms_monitor import inspect_calendar_sms
+        self.active()
+        before = self.service.repo.path.read_bytes()
+        self.now = self.now.replace(hour=8)
+        view = inspect_calendar_sms(self.service)
+        self.assertEqual(view['state'], 'waiting')
+        self.assertEqual(view['active_problem_count'], 0)
+        self.now = self.now.replace(hour=10)
+        view = inspect_calendar_sms(self.service)
+        self.assertEqual(view['active_problem_count'], 2)
+        self.assertTrue(all(i['state'] == 'not_attempted' for i in view['issues']))
+        self.assertEqual(self.service.repo.path.read_bytes(), before)
+        self.assertEqual(self.adapter.preflight_calls, 0)
+        self.assertEqual(self.adapter.calls, [])
+        payload = json.dumps(view)
+        for secret in ('700000001', 'Příkladová', 'Testovací osoba'):
+            self.assertNotIn(secret, payload)
+
+    def test_sms_monitor_preserves_historical_misses_and_separates_success(self):
+        from app.family_calendar_sms_monitor import inspect_calendar_sms
+        from datetime import timedelta
+        self.active(); self.adapter.offline = True
+        result = self.service.tick()
+        self.assertEqual(result['run_status'], 'attention')
+        self.assertEqual(inspect_calendar_sms(self.service)['active_problem_count'], 2)
+        self.now += timedelta(days=1)
+        view = inspect_calendar_sms(self.service)
+        self.assertEqual(view['missed_count'], 2)
+        self.assertEqual(view['active_problem_count'], 0)
+        self.assertEqual(view['today_expected_count'], 0)
+        self.assertEqual(view['state'], 'history')
+        self.assertEqual(self.adapter.calls, [])
+
+    def test_sms_monitor_does_not_count_test_as_event_success_or_leak_errors(self):
+        from app.family_calendar_sms_monitor import inspect_calendar_sms
+        from app.family_calendar_sms import TEST_CONFIRMATION
+        self.active()
+        self.service.test(fingerprint=self.service.preview()['fingerprint'], confirmation=TEST_CONFIRMATION, request_id='monitor-test-001')
+        self.now = self.now.replace(hour=10)
+        view = inspect_calendar_sms(self.service)
+        self.assertEqual(view['active_problem_count'], 2)
+        self.assertEqual(view['today_sent_count'], 0)
+        self.service.repo.path.write_text('{PRIVATE')
+        view = inspect_calendar_sms(self.service)
+        self.assertFalse(view['ok'])
+        self.assertNotIn('PRIVATE', json.dumps(view))
+
+    def test_sms_monitor_separates_sent_delivered_and_unknown_without_repeating(self):
+        from app.family_calendar_sms_monitor import inspect_calendar_sms
+        self.active(); self.service.tick()
+        view = inspect_calendar_sms(self.service)
+        self.assertEqual(view['state'], 'sent')
+        self.assertEqual(view['today_sent_count'], 2)
+        self.assertEqual(view['today_delivered_count'], 0)
+        records = self.service._ledger()
+        for r in records['records'].values(): r['state'] = 'delivered'
+        from app.file_persistence import atomic_write_json
+        atomic_write_json(self.service.repo.path, records)
+        self.assertEqual(inspect_calendar_sms(self.service)['state'], 'delivered')
+        for r in records['records'].values(): r['state'] = 'unknown'
+        atomic_write_json(self.service.repo.path, records)
+        calls = len(self.adapter.calls)
+        self.assertEqual(inspect_calendar_sms(self.service)['active_problem_count'], 2)
+        self.assertEqual(self.service.tick()['run_status'], 'attention')
+        self.assertEqual(len(self.adapter.calls), calls)
+
+    def test_dispatch_does_not_hide_sms_failure_behind_successful_email(self):
+        import io
+        from scripts.family_calendar_delivery_run import scheduled_main
+        def email(*args, output, **kwargs):
+            print('{"status":"ok"}', file=output)
+            return 0
+        for sms in ({'status':'unverified'}, {'status':'active','run_status':'attention'}):
+            self.assertEqual(scheduled_main([], email_runner=email, sms_runner=lambda:sms, output=io.StringIO()), 1)
+
     def test_registered_agent_tools_return_json_and_never_repeat_uncertain_test(self):
         import asyncio
         from agents.tool_context import ToolContext

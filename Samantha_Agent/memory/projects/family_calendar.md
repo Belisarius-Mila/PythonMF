@@ -1,6 +1,6 @@
 # Rodinný kalendář
 
-Aktuální stav 18. 11.: SMS/RCS nasazené a aktivní. Test doručen, první automatický pokus zastavený před odesláním. Příčina čeká na čtecí diagnostiku podle kanonického handoffu.
+Aktuální stav 1. 12.: Příčina selhání SMS je prokázaná: macOS blokuje plánovanému Pythonu databázi Zpráv. Oprava čeká na místní Touch ID/heslo. Dohled výsledků je připravený místně, bez nasazení; odeslání dnešní zprávy zatím nesplněné.
 
 ## 2026-11-17 22:06 CET — Soukromé SMS v den rodinné události, vývoj bez aktivace
 
@@ -285,3 +285,40 @@ Soukromé důkazy, finální head/brána a následná aktivace budou v
 family_calendar/sms_development_20261117/completion.json. Při nejistotě žádný
 nový send. Odeslání přes vlastněný hodinový launchd kontext ještě nebylo
 fyzicky potvrzené; test proběhl v terminálovém běhovém prostředí.
+
+## 2026-12-01 11:06 CET — Dohled výsledků SMS připravený; čeká místní oprávnění
+
+Hotovo: Místně připravené viditelné upozornění na úvodní obrazovce, P1 v
+„Co teď?“ a detail Servis → Provoz → Plánované úlohy pro rodinné SMS.
+Přehled rozlišuje chybějící pokus po hodině od plánovaného času, neodesláno,
+nejistý výsledek, odesláno a doručeno. Starší prokazatelně zmeškané zprávy
+zůstávají oddělené v historii. Otevření ani obnovení nic neposílá.
+Plánovač už nevrací úspěch pouze podle e-mailové větve, pokud dnešní SMS
+nemá úspěšný výsledek. Chyba před odesláním ukládá jen bezpečný kód důvodu.
+Nové hlášení dosud není nasazené do běžícího Cockpitu.
+
+Rozhodnutí: Míla schválil opravu systémových oprávnění globální brzdou a
+následně také implementaci přehledu a jednu dnešní zprávu podle stávajícího
+schváleného pravidla. Původní příjemce, text, hodinový interval a ochrana
+proti duplicitě se nemění. Rozsah přehledu je zatím jen rodinné SMS,
+nikoli všechny automatizace. Historická upozornění se nepřehrávají.
+
+Další krok: Dokončit Touch ID nebo heslo přímo v otevřeném systémovém okně
+na Macu pro plný přístup plánovaného Pythonu k disku. Pak čtecí zkouška ve
+stejném launchd kontextu a ověření jedné dnešní zprávy bez duplicit.
+Dokud přístup není ověřený, odeslání není splněné. Nové p+n vyžaduje samostatný
+pokyn; dosavadní souhlas byl pro oprávnění a SMS, nikoli nasazení Cockpitu.
+
+Navrhované další kroky: Po povolení ověřit skutečný výsledek a podle něho
+aktualizovat tento stav. Další automatizace lze do dohledu připojit samostatně.
+
+Technický důkaz: Živý kernel/TCC log prokázal zákaz čtení databáze Zpráv
+plánovanému Pythonu 3.12. Interaktivní preflight úspěch nebyl důkazem pro
+launchd. Čtecí test na pozadí ověřil automatizaci skutečně nainstalovaných
+Zpráv (OSStatus 0); přístup k jejich databázi zůstává zamítnutý a systém
+čeká na místní ověření. Dočasná kontrolní úloha je odpojená, soubory zachované.
+Cíleně 58 testů PASS včetně bezpečnosti, historie, nejistoty a běhu frontendu.
+První doménová brána měla 947 testů a jedinou chybu staré fixture přebírající
+živou adresu IT služby; fixture je izolovaná, služba nezměněná. Konečná doménová brána: 961 testů PASS. Původní plánovač v 11:00 zachoval NOT_SENT a vrátil exit 1.
+Žádná SMS nebyla touto opravou odeslána. Soukromý důkaz:
+`family_calendar/sms_diagnostics_20261201/repair_progress.json`.

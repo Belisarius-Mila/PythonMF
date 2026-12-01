@@ -195,6 +195,10 @@
     const familyCalendarCloseBtn = document.getElementById("familyCalendarCloseBtn");
     const familyCalendarUpcoming = document.getElementById("familyCalendarUpcoming");
     const familyCalendarDeliveryStatus = document.getElementById("familyCalendarDeliveryStatus");
+    const scheduledTaskAlert = document.getElementById("scheduledTaskAlert");
+    const scheduledTaskAlertTitle = document.getElementById("scheduledTaskAlertTitle");
+    const scheduledTaskStatus = document.getElementById("scheduledTaskStatus");
+    const scheduledTaskResults = document.getElementById("scheduledTaskResults");
     let familyCalendarDeliveryRequest = 0;
     const familyCalendarPreviewForm = document.getElementById("familyCalendarPreviewForm");
     const familyCalendarRecipientOne = document.getElementById("familyCalendarRecipientOne");
@@ -921,6 +925,8 @@
 	        renderDashboard(data);
         renderUrgentReminderAlert(data.urgent_reminders || {});
 	        renderActionQueue(data.action_queue || {});
+        renderScheduledTasks((data.action_queue || {}).scheduled_tasks);
+        if (!includeSecondary) refreshDecisionCockpit();
         renderDocumentWork(data.document_work || {});
         latestDocumentIntakeData = data.document_intake || {};
         renderDocumentIntake(latestDocumentIntakeData);
@@ -936,6 +942,7 @@
       } catch (err) {
         recordFrontendError(err);
         statusLine.textContent = `Chyba načtení: ${err}`;
+        renderScheduledTasks(null);
         setDashboardStatusSignal("main", "bad", `Hlavní status: ${err}`);
       } finally {
         refreshBtn.disabled = false;
@@ -1919,6 +1926,8 @@
           openUrgentRemindersModal();
 	        } else if (action === "open_recovery") {
 	          openRecoveryModal();
+        } else if (action === "open_scheduled_tasks") {
+          openScheduledTasks();
 	        } else if (action === "open_projects") {
 	          openProjectsModal();
 	        }
@@ -3592,6 +3601,52 @@ Soubor nebude trvale smazán.`);
       }
     }
 
+    function openScheduledTasks() {
+      document.getElementById("servicePanel").open = true;
+      document.getElementById("serviceOperationsPanel").open = true;
+      const panel = document.getElementById("scheduledTaskPanel");
+      panel.scrollIntoView({block: "start"});
+      panel.focus();
+    }
+
+    function renderScheduledTasks(report) {
+      const verified = Boolean(report && report.ok === true && report.read_only === true
+        && report.transport_called === false && report.writes_performed === false
+        && Number.isFinite(Date.parse(report.checked_at)));
+      const active = verified ? Number(report.active_problem_count || 0) : 0;
+      const missed = verified ? Number(report.missed_count || 0) : 0;
+      const level = !verified ? "unknown" : active ? "bad" : missed ? "warn" : "ok";
+      const message = verified ? report.message : "Výsledek rodinných SMS se nepodařilo ověřit.";
+      const formatTime = (value) => value && Number.isFinite(Date.parse(value))
+        ? new Date(value).toLocaleString("cs-CZ") : "chybí doklad";
+      scheduledTaskAlert.classList.toggle("hidden", verified && !active && !missed);
+      scheduledTaskAlertTitle.textContent = message;
+      scheduledTaskStatus.textContent = `${message}${verified ? ` Ověřeno: ${formatTime(report.checked_at)}. Dnes odesláno ${report.today_sent_count || 0}/${report.today_expected_count || 0}, doručeno ${report.today_delivered_count || 0}.` : ""}`;
+      scheduledTaskResults.replaceChildren();
+      if (verified) {
+        const summary = document.createElement("p");
+        summary.textContent = `Dnešní plán: ${report.expected_at ? formatTime(report.expected_at) : "dnes není splatná SMS"}. Poslední pokus: ${formatTime(report.last_attempt_at)}.`;
+        scheduledTaskResults.appendChild(summary);
+        (Array.isArray(report.issues) ? report.issues : []).forEach((issue) => {
+          const row = document.createElement("div");
+          row.className = "dashboard-row";
+          const text = document.createElement("span");
+          text.textContent = `${issue.historical ? "Zmeškané upozornění" : "Vyžaduje kontrolu"} · plán ${formatTime(issue.expected_at)} · poslední pokus ${formatTime(issue.last_attempt_at)} · pokusů ${issue.attempt_count || 0}. ${issue.reason || "Výsledek neověřený."}`;
+          row.appendChild(text);
+          scheduledTaskResults.appendChild(row);
+        });
+        if (report.issues_truncated) {
+          const note = document.createElement("p");
+          note.textContent = "Zobrazeno nejvýše 30 problémů; souhrn zahrnuje všechny.";
+          scheduledTaskResults.appendChild(note);
+        }
+      }
+      setDashboardStatusSignal("scheduledTasks", level, message);
+    }
+
+    document.getElementById("scheduledTaskAlertBtn").addEventListener("click", openScheduledTasks);
+    document.getElementById("scheduledTaskRefreshBtn").addEventListener("click", () => refresh({silent: true, includeSecondary: false}));
+
     async function refreshFamilyCalendarDeliveryStatus() {
       const request = ++familyCalendarDeliveryRequest;
       familyCalendarDeliveryStatus.textContent = "Ověřuji stav automatického e-mailového odesílání…";
@@ -3606,6 +3661,10 @@ Soubor nebude trvale smazán.`);
         const sms=data.sms||{},smsText=sms.status==='active'?'Osobní SMS: zapnuté, v den události od 9:00.':sms.status==='disabled'?'Osobní SMS: připravené, zatím vypnuté.':sms.status==='not_configured'?'Osobní SMS nejsou nastavené.':'Stav osobních SMS není ověřený.';
         const smsAttention=sms.attention_count>0?' Některé SMS vyžadují kontrolu původního výsledku.':'';
         familyCalendarDeliveryStatus.textContent = `${emailText} ${smsText}${smsAttention} Ověřeno: ${new Date(data.checked_at).toLocaleString("cs-CZ")}.`;
+        if (data.sms_monitor) {
+          renderScheduledTasks(data.sms_monitor);
+          familyCalendarDeliveryStatus.textContent += ` ${data.sms_monitor.message}`;
+        }
       } catch (_err) {
         if (request !== familyCalendarDeliveryRequest) return;
         familyCalendarDeliveryStatus.textContent = "Stav automatického e-mailového odesílání se nepodařilo ověřit. Zkus kalendář znovu otevřít.";

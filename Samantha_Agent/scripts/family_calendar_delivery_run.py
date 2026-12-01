@@ -97,7 +97,7 @@ def scheduled_main(argv=None, *, output=None, email_runner=main, sms_runner=None
     except Exception:
         code, result = 1, {'status': 'runtime_error', 'redacted': True}
     print(json.dumps({**result, 'sms': sms}, ensure_ascii=False), file=output or sys.stdout)
-    return code
+    return code or int(sms.get('status') == 'unverified' or sms.get('run_status') == 'attention')
 
 
 if __name__ == "__main__":

@@ -3535,11 +3535,12 @@ class CockpitTests(unittest.TestCase):
             patch("app.cockpit.run_memory_truth_audit", return_value=truth) as audit_mock,
             patch("app.cockpit.load_handoff_next_steps", return_value={}) as handoff_mock,
             patch("app.cockpit.build_decision_cockpit", return_value=expected) as build_mock,
+            patch("app.cockpit.inspect_calendar_sms", return_value={"ok": True}),
         ):
             result = cockpit_module.decision_cockpit_status()
 
         self.assertEqual(result, expected)
-        queue_mock.assert_called_once_with(limit=12)
+        queue_mock.assert_called_once_with(limit=12, scheduled_tasks={"ok": True})
         audit_mock.assert_called_once_with(project_root=cockpit_module.PROJECT_ROOT)
         handoff_mock.assert_called_once_with(truth, project_root=cockpit_module.PROJECT_ROOT)
         self.assertEqual(build_mock.call_args.kwargs["action_queue"], {"items": []})
@@ -6579,7 +6580,9 @@ Dalsi krok:
         self.assertEqual(COCKPIT_HTML.count('id="webAppsBtn"'), 1)
 
     def test_web_apps_catalog_opens_italian_web_app_and_keeps_french_desktop_trainer(self) -> None:
-        apps = {item["id"]: item for item in web_apps_catalog()["apps"]}
+        # The catalog test must not depend on a real private game running on this Mac.
+        with patch('app.vocabulary_it_tailnet.PrivateGame.status', return_value={'running': False}):
+            apps = {item["id"]: item for item in web_apps_catalog()["apps"]}
 
         self.assertNotEqual(apps["vocabulary-it-trainer"].get("launch_type"), "desktop")
         self.assertEqual(apps["vocabulary-it-trainer"]["url"],

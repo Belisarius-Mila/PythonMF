@@ -1,20 +1,40 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
-## 2026-11-18 08:51 CET — Aktivní SMS a otevřená kontrola prvního běhu
+## 2026-12-01 11:06 CET — Dohled výsledků SMS připravený; čeká místní oprávnění
 
-Hotovo: P+n obou commitů skončilo potvrzeným pushem a nasazením `d8d6df48`.
-Pravidlo od 9:00 je aktivní v Cockpitu. Jediný schválený test byl doručen přes
-RCS a při ověření se znovu neposílal.
-Rozhodnutí: Platí schválené upozorňování v den události s hodinovým dohnáním
-ještě tentýž den.
-Další krok: Jen čtecí diagnostika původního automatického pokusu z 17. 11.
-ve 23:00. Evidence uvádí `not_sent` po kontrole před odesláním, příčina dosud
-neurčena. Nevyvolávat ruční odeslání ani přehrání včerejší události.
-Navrhované další kroky: Po zjištění příčiny ověřit přirozený hodinový běh.
-Technický důkaz: P+n `925ae85e8e6d0729f0aa3eb039253b69`, brána 1440 testů
-převzata z účtenky, živý kód `e68af4b860efb66f`. Při dnešní čtecí kontrole
-byl zaznamenán jeden doručený test a jeden neodeslaný automatický pokus.
-Podrobnosti k nasazení a aktivaci jsou v soukromé účtence
-`family_calendar/sms_development_20261117/completion.json`.
+Hotovo: Místně připravené viditelné upozornění na úvodní obrazovce, P1 v
+„Co teď?“ a detail Servis → Provoz → Plánované úlohy pro rodinné SMS.
+Přehled rozlišuje chybějící pokus po hodině od plánovaného času, neodesláno,
+nejistý výsledek, odesláno a doručeno. Starší prokazatelně zmeškané zprávy
+zůstávají oddělené v historii. Otevření ani obnovení nic neposílá.
+Plánovač už nevrací úspěch pouze podle e-mailové větve, pokud dnešní SMS
+nemá úspěšný výsledek. Chyba před odesláním ukládá jen bezpečný kód důvodu.
+Nové hlášení dosud není nasazené do běžícího Cockpitu.
+
+Rozhodnutí: Míla schválil opravu systémových oprávnění globální brzdou a
+následně také implementaci přehledu a jednu dnešní zprávu podle stávajícího
+schváleného pravidla. Původní příjemce, text, hodinový interval a ochrana
+proti duplicitě se nemění. Rozsah přehledu je zatím jen rodinné SMS,
+nikoli všechny automatizace. Historická upozornění se nepřehrávají.
+
+Další krok: Dokončit Touch ID nebo heslo přímo v otevřeném systémovém okně
+na Macu pro plný přístup plánovaného Pythonu k disku. Pak čtecí zkouška ve
+stejném launchd kontextu a ověření jedné dnešní zprávy bez duplicit.
+Dokud přístup není ověřený, odeslání není splněné. Nové p+n vyžaduje samostatný
+pokyn; dosavadní souhlas byl pro oprávnění a SMS, nikoli nasazení Cockpitu.
+
+Navrhované další kroky: Po povolení ověřit skutečný výsledek a podle něho
+aktualizovat tento stav. Další automatizace lze do dohledu připojit samostatně.
+
+Technický důkaz: Živý kernel/TCC log prokázal zákaz čtení databáze Zpráv
+plánovanému Pythonu 3.12. Interaktivní preflight úspěch nebyl důkazem pro
+launchd. Čtecí test na pozadí ověřil automatizaci skutečně nainstalovaných
+Zpráv (OSStatus 0); přístup k jejich databázi zůstává zamítnutý a systém
+čeká na místní ověření. Dočasná kontrolní úloha je odpojená, soubory zachované.
+Cíleně 58 testů PASS včetně bezpečnosti, historie, nejistoty a běhu frontendu.
+První doménová brána měla 947 testů a jedinou chybu staré fixture přebírající
+živou adresu IT služby; fixture je izolovaná, služba nezměněná. Konečná doménová brána: 961 testů PASS. Původní plánovač v 11:00 zachoval NOT_SENT a vrátil exit 1.
+Žádná SMS nebyla touto opravou odeslána. Soukromý důkaz:
+`family_calendar/sms_diagnostics_20261201/repair_progress.json`.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ## 2026-11-16 12:27 CET — Hodinové kontroly připravené místně
@@ -832,3 +852,40 @@ převzata z účtenky, živý kód `e68af4b860efb66f`. Při dnešní čtecí kon
 byl zaznamenán jeden doručený test a jeden neodeslaný automatický pokus.
 Podrobnosti k nasazení a aktivaci jsou v soukromé účtence
 `family_calendar/sms_development_20261117/completion.json`.
+
+## 2026-12-01 11:06 CET — Dohled výsledků SMS připravený; čeká místní oprávnění
+
+Hotovo: Místně připravené viditelné upozornění na úvodní obrazovce, P1 v
+„Co teď?“ a detail Servis → Provoz → Plánované úlohy pro rodinné SMS.
+Přehled rozlišuje chybějící pokus po hodině od plánovaného času, neodesláno,
+nejistý výsledek, odesláno a doručeno. Starší prokazatelně zmeškané zprávy
+zůstávají oddělené v historii. Otevření ani obnovení nic neposílá.
+Plánovač už nevrací úspěch pouze podle e-mailové větve, pokud dnešní SMS
+nemá úspěšný výsledek. Chyba před odesláním ukládá jen bezpečný kód důvodu.
+Nové hlášení dosud není nasazené do běžícího Cockpitu.
+
+Rozhodnutí: Míla schválil opravu systémových oprávnění globální brzdou a
+následně také implementaci přehledu a jednu dnešní zprávu podle stávajícího
+schváleného pravidla. Původní příjemce, text, hodinový interval a ochrana
+proti duplicitě se nemění. Rozsah přehledu je zatím jen rodinné SMS,
+nikoli všechny automatizace. Historická upozornění se nepřehrávají.
+
+Další krok: Dokončit Touch ID nebo heslo přímo v otevřeném systémovém okně
+na Macu pro plný přístup plánovaného Pythonu k disku. Pak čtecí zkouška ve
+stejném launchd kontextu a ověření jedné dnešní zprávy bez duplicit.
+Dokud přístup není ověřený, odeslání není splněné. Nové p+n vyžaduje samostatný
+pokyn; dosavadní souhlas byl pro oprávnění a SMS, nikoli nasazení Cockpitu.
+
+Navrhované další kroky: Po povolení ověřit skutečný výsledek a podle něho
+aktualizovat tento stav. Další automatizace lze do dohledu připojit samostatně.
+
+Technický důkaz: Živý kernel/TCC log prokázal zákaz čtení databáze Zpráv
+plánovanému Pythonu 3.12. Interaktivní preflight úspěch nebyl důkazem pro
+launchd. Čtecí test na pozadí ověřil automatizaci skutečně nainstalovaných
+Zpráv (OSStatus 0); přístup k jejich databázi zůstává zamítnutý a systém
+čeká na místní ověření. Dočasná kontrolní úloha je odpojená, soubory zachované.
+Cíleně 58 testů PASS včetně bezpečnosti, historie, nejistoty a běhu frontendu.
+První doménová brána měla 947 testů a jedinou chybu staré fixture přebírající
+živou adresu IT služby; fixture je izolovaná, služba nezměněná. Konečná doménová brána: 961 testů PASS. Původní plánovač v 11:00 zachoval NOT_SENT a vrátil exit 1.
+Žádná SMS nebyla touto opravou odeslána. Soukromý důkaz:
+`family_calendar/sms_diagnostics_20261201/repair_progress.json`.

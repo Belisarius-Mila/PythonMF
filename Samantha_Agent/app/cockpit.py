@@ -370,6 +370,7 @@ from app.cockpit_status_service import (
     build_server_health_status,
 )
 from app.decision_cockpit import build_decision_cockpit, load_handoff_next_steps
+from app.family_calendar_sms_monitor import inspect_calendar_sms
 from app.memory_truth_audit import run_memory_truth_audit
 from app.reminders.query_tools import mark_reminder_done_text
 from app.reminders.store import (
@@ -1251,6 +1252,7 @@ def family_calendar_delivery_status_action(
         result['sms'] = {key: sms[key] for key in ('status', 'enabled', 'hour', 'timezone', 'attention_count') if key in sms}
     except Exception:
         result['sms'] = {'status': 'unverified', 'redacted': True}
+    result['sms_monitor'] = inspect_calendar_sms()
     try:
         report = (readiness_loader or inspect_family_calendar_delivery_readiness)()
         if report.writes_performed or report.secret_read or report.transport_called:
@@ -4986,6 +4988,7 @@ def cockpit_status() -> dict[str, Any]:
             document_work=document_work,
             reminders=reminders,
             urgent_reminders=urgent,
+            scheduled_tasks=inspect_calendar_sms(),
         ),
         vault=document_vault_status_summary,
         scandocu=probe_scandocu,
@@ -5010,11 +5013,23 @@ def action_queue_status(
     reminders: dict[str, Any] | None = None,
     urgent_reminders: dict[str, Any] | None = None,
     limit: int = 8,
+    scheduled_tasks: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     work = document_work if document_work is not None else document_work_status()
     reminder_data = reminders if reminders is not None else reminders_status()
     urgent_data = urgent_reminders if urgent_reminders is not None else {"items": []}
     items: list[dict[str, Any]] = []
+
+    if scheduled_tasks is not None:
+        active = int(scheduled_tasks.get('active_problem_count', 0))
+        missed = int(scheduled_tasks.get('missed_count', 0))
+        if active or missed or not scheduled_tasks.get('ok'):
+            items.append({
+                'kind': 'scheduled_task_problem', 'priority': 1 if active or not scheduled_tasks.get('ok') else 2,
+                'title': 'Rodinný kalendář: SMS vyžadují kontrolu' if active or missed else 'Ověřit výsledky rodinných SMS',
+                'detail': scheduled_tasks['message'], 'action': 'open_scheduled_tasks',
+                'action_label': 'Zobrazit problém',
+            })
 
     for urgent_item in (urgent_data.get("items") or [])[:3]:
         title = safe_text(str(urgent_item.get("summary") or urgent_item.get("title") or ""))[:180]
@@ -5134,14 +5149,15 @@ def action_queue_status(
         message = f"{counts['priority_1']} akutních položek k řešení."
     else:
         message = f"{len(limited_items)} navržených dalších kroků."
-    return {"ok": True, "items": limited_items, "counts": counts, "message": message}
+    return {"ok": True, "items": limited_items, "counts": counts, "message": message,
+            "scheduled_tasks": scheduled_tasks}
 
 
 def decision_cockpit_status() -> dict[str, Any]:
     """Return three read-only next steps with source and evidence age."""
 
     generated_at = datetime.now().astimezone().isoformat(timespec="seconds")
-    action_queue = action_queue_status(limit=12)
+    action_queue = action_queue_status(limit=12, scheduled_tasks=inspect_calendar_sms())
     memory_truth = None
     handoff_next_steps: dict[str, str] = {}
     memory_truth_error = ""
@@ -5164,6 +5180,7 @@ def decision_cockpit_status() -> dict[str, Any]:
 
 def kind_rank(kind: str) -> int:
     ranks = {
+        "scheduled_task_problem": -1,
         "urgent_reminder": 0,
         "payment_conflict": 1,
         "document_problem": 2,

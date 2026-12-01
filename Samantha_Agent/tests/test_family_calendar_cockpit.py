@@ -51,10 +51,72 @@ from app.cockpit import (
     family_calendar_prefill_action,
     family_calendar_save_action,
     family_calendar_status_action,
+    action_queue_status,
 )
 
 
 class FamilyCalendarCockpitTests(unittest.TestCase):
+    def test_planned_sms_frontend_keeps_failures_visible_and_never_sends_on_navigation(self):
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('Node.js unavailable')
+        source = (Path(__file__).resolve().parents[1] / 'app/frontend/cockpit/app.js').read_text()
+        start = source.index('    function openScheduledTasks() {')
+        end = source.index('    document.getElementById("scheduledTaskAlertBtn")', start)
+        script = r'''
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+class Element {
+  constructor(){this.textContent='';this.children=[];this.hidden=true;this.classList={toggle:(_,v)=>this.hidden=v};}
+  replaceChildren(){this.children=[];}
+  appendChild(x){this.children.push(x);}
+  scrollIntoView(){this.scrolled=true;}
+  focus(){this.focused=true;}
+}
+const elements=Object.fromEntries(['servicePanel','serviceOperationsPanel','scheduledTaskPanel'].map(k=>[k,new Element()]));
+const ctx={document:{createElement:()=>new Element(),getElementById:k=>elements[k]},
+ scheduledTaskAlert:new Element(),scheduledTaskAlertTitle:new Element(),scheduledTaskStatus:new Element(),
+ scheduledTaskResults:new Element(),signals:[]};
+ctx.setDashboardStatusSignal=(...args)=>ctx.signals.push(args);
+vm.createContext(ctx);
+vm.runInContext(SOURCE,ctx);
+const report={ok:true,read_only:true,transport_called:false,writes_performed:false,
+ checked_at:'2026-12-01T10:00:00+01:00',active_problem_count:2,missed_count:1,
+ message:'Dvě SMS neodeslány.',issues:[{historical:false,reason:'<img src=x onerror=alert(1)>',attempt_count:3}]};
+ctx.renderScheduledTasks(report);
+assert.equal(ctx.scheduledTaskAlert.hidden,false);
+assert.equal(ctx.signals.at(-1)[1],'bad');
+assert.match(ctx.scheduledTaskResults.children[1].children[0].textContent,/<img/);
+ctx.openScheduledTasks();
+assert.equal(elements.servicePanel.open,true);
+assert.equal(elements.serviceOperationsPanel.open,true);
+assert.equal(elements.scheduledTaskPanel.focused,true);
+ctx.renderScheduledTasks({...report,active_problem_count:0});
+assert.equal(ctx.signals.at(-1)[1],'warn');
+assert.equal(ctx.scheduledTaskAlert.hidden,false);
+ctx.renderScheduledTasks({...report,active_problem_count:0,missed_count:0,issues:[]});
+assert.equal(ctx.scheduledTaskAlert.hidden,true);
+ctx.renderScheduledTasks(null);
+assert.equal(ctx.scheduledTaskAlert.hidden,false);
+assert.equal(ctx.signals.at(-1)[1],'unknown');
+ctx.renderScheduledTasks({...report,transport_called:true});
+assert.equal(ctx.signals.at(-1)[1],'unknown');
+'''.replace('SOURCE', json.dumps(source[start:end]))
+        result = subprocess.run([node, '-e', script], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_scheduled_sms_problem_reaches_priority_queue_and_safe_navigation(self):
+        from app.decision_cockpit import build_decision_cockpit
+        report = {'ok': True, 'active_problem_count': 2, 'missed_count': 1,
+                  'message': 'SMS nebyly odeslány.'}
+        queue = action_queue_status(document_work={}, reminders={}, urgent_reminders={}, scheduled_tasks=report)
+        self.assertEqual(queue['items'][0]['priority'], 1)
+        view = build_decision_cockpit(action_queue=queue, memory_truth=None)
+        self.assertEqual(view['items'][0]['navigation'], 'open_scheduled_tasks')
+        report.update(active_problem_count=0)
+        queue = action_queue_status(document_work={}, reminders={}, urgent_reminders={}, scheduled_tasks=report)
+        self.assertEqual(queue['items'][0]['priority'], 2)
+
     @staticmethod
     def readiness(**changes):
         return SimpleNamespace(**{

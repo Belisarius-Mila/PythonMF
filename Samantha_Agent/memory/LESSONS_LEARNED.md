@@ -3190,3 +3190,18 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
   rozpracovaný main; příčina zániku není doložená. Vývoj přesunut do již existující kopie Data, main obnoven;
   nový commit držet izolovaný do samostatně schváleného vydání. Nespouštět
   ruční restart a nezaměňovat tento zásah správce za potvrzené p+n.
+
+
+### 2026-12-01 11:06 CET — Interaktivní SMS test neprokazuje oprávnění plánovače
+
+- Problém: ruční preflight fungoval, ale vlastněný launchd Python měl
+  prokazatelný TCC/kernel deny při čtení Messages/chat.db. Úspěšný e-mail
+  navíc překryl chybu SMS v návratovém kódu společného plánovače.
+- Řešení: ověřit přesný odpovědný interpreter v TCC logu, připravit zkoušku
+  ve stejném launchd kontextu bez senderu/ticku a systémové oprávnění měnit
+  jen po potvrzení. Identitu Zpráv brát z instalované aplikace; zde jde o
+  com.apple.MobileSMS, staré com.apple.iChat není běžící cíl. Očekávaný
+  výsledek a kanály posuzovat odděleně, nejistý pokus neopakovat.
+- Ověření: čtecí background probe potvrdil automatizaci OSStatus 0 a
+  zamítnutou databázi; místní Touch ID/heslo stále chybí. 58 cílených testů
+  PASS, vývoj dohledu nepředstírá dokončenou opravu nebo odeslanou SMS.

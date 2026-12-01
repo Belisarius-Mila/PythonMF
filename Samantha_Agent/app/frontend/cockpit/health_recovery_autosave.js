@@ -175,6 +175,7 @@
       return {
         main: "Hlavní status",
         decision: "Co teď",
+        scheduledTasks: "Plánované úlohy",
         consistency: "Audit",
         documents: "Dokumenty",
         reminders: "Připomenutí",

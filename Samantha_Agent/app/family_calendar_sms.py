@@ -251,9 +251,10 @@ class CalendarSMS:
             anchor = adapter.preflight()
             if type(anchor) is not int or anchor < 0:
                 raise ValueError()
-        except Exception:
+        except Exception as error:
+            record['failure_code'] = 'permission_denied' if isinstance(error, PermissionError) else 'preflight_unavailable'
             store()  # Proven no transport call; a later hourly check may retry.
-            return {'transport_called': False, 'writes_performed': True}
+            return {'transport_called': False, 'writes_performed': True, 'outcome': 'not_sent'}
         if not eligible():
             return unchanged
         record.update(state='sending', anchor=anchor)
@@ -278,7 +279,7 @@ class CalendarSMS:
             store()  # A failed completion leaves sending in the original ledger.
         except Exception as error:
             raise SMSAttemptError('Stav původní SMS není ověřený; znovu ji neposílej.') from error
-        return {'transport_called': True, 'writes_performed': True}
+        return {'transport_called': True, 'writes_performed': True, 'outcome': record['state']}
 
     def tick(self):
         """Called only by the owned hourly dispatcher; disabled means zero writes."""
@@ -298,7 +299,11 @@ class CalendarSMS:
                 for event in events:
                     attempt = self._attempt(config, event.event_key, message_for(config, event), now)
                     called |= attempt['transport_called']; written |= attempt['writes_performed']
-            return {**self.status(), 'candidate_count': len(events), 'transport_called': called, 'writes_performed': written}
+                receipts = self._ledger()['records']
+                outcomes = [receipts.get(digest([config['recipient_id'], e.event_key]), {}).get('state', 'not_sent')
+                            for e in events]
+            return {**self.status(), 'candidate_count': len(events), 'transport_called': called, 'writes_performed': written,
+                    'run_status': 'attention' if any(s not in ('sent', 'delivered') for s in outcomes) else 'ok'}
         except FileLockTimeoutError:
             return {'status': 'busy', 'transport_called': False, 'redacted': True}
         except SMSAttemptError as error:
