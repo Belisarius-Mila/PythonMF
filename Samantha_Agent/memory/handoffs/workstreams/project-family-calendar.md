@@ -15,10 +15,13 @@ k prověření nikdy nepovoluje nový send. Všechny akce jsou připnuté k pře
 původní evidenci a pravidlu, zamčené proti workeru a atomicky zapsané.
 Nejistý požadavek se neopakuje. Pravidlo, plánovač ani e-mailová větev se nemění.
 
-Další krok: Samostatně schválené p+n obou místních oprav (archivní
-662c7e5f a tento navazující krok) a obnova Cockpitu. Poslední potvrzené
-nasazení je 6f45cc57, job67adfedaeb26980908765c2ef3585cfd. Nové p+n nebylo
-zadáno. Žádné další odesílání SMS.
+Další krok: Dokončit Mílou výslovně schválené p+n celého balíčku registrovanou
+cestou Luny a ověřit přesný výsledek. Obě opravy SMS jsou již v main;
+tématická vedlejší větev je předek main, žádný její commit nechybí.
+Poslední dříve potvrzené nasazení je 6f45cc57. Výsledek nynějšího p+n
+má samostatný soukromý důkaz sms_review_completion_20261201/release_result.json
+a release_verification.json. Tyto účtenky rozhodují o skutečném vydání.
+Žádné další odesílání SMS.
 
 Navrhované další kroky: Po vydání fyzicky převzít ovládání v Cockpitu.
 Ostatní automatizace připojit k dohledu až samostatně.
@@ -878,3 +881,21 @@ family_calendar/sms_review_completion_20261201/live_verification.json.
 Konečný výsledek povinné programové brány a lokálního commitu je v témže
 soukromém adresáři ve validation.json a completion.json. Fyzická browserová
 přejímka nového ovládání tím není prokázaná.
+
+
+## 2026-12-01 19:51 CET — Schválené vydání úplného vyřízení SMS incidentů
+
+Hotovo: Obě opravy jsou připravené v main; audit tematické vedlejší větve
+potvrdil 0 nezačleněných kalendářových commitů. Povinná doménová brána
+prošla 1414 testů, pracovní strom i profily byly čisté a zarovnané.
+
+Rozhodnutí: Míla výslovně zadal začlenění a vše p+n. Žádný nový send ani
+obnovení jiného zmrazeného projektu není součástí tohoto kalendářového vydání.
+
+Další krok: Dokončit právě schválené registrované p+n a ověřit účtenku.
+Navrhované další kroky: Fyzická přejímka ovládání v Cockpitu po obnově stránky.
+
+Technický důkaz: branch_audit.json, validation.json (1414 PASS),
+release_result.json a release_verification.json v soukromém
+family_calendar/sms_review_completion_20261201. Výsledek vydání je doložený
+až konečnou programovou účtenkou, původní zprávy se neopakují.
