@@ -465,3 +465,27 @@ Git návaznost. Soukromé výsledky v
 family_calendar/sms_review_completion_20261201/release_lock_readonly_audit.json,
 integration_lock_validation.json, integration_result.json a release_result.json.
 První předání p+n skončilo před vytvořením úlohy: žádný push/deploy ani model.
+
+
+## 2026-12-01 20:17 CET — Společný balíček kalendáře připravený k vydání
+
+Hotovo: Připravené úplné vyřízení SMS incidentů (prověřit původní výsledek,
+uzavřít bez dalšího odesílání a vrátit k prověření), automatický archiv
+minulých známých neúspěchů a údaj o příští e-mailové kontrole. Aktuální
+problém je nahoře a v Co teď; po vyřízení zůstane v archivu.
+
+Rozhodnutí: Míla výslovně zadal začlenění projektové práce a vše p+n.
+Uzavření nepotvrzuje doručení, návrat nepovoluje resend. Původní SMS,
+pravidlo, příjemci i plánovač se tímto vydáním neopakují ani nemění.
+
+Další krok: Dokončit schválené p+n celého ověřeného balíčku registrovanou
+cestou Luny; rozhoduje release_result.json a release_verification.json.
+Navrhované další kroky: Po vydání obnovit Cockpit a fyzicky převzít ovládání.
+
+Technický důkaz: Povinná brána integrační opravy1608 PASS, společné cílené
+kontroly44 PASS. Úloha90add0fa943ddb0c8b714ac6bd7ff195 zachovala původní snapshot a jeden
+ručně zkontrolovaný konflikt řádku UI; společný kandidát prochází povinnou
+programovou bránou. Její konečný výsledek a převzetí jsou v této integrační
+účtence. Původní doručení bylo doplněné na DELIVERED bez senderu. Soukromé
+podklady: family_calendar/sms_review_completion_20261201/. Tento zápis sám
+nepotvrzuje vydání ani fyzickou přejímku.

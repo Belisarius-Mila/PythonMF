@@ -3727,7 +3727,9 @@ Soubor nebude trvale smazán.`);
         const smsAttention=smsMonitorVerified
           ? (data.sms_monitor.active_problem_count>0?' Některé SMS vyžadují kontrolu původního výsledku.':'')
           : ' Výsledky osobních SMS se nepodařilo ověřit.';
-        familyCalendarDeliveryStatus.textContent = `${emailText} ${smsText}${smsAttention} Ověřeno: ${new Date(data.checked_at).toLocaleString("cs-CZ")}.`;
+        const nextCheckText = data.next_check?.read_only === true && typeof data.next_check.message === "string"
+          ? data.next_check.message : "Čas další kontroly e-mailů není ověřený.";
+        familyCalendarDeliveryStatus.textContent = `${emailText} ${nextCheckText} ${smsText}${smsAttention} Ověřeno: ${new Date(data.checked_at).toLocaleString("cs-CZ")}.`;
         if (data.sms_monitor) {
           renderScheduledTasks(data.sms_monitor);
           if (smsMonitorVerified) familyCalendarDeliveryStatus.textContent += ` ${data.sms_monitor.message}`;

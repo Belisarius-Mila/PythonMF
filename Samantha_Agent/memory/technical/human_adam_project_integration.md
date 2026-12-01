@@ -110,3 +110,22 @@ terminálovém procesu přes stejnou ProjectIntegrationQueue a stejné ID; běž
 server načte opravu až následným schváleným p+n. Žádné vypnutí brzdy nebo
 alternativní release_store není dovoleno. Důkaz součástí aktuální kalendářové
 publikace v private family_calendar/sms_review_completion_20261201/.
+
+
+## 2026-12-01 20:17 CET — Servisní převzetí jediného zachovaného konfliktu
+
+Míla zadal začlenění a vše p+n. Původní úloha90add0fa943ddb0c8b714ac6bd7ff195 skončila
+s jedním konfliktem JS řádku. Servis zachoval původní snapshot, projektové
+bajty a kandidáta; v konfliktu ponechal ověřený SMS monitor i nový údaj
+příští e-mailové kontroly. Testovací fixture načítá skutečný společný helper.
+Ručně přijatý kandidát používá původní worker/writer/release zámky, ověření
+vlastnictví, povolených cest, obou rodičů, nezměněného indexového stromu a
+čistého main; stejnou registrovanou kandidátní bránu. Teprve podepsaný důkaz
+povolí merge commit se dvěma původními rodiči a FF main. Stav applying se
+zapíše před FF, dokončení vlastní kopie provede původní _finalize_owner;
+nejistý zápis se neopakuje. Podrobný jednorázový postup a účtenka zůstávají
+v private family_calendar/sms_review_completion_20261201/resolve_integration.py
+a manual_resolution.json. Nejde o nový automatický editor konfliktů.
+
+Atomické paměťové zápisy zachovávají místní .lock soubory. Úzké pravidlo
+/memory/**/*.lock je vyřazuje z Git obsahu; soubory se nemažou.

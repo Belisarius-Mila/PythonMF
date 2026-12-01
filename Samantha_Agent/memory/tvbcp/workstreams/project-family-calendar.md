@@ -1,47 +1,26 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
-## 2026-12-01 19:25 CET — Úplné vyřízení incidentu SMS bez opakovaného odesílání
+## 2026-12-01 20:17 CET — Společný balíček kalendáře připravený k vydání
 
-Hotovo: Místně dokončené ověření původního výsledku, výslovné uzavření bez
-odesílání a návrat k prověření. Detail je v Servis → Provoz → Plánované
-úlohy. Aktuální problém zůstává nahoře a v „Co teď?“; po prokázaném výsledku
-nebo potvrzeném uzavření přejde do „Archivu upozornění“. Minulé známé
-NOT_SENT/FAILED se archivují automaticky po konci dne. Výslovně znovu
-otevřený případ zůstane aktivní i po tomto termínu.
+Hotovo: Připravené úplné vyřízení SMS incidentů (prověřit původní výsledek,
+uzavřít bez dalšího odesílání a vrátit k prověření), automatický archiv
+minulých známých neúspěchů a údaj o příští e-mailové kontrole. Aktuální
+problém je nahoře a v Co teď; po vyřízení zůstane v archivu.
 
-Rozhodnutí: Uzavření není důkaz doručení. UNKNOWN/SENDING/FAILED si zachovají
-původní výsledek; NOT_SENT a dosud chybějící pokus dostanou výslovné zrušení
-CANCELLED. Pokus0 znamená pouze zrušení před prvním pokusem. Návrat
-k prověření nikdy nepovoluje nový send. Všechny akce jsou připnuté k přesné
-původní evidenci a pravidlu, zamčené proti workeru a atomicky zapsané.
-Nejistý požadavek se neopakuje. Pravidlo, plánovač ani e-mailová větev se nemění.
+Rozhodnutí: Míla výslovně zadal začlenění projektové práce a vše p+n.
+Uzavření nepotvrzuje doručení, návrat nepovoluje resend. Původní SMS,
+pravidlo, příjemci i plánovač se tímto vydáním neopakují ani nemění.
 
-Další krok: Dokončit Mílou výslovně schválené p+n celého balíčku registrovanou
-cestou Luny a ověřit přesný výsledek. Obě opravy SMS jsou již v main;
-tématická vedlejší větev je předek main, žádný její commit nechybí.
-Poslední dříve potvrzené nasazení je 6f45cc57. Výsledek nynějšího p+n
-má samostatný soukromý důkaz sms_review_completion_20261201/release_result.json
-a release_verification.json. Tyto účtenky rozhodují o skutečném vydání.
-Žádné další odesílání SMS.
+Další krok: Dokončit schválené p+n celého ověřeného balíčku registrovanou
+cestou Luny; rozhoduje release_result.json a release_verification.json.
+Navrhované další kroky: Po vydání obnovit Cockpit a fyzicky převzít ovládání.
 
-Navrhované další kroky: Po vydání fyzicky převzít ovládání v Cockpitu.
-Ostatní automatizace připojit k dohledu až samostatně.
-
-Technický důkaz: 126 cílených testů PASS včetně skutečného HTTP endpointu,
-JS tlačítek, dvojkliku, staré odpovědi a obnovy Co teď, zámku, změněného
-otisku, nejistého zápisu, časové korelace Messages a zákazu resend po
-uzavření i znovuotevření. Dnešní původní účtenka byla registrovanou čtecí
-kontrolou doplněna ze SENT na DELIVERED; tentýž řádek, sender_calls0,
-pravidlo i ostatní účtenky beze změny. Soukromý důkaz:
-family_calendar/sms_review_completion_20261201/live_verification.json.
-Konečný výsledek povinné programové brány a lokálního commitu je v témže
-soukromém adresáři ve validation.json a completion.json. Fyzická browserová
-přejímka nového ovládání tím není prokázaná.
-
-Doplnění kontroly: Vedlejší větev má0 nových commitů, ale obsahuje potvrzený
-necommitovaný doplněk času příští e-mailové kontroly. Vlastnictví je ověřené,
-začlenění má účtenku90add0fa943ddb0c8b714ac6bd7ff195. Blokátor historických
-publikačních účtenek je řešený bez přepisování historie; společný výsledek
-se musí ověřit před skutečným p+n.
+Technický důkaz: Povinná brána integrační opravy1608 PASS, společné cílené
+kontroly44 PASS. Úloha90add0fa943ddb0c8b714ac6bd7ff195 zachovala původní snapshot a jeden
+ručně zkontrolovaný konflikt řádku UI; společný kandidát prochází povinnou
+programovou bránou. Její konečný výsledek a převzetí jsou v této integrační
+účtence. Původní doručení bylo doplněné na DELIVERED bez senderu. Soukromé
+podklady: family_calendar/sms_review_completion_20261201/. Tento zápis sám
+nepotvrzuje vydání ani fyzickou přejímku.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ## 2026-11-16 12:27 CET — Hodinové kontroly připravené místně
@@ -1039,3 +1018,36 @@ Git návaznost. Soukromé výsledky v
 family_calendar/sms_review_completion_20261201/release_lock_readonly_audit.json,
 integration_lock_validation.json, integration_result.json a release_result.json.
 První předání p+n skončilo před vytvořením úlohy: žádný push/deploy ani model.
+
+
+## 2026-12-01 20:17 CET — Projektové začlenění
+
+Hotovo: Rodinný kalendář ukazuje příští plánovanou kontrolu e-mailů podle rozvrhu Macu
+Rozhodnutí: Bez nového kanonického rozhodnutí.
+Další krok: Po posunu main ověřit zachování rozpracované změny a připravit řízený audit konfliktů
+Navrhované další kroky: Po řízeném začlenění a samostatném nasazení ověřit nový údaj v Cockpitu
+Technický důkaz: integrační účtenka 90add0fa943ddb0c8b714ac6bd7ff195; původní práce a obsah jsou pevně svázané. Tento zápis sám nepotvrzuje push ani nasazení.
+
+
+## 2026-12-01 20:17 CET — Společný balíček kalendáře připravený k vydání
+
+Hotovo: Připravené úplné vyřízení SMS incidentů (prověřit původní výsledek,
+uzavřít bez dalšího odesílání a vrátit k prověření), automatický archiv
+minulých známých neúspěchů a údaj o příští e-mailové kontrole. Aktuální
+problém je nahoře a v Co teď; po vyřízení zůstane v archivu.
+
+Rozhodnutí: Míla výslovně zadal začlenění projektové práce a vše p+n.
+Uzavření nepotvrzuje doručení, návrat nepovoluje resend. Původní SMS,
+pravidlo, příjemci i plánovač se tímto vydáním neopakují ani nemění.
+
+Další krok: Dokončit schválené p+n celého ověřeného balíčku registrovanou
+cestou Luny; rozhoduje release_result.json a release_verification.json.
+Navrhované další kroky: Po vydání obnovit Cockpit a fyzicky převzít ovládání.
+
+Technický důkaz: Povinná brána integrační opravy1608 PASS, společné cílené
+kontroly44 PASS. Úloha90add0fa943ddb0c8b714ac6bd7ff195 zachovala původní snapshot a jeden
+ručně zkontrolovaný konflikt řádku UI; společný kandidát prochází povinnou
+programovou bránou. Její konečný výsledek a převzetí jsou v této integrační
+účtence. Původní doručení bylo doplněné na DELIVERED bez senderu. Soukromé
+podklady: family_calendar/sms_review_completion_20261201/. Tento zápis sám
+nepotvrzuje vydání ani fyzickou přejímku.

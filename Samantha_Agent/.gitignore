@@ -16,3 +16,6 @@ logs/*.log.*
 logs/*.lock
 logs/network_watchdog/
 config/agent_roles.json.lock
+
+# Atomic project-memory writer locks are local coordination files.
+/memory/**/*.lock
