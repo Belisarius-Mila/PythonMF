@@ -1253,6 +1253,9 @@ def family_calendar_delivery_status_action(
     except Exception:
         result['sms'] = {'status': 'unverified', 'redacted': True}
     result['sms_monitor'] = inspect_calendar_sms()
+    if result['sms_monitor'].get('ok') and result['sms'].get('status') in ('active', 'disabled'):
+        # This is the live UI count; historical totals remain in the private ledger/status.
+        result['sms']['attention_count'] = result['sms_monitor']['active_problem_count']
     try:
         report = (readiness_loader or inspect_family_calendar_delivery_readiness)()
         if report.writes_performed or report.secret_read or report.transport_called:
@@ -5022,11 +5025,10 @@ def action_queue_status(
 
     if scheduled_tasks is not None:
         active = int(scheduled_tasks.get('active_problem_count', 0))
-        missed = int(scheduled_tasks.get('missed_count', 0))
-        if active or missed or not scheduled_tasks.get('ok'):
+        if active or not scheduled_tasks.get('ok'):
             items.append({
                 'kind': 'scheduled_task_problem', 'priority': 1 if active or not scheduled_tasks.get('ok') else 2,
-                'title': 'Rodinný kalendář: SMS vyžadují kontrolu' if active or missed else 'Ověřit výsledky rodinných SMS',
+                'title': 'Rodinný kalendář: SMS vyžadují kontrolu' if active else 'Ověřit výsledky rodinných SMS',
                 'detail': scheduled_tasks['message'], 'action': 'open_scheduled_tasks',
                 'action_label': 'Zobrazit problém',
             })

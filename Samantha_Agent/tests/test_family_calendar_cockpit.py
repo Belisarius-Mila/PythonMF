@@ -68,7 +68,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 class Element {
   constructor(){this.textContent='';this.children=[];this.hidden=true;this.classList={toggle:(_,v)=>this.hidden=v};}
-  replaceChildren(){this.children=[];}
+  replaceChildren(){this.children=[];this.textContent='';}
   appendChild(x){this.children.push(x);}
   scrollIntoView(){this.scrolled=true;}
   focus(){this.focused=true;}
@@ -76,13 +76,14 @@ class Element {
 const elements=Object.fromEntries(['servicePanel','serviceOperationsPanel','scheduledTaskPanel'].map(k=>[k,new Element()]));
 const ctx={document:{createElement:()=>new Element(),getElementById:k=>elements[k]},
  scheduledTaskAlert:new Element(),scheduledTaskAlertTitle:new Element(),scheduledTaskStatus:new Element(),
- scheduledTaskResults:new Element(),signals:[]};
+ scheduledTaskResults:new Element(),scheduledTaskArchiveResults:new Element(),scheduledTaskArchiveCount:new Element(),signals:[]};
 ctx.setDashboardStatusSignal=(...args)=>ctx.signals.push(args);
 vm.createContext(ctx);
 vm.runInContext(SOURCE,ctx);
 const report={ok:true,read_only:true,transport_called:false,writes_performed:false,
  checked_at:'2026-12-01T10:00:00+01:00',active_problem_count:2,missed_count:1,
- message:'Dvě SMS neodeslány.',issues:[{historical:false,reason:'<img src=x onerror=alert(1)>',attempt_count:3}]};
+ message:'Dvě SMS neodeslány.',issues:[{historical:false,reason:'<img src=x onerror=alert(1)>',attempt_count:3}],
+ archive_count:1,archive:[{historical:true,reason:'Starý neúspěch.',attempt_count:4}]};
 ctx.renderScheduledTasks(report);
 assert.equal(ctx.scheduledTaskAlert.hidden,false);
 assert.equal(ctx.signals.at(-1)[1],'bad');
@@ -91,17 +92,44 @@ ctx.openScheduledTasks();
 assert.equal(elements.servicePanel.open,true);
 assert.equal(elements.serviceOperationsPanel.open,true);
 assert.equal(elements.scheduledTaskPanel.focused,true);
-ctx.renderScheduledTasks({...report,active_problem_count:0});
-assert.equal(ctx.signals.at(-1)[1],'warn');
-assert.equal(ctx.scheduledTaskAlert.hidden,false);
-ctx.renderScheduledTasks({...report,active_problem_count:0,missed_count:0,issues:[]});
+ctx.renderScheduledTasks({...report,active_problem_count:0,issues:[]});
+assert.equal(ctx.signals.at(-1)[1],'ok');
 assert.equal(ctx.scheduledTaskAlert.hidden,true);
+assert.equal(ctx.scheduledTaskArchiveCount.textContent,'(1)');
+assert.equal(ctx.scheduledTaskResults.children.length,1);
+assert.match(ctx.scheduledTaskArchiveResults.children[0].children[0].textContent,/Starý neúspěch/);
+ctx.renderScheduledTasks({...report,active_problem_count:0,missed_count:0,issues:[],archive_count:0,archive:[]});
+assert.equal(ctx.scheduledTaskAlert.hidden,true);
+assert.equal(ctx.scheduledTaskArchiveResults.children[0].textContent,'Archiv je prázdný.');
 ctx.renderScheduledTasks(null);
 assert.equal(ctx.scheduledTaskAlert.hidden,false);
 assert.equal(ctx.signals.at(-1)[1],'unknown');
+assert.equal(ctx.scheduledTaskArchiveCount.textContent,'');
+assert.match(ctx.scheduledTaskArchiveResults.textContent,/nepodařilo ověřit/);
 ctx.renderScheduledTasks({...report,transport_called:true});
 assert.equal(ctx.signals.at(-1)[1],'unknown');
+vm.runInContext(REFRESH,ctx);
+ctx.familyCalendarDeliveryRequest=0;
+ctx.familyCalendarDeliveryStatus=new Element();
+ctx.fetchJsonWithTimeout=async()=>({ok:true,state:'active',message:'E-mail zapnutý.',
+ checked_at:report.checked_at,sms:{status:'active',attention_count:99},
+ sms_monitor:{...report,active_problem_count:0,issues:[],message:'Dnešní SMS odeslané.'}});
+(async()=>{
+ await ctx.refreshFamilyCalendarDeliveryStatus();
+ assert.doesNotMatch(ctx.familyCalendarDeliveryStatus.textContent,/Některé SMS vyžadují kontrolu/);
+ assert.equal(ctx.scheduledTaskAlert.hidden,true);
+ ctx.fetchJsonWithTimeout=async()=>({ok:true,state:'active',message:'E-mail zapnutý.',
+  checked_at:report.checked_at,sms:{status:'active',attention_count:99},
+  sms_monitor:{...report,transport_called:true,message:'Nepodložené tvrzení o úspěchu.'}});
+ await ctx.refreshFamilyCalendarDeliveryStatus();
+ assert.match(ctx.familyCalendarDeliveryStatus.textContent,/nepodařilo ověřit/);
+ assert.doesNotMatch(ctx.familyCalendarDeliveryStatus.textContent,/Nepodložené tvrzení/);
+ assert.equal(ctx.scheduledTaskAlert.hidden,false);
+})().catch(err=>{console.error(err);process.exitCode=1;});
 '''.replace('SOURCE', json.dumps(source[start:end]))
+        refresh_start = source.index('    async function refreshFamilyCalendarDeliveryStatus() {')
+        refresh_end = source.index('    async function openFamilyCalendarModal()', refresh_start)
+        script = script.replace('REFRESH', json.dumps(source[refresh_start:refresh_end]))
         result = subprocess.run([node, '-e', script], capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -115,7 +143,10 @@ assert.equal(ctx.signals.at(-1)[1],'unknown');
         self.assertEqual(view['items'][0]['navigation'], 'open_scheduled_tasks')
         report.update(active_problem_count=0)
         queue = action_queue_status(document_work={}, reminders={}, urgent_reminders={}, scheduled_tasks=report)
-        self.assertEqual(queue['items'][0]['priority'], 2)
+        self.assertEqual(queue['items'], [])
+        report.update(ok=False, message='Výsledek neověřený.')
+        queue = action_queue_status(document_work={}, reminders={}, urgent_reminders={}, scheduled_tasks=report)
+        self.assertEqual(queue['items'][0]['priority'], 1)
 
     @staticmethod
     def readiness(**changes):
@@ -125,6 +156,14 @@ assert.equal(ctx.signals.at(-1)[1],'unknown');
             "transport_called": False, "recipients": ["private@example.invalid"],
             "credential": "private-secret", **changes,
         })
+
+    def test_delivery_projection_does_not_send_archived_failures_to_older_clients_as_live_attention(self):
+        sms={'status':'active','enabled':True,'attention_count':2,'writes_performed':False,'transport_called':False}
+        monitor={'ok':True,'active_problem_count':0,'archive_count':2}
+        with patch('app.cockpit.inspect_calendar_sms',return_value=monitor):
+            result=family_calendar_delivery_status_action(readiness_loader=lambda:self.readiness(),sms_loader=lambda:sms)
+        self.assertEqual(result['sms']['attention_count'],0)
+        self.assertEqual(result['sms_monitor']['archive_count'],2)
 
     def test_delivery_summary_distinguishes_configured_modes_and_failed_checks(self) -> None:
         cases = [

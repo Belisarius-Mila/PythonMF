@@ -1,6 +1,6 @@
 # Rodinný kalendář
 
-Aktuální stav 1. 12.: Systémová oprávnění plánovaného Pythonu opravená a ověřená na pozadí. Dnešní jediná zpráva RCS SENT a živě potvrzená DELIVERED. Nový dohled výsledků místně implementovaný; p+n dosud nezadané.
+Aktuální stav 1. 12.: Oprávnění opravená, dnešní zpráva živě potvrzená DELIVERED; dosavadní dohled nasazený v 6f45cc57. Nyní místně opravené trvalé varování nad starými neúspěchy: čtecí archiv oddělený od aktuálních problémů. Toto doplnění čeká na nové p+n.
 
 ## 2026-11-17 22:06 CET — Soukromé SMS v den rodinné události, vývoj bez aktivace
 
@@ -354,3 +354,35 @@ neměnil. Soukromý důkaz: `family_calendar/sms_diagnostics_20261201/repair_pro
 a `authorized_today_delivery.json`. Tyto podklady obsahují aktuální výsledek;
 Dodatečné DELIVERED je živý audit původního řádku; běhová účtenka zůstala
 SENT. Čtecí přehled bere počty doručení z účtenky, nikoli přímo ze Zpráv.
+
+## 2026-12-01 18:33 CET — Minulé neúspěchy SMS patří do archivu
+
+Hotovo: Místně opravené oddělení aktuálních problémů a archivu rodinných SMS.
+Minulé prokazatelné NOT_SENT/FAILED automaticky přecházejí po konci místního
+dne do rozbalovacího „Archivu zmeškaných upozornění“ v Servis → Provoz →
+Plánované úlohy. Samy už nevytvářejí horní varování, položku „Co teď?“ ani
+obecné upozornění v Rodinném kalendáři. Dnešní problém a nejisté
+UNKNOWN/SENDING zůstávají aktivní, i když jsou starší.
+
+Rozhodnutí: Míla reklamoval trvalé varování nad neaktuální historií a zadal
+jeho dotažení. Archiv je čtecí pohled nad původní evidencí, žádné mazání,
+přepis doručovacích záznamů, nový send nebo změna SMS pravidla. Počty a
+omezení 30 záznamů jsou oddělené pro aktivní seznam a archiv; velká historie
+nesmí vytlačit aktuální problém. Starší klientské počty pro varování již
+nezahrnují archiv. Neověřený zdroj se nesmí tvářit jako prázdný archiv.
+
+Další krok: Samostatně zadané p+n tohoto doplnění a obnova stránky Cockpitu.
+Dosavadní dohled byl už potvrzeně nasazený v `6f45cc57`, účtenka
+`67adfedaeb26980908765c2ef3585cfd`. Tento nový archivní doplněk je místní;
+nové p+n ani odeslání SMS zatím zadáno nebylo.
+
+Navrhované další kroky: Ostatní automatizace připojit k dohledu samostatně.
+
+Technický důkaz: 60 cílených testů PASS včetně půlnoci v Europe/Prague,
+starého UNKNOWN/SENDING, velkého archivu, fronty, skutečného běhu JS a
+starších klientských počtů. Čtecí projekce skutečných dat má 0 aktivních
+problémů a 2 archivní záznamy; hashe pravidla i doručovací evidence zůstaly
+shodné. Povinná programová brána je doložená v soukromém
+`family_calendar/sms_archive_fix_20261201/validation.json`; živý čtecí důkaz
+v `readonly_live_projection.json`. Fyzická browserová přejímka tohoto doplnění
+není součástí tohoto důkazu. Úspěšná dnešní zpráva se neopakuje.

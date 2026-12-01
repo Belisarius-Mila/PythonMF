@@ -489,11 +489,71 @@ class PersonalCalendarSMSTests(unittest.TestCase):
         self.assertEqual(inspect_calendar_sms(self.service)['active_problem_count'], 2)
         self.now += timedelta(days=1)
         view = inspect_calendar_sms(self.service)
-        self.assertEqual(view['missed_count'], 2)
+        self.assertEqual(view['missed_count'], 0)
         self.assertEqual(view['active_problem_count'], 0)
         self.assertEqual(view['today_expected_count'], 0)
-        self.assertEqual(view['state'], 'history')
+        self.assertEqual(view['state'], 'no_due')
+        self.assertEqual(view['issues'], [])
+        self.assertEqual(view['archive_count'], 2)
+        self.assertTrue(all(i['historical'] for i in view['archive']))
         self.assertEqual(self.adapter.calls, [])
+
+    def test_sms_archive_rolls_over_at_local_midnight_without_changing_original_receipts(self):
+        from app.family_calendar_sms_monitor import inspect_calendar_sms
+        from datetime import timezone
+        self.active();self.adapter.offline=True
+        self.now=self.now.replace(hour=23,minute=59)
+        self.service.tick()
+        before=self.service.repo.path.read_bytes()
+        self.assertEqual(inspect_calendar_sms(self.service)['active_problem_count'],2)
+        # 23:30 UTC is already the following calendar day in Prague.
+        self.now=datetime(2026,12,18,23,30,tzinfo=timezone.utc)
+        view=inspect_calendar_sms(self.service)
+        self.assertEqual(view['active_problem_count'],0)
+        self.assertEqual(view['archive_count'],2)
+        self.assertEqual(self.service.repo.path.read_bytes(),before)
+        self.assertEqual(self.adapter.calls,[])
+
+    def test_old_uncertain_sending_remains_active_while_known_failures_are_archived(self):
+        from app.family_calendar_sms_monitor import inspect_calendar_sms
+        from app.file_persistence import atomic_write_json
+        from datetime import timedelta
+        self.active();self.adapter.fail=True;self.service.tick()
+        records=self.service._ledger()
+        values=list(records['records'].values());values[0]['state']='sending'
+        atomic_write_json(self.service.repo.path,records)
+        self.now+=timedelta(days=30)
+        before=self.service.repo.path.read_bytes();calls=len(self.adapter.calls)
+        view=inspect_calendar_sms(self.service)
+        self.assertEqual(view['state'],'attention')
+        self.assertEqual(view['active_problem_count'],2)
+        self.assertEqual(view['archive_count'],0)
+        self.assertEqual({i['state'] for i in view['issues']},{'sending','unknown'})
+        self.assertEqual(self.service.repo.path.read_bytes(),before)
+        self.assertEqual(len(self.adapter.calls),calls)
+
+    def test_large_archive_cannot_hide_active_missing_attempts(self):
+        from app.family_calendar_sms_monitor import inspect_calendar_sms
+        from app.family_calendar_sms import digest,policy
+        from app.file_persistence import atomic_write_json
+        from datetime import timedelta
+        self.active();config=self.service._config();document=self.service._ledger()
+        for i in range(35):
+            key='archive-test-'+str(i)
+            document['records'][digest([config['recipient_id'],key])]={'state':'failed' if i%2 else 'not_sent',
+                'kind':'event','attempt':1,'at':(self.now-timedelta(days=i+1)).isoformat(),
+                'policy':digest(policy(config)),'phone':config['phone'],'text':'synthetic', 'event_key':key}
+        atomic_write_json(self.service.repo.path,document)
+        self.now=self.now.replace(hour=10)
+        before=self.service.repo.path.read_bytes();view=inspect_calendar_sms(self.service)
+        self.assertEqual(view['active_problem_count'],2)
+        self.assertEqual(len(view['issues']),2)
+        self.assertEqual(view['archive_count'],35)
+        self.assertEqual(len(view['archive']),30)
+        self.assertTrue(view['archive_truncated'])
+        self.assertFalse(view['issues_truncated'])
+        self.assertEqual(self.service.repo.path.read_bytes(),before)
+        self.assertEqual(self.adapter.calls,[])
 
     def test_sms_monitor_does_not_count_test_as_event_success_or_leak_errors(self):
         from app.family_calendar_sms_monitor import inspect_calendar_sms

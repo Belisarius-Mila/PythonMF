@@ -82,6 +82,8 @@ class CockpitFrontendContractTests(unittest.TestCase):
         source = (FRONTEND_ROOT / "cockpit" / "app.js").read_text()
         start = source.index("    async function refreshFamilyCalendarDeliveryStatus()")
         end = source.index("    function editFamilyCalendarPerson(", start)
+        verifier_start = source.index("    function isVerifiedScheduledTaskReport(")
+        verifier_end = source.index("    function renderScheduledTasks(", verifier_start)
         script = r'''
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
@@ -91,6 +93,7 @@ const modal = {classList: {add() {}, remove() {}}};
 let fetcher;
 let listReads = 0;
 const scope = {familyCalendarDeliveryRequest: 0, familyCalendarDeliveryStatus: status,
+  renderScheduledTasks: () => {},
   familyCalendarBirthDateInput: {}, familyCalendarModal: modal,
   loadFamilyCalendar: async () => {listReads += 1;},
   fetchJsonWithTimeout: (url, timeout) => {
@@ -119,6 +122,12 @@ const disabled = {...active, state:"disabled", message:"Automatika vypnutá"};
   assert.match(status.textContent, /e-mailového.*nepodařilo ověřit.*SMS: připravené, zatím vypnuté/);
   fetcher = async () => ({...active, sms:{status:"active",attention_count:1}});
   await scope.api.refreshFamilyCalendarDeliveryStatus();
+  assert.match(status.textContent, /SMS: zapnuté.*nepodařilo ověřit/);
+  assert.doesNotMatch(status.textContent, /vyžadují kontrolu/);
+  fetcher = async () => ({...active, sms:{status:"active",attention_count:1},
+    sms_monitor:{ok:true,read_only:true,transport_called:false,writes_performed:false,
+      checked_at:active.checked_at,active_problem_count:1,message:"Aktuální problém SMS."}});
+  await scope.api.refreshFamilyCalendarDeliveryStatus();
   assert.match(status.textContent, /SMS: zapnuté.*vyžadují kontrolu/);
   fetcher = async () => ({...active, checked_at:"unknown"});
   await scope.api.refreshFamilyCalendarDeliveryStatus();
@@ -140,7 +149,8 @@ const disabled = {...active, state:"disabled", message:"Automatika vypnutá"};
         with tempfile.TemporaryDirectory() as directory:
             script_path = Path(directory) / "calendar_status_test.cjs"
             script_path.write_text(script)
-            result = subprocess.run([node_binary(), str(script_path)], input=json.dumps(source[start:end]),
+            result = subprocess.run([node_binary(), str(script_path)],
+                                    input=json.dumps(source[verifier_start:verifier_end] + source[start:end]),
                                     text=True, capture_output=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

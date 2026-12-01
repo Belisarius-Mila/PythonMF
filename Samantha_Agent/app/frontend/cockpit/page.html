@@ -236,6 +236,11 @@
             <p class="status-line">Ověřuje výsledky rodinných SMS. Ostatní automatizace tento přehled zatím neověřuje.</p>
             <p id="scheduledTaskStatus" class="status-line" role="status">Načítám výsledky…</p>
             <div id="scheduledTaskResults" class="dashboard-list"></div>
+            <details id="scheduledTaskArchive">
+              <summary>Archiv zmeškaných upozornění <span id="scheduledTaskArchiveCount"></span></summary>
+              <p class="project-meta">Minulé prokazatelné neúspěchy jsou archivované automaticky. Záznamy zůstávají zachované; otevření archivu zprávy neopakuje.</p>
+              <div id="scheduledTaskArchiveResults" class="dashboard-list"></div>
+            </details>
             <button id="scheduledTaskRefreshBtn" type="button" class="secondary">Obnovit výsledky</button>
             <p class="project-meta">Otevření přehledu ani obnovení nic neposílá. U nejistého výsledku se kontroluje původní pokus; zpráva se neopakuje.</p>
           </section>

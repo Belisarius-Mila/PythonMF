@@ -3209,3 +3209,15 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Doplnění 2026-12-01 12:02 CET: stejný čtecí launchd probe po místním ověření
   prokázal obě oprávnění. Následující jediná zpráva má přesnou RCS SENT
   shodu a následné DELIVERED se ověřilo nad stejným řádkem bez nového sendu.
+
+
+### 2026-12-01 18:33 CET — Historický neúspěch nesmí vytvářet trvalou živou výstrahu
+
+- Problém: čtecí dohled sice rozlišoval minulé NOT_SENT/FAILED, ale horní
+  karta, Co teď a starší klientský počet je dál považovaly za problém.
+- Řešení: samostatný čtecí archiv po konci místního dne; jeho počet
+  neovlivňuje živé alarmy ani frontu. UNKNOWN/SENDING zůstávají viditelné
+  bez ohledu na stáří. Původní ledger se nemění a nic se neopakuje.
+- Ověření: 60 cílených PASS, místní půlnoc, nejistota, velká historie
+  nevytlačující aktivní problém, JS i starší klient. Reálné 2 položky pouze
+  v archivu a 0 aktivních; shodné hashe pravidla a evidence před/po čtení.

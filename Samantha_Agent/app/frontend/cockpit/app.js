@@ -199,6 +199,8 @@
     const scheduledTaskAlertTitle = document.getElementById("scheduledTaskAlertTitle");
     const scheduledTaskStatus = document.getElementById("scheduledTaskStatus");
     const scheduledTaskResults = document.getElementById("scheduledTaskResults");
+    const scheduledTaskArchiveCount = document.getElementById("scheduledTaskArchiveCount");
+    const scheduledTaskArchiveResults = document.getElementById("scheduledTaskArchiveResults");
     let familyCalendarDeliveryRequest = 0;
     const familyCalendarPreviewForm = document.getElementById("familyCalendarPreviewForm");
     const familyCalendarRecipientOne = document.getElementById("familyCalendarRecipientOne");
@@ -3609,37 +3611,56 @@ Soubor nebude trvale smazán.`);
       panel.focus();
     }
 
-    function renderScheduledTasks(report) {
-      const verified = Boolean(report && report.ok === true && report.read_only === true
+    function isVerifiedScheduledTaskReport(report) {
+      return Boolean(report && report.ok === true && report.read_only === true
         && report.transport_called === false && report.writes_performed === false
         && Number.isFinite(Date.parse(report.checked_at)));
+    }
+
+    function renderScheduledTasks(report) {
+      const verified = isVerifiedScheduledTaskReport(report);
       const active = verified ? Number(report.active_problem_count || 0) : 0;
-      const missed = verified ? Number(report.missed_count || 0) : 0;
-      const level = !verified ? "unknown" : active ? "bad" : missed ? "warn" : "ok";
+      const level = !verified ? "unknown" : active ? "bad" : "ok";
       const message = verified ? report.message : "Výsledek rodinných SMS se nepodařilo ověřit.";
       const formatTime = (value) => value && Number.isFinite(Date.parse(value))
         ? new Date(value).toLocaleString("cs-CZ") : "chybí doklad";
-      scheduledTaskAlert.classList.toggle("hidden", verified && !active && !missed);
+      scheduledTaskAlert.classList.toggle("hidden", verified && !active);
       scheduledTaskAlertTitle.textContent = message;
       scheduledTaskStatus.textContent = `${message}${verified ? ` Ověřeno: ${formatTime(report.checked_at)}. Dnes odesláno ${report.today_sent_count || 0}/${report.today_expected_count || 0}, doručeno ${report.today_delivered_count || 0}.` : ""}`;
       scheduledTaskResults.replaceChildren();
+      scheduledTaskArchiveResults.replaceChildren();
+      scheduledTaskArchiveCount.textContent = verified ? `(${report.archive_count || 0})` : "";
       if (verified) {
         const summary = document.createElement("p");
         summary.textContent = `Dnešní plán: ${report.expected_at ? formatTime(report.expected_at) : "dnes není splatná SMS"}. Poslední pokus: ${formatTime(report.last_attempt_at)}.`;
         scheduledTaskResults.appendChild(summary);
-        (Array.isArray(report.issues) ? report.issues : []).forEach((issue) => {
+        const appendIssue = (target, issue) => {
           const row = document.createElement("div");
           row.className = "dashboard-row";
           const text = document.createElement("span");
           text.textContent = `${issue.historical ? "Zmeškané upozornění" : "Vyžaduje kontrolu"} · plán ${formatTime(issue.expected_at)} · poslední pokus ${formatTime(issue.last_attempt_at)} · pokusů ${issue.attempt_count || 0}. ${issue.reason || "Výsledek neověřený."}`;
           row.appendChild(text);
-          scheduledTaskResults.appendChild(row);
-        });
+          target.appendChild(row);
+        };
+        (Array.isArray(report.issues) ? report.issues : []).forEach((issue) => appendIssue(scheduledTaskResults, issue));
+        (Array.isArray(report.archive) ? report.archive : []).forEach((issue) => appendIssue(scheduledTaskArchiveResults, issue));
+        if (!report.archive_count) {
+          const empty = document.createElement("p");
+          empty.textContent = "Archiv je prázdný.";
+          scheduledTaskArchiveResults.appendChild(empty);
+        }
         if (report.issues_truncated) {
           const note = document.createElement("p");
           note.textContent = "Zobrazeno nejvýše 30 problémů; souhrn zahrnuje všechny.";
           scheduledTaskResults.appendChild(note);
         }
+        if (report.archive_truncated) {
+          const note = document.createElement("p");
+          note.textContent = "Zobrazeno 30 posledních archivních záznamů; souhrn zahrnuje všechny. Původní evidence je zachovaná.";
+          scheduledTaskArchiveResults.appendChild(note);
+        }
+      } else {
+        scheduledTaskArchiveResults.textContent = "Archiv se nepodařilo ověřit.";
       }
       setDashboardStatusSignal("scheduledTasks", level, message);
     }
@@ -3659,11 +3680,14 @@ Soubor nebude trvale smazán.`);
         }
         const emailText=data.ok===true&&known&&data.message?data.message:"Stav automatického e-mailového odesílání se nepodařilo ověřit.";
         const sms=data.sms||{},smsText=sms.status==='active'?'Osobní SMS: zapnuté, v den události od 9:00.':sms.status==='disabled'?'Osobní SMS: připravené, zatím vypnuté.':sms.status==='not_configured'?'Osobní SMS nejsou nastavené.':'Stav osobních SMS není ověřený.';
-        const smsAttention=sms.attention_count>0?' Některé SMS vyžadují kontrolu původního výsledku.':'';
+        const smsMonitorVerified=isVerifiedScheduledTaskReport(data.sms_monitor);
+        const smsAttention=smsMonitorVerified
+          ? (data.sms_monitor.active_problem_count>0?' Některé SMS vyžadují kontrolu původního výsledku.':'')
+          : ' Výsledky osobních SMS se nepodařilo ověřit.';
         familyCalendarDeliveryStatus.textContent = `${emailText} ${smsText}${smsAttention} Ověřeno: ${new Date(data.checked_at).toLocaleString("cs-CZ")}.`;
         if (data.sms_monitor) {
           renderScheduledTasks(data.sms_monitor);
-          familyCalendarDeliveryStatus.textContent += ` ${data.sms_monitor.message}`;
+          if (smsMonitorVerified) familyCalendarDeliveryStatus.textContent += ` ${data.sms_monitor.message}`;
         }
       } catch (_err) {
         if (request !== familyCalendarDeliveryRequest) return;

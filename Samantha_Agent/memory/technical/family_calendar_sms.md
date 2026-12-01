@@ -82,3 +82,20 @@ na samostatný pokyn p+n. Soukromý důkaz sms_diagnostics_20261201.
 Původní běhová účtenka má SENT; pozdější DELIVERED je doložené živým
 čtecím auditem v soukromé diagnostice. Nový přehled čte počty doručení
 z původních účtenek; automatické dočítání stavu telefonu zde není zavedené.
+
+
+## 2026-12-01 18:33 CET — Životní cyklus archivu upozornění
+
+Po konci dne události v Europe/Prague patří NOT_SENT/FAILED pouze do
+`archive` a `archive_count`. `issues` a `active_problem_count` jsou jen
+aktuální problémy; UNKNOWN/SENDING se stářím neskrývají. `missed_count`
+zůstává pro starší klienty 0, aby archiv nezobrazovali jako živý alarm.
+Aktivní a archivní seznam mají samostatný limit 30 a příznak zkrácení,
+počty zahrnují všechny původní záznamy. Nejde o přesun nebo mazání souborů.
+
+Horní karta, globální zdraví a Co teď nepovažují archiv za varování.
+Rodinný kalendář pro zobrazení používá ověřený aktuální monitor; jeho
+projektovaný attention_count nezahrnuje archiv. Auditní status původní
+doručovací evidence se nepřepisuje. Archiv je rozbalovací část v Servis →
+Provoz → Plánované úlohy. Neověřený zdroj zůstává varováním, nikoli
+potvrzením prázdného archivu. Žádné sender/tick, migrace ani reset účtenek.

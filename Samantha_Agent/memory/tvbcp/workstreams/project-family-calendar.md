@@ -1,35 +1,35 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
-## 2026-12-01 12:08 CET — Oprávnění opravená a dnešní zpráva doručená
+## 2026-12-01 18:33 CET — Minulé neúspěchy SMS patří do archivu
 
-Hotovo: Plánovaný Python má plný přístup k disku a povolenou automatizaci
-Zpráv. Nová čtecí zkouška ve skutečném launchd kontextu ověřila obě oprávnění
-bez odeslání. Dnešní jedna schválená rodinná zpráva poté odešla přes RCS;
-přesná korelace jednoho nového odchozího řádku prokázala SENT a následné
-čtení téhož řádku potvrdilo DELIVERED. Při ověření nenastal nový send.
-Nový čtecí přehled má 0 dnešních problémů, 1/1 odeslaných a 2 starší zmeškaná
-upozornění v historii. Hlášení v Cockpitu je implementované místně v
-`4f7678cc`, ale dosud není nasazené.
+Hotovo: Místně opravené oddělení aktuálních problémů a archivu rodinných SMS.
+Minulé prokazatelné NOT_SENT/FAILED automaticky přecházejí po konci místního
+dne do rozbalovacího „Archivu zmeškaných upozornění“ v Servis → Provoz →
+Plánované úlohy. Samy už nevytvářejí horní varování, položku „Co teď?“ ani
+obecné upozornění v Rodinném kalendáři. Dnešní problém a nejisté
+UNKNOWN/SENDING zůstávají aktivní, i když jsou starší.
 
-Rozhodnutí: Platí dosavadní příjemce, text, hodinový interval a ochrana
-proti duplicitě. Míla výslovně schválil systémovou opravu a jednu dnešní
-zprávu. Registrovaný ruční family_calendar_sms_tick se spustil jednou až po
-hodinové prodlevě od původního NOT_SENT; historie se nepřehrává. Nastavení
-původního plánovače, SMS policy a e-mailové větve nebylo změněno.
+Rozhodnutí: Míla reklamoval trvalé varování nad neaktuální historií a zadal
+jeho dotažení. Archiv je čtecí pohled nad původní evidencí, žádné mazání,
+přepis doručovacích záznamů, nový send nebo změna SMS pravidla. Počty a
+omezení 30 záznamů jsou oddělené pro aktivní seznam a archiv; velká historie
+nesmí vytlačit aktuální problém. Starší klientské počty pro varování již
+nezahrnují archiv. Neověřený zdroj se nesmí tvářit jako prázdný archiv.
 
-Další krok: Samostatně zadané p+n pro zpřístupnění nového hlášení v běžícím
-Cockpitu. Toto pokračování p+n neautorizovalo a nic nebylo pushnuto ani nasazeno.
+Další krok: Samostatně zadané p+n tohoto doplnění a obnova stránky Cockpitu.
+Dosavadní dohled byl už potvrzeně nasazený v `6f45cc57`, účtenka
+`67adfedaeb26980908765c2ef3585cfd`. Tento nový archivní doplněk je místní;
+nové p+n ani odeslání SMS zatím zadáno nebylo.
 
 Navrhované další kroky: Ostatní automatizace připojit k dohledu samostatně.
 
-Technický důkaz: Launchd probe: databáze dostupná, Automation OSStatus 0,
-žádný transport. Jediný registrovaný tick 12:00:21, RCS SENT, jediná přesná
-shoda; následné ověření je pouze čtecí. Dočasný probe je odpojený, čekací
-proces dokončený a karta systémového potvrzení vyčištěná. Zdrojová brána
-961 PASS a následná kontrola zápisů 67 PASS; zdrojový kód se od té doby
-neměnil. Soukromý důkaz: `family_calendar/sms_diagnostics_20261201/repair_progress.json`
-a `authorized_today_delivery.json`. Tyto podklady obsahují aktuální výsledek;
-Dodatečné DELIVERED je živý audit původního řádku; běhová účtenka zůstala
-SENT. Čtecí přehled bere počty doručení z účtenky, nikoli přímo ze Zpráv.
+Technický důkaz: 60 cílených testů PASS včetně půlnoci v Europe/Prague,
+starého UNKNOWN/SENDING, velkého archivu, fronty, skutečného běhu JS a
+starších klientských počtů. Čtecí projekce skutečných dat má 0 aktivních
+problémů a 2 archivní záznamy; hashe pravidla i doručovací evidence zůstaly
+shodné. Povinná programová brána je doložená v soukromém
+`family_calendar/sms_archive_fix_20261201/validation.json`; živý čtecí důkaz
+v `readonly_live_projection.json`. Fyzická browserová přejímka tohoto doplnění
+není součástí tohoto důkazu. Úspěšná dnešní zpráva se neopakuje.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ## 2026-11-16 12:27 CET — Hodinové kontroly připravené místně
@@ -916,3 +916,35 @@ neměnil. Soukromý důkaz: `family_calendar/sms_diagnostics_20261201/repair_pro
 a `authorized_today_delivery.json`. Tyto podklady obsahují aktuální výsledek;
 Dodatečné DELIVERED je živý audit původního řádku; běhová účtenka zůstala
 SENT. Čtecí přehled bere počty doručení z účtenky, nikoli přímo ze Zpráv.
+
+## 2026-12-01 18:33 CET — Minulé neúspěchy SMS patří do archivu
+
+Hotovo: Místně opravené oddělení aktuálních problémů a archivu rodinných SMS.
+Minulé prokazatelné NOT_SENT/FAILED automaticky přecházejí po konci místního
+dne do rozbalovacího „Archivu zmeškaných upozornění“ v Servis → Provoz →
+Plánované úlohy. Samy už nevytvářejí horní varování, položku „Co teď?“ ani
+obecné upozornění v Rodinném kalendáři. Dnešní problém a nejisté
+UNKNOWN/SENDING zůstávají aktivní, i když jsou starší.
+
+Rozhodnutí: Míla reklamoval trvalé varování nad neaktuální historií a zadal
+jeho dotažení. Archiv je čtecí pohled nad původní evidencí, žádné mazání,
+přepis doručovacích záznamů, nový send nebo změna SMS pravidla. Počty a
+omezení 30 záznamů jsou oddělené pro aktivní seznam a archiv; velká historie
+nesmí vytlačit aktuální problém. Starší klientské počty pro varování již
+nezahrnují archiv. Neověřený zdroj se nesmí tvářit jako prázdný archiv.
+
+Další krok: Samostatně zadané p+n tohoto doplnění a obnova stránky Cockpitu.
+Dosavadní dohled byl už potvrzeně nasazený v `6f45cc57`, účtenka
+`67adfedaeb26980908765c2ef3585cfd`. Tento nový archivní doplněk je místní;
+nové p+n ani odeslání SMS zatím zadáno nebylo.
+
+Navrhované další kroky: Ostatní automatizace připojit k dohledu samostatně.
+
+Technický důkaz: 60 cílených testů PASS včetně půlnoci v Europe/Prague,
+starého UNKNOWN/SENDING, velkého archivu, fronty, skutečného běhu JS a
+starších klientských počtů. Čtecí projekce skutečných dat má 0 aktivních
+problémů a 2 archivní záznamy; hashe pravidla i doručovací evidence zůstaly
+shodné. Povinná programová brána je doložená v soukromém
+`family_calendar/sms_archive_fix_20261201/validation.json`; živý čtecí důkaz
+v `readonly_live_projection.json`. Fyzická browserová přejímka tohoto doplnění
+není součástí tohoto důkazu. Úspěšná dnešní zpráva se neopakuje.
