@@ -220,6 +220,7 @@ from app.family_calendar import (
     save_family_person,
 )
 from app.family_calendar_delivery_readiness import inspect_family_calendar_delivery_readiness
+from app.family_calendar_delivery_schedule import inspect_family_calendar_next_check
 from app.documents.case_service import (
     DocumentCaseDependencies,
     document_case_detail_status as build_document_case_detail_status,
@@ -1234,6 +1235,7 @@ def family_calendar_delivery_status_action(
     readiness_loader: Callable[..., Any] | None = None,
     now: datetime | None = None,
     sms_loader: Callable[..., Any] | None = None,
+    schedule_loader: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
     """Expose only a read-only automation summary, never recipients or credentials."""
     result = {
@@ -1242,6 +1244,11 @@ def family_calendar_delivery_status_action(
         "message": "Stav automatického e-mailového odesílání se nepodařilo ověřit.",
         "checked_at": (now or datetime.now(timezone.utc)).isoformat(),
         "read_only": True,
+        "next_check": {
+            "status": "unavailable", "next_check_at": None,
+            "message": "Čas další kontroly e-mailů není ověřený.",
+            "read_only": True,
+        },
     }
     try:
         from app.family_calendar_sms import CalendarSMS
@@ -1274,6 +1281,16 @@ def family_calendar_delivery_status_action(
                 message = "Automatické e-mailové odesílání je zapnuté, ale kontrola hlásí překážku."
         else:
             return result
+        if state in {"active", "dry_run"}:
+            try:
+                result["next_check"] = (schedule_loader or inspect_family_calendar_next_check)(now=now)
+            except Exception:  # Schedule failure must not hide a verified mode.
+                pass
+        elif state == "disabled":
+            result["next_check"] = {
+                "status": "inactive", "next_check_at": None,
+                "message": "Další kontrola e-mailů není aktivní.", "read_only": True,
+            }
         return {**result, "ok": True, "state": state, "message": message}
     except Exception:  # Private configuration and Keychain errors must remain redacted.
         return result

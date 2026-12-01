@@ -3660,7 +3660,9 @@ Soubor nebude trvale smazán.`);
         const emailText=data.ok===true&&known&&data.message?data.message:"Stav automatického e-mailového odesílání se nepodařilo ověřit.";
         const sms=data.sms||{},smsText=sms.status==='active'?'Osobní SMS: zapnuté, v den události od 9:00.':sms.status==='disabled'?'Osobní SMS: připravené, zatím vypnuté.':sms.status==='not_configured'?'Osobní SMS nejsou nastavené.':'Stav osobních SMS není ověřený.';
         const smsAttention=sms.attention_count>0?' Některé SMS vyžadují kontrolu původního výsledku.':'';
-        familyCalendarDeliveryStatus.textContent = `${emailText} ${smsText}${smsAttention} Ověřeno: ${new Date(data.checked_at).toLocaleString("cs-CZ")}.`;
+        const nextCheckText = data.next_check?.read_only === true && typeof data.next_check.message === "string"
+          ? data.next_check.message : "Čas další kontroly e-mailů není ověřený.";
+        familyCalendarDeliveryStatus.textContent = `${emailText} ${nextCheckText} ${smsText}${smsAttention} Ověřeno: ${new Date(data.checked_at).toLocaleString("cs-CZ")}.`;
         if (data.sms_monitor) {
           renderScheduledTasks(data.sms_monitor);
           familyCalendarDeliveryStatus.textContent += ` ${data.sms_monitor.message}`;

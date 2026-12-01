@@ -6,7 +6,10 @@ import plistlib
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from app.family_calendar_delivery_readiness import (
     FAMILY_CALENDAR_KEYCHAIN_SERVICE,
@@ -16,6 +19,7 @@ from app.family_calendar_delivery_readiness import (
     inspect_family_calendar_delivery_readiness,
 )
 from scripts.family_calendar_delivery_readiness import main
+from app.family_calendar_delivery_schedule import inspect_family_calendar_next_check
 
 
 PRIVATE_ADDRESS = "private-sender@example.invalid"
@@ -261,6 +265,110 @@ class FamilyCalendarDeliveryReadinessTests(unittest.TestCase):
         self.assertFalse(document["writes_performed"])
         self.assertFalse(document["secret_read"])
         self.assertFalse(document["transport_called"])
+
+
+class FamilyCalendarNextCheckTests(unittest.TestCase):
+    def test_daily_schedule_uses_installed_time_and_crosses_year_without_writes(self):
+        with tempfile.TemporaryDirectory(dir="/private/tmp") as directory:
+            paths = _readiness_paths(Path(directory))
+            _write_planner(paths["planner"], paths["runner"])
+            document = plistlib.loads(paths["planner"].read_bytes())
+            document["StartCalendarInterval"] = {"Hour": 6, "Minute": 45}
+            paths["planner"].write_bytes(plistlib.dumps(document))
+            before = {p.name: p.read_bytes() for p in Path(directory).iterdir() if p.is_file()}
+            with patch("subprocess.run", side_effect=AssertionError("No processes permitted")):
+                result = inspect_family_calendar_next_check(
+                    now=datetime.fromisoformat("2026-12-31T23:59:00+01:00"),
+                    planner_path=paths["planner"], planner_runner_path=paths["runner"],
+                    local_timezone=ZoneInfo("Europe/Prague"),
+                )
+            after = {p.name: p.read_bytes() for p in Path(directory).iterdir() if p.is_file()}
+            self.assertEqual(before, after)
+            self.assertFalse(paths["state"].exists())
+        self.assertEqual(result["next_check_at"], "2027-01-01T06:45:00+01:00")
+        self.assertEqual(result["status"], "scheduled")
+        self.assertIn("zítra v 06:45", result["message"])
+        self.assertIn("Odeslání závisí", result["message"])
+
+    def test_hourly_schedule_selects_today_or_tomorrow_and_skips_elapsed_slot(self):
+        cases = (
+            ("2026-12-01T11:59:00+00:00", "2026-12-01T13:00:00+01:00", "dnes"),
+            ("2026-12-01T23:00:00+01:00", "2026-12-02T08:00:00+01:00", "zítra"),
+            ("2026-12-01T23:59:59+01:00", "2026-12-02T08:00:00+01:00", "zítra"),
+        )
+        with tempfile.TemporaryDirectory(dir="/private/tmp") as directory:
+            paths = _readiness_paths(Path(directory))
+            _write_planner(paths["planner"], paths["runner"])
+            document = plistlib.loads(paths["planner"].read_bytes())
+            document.update(
+                StartCalendarInterval=[{"Hour": hour, "Minute": 0} for hour in range(8, 24)],
+                RunAtLoad=True, ProcessType="Background",
+            )
+            paths["planner"].write_bytes(plistlib.dumps(document))
+            for current, expected, label in cases:
+                with self.subTest(current=current):
+                    result = inspect_family_calendar_next_check(
+                        now=datetime.fromisoformat(current), planner_path=paths["planner"],
+                        planner_runner_path=paths["runner"], local_timezone=ZoneInfo("Europe/Prague"),
+                    )
+                    self.assertEqual(result["next_check_at"], expected)
+                    self.assertIn(label, result["message"])
+
+    def test_next_day_uses_new_daylight_saving_offset(self):
+        with tempfile.TemporaryDirectory(dir="/private/tmp") as directory:
+            paths = _readiness_paths(Path(directory))
+            _write_planner(paths["planner"], paths["runner"])
+            result = inspect_family_calendar_next_check(
+                now=datetime(2027, 3, 27, 22, tzinfo=timezone.utc),
+                planner_path=paths["planner"], planner_runner_path=paths["runner"],
+                local_timezone=ZoneInfo("Europe/Prague"),
+            )
+        self.assertEqual(result["next_check_at"], "2027-03-28T08:00:00+02:00")
+
+    def test_system_timezone_is_read_as_transition_rules(self):
+        with tempfile.TemporaryDirectory(dir="/private/tmp") as directory:
+            paths = _readiness_paths(Path(directory))
+            _write_planner(paths["planner"], paths["runner"])
+            with patch("app.family_calendar_delivery_schedule.ZoneInfo") as zone:
+                zone.from_file.return_value = ZoneInfo("Europe/Prague")
+                result = inspect_family_calendar_next_check(
+                    now=datetime(2026, 12, 1, 5, tzinfo=timezone.utc),
+                    planner_path=paths["planner"], planner_runner_path=paths["runner"],
+                )
+            zone.from_file.assert_called_once()
+        self.assertEqual(result["next_check_at"], "2026-12-01T08:00:00+01:00")
+
+    def test_missing_invalid_or_unsupported_schedule_has_no_guessed_time(self):
+        for case in ("missing", "corrupt", "weekday", "bad_minute", "symlink", "oversized", "unsafe", "naive"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory(dir="/private/tmp") as directory:
+                paths = _readiness_paths(Path(directory))
+                target = paths["planner"]
+                if case != "missing":
+                    _write_planner(target, paths["runner"])
+                    if case == "corrupt":
+                        target.write_text("private@example.invalid not a plist")
+                    elif case == "oversized":
+                        target.write_bytes(b"x" * 64_001)
+                    elif case == "unsafe":
+                        target.chmod(0o666)
+                    elif case == "symlink":
+                        linked = target.with_name("linked.plist")
+                        linked.symlink_to(target)
+                        target = linked
+                    elif case in {"weekday", "bad_minute"}:
+                        document = plistlib.loads(target.read_bytes())
+                        document["StartCalendarInterval"].update(
+                            {"Weekday": 2} if case == "weekday" else {"Minute": True})
+                        target.write_bytes(plistlib.dumps(document))
+                result = inspect_family_calendar_next_check(
+                    now=datetime(2026, 12, 1, 5, tzinfo=None if case == "naive" else timezone.utc),
+                    planner_path=target, planner_runner_path=paths["runner"],
+                    local_timezone=ZoneInfo("Europe/Prague"),
+                )
+                self.assertEqual(result["status"], "unavailable")
+                self.assertIsNone(result["next_check_at"])
+                self.assertNotIn(directory, json.dumps(result))
+                self.assertNotIn("@", json.dumps(result))
 
 
 def _readiness_paths(root: Path) -> dict[str, Path]:

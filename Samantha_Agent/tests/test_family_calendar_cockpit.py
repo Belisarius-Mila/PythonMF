@@ -56,6 +56,74 @@ from app.cockpit import (
 
 
 class FamilyCalendarCockpitTests(unittest.TestCase):
+    def test_next_check_is_projected_only_when_planner_is_ready(self):
+        moment = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
+        schedule = {"status": "scheduled", "next_check_at": "2026-12-01T14:00:00+01:00",
+                    "message": "Další plánovaná kontrola e-mailů: dnes v 14:00 (čas Macu).",
+                    "read_only": True}
+        from unittest.mock import Mock
+        for mode, ready, expected in (("enabled", True, "scheduled"), ("dry_run", True, "scheduled"),
+                                      ("disabled", False, "inactive"), ("enabled", False, "unavailable")):
+            with self.subTest(mode=mode, ready=ready):
+                loader = Mock(return_value=schedule)
+                with patch("app.cockpit.inspect_calendar_sms", return_value={}):
+                    result = family_calendar_delivery_status_action(
+                        now=moment, readiness_loader=lambda: self.readiness(config_mode=mode, ready_to_enable=ready),
+                        sms_loader=lambda: {}, schedule_loader=loader,
+                    )
+                self.assertEqual(result["next_check"]["status"], expected)
+                if expected == "scheduled":
+                    loader.assert_called_once_with(now=moment)
+                    self.assertEqual(result["next_check"], schedule)
+                else:
+                    loader.assert_not_called()
+                    self.assertIsNone(result["next_check"]["next_check_at"])
+
+    def test_failed_schedule_read_preserves_mode_and_redacts_error(self):
+        def fail(**_kwargs):
+            raise OSError("private@example.invalid /private/secret")
+        with patch("app.cockpit.inspect_calendar_sms", return_value={}):
+            result = family_calendar_delivery_status_action(
+                readiness_loader=lambda: self.readiness(), sms_loader=lambda: {}, schedule_loader=fail,
+            )
+        self.assertEqual(result["state"], "active")
+        self.assertEqual(result["next_check"]["status"], "unavailable")
+        self.assertNotIn("private", json.dumps(result))
+
+    def test_next_check_frontend_uses_server_clock_and_safe_text(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js unavailable")
+        source = (Path(__file__).resolve().parents[1] / "app/frontend/cockpit/app.js").read_text()
+        start = source.index("    async function refreshFamilyCalendarDeliveryStatus() {")
+        end = source.index("    async function openFamilyCalendarModal() {", start)
+        script = r'''
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const base={ok:true,state:'active',message:'Automatika zapnutá.',checked_at:'2026-12-01T12:00:00Z'};
+let response=base, calls=[];
+const ctx={familyCalendarDeliveryRequest:0,familyCalendarDeliveryStatus:{textContent:''},
+ fetchJsonWithTimeout:async(...args)=>{calls.push(args);return response;}};
+vm.createContext(ctx);
+vm.runInContext(SOURCE,ctx);
+(async()=>{
+ response={...base,next_check:{read_only:true,message:'Další plánovaná kontrola: zítra v 08:00 (čas Macu). <img>'}};
+ await ctx.refreshFamilyCalendarDeliveryStatus();
+ assert.match(ctx.familyCalendarDeliveryStatus.textContent,/zítra v 08:00 \(čas Macu\)/);
+ assert.match(ctx.familyCalendarDeliveryStatus.textContent,/<img>/);
+ response=base;
+ await ctx.refreshFamilyCalendarDeliveryStatus();
+ assert.match(ctx.familyCalendarDeliveryStatus.textContent,/Čas další kontroly e-mailů není ověřený/);
+ response={...base,next_check:{read_only:false,message:'nespolehlivé'}};
+ await ctx.refreshFamilyCalendarDeliveryStatus();
+ assert.doesNotMatch(ctx.familyCalendarDeliveryStatus.textContent,/nespolehlivé/);
+ assert.equal(calls.length,3);
+ assert.ok(calls.every(args=>args[0]==='/api/family-calendar/delivery-status'));
+})().catch(err=>{console.error(err);process.exitCode=1;});
+'''.replace("SOURCE", json.dumps(source[start:end]))
+        result = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_planned_sms_frontend_keeps_failures_visible_and_never_sends_on_navigation(self):
         node = shutil.which('node')
         if not node:
