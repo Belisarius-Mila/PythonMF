@@ -182,6 +182,22 @@ class IntegrationTests(unittest.TestCase):
         old.update(state='attention', push_state='requested')
         self.assertTrue(self.queue._release_frozen())
 
+    def test_signed_late_pages_proof_only_unfreezes_its_existing_main_ancestor(self):
+        old, completed = self.historical_release_pair()
+        completed['deployed']=False
+        old.update(deployment_target='github_pages',push_state='already_aligned',deployment_state='uncertain')
+        self.assertTrue(self.queue._release_frozen())
+        before={p.name:(p.read_bytes(),p.stat().st_mtime_ns) for p in self.release.root.glob('*.json')}
+        with patch.object(self.release,'pages_verification',return_value={'state':'deployed'}), \
+             patch.object(self.release,'status',side_effect=AssertionError('GET must not repair')):
+            self.assertFalse(self.queue._release_frozen())
+            old['state']='running';self.assertTrue(self.queue._release_frozen())
+            old.update(state='attention',deployment_state='requested');self.assertTrue(self.queue._release_frozen())
+            old['deployment_state']='uncertain'
+            old['target_head']=git(self.source,'commit-tree',self.base+'^{tree}','-p',self.base,'-m','Unpublished sibling')
+            self.assertTrue(self.queue._release_frozen())
+        self.assertEqual(before,{p.name:(p.read_bytes(),p.stat().st_mtime_ns) for p in self.release.root.glob('*.json')})
+
     def test_missing_older_or_unverified_successor_does_not_clear_uncertainty(self):
         _, completed = self.historical_release_pair()
         original = dict(completed)

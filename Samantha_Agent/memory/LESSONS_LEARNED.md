@@ -887,6 +887,11 @@ klientskými, persistence/recovery a frontendovými smluvními testy bez modelu.
   SHA doplnit porovnáním veřejného HTML, JS a MP3 se zdrojem a úplným
   dekódováním audia. Uložit samostatný čtecí důkaz; původní účtenku neměnit.
 
+- Doplnění 02122026: dodatečné ověření původního úspěchu musí být strojově
+  převzatelné. Registrovaný reconcile připne původní hash, run/čas, deployment
+  a veřejné bajty; nový HMAC důkaz zachová historickou účtenku i její mtime.
+  Integrační GET pouze čte, stále vyžaduje Git předka a nepřekryje active/requested.
+
 ### LL-024 — Server-owned operaci nesmí autorizovat ani blokovat modelová obálka
 
 - Problém: Přesný uživatelský `p+n` byl správně autorizovaný, ale vadná

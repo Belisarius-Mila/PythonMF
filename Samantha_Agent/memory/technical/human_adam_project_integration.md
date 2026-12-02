@@ -129,3 +129,15 @@ a manual_resolution.json. Nejde o nový automatický editor konfliktů.
 
 Atomické paměťové zápisy zachovávají místní .lock soubory. Úzké pravidlo
 /memory/**/*.lock je vyřazuje z Git obsahu; soubory se nemažou.
+
+## 2026-12-02 22:18 CET — Samostatný podepsaný důkaz původního Pages běhu
+
+Ukončené attention/done s Pages deployment uncertain a potvrzeným nebo již
+zarovnaným pushem může mít nový pozdní důkaz z registrovaného ověření
+původního běhu. Fronta pouze čte jeho podpis a vazbu na neměnnou původní
+účtenku; vyžaduje původní target jako předka aktuálního main. Stará historie
+zůstává nejistá, pro integrační překážku existuje oddělený doklad dokončení.
+Všechna aktivní vydání a requested fáze mají dál přednost a blokují i při
+existenci tohoto důkazu. Cizí/neúplný/pozměněný důkaz ani jiná Git historie
+se nepřijmou. Síť a místní zápis důkazu provádí jen výslovný reconcile,
+nikoli _release_frozen nebo GET. Původní publisher se znovu nespouští.

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import tempfile
 import time
@@ -112,6 +113,78 @@ class LunaReleaseTests(unittest.TestCase):
         result = release.start_release(payload, service=self.service, store=self.store,
                                        launcher=self.launcher)
         return self.store.load(result["job"]["job_id"])
+
+    def late_pages_fixture(self):
+        self.service.active_workstream_id = 'project-colors-and-numbers'
+        job = self.create()
+        job = self.store.update(job['job_id'], state='attention', phase='done',
+            failure_phase='publish_requested', push_state='already_aligned', deployment_state='uncertain')
+        original = self.store.root / (job['job_id'] + '.json')
+        payload = dict(job_id=job['job_id'], expected_receipt_sha256=hashlib.sha256(original.read_bytes()).hexdigest(),
+            workflow_run_id=123, deployment_id=456, asset_paths=['index.html','app.js'], confirmed=True,
+            source_repo=Path(self.directory.name), store=self.store)
+        proof = {'state':'deployed','main_head':TARGET,'deployment_target':'github_pages',
+            'workflow_run_id':123,'deployment_id':456,'smoke_http_status':200,'smoke_path':'colors-numbers/',
+            'assets':[{'path':'colors-numbers/'+p,'bytes':3,'sha256':'a'*64} for p in payload['asset_paths']],
+            'verified_at':release.utc_now()}
+        return job, original, payload, proof
+
+    def test_late_pages_proof_preserves_original_receipt_and_reuses_without_network(self):
+        job, original, payload, proof = self.late_pages_fixture()
+        before = original.read_bytes(), original.stat().st_mtime_ns
+        with patch('app.communication.mmtx_pages_deploy.verify_existing_pages_run', return_value=proof) as verify:
+            self.assertFalse(release.reconcile_pages_release(**payload)['reused'])
+            self.assertTrue(release.reconcile_pages_release(**payload)['reused'])
+            verify.assert_called_once()
+            with self.assertRaises(release.LunaReleaseError):
+                release.reconcile_pages_release(**{**payload,'workflow_run_id':999})
+        self.assertEqual(self.store.pages_verification(job), proof)
+        self.assertEqual(self.store.status(job['job_id'])['job']['state'], 'attention')
+        self.assertEqual(self.store.status(job['job_id'])['job']['late_pages_verification'], proof)
+        self.assertEqual((original.read_bytes(), original.stat().st_mtime_ns), before)
+        self.assertNotIn(job['token'], json.dumps(self.store.status(job['job_id'])))
+
+    def test_late_pages_rejects_active_requested_dry_run_and_unconfirmed_receipts(self):
+        job, original, payload, proof = self.late_pages_fixture()
+        with patch('app.communication.mmtx_pages_deploy.verify_existing_pages_run') as verify:
+            for change in ({'state':'running'}, {'push_state':'requested'}, {'deployment_state':'requested'},
+                           {'dry_run':True}, {'push_state':'uncertain'}, {'failure_phase':'validation'}):
+                self.store.write({**job,**change})
+                supplied = {**payload,'expected_receipt_sha256':hashlib.sha256(original.read_bytes()).hexdigest()}
+                with self.subTest(change=change), self.assertRaises(release.LunaReleaseError):
+                    release.reconcile_pages_release(**supplied)
+            with self.assertRaises(release.LunaReleaseError):
+                release.reconcile_pages_release(**{**payload,'confirmed':False})
+            verify.assert_not_called()
+
+    def test_late_pages_forged_signature_changed_original_and_public_proof_fail_closed(self):
+        job, original, payload, proof = self.late_pages_fixture()
+        with patch('app.communication.mmtx_pages_deploy.verify_existing_pages_run', return_value=proof):
+            release.reconcile_pages_release(**payload)
+        path=self.store.root/'late-pages'/(job['job_id']+'.json')
+        saved=path.read_bytes()
+        value=json.loads(saved);value['body']['verification']['main_head']='f'*40
+        path.write_text(json.dumps(value));self.assertIsNone(self.store.pages_verification(job))
+        path.write_bytes(saved);original.write_bytes(original.read_bytes()+b'\n')
+        self.assertIsNone(self.store.pages_verification(job))
+
+    def test_late_pages_cannot_bind_evidence_if_original_changes_during_remote_read(self):
+        job, original, payload, proof = self.late_pages_fixture()
+        def verify(**kwargs):
+            original.write_bytes(original.read_bytes()+b'\n');return proof
+        with patch('app.communication.mmtx_pages_deploy.verify_existing_pages_run', side_effect=verify):
+            with self.assertRaises(release.LunaReleaseError):release.reconcile_pages_release(**payload)
+        self.assertFalse((self.store.root/'late-pages'/(job['job_id']+'.json')).exists())
+
+    def test_late_pages_reader_rejects_symlink_and_non_private_verification(self):
+        job, original, payload, proof = self.late_pages_fixture()
+        with patch('app.communication.mmtx_pages_deploy.verify_existing_pages_run', return_value=proof):
+            release.reconcile_pages_release(**payload)
+        path=self.store.root/'late-pages'/(job['job_id']+'.json')
+        path.chmod(0o644);self.assertIsNone(self.store.pages_verification(job))
+        path.chmod(0o600)
+        target=path.with_suffix('.saved');path.rename(target);path.symlink_to(target)
+        self.assertIsNone(self.store.pages_verification(job))
 
     def fake_api(self, *, fail_at="", disconnect_deploy=False, bad_stamp=False):
         calls = []

@@ -17,6 +17,7 @@ import secrets
 import subprocess
 import time
 import tempfile
+from datetime import datetime
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
@@ -34,7 +35,7 @@ from app.communication import agent_roles
 from app.communication.human_adam_workstream_catalog import (
     WORKSTREAM_CATALOG_BY_ID, WORKSTREAM_ID_RE,
 )
-from app.file_persistence import atomic_write_json
+from app.file_persistence import atomic_write_json, atomic_create_bytes
 from app.release_usage import normalize_usage
 
 
@@ -204,6 +205,43 @@ class LunaReleaseStore:
             assert job is not None
             return self.write({**job, **changes})
 
+    def pages_verification(self, job: dict[str, Any]) -> dict[str, Any] | None:
+        """Inert signed evidence for one terminal original attempt; no repair/network."""
+        if not _late_pages_eligible(job):
+            return None
+        folder = self.root / 'late-pages'
+        path = folder / (job['job_id'] + '.json')
+        original = self.root / (job['job_id'] + '.json')
+        try:
+            if (self.root.is_symlink() or folder.is_symlink() or path.is_symlink()
+                    or original.is_symlink() or folder.stat().st_mode & 0o077
+                    or path.stat().st_mode & 0o077 or path.stat().st_uid != os.getuid()
+                    or path.stat().st_size > 65536):
+                return None
+            signed = json.loads(path.read_text())
+            body = signed['body']
+            signature = _pages_signature(job, body)
+            if not isinstance(signed['signature'], str) or not hmac.compare_digest(signature, signed['signature']):
+                return None
+            verification = body['verification']
+            stamp = datetime.fromisoformat(verification['verified_at'])
+            old = datetime.fromisoformat(job['updated_at'])
+            if (body.get('schema') != 1 or body.get('job_id') != job['job_id']
+                    or body.get('receipt_sha256') != hashlib.sha256(original.read_bytes()).hexdigest()
+                    or body.get('workstream_id') != job['workstream_id']
+                    or verification.get('main_head') != job['target_head']
+                    or verification.get('state') != 'deployed'
+                    or verification.get('deployment_target') != 'github_pages'
+                    or verification.get('smoke_path') != PAGES_PROJECT_PATHS[job['workstream_id']]
+                    or type(verification.get('smoke_http_status')) is not int or verification['smoke_http_status'] != 200
+                    or any(type(verification.get(k)) is not int or verification[k] <= 0 for k in ('workflow_run_id','deployment_id'))
+                    or not isinstance(verification.get('assets'), list) or not verification['assets']
+                    or stamp.tzinfo is None or old.tzinfo is None or stamp < old):
+                return None
+            return verification
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return None
+
     def status(self, job_id: str | None = None) -> dict[str, Any]:
         job = self.load(job_id)
         if (job and job["state"] in ACTIVE_STATES
@@ -224,7 +262,82 @@ class LunaReleaseStore:
                                     "message": "Předání bylo přerušeno. Adam musí ověřit poslední krok."})
             except BlockingIOError:
                 pass
-        return {"ok": True, "job": public_job(job)}
+        public = public_job(job)
+        late = self.pages_verification(job) if job else None
+        if public is not None and late:
+            public = {**public, 'late_pages_verification':late}
+        return {"ok": True, "job": public}
+
+
+def _late_pages_eligible(job: dict[str, Any]) -> bool:
+    return (job.get('state') == 'attention' and job.get('phase') == 'done'
+            and job.get('dry_run') is False and job.get('failure_phase') == 'publish_requested'
+            and job.get('deployment_target') == 'github_pages'
+            and job.get('deployment_state') == 'uncertain'
+            and job.get('push_state') in {'confirmed','already_aligned'}
+            and job.get('workstream_id') in PAGES_PROJECT_PATHS
+            and bool(JOB_ID.fullmatch(str(job.get('job_id', ''))))
+            and bool(HEAD.fullmatch(str(job.get('target_head', '')))))
+
+
+def _pages_signature(job: dict[str, Any], body: dict[str, Any]) -> str:
+    payload = json.dumps(body, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()
+    return hmac.digest(bytes.fromhex(job['token']), b'late-pages-v1\0' + payload, 'sha256').hex()
+
+
+def reconcile_pages_release(
+    *, job_id: str, expected_receipt_sha256: str, workflow_run_id: int,
+    deployment_id: int, asset_paths: list[str], confirmed: bool,
+    source_repo: Path = PROJECT_ROOT.parent, store: LunaReleaseStore | None = None,
+) -> dict[str, Any]:
+    """Explicit read-only remote verification plus a new immutable local proof.
+
+    The historical receipt, pointer, model, publisher and original operation are
+    never written or invoked. Supplied IDs select evidence, never attest success.
+    """
+    from app.communication.mmtx_pages_deploy import verify_existing_pages_run
+    store = store or LunaReleaseStore()
+    if (confirmed is not True or not JOB_ID.fullmatch(str(job_id))
+            or not re.fullmatch(r'[0-9a-f]{64}', str(expected_receipt_sha256))
+            or type(workflow_run_id) is not int or workflow_run_id <= 0
+            or type(deployment_id) is not int or deployment_id <= 0
+            or not isinstance(asset_paths, list) or not all(isinstance(p, str) for p in asset_paths)):
+        raise LunaReleaseError('Dodatečné ověření vyžaduje potvrzenou přesnou původní účtenku a identitu.')
+    with store.lock('late-pages-' + job_id):
+        with store.lock():
+            job = store.load(job_id)
+            original = store.root / (job_id + '.json')
+            if (not job or not _late_pages_eligible(job) or original.is_symlink()
+                    or hashlib.sha256(original.read_bytes()).hexdigest() != expected_receipt_sha256):
+                raise LunaReleaseError('Původní ukončený Pages pokus neodpovídá potvrzenému zadání.')
+            path = store.root / 'late-pages' / (job_id + '.json')
+            if path.exists() or path.is_symlink():
+                prior = store.pages_verification(job)
+                if (prior and prior['workflow_run_id'] == workflow_run_id and prior['deployment_id'] == deployment_id
+                        and [a['path'] for a in prior['assets']] == [PAGES_PROJECT_PATHS[job['workstream_id']] + p for p in asset_paths]):
+                    return {'ok':True, 'reused':True, 'verification':prior}
+                raise LunaReleaseError('Existující dodatečný důkaz nelze přepsat ani nahradit.')
+        verification = verify_existing_pages_run(source_repo=Path(source_repo), target_head=job['target_head'],
+            workflow_run_id=workflow_run_id, deployment_id=deployment_id,
+            requested_after=job['created_at'], requested_before=job['updated_at'],
+            smoke_path=PAGES_PROJECT_PATHS[job['workstream_id']], asset_paths=asset_paths)
+        with store.lock():
+            if hashlib.sha256(original.read_bytes()).hexdigest() != expected_receipt_sha256:
+                raise LunaReleaseError('Původní účtenka se během ověřování změnila.')
+            folder = path.parent
+            if folder.is_symlink():
+                raise LunaReleaseError('Dodatečný důkaz nesmí používat alias.')
+            folder.mkdir(mode=0o700, exist_ok=True)
+            if folder.stat().st_mode & 0o077:
+                raise LunaReleaseError('Dodatečný důkaz musí zůstat soukromý.')
+            body = {'schema':1, 'job_id':job_id, 'receipt_sha256':expected_receipt_sha256,
+                    'workstream_id':job['workstream_id'], 'verification':verification}
+            atomic_create_bytes(path, json.dumps({'body':body, 'signature':_pages_signature(job, body)},
+                                ensure_ascii=False, indent=2).encode() + b'\n', mode=0o600)
+            accepted = store.pages_verification(job)
+            if accepted is None:
+                raise LunaReleaseError('Dodatečný důkaz nebyl přijatý; původní vydání se neopakuje.')
+            return {'ok':True, 'reused':False, 'verification':accepted}
 
 
 def new_luna_client() -> CodexAppServerClient:

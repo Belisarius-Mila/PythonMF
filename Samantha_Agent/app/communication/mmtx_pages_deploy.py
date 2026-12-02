@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 import subprocess
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Sequence
+from urllib.parse import quote
 
 from app.codex_appserver import AppServerError
 
@@ -218,6 +221,88 @@ def _default_smoke_fetcher(url: str) -> int:
         raise MmtxPagesDeployError(
             "Publikovaná MMTX stránka nevrátila platný HTTP stav."
         ) from exc
+
+
+def verify_existing_pages_run(
+    *, source_repo: Path, target_head: str, workflow_run_id: int,
+    deployment_id: int, requested_after: str, requested_before: str,
+    smoke_path: str, asset_paths: Sequence[str], runner: CommandRunner = subprocess.run,
+) -> dict[str, Any]:
+    """Read an original Pages attempt only; never dispatch, push or wait/retry it."""
+    def aware(value):
+        result = datetime.fromisoformat(value)
+        if result.tzinfo is None or result.utcoffset() is None:
+            raise ValueError("An aware timestamp is required")
+        return result
+
+    if not isinstance(asset_paths, (list, tuple)) or not all(isinstance(p, str) for p in asset_paths):
+        raise MmtxPagesDeployError('Dodatečné ověření nemá seznam veřejných souborů.')
+    assets = tuple(asset_paths)
+    if (not isinstance(target_head, str) or not _HEAD_RE.fullmatch(target_head) or type(workflow_run_id) is not int
+            or workflow_run_id <= 0 or type(deployment_id) is not int or deployment_id <= 0
+            or not isinstance(smoke_path, str) or (smoke_path and not smoke_path.endswith('/'))
+            or not 1 <= len(assets) <= 8 or len(set(assets)) != len(assets)
+            or 'index.html' not in assets
+            or any(not isinstance(p, str) or not re.fullmatch(r'[A-Za-z0-9_./-]+', p)
+                   or p.startswith('/') or any(part in {'', '.', '..'} for part in p.split('/'))
+                   for p in (smoke_path.rstrip('/'),) if p)
+            or any(not isinstance(p, str) or not re.fullmatch(r'[A-Za-z0-9_./-]+', p)
+                   or p.startswith('/') or any(part in {'', '.', '..'} for part in p.split('/'))
+                   for p in assets)):
+        raise MmtxPagesDeployError('Dodatečné ověření nemá přesnou původní identitu a veřejné soubory.')
+    repo = Path(source_repo)
+    run = _json_command(runner, [_GH_BIN, 'api', f'repos/{GITHUB_REPOSITORY}/actions/runs/{workflow_run_id}'], cwd=repo)
+    deployment = _json_command(runner, [_GH_BIN, 'api', f'repos/{GITHUB_REPOSITORY}/deployments/{deployment_id}'], cwd=repo)
+    statuses = _json_command(runner, [_GH_BIN, 'api', f'repos/{GITHUB_REPOSITORY}/deployments/{deployment_id}/statuses'], cwd=repo)
+    try:
+        created = aware(run['created_at'])
+        valid = (run['id'] == workflow_run_id and run['name'] == PAGES_WORKFLOW
+                 and run['repository']['full_name'] == GITHUB_REPOSITORY
+                 and run['head_sha'] == target_head and run['status'] == 'completed'
+                 and run['conclusion'] == 'success'
+                 and aware(requested_after) <= created <= aware(requested_before)
+                 and aware(run['updated_at']) >= created
+                 and deployment['id'] == deployment_id and deployment['sha'] == target_head
+                 and deployment['environment'] == 'github-pages'
+                 and aware(deployment['created_at']) >= created)
+        log_prefix = f'https://github.com/{GITHUB_REPOSITORY}/actions/runs/{workflow_run_id}/'
+        valid = valid and isinstance(statuses, list) and bool(statuses) and any(
+            isinstance(s, dict) and s.get('state') == 'success'
+            and s.get('environment_url', '').rstrip('/') == PRODUCTION_URL.rstrip('/')
+            and isinstance(s.get('log_url'), str) and s['log_url'].startswith(log_prefix)
+            and aware(s['created_at']) >= created for s in statuses)
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise MmtxPagesDeployError('Původní běh a Pages deployment nemají úplný společný důkaz.') from exc
+    if not valid:
+        raise MmtxPagesDeployError('GitHub nepotvrdil původní Pages běh, commit a deployment.')
+    verified, total = [], 0
+    for asset in assets:
+        path = smoke_path + asset
+        blob = target_head + ':docs/' + path
+        try:
+            size = int(_run(runner, ['/usr/bin/git', '-C', str(repo), 'cat-file', '-s', blob], cwd=repo, timeout=15))
+        except ValueError as exc:
+            raise MmtxPagesDeployError('Veřejný zdroj nemá platnou velikost.') from exc
+        total += size
+        if size < 0 or total > 10 * 1024 * 1024:
+            raise MmtxPagesDeployError('Veřejné ověření překračuje velikostní mez.')
+        try:
+            source = runner(['/usr/bin/git', '-C', str(repo), 'show', blob], cwd=str(repo), capture_output=True, timeout=15, check=False)
+            public = runner(['/usr/bin/curl', '--silent', '--show-error', '--max-time', '20',
+                             '--max-filesize', str(10 * 1024 * 1024), '--proto', '=https',
+                             '--write-out', '\n%{http_code}', PRODUCTION_URL + quote(path, safe='/')],
+                            capture_output=True, timeout=25, check=False)
+            body, separator, status = public.stdout.rpartition(b'\n')
+            if (source.returncode or public.returncode or not separator or status != b'200'
+                    or len(source.stdout) != size or body != source.stdout):
+                raise MmtxPagesDeployError('Veřejný soubor neodpovídá původnímu Pages commitu.')
+        except (OSError, subprocess.TimeoutExpired, TypeError, ValueError) as exc:
+            raise MmtxPagesDeployError('Veřejný původní Pages výsledek nebyl potvrzený.') from exc
+        verified.append({'path':path, 'bytes':size, 'sha256':hashlib.sha256(body).hexdigest()})
+    return {'state':'deployed', 'main_head':target_head, 'deployment_target':'github_pages',
+            'workflow_run_id':workflow_run_id, 'deployment_id':deployment_id,
+            'smoke_http_status':200, 'smoke_path':smoke_path, 'assets':verified,
+            'verified_at':datetime.now(timezone.utc).isoformat()}
 
 
 def publish_mmtx_pages_current_main(
