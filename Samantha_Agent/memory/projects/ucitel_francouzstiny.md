@@ -1,6 +1,6 @@
 # UcitelFrancouzstiny
 
-Projekt: `project-ucitel-francouzstiny`, aktivní. Fáze 2 vydanáe3dae83a. Terra, mikrofon i FR čtení jsou aktivní; čeká fyzická Mac přejímka.
+Projekt: `project-ucitel-francouzstiny`, aktivní. Rozšíření témat a výběru sloves je od 2. 12. nasazené; poslední společné vydání49dbd07f: živě 131 sloves/spojení, devět časů/způsobů a sedm okruhů. Fyzická Mac přejímka skutečné Terry a hlasu zůstává otevřená.
 Kanonický handoff: `../handoffs/workstreams/project-ucitel-francouzstiny.md`.
 TVBCP: `../tvbcp/workstreams/project-ucitel-francouzstiny.md`.
 Míla 2. 12. 2026 schválil grafické uspořádání z návrhu
@@ -17,6 +17,50 @@ Všechny panely vycházejí z jedné revize lekce; přepínání panelů ani zvu
 nespouštějí nové vyhodnocení. V uživatelské učebně nejsou vývojové nástroje.
 Vývojový proud Human–Adam je samostatný kontext pro údržbu tohoto projektu,
 nikoli rozšíření oprávnění učitele.
+
+## Výběr sloves, časů a dalších témat — 2026-12-02 20:17 CET
+
+Míla požaduje všechna slovesa slovní zásoby místo dvou pevných voleb,
+výběr času, další témata podle domluvy a jediné tlačítko Změnit téma.
+
+- Nabídka slučuje 107 infinitivů z read-only `VocabularyFR/VerbeFR.csv`
+  s aktivními slovesnými kartičkami slovníku Jany. Aktuálně 131 sloves a
+  slovesných spojení; každá aktivní slovesná kartička má vazbu na nabídku.
+  Známé osobní tvary se vybírají pod infinitivem, původní UID zůstávají.
+- Devět časů a způsobů: présent, passé composé, imparfait, futur simple,
+  futur proche, plus-que-parfait, conditionnel présent, subjonctif présent,
+  impératif. U úplné místní tabulky začne lekce přímo; chybějící tabulku
+  připraví Terra až výslovným tlačítkem a poté Jana samostatně zahájí návrh.
+  Výběr v menu nikdy nevolá model. Omezené falloir nabízí jen doložené il.
+- Slovíčka a věty zůstávají. Přibyly předložky, spojky a souvětí, číslovky
+  a vlastní téma. Volitelné přání určí způsob procvičování; chat dovoluje
+  libovolnou další domluvu i během práce. Terra dostává přání, omezený
+  slovník, slabší dovednosti a názvy posledních témat, nikoli nástroje vývoje.
+- Z uživatelského rozhraní zmizelo Ukončit téma · zachovat výsledky.
+  Změnit téma uloží nedokončenou část, odpovědi a rozbory do historie a
+  nabídne novou volbu. Při čekajícím úvodním chatu bez lekce zůstává dříve
+  ověřený bezpečný přechod do místního tématu Slovíčka Jany. Pozdní výsledek
+  nikdy nepřepíše nové téma; původní ID zůstává dohledatelné bez replay.
+- Zahájit navržené téma je velké kontrastní tlačítko přes šířku karty,
+  umístěné nad výběrovým formulářem. Zahájený či před změnou odložený návrh
+  se v nové lekci nenabízí znovu. Volby a přání přežijí obnovení stránky.
+- SQLite zachovává dosavadní strukturu a všechny staré lekce; nové snímky
+  navíc drží infinitiv/čas, otisk časovacího zdroje, tabulku a čitelný název.
+  Pokrok rozlišuje sloveso, čas, osobu a psaní/hlas; chybnější látka má přednost.
+  Kanonické zdrojové slovníky se nemění. Žádné skutečné žákovské odpovědi
+  ani soukromá DB nepatří do Gitu.
+
+Ověření: 50 cílených Python testů včetně spuštění 17 Node scénářů; skutečné
+Safari nad oddělenou syntetickou učebnou: nabídka sloves/časů, start être ve
+futuru, změna nedokončeného tématu, volba předložek a samostatné zahájení
+výrazného návrhu. FakeTeacher není zkouška skutečné Terry ani hlasu.
+Konečný programový výběr, účtenka a commit jsou v soukromém
+`data/private/french_tutor_topics_20261202/completion.json` v Data kopii.
+Nové p+n ani placené modelové/audio zkoušky tento krok neprovádí.
+
+Další krok: samostatně schválené p+n hotového rozšíření; poté přejímka
+skutečné Terry a hlasu v Janičce. WhatsApp vývoj zůstává oddělený v původní
+Data větvi, jeho commit c3ff6c6c toto rozšíření nezahrnuje.
 
 ## Druhá fáze: Terra, zvuk a libovolná změna tématu
 
@@ -272,3 +316,57 @@ nevyvolává další p+n ani restart.
 Modelová role se později aktivuje samostatně podle role registry, doložených
 nákladů a skutečné zkoušky kompatibility, bez vývojových oprávnění a bez
 převzetí obecného profilu R2/Human–Adam.
+
+
+## 2026-12-02 20:51 CET — Rozšíření témat nasazené
+
+### Hotovo
+
+V živé učebně je všech 131 sloves/spojení, devět časů a způsobů a sedm
+okruhů. Výrazné Zahájit navržené téma a Změnit téma jsou dostupné; Terra,
+mikrofon a FR čtení mají příznak true. Žádné nové placené zkoušky.
+
+### Rozhodnutí
+
+Míla schválil společný balíček Sovičky a Datova učitele. Původní neúspěšné
+p+n se neopakuje; nové registrované vydání do c1b45ca7 je potvrzené.
+WhatsApp c3ff6c6c zůstává v oddělené větvi mimo vydání.
+
+### Další krok
+
+Fyzicky na Macu přejmout živou výuku, změnu tématu a hlas.
+
+### Navrhované další kroky
+
+Další plán beze změny; dokončené p+n ani modelové pokusy neopakovat.
+
+### Technický důkaz
+
+Job31f0dcd2b3c4645ece5b8016a3e33572 completed, push/deploy confirmed,
+3 commity do c1b45ca7, 158 PASS převzato, smoke5/5 a chráněné služby
+beze změny. API vrací131 sloves/9 časů/7 okruhů, učebna HTTP200 s novými
+ovladači. Protokol french-teacher-2 a driver digest odpovídají. Původní
+attention job67a831d4f0409f5843f5921257b774b4 zůstává historicky zachovaný.
+Soukromý důkaz data/daily_3am/revisions/20261202_manual/
+release_cockpit_receipt.json a french_live_summary.json. Mac přejímka
+živého modelu a zvuku není nahrazená HTTP auditem. Závěrečný lokální
+výsledkový commit čeká na další balíček, nové p+n není potřeba.
+
+
+## 2026-12-02 21:07 CET — Navazující společný balíček vydaný
+
+Hotovo: Učitel zůstává nasazený se všemi novými volbami; poslední společný
+balíček49dbd07f doplnil opravu CSV Sovičky a výsledkové zápisy.
+
+Rozhodnutí: Dokončené již schválené p+n, bez další teacher/audio zkoušky
+a bez opakování původních nejistých úloh.
+
+Další krok: Fyzická Mac přejímka skutečné Terry, hlasu a změny tématu.
+
+Navrhované další kroky: Beze změny. WhatsApp zůstává oddělený.
+
+Technický důkaz: Job6aaa168b1f1c46c51a6061a188040317 completed, push/deploy
+confirmed,108 PASS převzato, smoke5/5, chráněné služby beze změny. Kód
+učitele se proti ověřenému c1b45ca7 nemění. Automatické CI46959305445:
+queued; zelený výsledek zatím nepotvrzený. Konečný důkaz ve společné soukromé revisions/20261202_manual.
+Výsledkový lokální commit není důvodem k novému p+n.

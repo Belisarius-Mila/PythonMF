@@ -1,5 +1,31 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-02 22:28 CET — Společný kandidát konektoru a opravy Pages ověření
+
+Hotovo: Připravené sloučení obou Datových commitůc3ff6c6c/485d08ac s
+aktuálním main3adb5cfa. Dva konflikty registru a indexu vyřešené zachováním
+všech schopností a obou historií;42 nezávislých produkčních souborů z obou
+proudů bajtově zachovaných. Učitel i soví assety odpovídají současnému mainu.
+Původní Sovička je živě převzatá novým podepsaným důkazem; stará účtenka
+má stejné bajty/mtime a původní publikace se neopakovala.
+
+Rozhodnutí: Míla schválil opravu pozdního ověření a navazující p+n konektoru.
+Tento balíček míří na společný runtime Samanthy/Cockpitu; samostatný Site
+zdroj8913ba58, jeho publikace, párování, služba a reálné zprávy nejsou tímto
+spuštěné. Native adaptér zůstává bez fyzické přejímky a bez acceptance.json.
+
+Další krok: Programová brána celého kandidáta, kontrolovaný fast-forward
+mainu a jediné registrované submit_release(wait=True) do původního volajícího.
+Navrhované další kroky: Samostatná publikace soukromého Site; výslovná
+přejímka vlastního syntetického WhatsApp testu a iPhonu; návrat k Adam SDK.
+
+Technický důkaz: Oprava Pages862 programových/108 přímých PASS. Původní
+run46955901041 a deployment8236460891 potvrzené; HTML/JS/MP3 přesně shodné,
+žádné opakování. Přesná integrační brána, commit a konečný výsledek p+n:
+private/personal_connector_release_20261202/completion.json v hlavním
+checkoutu. Záznam není důkaz nového nasazení. Spool kopie stále nemají
+automatický úklid; nativní přílohový náhled/caption/Send čekají na přejímku.
+
 ## 2026-12-02 21:59 CET — Obnovený místní checkpoint konektoru
 
 Hotovo: Po restartu obnovený Datův kandidát SDK/MCP fotografie a WhatsApp.

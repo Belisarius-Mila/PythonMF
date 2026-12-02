@@ -854,3 +854,84 @@ Pages 45959449347 success nad přesným zdrojem, deployment 8104391644.
 25 cílených testů a programová brána 107 PASS. Protected services unchanged.
 Veřejná účtenka data/daily_3am/receipts/20261127_publication.json.
 Výsledkový místní zápis neopakuje publikaci.
+
+
+## 2026-12-02 20:26 CET — Mikulášská soví promluva připravená místně
+
+Hotovo: Přesně dodaný text je v jednom CSV záznamu, včetně koncového Húúú a odstavce. Jedna syntéza vytvořila owl_021226.mp3, 268128 B /44,688 s. Obě místní webové kopie používají stejnou MP3 a nové cache otisky.
+
+Rozhodnutí: Míla zadal novou promluvu. Hlas Antonin, tempo -10 %, text bez úprav. Pracovní datum2.12. podle aktuálního dne; případný jiný termín lze upravit bez další syntézy. Veřejné zveřejnění nebylo v tomto kroku potvrzené ani provedené. Automatika zůstává vypnutá.
+
+Další krok: Uživatelský poslech a případné samostatné potvrzení veřejného zveřejnění; upřesnění data, pokud má být jiné.
+
+Navrhované další kroky: Po sovím meziúkolu navázat v samostatném Adam SDK na uložený další krok po90ed707; nový vývoj zde nezačíná.
+
+Technický důkaz: Úplné dekódování FFmpeg PASS, SHA-256 35bbad7324f753f8421d7dca8ddd3e8e9138fe02ff8e8b41d5bfd116339b2b42. Důkaz data/daily_3am/revisions/20261202_manual/manifest.json. Text se do paměťového zápisu nekopíruje. Samostatný TVBCP pro tento obsahový krok nebyl dohodnutý.
+
+
+## 2026-12-02 20:51 CET — Mikulášská Sovička zveřejněná
+
+Hotovo: Připravená promluva je veřejná v ColorsAndNumbers. Veřejné HTML,
+JavaScript i MP3 přesně odpovídají zdroji; audio má 268128 B /44,688 s,
+HTTP 200 audio/mp3, shodný SHA-256 a prošlo úplným dekódováním FFmpeg.
+Uživatelský poslech zatím nepotvrzený.
+
+Rozhodnutí: Míla výslovně schválil zveřejnění i p+n Datova dokončeného učitele.
+Společný balíček c1b45ca7 je na GitHubu a v Cockpitu, Sovička má samostatný
+Pages cíl. Žádná nová syntéza; soví automatika zůstává vypnutá.
+
+Další krok: Uživatelský poslech zveřejněné promluvy.
+
+Navrhované další kroky: Po meziúkolu navázat v samostatném Adam SDK na uložený
+krok po90ed707. Případná oprava převzetí Pages účtenky je samostatný úkol.
+
+Technický důkaz: Cockpit job31f0dcd2b3c4645ece5b8016a3e33572 completed,
+158 PASS převzato, smoke5/5, chráněné služby beze změny. Pages
+jobc36ce687cc0738e1d0b67514cb71d131 zůstal attention/deployment uncertain,
+ale jeho původní workflow46955901041 dokončilo success nad přesným c1b45ca7;
+GitHub deployment8236460891 success a veřejné soubory ověřené čtecím auditem.
+Původní publikace nebyla opakovaná a její účtenka se zpětně nemění.
+Původní pracovní proud UcitelFrancouzstiny obnovený. Samostatný důkaz:
+data/daily_3am/receipts/20261202_publication.json a revisions/20261202_manual/.
+Výsledkový lokální zápis není důvodem k dalšímu p+n.
+
+
+## 2026-12-02 21:01 CET — Oprava zakončení CSV pro CI
+
+Hotovo: Nový CSV záznam používá LF jako zbytek souboru. Všechny parsované
+hodnoty včetně doslovného zdrojového textu zůstaly shodné, MP3 se nemění.
+
+Rozhodnutí: Jde o opravu chyby tohoto zveřejnění v již schváleném rozsahu.
+Žádná nová syntéza ani opakování původního Pages běhu.
+
+Další krok: Dokončit navazující registrované p+n opravy a ověřit jeho CI.
+
+Navrhované další kroky: Uživatelský poslech a uložený další krok Adam SDK.
+
+Technický důkaz: GitHub CI46955042049 selhalo na git diff --check kvůli
+CR v posledním řádku CSV; kontrola celého původního rozsahu po opravě PASS.
+Důkaz csv_line_ending_fix.json v revisions/20261202_manual. Veřejné audio
+a učitel zůstávají doložené předchozím vydáním c1b45ca7.
+
+
+## 2026-12-02 21:07 CET — Navazující oprava CSV vydaná
+
+Hotovo: Metadata promluvy prošla opravou konce řádku, přesný text i veřejná
+MP3 zůstávají shodné. GitHub a Cockpit jsou na49dbd07f; veřejné Pages
+zůstávají doložené původním úspěšným během nad c1b45ca7, jeho webové assety
+jsou totožné s novým mainem.
+
+Rozhodnutí: Dokončená oprava v již schváleném p+n. Žádné nové TTS ani
+opakování původní Pages publikace, automatika zůstává vypnutá.
+
+Další krok: Uživatelský poslech.
+
+Navrhované další kroky: Uložený další krok samostatného Adam SDK beze změny.
+
+Technický důkaz: Job6aaa168b1f1c46c51a6061a188040317 completed,2 commity
+do49dbd07f,108 PASS převzato/smoke5, chráněné služby beze změny. Původní
+chyba CI na CR odstraněná; všechny CSV hodnoty prokazatelně shodné a
+git diff --check původního rozsahu PASS. Automatické CI46959305445: queued; zelený výsledek zatím nepotvrzený.
+Účtenka release_csv_fix_receipt.json a corrective_ci_status.json v
+revisions/20261202_manual. Tento lokální výsledkový zápis nepovoluje další
+push ani restart.

@@ -1,5 +1,30 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-02 22:18 CET — Dodatečné ověření původního Pages výsledku
+
+Hotovo: Připravené výslovné převzetí původního Pages výsledku bez opakování
+publikace. Nový podepsaný soukromý důkaz váže původní účtenku, přesný běh,
+repozitář/workflow/čas původního požadavku, commit, navázaný deployment a
+veřejné soubory bajtově shodné s původním zdrojem. Historická účtenka se
+nepřepisuje. GET pouze čte uložený důkaz, neprovádí síť ani obnovu.
+
+Rozhodnutí: Míla výslovně schválil tuto úzkou opravu a navázání na p+n
+konektoru. Aktivní/requested vydání dál blokují; starý důkaz platí jen pro
+ukončený nejistý Pages pokus a jeho předka aktuálního main. Bez modelového
+tahu, dispatch, retry, změny současného pointeru či původní účtenky.
+
+Další krok: Převzít původní Sovičku registrovaným reconcile_pages_release,
+začlenit oba ověřené Datovy commity a dokončit již schválené p+n konektoru.
+Navrhované další kroky: Samostatná publikace soukromého Site a následná
+výslovná přejímka WhatsAppu; potom návrat k vývoji samostatného Adam SDK.
+
+Technický důkaz: Testy původního běhu/deploymentu/časového okna, byte shody,
+HMAC, zachování bytes/mtime, idempotence bez sítě, změny původní účtenky,
+symlinků/práv a zachování aktivní i Git ancestry pojistky. Konečné brány,
+lokální commit, skutečné převzetí a p+n:
+private/personal_connector_release_20261202/completion.json. Tento vývojový
+zápis sám není doklad nasazení ani povolení opakovat původní Pages běh.
+
 Fotografie byly30.11. na výslovný pokyn Míly vyčleněné do samostatného
 projektu project-photo-library (Knihovna fotografií). Jejich aktuální stav je
 v memory/projects/photo_library.md a vlastním handoffu/TVBCP. Historie níže

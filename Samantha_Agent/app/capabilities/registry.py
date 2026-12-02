@@ -12,6 +12,14 @@ from app.capabilities.models import (
 
 CAPABILITIES: tuple[CapabilityRecord, ...] = (
     CapabilityRecord(
+        capability_id="reconcile_pages_release", label="Ověřit původní nejistý Pages výsledek",
+        risk=RiskLevel.LOCAL_WRITE, reads=("pinned original release receipt, GitHub GET and exact public assets",),
+        writes=("one immutable signed private verification; original receipt remains unchanged",),
+        tool="app.communication.luna_release.reconcile_pages_release", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+        notes="Terminal recovery only; no model, dispatch, retry, push, deployment or status-write fallback.",
+    ),
+    CapabilityRecord(
         capability_id="personal_connector_relay_pair", label="Spárovat Mac se soukromým pluginem",
         risk=RiskLevel.SYSTEM_CHANGE, reads=("explicit private Sites service credential",),
         writes=("Keychain device identity and one expiring cloud pairing",),

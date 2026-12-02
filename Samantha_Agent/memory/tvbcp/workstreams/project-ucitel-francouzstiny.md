@@ -292,3 +292,93 @@ ze zdroje, API523, protokol i driver digest shodné; live_teacher=true,
 microphone=true, speech_available=true. E-mail owned/loaded/enabled.
 Finální dokumentační brána/commit: private french_tutor_phase2_20261202/completion.json.
 Závěrečný dokumentační zápis pro další balíček, bez dalšího p+n.
+
+## 2026-12-02 20:17 CET — Všechna slovesa, časy a volná změna tématu
+
+### Hotovo
+
+Jana vybírá všechna dostupná slovesa a k nim čas či způsob. Přibyly předložky,
+spojky a souvětí, číslovky a vlastní téma; způsob práce domluví s Terrou.
+Změnit téma zachová probranou část a výsledky. Samostatné Ukončit téma
+zmizelo, Zahájit navržené téma je výrazné a nad výběrem. Historie uchová
+odpověď, hodnocení, vzor a vysvětlení; chybnější látka se vrací přednostně.
+
+### Rozhodnutí
+
+Výslovný Mílův požadavek: žádná pevná nabídka pouze dvou sloves, výběr času,
+libovolná domluva v chatu a jediné Změnit téma bez nutnosti původní dokončit.
+Chybějící místní tvary připravuje Terra až na vědomý pokyn; výběr menu sám
+nikdy nevolá model. Soukromá data a kanonické slovníky zůstávají zachované.
+
+### Další krok
+
+Samostatně schválit p+n tohoto lokálně dokončeného rozšíření.
+
+### Navrhované další kroky
+
+- Po vydání přejmout živou Terru, hlas a změnu tématu na Macu v Janičce.
+- WhatsApp pokračování ponechat v jeho oddělené větvi c3ff6c6c.
+
+### Technický důkaz
+
+131 nabízených sloves/spojení, všechny aktivní slovesné UID pokryté, 9 časů
+nebo způsobů. 50 cílených Python testů včetně spuštění17 Node scénářů;
+Safari nad oddělenou syntetickou učebnou ověřilo výběr, nedokončenou změnu
+i kontrastní zahájení návrhu. FakeTeacher bez placeného volání a bez osobní
+DB; nejde o přejímku skutečné Terry či mikrofonu. Konečná programová brána,
+účtenka a lokální commit: private french_tutor_topics_20261202/completion.json
+v Data kopii. Vývoj bez push/nasazení, stávající běžící učebna beze změny.
+
+
+## 2026-12-02 20:51 CET — Rozšíření témat nasazené
+
+### Hotovo
+
+V živé učebně je všech 131 sloves/spojení, devět časů a způsobů a sedm
+okruhů. Výrazné Zahájit navržené téma a Změnit téma jsou dostupné; Terra,
+mikrofon a FR čtení mají příznak true. Žádné nové placené zkoušky.
+
+### Rozhodnutí
+
+Míla schválil společný balíček Sovičky a Datova učitele. Původní neúspěšné
+p+n se neopakuje; nové registrované vydání do c1b45ca7 je potvrzené.
+WhatsApp c3ff6c6c zůstává v oddělené větvi mimo vydání.
+
+### Další krok
+
+Fyzicky na Macu přejmout živou výuku, změnu tématu a hlas.
+
+### Navrhované další kroky
+
+Další plán beze změny; dokončené p+n ani modelové pokusy neopakovat.
+
+### Technický důkaz
+
+Job31f0dcd2b3c4645ece5b8016a3e33572 completed, push/deploy confirmed,
+3 commity do c1b45ca7, 158 PASS převzato, smoke5/5 a chráněné služby
+beze změny. API vrací131 sloves/9 časů/7 okruhů, učebna HTTP200 s novými
+ovladači. Protokol french-teacher-2 a driver digest odpovídají. Původní
+attention job67a831d4f0409f5843f5921257b774b4 zůstává historicky zachovaný.
+Soukromý důkaz data/daily_3am/revisions/20261202_manual/
+release_cockpit_receipt.json a french_live_summary.json. Mac přejímka
+živého modelu a zvuku není nahrazená HTTP auditem. Závěrečný lokální
+výsledkový commit čeká na další balíček, nové p+n není potřeba.
+
+
+## 2026-12-02 21:07 CET — Navazující společný balíček vydaný
+
+Hotovo: Učitel zůstává nasazený se všemi novými volbami; poslední společný
+balíček49dbd07f doplnil opravu CSV Sovičky a výsledkové zápisy.
+
+Rozhodnutí: Dokončené již schválené p+n, bez další teacher/audio zkoušky
+a bez opakování původních nejistých úloh.
+
+Další krok: Fyzická Mac přejímka skutečné Terry, hlasu a změny tématu.
+
+Navrhované další kroky: Beze změny. WhatsApp zůstává oddělený.
+
+Technický důkaz: Job6aaa168b1f1c46c51a6061a188040317 completed, push/deploy
+confirmed,108 PASS převzato, smoke5/5, chráněné služby beze změny. Kód
+učitele se proti ověřenému c1b45ca7 nemění. Automatické CI46959305445:
+queued; zelený výsledek zatím nepotvrzený. Konečný důkaz ve společné soukromé revisions/20261202_manual.
+Výsledkový lokální commit není důvodem k novému p+n.

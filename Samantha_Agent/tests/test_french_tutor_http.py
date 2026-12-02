@@ -72,6 +72,22 @@ class FrenchTutorHttpTests(unittest.TestCase):
         self.assertEqual(status, 200)
 
 
+    def test_select_verb_tense_archive_and_start_another_topic_through_http(self):
+        state=self.post('start',topic='verbs',verb='finir',tense='present')
+        old=state['lesson']['id']
+        state=self.post('answer',state,answer='finis')
+        state=self.post('abandon',state)
+        state=self.post('start',topic='verbs',verb='avoir',tense='future')
+        self.assertIn('avoir',state['lesson']['title'])
+        self.assertEqual(state['totals']['independent'],1)
+        status,_,raw=self.call('/api/french-tutor/history/'+old)
+        self.assertEqual(status,200)
+        self.assertEqual(json.loads(raw)['attempts'][0]['answer'],'finis')
+        status,_,raw=self.call('/ucitel-francouzstiny/')
+        self.assertIn(b'id="changeTopicBtn"',raw)
+        self.assertNotIn(b'id="abandonBtn"',raw)
+        self.assertIn(b'class="primary" id="proposalBtn"',raw)
+
     def test_all_five_explicit_actions_and_receipt_recovery(self):
         state = self.post('start', topic='aller')
         state = self.post('chat', state, text='Prosím pomaleji.')

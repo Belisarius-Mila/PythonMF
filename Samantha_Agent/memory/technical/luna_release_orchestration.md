@@ -593,3 +593,21 @@ Plná místní brána 2258 testů PASS (493,520 s unit část; 502,1 s fáze), 5
 Adam převzal účtenku v nativní relaci a jednou ověřil GitHub head, health HTTP 200 a přesnou shodu živého HTML se zdrojem; SHA-256 23faa858e96af264b405a3af1b7a5a78255d2e41eda3652d449b9a42393056dc, nové tlačítko přítomné. returned_to_adam=false zůstává portálový příznak, není důvodem retry.
 
 Samotné převzetí: 26516 vstupních, 0 cached, 72 výstupních tokenů (z toho 13 reasoning), celkem 26588. Při schváleném Standard ceníku odhad 0,6719 kreditu; neobsahuje kandidátský probe, Adama ani jiné části práce a nejde o fakturu nebo důkaz úspory celého postupu. Terra zůstává preferovaným release_executor do dalšího rozhodnutí Míly; simple_developer beze změny. Fyzická Safari přejímka fullscreen NEOVĚŘENO. Tento závěrečný zápis je místní pro příští balíček, bez nového zásahu do UI nebo dalšího p+n.
+
+## 2026-12-02 22:18 CET — Pozdní převzetí původního Pages výsledku
+
+Výslovná terminálová operace app.communication.luna_release.reconcile_pages_release
+vyžaduje confirmed=true, původní job_id a SHA256 jeho neměnné účtenky,
+workflow_run_id, deployment_id a konkrétní veřejné asset_paths v registrované
+aplikaci. Tyto hodnoty jsou jen selektory; důkaz tvoří GitHub GET a HTTPS.
+Běh musí mít správný repozitář/workflow/commit, success a created_at v okně
+původního požadavku. Deployment musí mít stejný commit, github-pages a success
+s log_url odkazujícím na tento běh. Entry HTML i zvolené assety se porovnají
+se zdrojem docs/ původního commitu. Žádné dispatch, watch, push nebo deploy.
+
+Vznikne pouze nový privátní immutable late-pages/job_id.json, HMAC oddělený
+doménou od původního job tokenu, vázaný na původní SHA256. Původní job, jeho
+mtime a current.json se nemění. Stejné potvrzení převezme existující důkaz
+bez sítě; konfliktní/poškozený důkaz se nepřepíše. status ho může zobrazit
+odděleně od historické attention účtenky. Import/GET nic neověřují po síti.
+To neopravňuje další publikaci ani samo neoznačuje běžící Cockpit jako nový.

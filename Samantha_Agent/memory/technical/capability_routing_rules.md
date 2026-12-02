@@ -608,3 +608,11 @@ globální větou, digestem plánu a stabilním requestem. Vykonavatel
 `app.worktree_cleanup_selected.SelectedCleanup` nemění hodinovou aktivaci,
 autosave ani větve. Podrobnosti a hranice: workspace_housekeeping.md.
 Generický shell registr obsahuje pouze přípravu, nikoli vykonání mazání.
+
+## Pages — převzetí původního nejistého výsledku (2.12.2026)
+
+reconcile_pages_release směruje na app.communication.luna_release.reconcile_pages_release.
+Výslovný potvrzený terminálový lokální zápis odděleného podepsaného důkazu;
+GitHub a veřejný HTTPS jen čte. Přesná původní účtenka/hash/run/deployment,
+registrovaný projekt a bajty veřejných zdrojů. Bez SDK/MCP nástroje, modelu,
+push/publikace/retry, přepisu historie či automatické obnovy na GET.

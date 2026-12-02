@@ -307,6 +307,9 @@ class ProjectIntegrationQueue:
                 raise ValueError('Release evidence needs an aware timestamp.')
             return parsed
         for job in uncertain:
+            late = self.release_store.pages_verification(job)
+            if late and ancestor(job.get('target_head'), main):
+                continue
             # Preserve the old uncertainty. Only a later, fully confirmed release
             # of the same target containing it can supersede its integration lock.
             if job['state'] != 'attention' or job.get('phase') != 'done':

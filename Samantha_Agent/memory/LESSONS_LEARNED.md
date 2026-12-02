@@ -910,6 +910,15 @@ klientskými, persistence/recovery a frontendovými smluvními testy bez modelu.
   stejného commitu a závěrečný HTTPS smoke provést přes systémový curl. Nejasný
   výsledek nikdy automaticky neopakovat; nejprve korelovat workflow ID,
   deployment ID, commit a veřejný HTTP stav.
+- Ověřeno znovu 02122026: po attention účtence čekat jen na původní běh
+  pomocí gh run watch s přesným ID. Success workflow a deployment stejného
+  SHA doplnit porovnáním veřejného HTML, JS a MP3 se zdrojem a úplným
+  dekódováním audia. Uložit samostatný čtecí důkaz; původní účtenku neměnit.
+
+- Doplnění 02122026: dodatečné ověření původního úspěchu musí být strojově
+  převzatelné. Registrovaný reconcile připne původní hash, run/čas, deployment
+  a veřejné bajty; nový HMAC důkaz zachová historickou účtenku i její mtime.
+  Integrační GET pouze čte, stále vyžaduje Git předka a nepřekryje active/requested.
 
 ### LL-024 — Server-owned operaci nesmí autorizovat ani blokovat modelová obálka
 

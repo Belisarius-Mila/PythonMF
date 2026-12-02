@@ -251,5 +251,81 @@ class MmtxPagesDeployTests(unittest.TestCase):
         self.assertIn("--location", run.call_args.args[0])
 
 
+class ExistingPagesVerificationTests(unittest.TestCase):
+    def fixture(self):
+        from app.communication.mmtx_pages_deploy import PAGES_WORKFLOW
+        data={'run':{'id':123,'name':PAGES_WORKFLOW,'repository':{'full_name':GITHUB_REPOSITORY},
+                     'head_sha':HEAD,'status':'completed','conclusion':'success',
+                     'created_at':'2026-12-02T19:45:00Z','updated_at':'2026-12-02T19:49:00Z'},
+              'deployment':{'id':456,'sha':HEAD,'environment':'github-pages','created_at':'2026-12-02T19:48:00Z'},
+              'statuses':[{'state':'success','environment_url':'https://belisarius-mila.github.io/PythonMF/',
+                           'log_url':f'https://github.com/{GITHUB_REPOSITORY}/actions/runs/123/job/789',
+                           'created_at':'2026-12-02T19:49:00Z'}], 'http_status':b'200', 'bad_asset':False}
+        files={'index.html':b'<html>synthetic</html>','app.js':b'// synthetic'}
+        calls=[]
+        def runner(args, **kwargs):
+            calls.append(tuple(args))
+            if args[:2]==['/usr/local/bin/gh','api']:
+                path=args[2]
+                if path.endswith('/actions/runs/123'):value=data['run']
+                elif path.endswith('/deployments/456'):value=data['deployment']
+                elif path.endswith('/deployments/456/statuses'):value=data['statuses']
+                else:raise AssertionError(args)
+                output=json.dumps(value)
+            elif 'cat-file' in args:output=str(len(files[args[-1].rsplit('/',1)[1]]))
+            elif 'show' in args:output=files[args[-1].rsplit('/',1)[1]]
+            elif args[0]=='/usr/bin/curl':
+                content=b'changed' if data['bad_asset'] else files[args[-1].rsplit('/',1)[1]]
+                output=content+b'\n'+data['http_status']
+            else:raise AssertionError('No mutation is allowed: '+str(args))
+            return subprocess.CompletedProcess(args,0,output,b'')
+        kwargs=dict(source_repo=Path('/synthetic'),target_head=HEAD,workflow_run_id=123,deployment_id=456,
+                    requested_after='2026-12-02T19:44:00Z',requested_before='2026-12-02T19:47:00Z',
+                    smoke_path='colors-numbers/',asset_paths=['index.html','app.js'],runner=runner)
+        return data,calls,kwargs
+
+    def test_existing_exact_run_deployment_and_assets_are_verified_using_only_reads(self):
+        from app.communication.mmtx_pages_deploy import verify_existing_pages_run
+        data,calls,kwargs=self.fixture()
+        proof=verify_existing_pages_run(**kwargs)
+        self.assertEqual(proof['main_head'],HEAD);self.assertEqual(proof['workflow_run_id'],123)
+        self.assertEqual(proof['deployment_id'],456);self.assertEqual(len(proof['assets']),2)
+        self.assertTrue(all('workflow' not in args and 'push' not in args and 'watch' not in args for args in calls))
+        self.assertTrue(all(args[1]=='api' for args in calls if args[0].endswith('/gh')))
+        self.assertTrue(all('--location' not in args for args in calls))
+
+    def test_wrong_head_repo_workflow_time_or_deployment_cannot_attest_success(self):
+        from app.communication.mmtx_pages_deploy import verify_existing_pages_run
+        changes=[('run','head_sha','b'*40),('run','name','Other workflow'),('run','conclusion','failure'),
+                 ('run','created_at','2026-12-02T20:00:00Z'),('run','created_at','2026-12-02T19:45:00'),
+                 ('run','repository',{'full_name':'another/repository'}),('deployment','sha','c'*40),
+                 ('deployment','environment','staging')]
+        for area,key,value in changes:
+            data,calls,kwargs=self.fixture();data[area][key]=value
+            with self.subTest(key=key,value=value),self.assertRaises(MmtxPagesDeployError):
+                verify_existing_pages_run(**kwargs)
+            self.assertFalse(any(args[0]=='/usr/bin/curl' for args in calls))
+
+    def test_deployment_must_link_the_same_original_run_and_canonical_public_site(self):
+        from app.communication.mmtx_pages_deploy import verify_existing_pages_run
+        for key,value in [('log_url',f'https://github.com/{GITHUB_REPOSITORY}/actions/runs/1234/job/789'),
+                          ('environment_url','https://foreign.invalid/'),('state','failure')]:
+            data,calls,kwargs=self.fixture();data['statuses'][0][key]=value
+            with self.subTest(key=key),self.assertRaises(MmtxPagesDeployError):verify_existing_pages_run(**kwargs)
+
+    def test_http_success_without_exact_bytes_or_redirect_is_not_verification(self):
+        from app.communication.mmtx_pages_deploy import verify_existing_pages_run
+        for key,value in [('bad_asset',True),('http_status',b'302'),('http_status',b'404')]:
+            data,calls,kwargs=self.fixture();data[key]=value
+            with self.subTest(key=key),self.assertRaises(MmtxPagesDeployError):verify_existing_pages_run(**kwargs)
+
+    def test_private_traversal_duplicate_or_missing_entry_assets_stop_before_network(self):
+        from app.communication.mmtx_pages_deploy import verify_existing_pages_run
+        for assets in [['../private'],['index.html','index.html'],['app.js'],['https://foreign.invalid/index.html']]:
+            data,calls,kwargs=self.fixture();kwargs['asset_paths']=assets
+            with self.subTest(assets=assets),self.assertRaises(MmtxPagesDeployError):verify_existing_pages_run(**kwargs)
+            self.assertEqual(calls,[])
+
+
 if __name__ == "__main__":
     unittest.main()

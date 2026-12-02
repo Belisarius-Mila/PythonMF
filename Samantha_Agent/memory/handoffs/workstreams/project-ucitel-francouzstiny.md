@@ -4,9 +4,62 @@ Nazev: UcitelFrancouzstiny
 Pracovni proud: project-ucitel-francouzstiny
 Typ: Project
 Priorita: 1
-Stav: ceka na retest
+Stav: nasazeno, ceka na fyzickou Mac prejimku
 Pripomenout pri startu: ne
 Datum: 2026-12-02
+Posledni potvrzene vydani: 49dbd07f, navazujici oprava CSV a vysledkove zapisy; technicka prejimka hotova.
+
+## Aktuální výsledek — 2026-12-02 20:50 CET
+
+Rozšíření témat je nasazené: živé API nabízí 131 sloves/slovesných spojení,
+devět časů a způsobů a sedm okruhů. Učebna HTTP 200 obsahuje výrazné
+Zahájit navržené téma a Změnit téma. Terra, mikrofon a FR čtení mají příznak
+true; fyzická přejímka skutečné výuky a hlasu zůstává otevřená.
+
+Míla výslovně schválil nový společný balíček Sovičky a Datova učitele.
+Registrované p+n 31f0dcd2b3c4645ece5b8016a3e33572 dokončilo push tří commitů
+do c1b45ca7 i nasazení Cockpitu; 158 PASS převzato, smoke 5/5, chráněné
+služby beze změny. GitHub tento head potvrdil čerstvým síťovým čtením.
+WhatsApp c3ff6c6c zůstává oddělený a není součástí tohoto vydání.
+
+Původní neúspěšné vydání 67a831d4f0409f5843f5921257b774b4 nebylo opakované;
+jeho historická účtenka zůstává zachovaná. Samostatná publikace Sovičky na
+Pages je dokončená a doložená čtecím auditem původního workflow; nejde o další
+nasazení Cockpitu. Původní pracovní proud UcitelFrancouzstiny byl obnovený.
+
+Důkaz: data/daily_3am/revisions/20261202_manual/release_cockpit_receipt.json
+a french_live_summary.json; neobsahují osobní odpovědi. Žádné nové placené
+teacher/audio zkoušky. Další krok: Mac přejímka výběru sloves, změny tématu,
+živé Terry a hlasu. Následující lokální výsledkový commit není důvodem
+k opakování p+n; starší časované záznamy níže jsou historie.
+
+## Aktuální pokračování — 2026-12-02 20:17 CET
+
+Lokálně hotové rozšíření nabídky: všech 131 sloves/slovesných spojení z
+propojeného zdroje (107 udržovaných infinitivů + slovesné karty Jany), devět
+časů/způsobů, předložky, spojky a souvětí, číslovky a vlastní domluva s Terrou.
+Úplné místní tabulky fungují přímo, ostatní výběry připraví Terra až na
+výslovný pokyn. Žádné automatické volání po změně menu ani automatický retry.
+Jediné Změnit téma archivuje probranou část a hodnocení, pak dovolí nový
+výběr; samostatné Ukončit téma v UI odstraněné. Backend abandon zůstává
+kvůli kompatibilitě a bezpečnému odpojení čekajícího výsledku. Úvodní čekající
+chat bez lekce přejde bezpečně do místních slovíček jako v dosavadní obnově.
+Výrazné Zahájit navržené téma je nad formulářem, starý návrh se po startu
+či změně nenabízí znovu. Nové výsledky rozlišují sloveso/čas/osobu/režim,
+historie ukazuje odpověď, hodnocení, vzor i vysvětlení. Staré lekce zachované.
+
+Vývoj je v existující Data kopii na `data/ucitel-francouzstiny-topics-20261202`,
+základ main 110aa25c. WhatsApp commit c3ff6c6c zachovaný v jeho původní větvi,
+není součástí tohoto vývoje. Main ani běžící Cockpit se tímto krokem nemění;
+pozdější nasazení konektoru samo nedokládá nasazení nových voleb učitele.
+
+Důkaz: 50 cílených Python testů včetně 17 Node scénářů, skutečná Safari UI
+kontrola s odděleným FakeTeacher a syntetickou DB. Žádný nový placený model,
+mikrofonový přepis či syntéza. Finální programová brána, commit a stav Git
+jsou v private `french_tutor_topics_20261202/completion.json` Data kopie.
+Další krok: samostatně schválené p+n, pak Mac přejímka skutečné výuky/hlasu.
+Fyzická kontrola s FakeTeacher nepotvrzuje kvalitu živé výuky ani mikrofon.
+Starší vydání a aktivace níže jsou historické důkazy; neopakovat jejich joby.
 
 ## Co se resilo
 
@@ -117,3 +170,22 @@ Mikrofonové audio nearchivovat. Slovník Jany ani stávající hry neměnit.
 Učitel má jen minimální prázdný kontext, žádný shell, vývoj, síťové nástroje,
 MCP, pluginy či skills; od Human–Adam i vydávací role je oddělený.
 Ateliér i fotografie v tomto kroku beze změny. Vývoj nepovoluje p+n.
+
+
+## 2026-12-02 21:07 CET — Navazující společný balíček vydaný
+
+Hotovo: Učitel zůstává nasazený se všemi novými volbami; poslední společný
+balíček49dbd07f doplnil opravu CSV Sovičky a výsledkové zápisy.
+
+Rozhodnutí: Dokončené již schválené p+n, bez další teacher/audio zkoušky
+a bez opakování původních nejistých úloh.
+
+Další krok: Fyzická Mac přejímka skutečné Terry, hlasu a změny tématu.
+
+Navrhované další kroky: Beze změny. WhatsApp zůstává oddělený.
+
+Technický důkaz: Job6aaa168b1f1c46c51a6061a188040317 completed, push/deploy
+confirmed,108 PASS převzato, smoke5/5, chráněné služby beze změny. Kód
+učitele se proti ověřenému c1b45ca7 nemění. Automatické CI46959305445:
+queued; zelený výsledek zatím nepotvrzený. Konečný důkaz ve společné soukromé revisions/20261202_manual.
+Výsledkový lokální commit není důvodem k novému p+n.

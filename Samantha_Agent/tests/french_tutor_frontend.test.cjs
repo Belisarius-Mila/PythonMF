@@ -44,7 +44,7 @@ test('storage failure prevents sending an untraceable mutation', async () => {
 
 // Run the actual page script and event wiring against a small DOM, without a
 // browser host, network, microphone or real learner storage.
-function classroom({storageDenied = false} = {}) {
+function classroom({storageDenied = false, stateOverride = {}, immediateChat = false} = {}) {
   const fs = require('node:fs'), vm = require('node:vm');
   class Element {
     constructor() { this.value=''; this.children=[]; this.handlers={}; this.classList={toggle:()=>true}; this.style={setProperty:()=>{}}; }
@@ -60,15 +60,18 @@ function classroom({storageDenied = false} = {}) {
   const storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   let lesson={id:'lesson1',topic:'vocabulary',revision:0,position:0,total:10,complete:false,hinted:false,evaluation:null,messages:[],grammar:{title:'Slovíčka',hidden:true},exercise:{key:'word:vfr-0001',uid:'vfr-0001',topic:'vocabulary',prompt:'okno',instruction:'Přelož',audio_url:'/api/french-tutor/audio/vfr-0001'}};
   let state={phase:'foundation',notice:'První fáze',topics:[{id:'vocabulary',title:'Slovíčka'}],vocabulary_count:523,progress:[],history:[],lesson};
+  state={...state,...stateOverride}; lesson=state.lesson;
   let releaseChat=null;
-  const win={addEventListener:()=>{}};
+  const win={addEventListener:()=>{},confirm:()=>true};
   Object.defineProperty(win,'localStorage',{get:()=>{if(storageDenied)throw new Error('denied');return storage;}});
   const context={window:win,document:{getElementById:id=>elements[id],createElement:()=>new Element(),documentElement:new Element()},crypto:{randomUUID:()=>require('node:crypto').randomUUID()},
     Audio:class {constructor(url){this.url=url;}pause(){} play(){played.push({url:this.url,hinted:lesson.hinted});return Promise.resolve();}},
     fetch:async (url,options)=>{
       if(options.body){const body=JSON.parse(options.body);posts.push({url,body});
         if(url.endsWith('/hint')){lesson={...lesson,hinted:true,revision:lesson.revision+1,grammar:{title:'Slovíčka',rule:'Pravidlo',example:'Příklad',forms:[]},exercise:{...lesson.exercise,hint:'fenêtre'}};state={...state,lesson};}
-        if(url.endsWith('/chat')) await new Promise(resolve=>{releaseChat=resolve;});
+        if(url.endsWith('/chat')) { if (!immediateChat) await new Promise(resolve=>{releaseChat=resolve;}); else state={...state,proposal:{id:'proposal1',title:'Domluvené téma',exercise_count:3}}; }
+        if(url.endsWith('/abandon')) { lesson={...lesson,complete:true,closed:true,revision:lesson.revision+1,exercise:null}; state={...state,lesson}; }
+        if(url.endsWith('/start')) { lesson={id:'new-lesson',topic:body.topic,title:body.verb||body.topic,revision:0,position:0,total:6,complete:false,grammar:{hidden:true},exercise:null,messages:[]};state={...state,lesson}; }
       }
       return {ok:true,status:200,json:async()=>state};
     }};
@@ -149,4 +152,49 @@ test('initial chat without any lesson can be detached into a new local topic', a
   }});
   await c.load();const chat=c.act('chat',{text:'První téma'});await c.abandon('aller');release();await chat;
   assert.equal(posts[1].url,'/api/french-tutor/switch');assert.equal(posts[1].data.lesson_id,null);assert.equal(posts[1].data.topic,'aller');assert.equal(c.getState().lesson.id,'new');
+});
+
+const allChoices={phase:'teacher',live_teacher:true,lesson:null,
+  topics:[{id:'verbs',title:'Slovesa'},{id:'prepositions',title:'Předložky'},{id:'conjunctions',title:'Spojky a souvětí'},{id:'numerals',title:'Číslovky'},{id:'custom',title:'Vlastní téma'}],
+  verbs:[{id:'être',fr:'être',cz:'být',local_tenses:['present','future']},{id:'finir',fr:'finir',cz:'dokončit',local_tenses:['present']}],
+  tenses:[{id:'present',title:'Přítomný čas · présent'},{id:'future',title:'Budoucí čas · futur simple'},{id:'passe_compose',title:'Minulý čas · passé composé'}]};
+test('actual verb selectors send the chosen verb and tense only after explicit start', async()=>{
+  const f=classroom({stateOverride:allChoices});await f.settle();
+  assert.equal(f.elements.verb.children.length,2);
+  f.elements.verb.value='être';f.elements.verb.handlers.change();
+  f.elements.tense.value='future';f.elements.tense.handlers.change();
+  assert.equal(f.posts.length,0);assert.equal(f.elements.startBtn.textContent,'Začít lekci');
+  await f.elements.startForm.handlers.submit({preventDefault(){}});
+  assert.equal(f.posts.length,1);assert.ok(f.posts[0].url.endsWith('/start'));
+  assert.equal(f.posts[0].body.verb,'être');assert.equal(f.posts[0].body.tense,'future');
+});
+test('missing tense is planned with Terra including the exact selection and practice preference',async()=>{
+  const f=classroom({stateOverride:allChoices,immediateChat:true});await f.settle();
+  f.elements.verb.value='finir';f.elements.verb.handlers.change();
+  f.elements.tense.value='passe_compose';f.elements.tense.handlers.change();
+  f.elements.topicNote.value='Doplňování vět o cestování';f.elements.topicNote.handlers.input();
+  assert.equal(f.posts.length,0);assert.equal(f.elements.startBtn.textContent,'Připravit návrh s Terrou');
+  await f.elements.startForm.handlers.submit({preventDefault(){}});
+  assert.equal(f.posts.length,1);assert.ok(f.posts[0].url.endsWith('/chat'));
+  assert.match(f.posts[0].body.text,/finir/);assert.match(f.posts[0].body.text,/passé composé/);assert.match(f.posts[0].body.text,/cestování/);
+  assert.equal(f.elements.proposal.hidden,false);assert.equal(f.elements.proposalBtn.disabled,false);
+});
+test('other subject choices and a custom request remain explicit chat plans',async()=>{
+  for(const [topic,title] of [['prepositions','Předložky'],['conjunctions','Spojky a souvětí'],['numerals','Číslovky'],['custom','Vlastní téma']]){
+    const f=classroom({stateOverride:allChoices,immediateChat:true});await f.settle();
+    f.elements.topic.value=topic;f.elements.topic.handlers.change();
+    f.elements.topicNote.value='Postupně otázkami v rozhovoru';f.elements.topicNote.handlers.input();
+    assert.equal(f.elements.verbChoices.hidden,true);assert.equal(f.posts.length,0);
+    await f.elements.startForm.handlers.submit({preventDefault(){}});
+    assert.ok(f.posts[0].url.endsWith('/chat'));assert.ok(f.posts[0].body.text.includes(title));assert.match(f.posts[0].body.text,/otázkami/);
+  }
+});
+test('single change-topic control archives active work and reveals selection without starting another lesson',async()=>{
+  const f=classroom();await f.settle();
+  assert.equal(f.elements.abandonBtn,undefined);assert.equal(f.elements.startForm.hidden,true);
+  assert.equal(f.elements.changeTopicBtn.hidden,false);
+  await f.elements.changeTopicBtn.handlers.click();
+  assert.equal(f.posts.length,1);assert.ok(f.posts[0].url.endsWith('/abandon'));
+  assert.equal(f.elements.startForm.hidden,false);assert.equal(f.elements.changeTopicBtn.hidden,true);
+  assert.match(f.elements.status.textContent,/výsledky jsou uložené/);
 });
