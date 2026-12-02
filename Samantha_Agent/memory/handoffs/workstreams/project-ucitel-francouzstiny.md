@@ -4,7 +4,7 @@ Nazev: UcitelFrancouzstiny
 Pracovni proud: project-ucitel-francouzstiny
 Typ: Project
 Priorita: 1
-Stav: ceka na retest
+Stav: ceka na rozhodnuti
 Pripomenout pri startu: ne
 Datum: 2026-12-02
 
@@ -13,6 +13,7 @@ Datum: 2026-12-02
 Míla schválil návrh tří sloupců v TXT a zadal první fázi základu, nový
 projekt, samostatný proud Human–Adam, MD a TVBCP. Vývoj probíhá izolovaně
 na větvi `data/ucitel-francouzstiny-phase1-20261202`, základ `7ad59474`.
+Ověřený commit `e47fd054` je nyní FF začleněný do čistého mainu.
 
 ## Co je hotove
 
@@ -31,12 +32,22 @@ na větvi `data/ucitel-francouzstiny-phase1-20261202`, základ `7ad59474`.
 
 - Živá Terra, volná pedagogická analýza a diktování s revizí přepisu jsou
   navazující fáze; UI je výslovně označuje jako dosud neaktivní.
-- Fyzická přejímka Macu, FR hlasu a mobilního fokusu; nové p+n nebylo zadáno.
+- Fyzická přejímka Macu, FR hlasu a mobilního fokusu.
+- Míla 2.12. samostatně povolil p+n. První zavedení nové registrace přes
+  existující publikující proud Cockpit zastavila publikační brána starého
+  procesu. Úloha `2acd1174ab598bd4583bfb49d41f38fc`: attention, push uncertain,
+  deployment not_started. Původní účtenku zachovat a neopakovat.
+- Následný živý GitHub audit stále ukazuje origin `14fcb8fe`, dva místní
+  commity do `e47fd054`. Čerstvý terminálový validator nad mainem přebral
+  přesnou podepsanou účtenku 2210 PASS; běžící katalog má stále 35 místo 36.
 - Registrovaný proud a vstup se v běžícím Cockpitu objeví až po nasazení.
 
 ## Dalsi krok
 
-Prohlédnout první základ a vymezit napojení živé Terry bez vývojových nástrojů.
+Vyčkat na výslovný souhlas s jednorázovým registrovaným restartem Cockpitu
+Adamem pro načtení nového validatoru a poté s novým p+n přes Lunu. Souhlas
+je vyžádaný kvůli výjimce z role vykonavatele a zákazu automatického replay.
+Do té doby žádný restart, nové ID ani opakování původní úlohy.
 
 ## Navrhovane dalsi kroky
 

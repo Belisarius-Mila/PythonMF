@@ -83,7 +83,15 @@ Grafická kontrola nebyla dostupná (browser host unavailable, Safari cgWindowNo
 Fyzická přejímka velikosti textu, mobilní klávesnice a FR hlasu zůstává otevřená.
 
 Lokální izolovaná větev `data/ucitel-francouzstiny-phase1-20261202`.
-Push, začlenění do běžícího checkoutu a nasazení tímto krokem neproběhly.
+Commit `e47fd054` je 2.12. začleněný FF do kanonického mainu. Míla povolil
+p+n; původní úloha `2acd1174ab598bd4583bfb49d41f38fc` pod existujícím
+publikujícím proudem Cockpit skončila attention na publikační bráně
+starého procesu, před nasazením. GitHub po pokusu stále `14fcb8fe`, místní
+main `e47fd054`; účtenka ponechává push uncertain a deploy not_started.
+Čerstvý validator v terminálu nad mainem přebral podepsaných 2210 PASS.
+Běžící katalog stále 35 místo 36. Vyžádaný výslovný souhlas s jednorázovým
+registrovaným restartem Adamem a následným nově potvrzeným p+n přes Lunu;
+původní úlohu neopakovat ani ručně nepřepisovat její nejistotu.
 Další krok: prohlédnout základ učebny a vymezit připojení živé Terry a diktování.
 Modelová role se později aktivuje samostatně podle role registry, doložených
 nákladů a skutečné zkoušky kompatibility, bez vývojových oprávnění a bez
