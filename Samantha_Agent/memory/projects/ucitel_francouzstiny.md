@@ -82,17 +82,21 @@ soukromá `data/private/ucitel_francouzstiny_phase1_20261202/completion.json`.
 Grafická kontrola nebyla dostupná (browser host unavailable, Safari cgWindowNotFound).
 Fyzická přejímka velikosti textu, mobilní klávesnice a FR hlasu zůstává otevřená.
 
-Lokální izolovaná větev `data/ucitel-francouzstiny-phase1-20261202`.
-Commit `e47fd054` je 2.12. začleněný FF do kanonického mainu. Míla povolil
-p+n; původní úloha `2acd1174ab598bd4583bfb49d41f38fc` pod existujícím
-publikujícím proudem Cockpit skončila attention na publikační bráně
-starého procesu, před nasazením. GitHub po pokusu stále `14fcb8fe`, místní
-main `e47fd054`; účtenka ponechává push uncertain a deploy not_started.
-Čerstvý validator v terminálu nad mainem přebral podepsaných 2210 PASS.
-Běžící katalog stále 35 místo 36. Vyžádaný výslovný souhlas s jednorázovým
-registrovaným restartem Adamem a následným nově potvrzeným p+n přes Lunu;
-původní úlohu neopakovat ani ručně nepřepisovat její nejistotu.
-Další krok: prohlédnout základ učebny a vymezit připojení živé Terry a diktování.
+Vývojová větev `data/ucitel-francouzstiny-phase1-20261202`, commit `e47fd054`,
+je začleněná do mainu. Po prvním zastaveném p+n Míla výslovně povolil
+jednorázový registrovaný restart Adamem a nové p+n přes Lunu. Nové vydání
+`b866bcdd7ddccc22bc61e16994471eff` je completed přímo v proudu učitele,
+push/deploy confirmed, 3 commity do `b6e1a5be`, smoke5/5. GitHub a běžící
+kód potvrzené; katalog36, Janička/učebna HTTP200, HTML přesně ze zdroje,
+API523 karet/4 okruhy, FR MP3 s přesným otiskem. Camino/autosave beze změny.
+Původní `2acd1174ab598bd4583bfb49d41f38fc` zůstává historicky nejistá,
+nezměněná a nesmí se opakovat. Účtenka nového vydání ji zpětně nepotvrzuje.
+
+Zdrojový důkaz: 2210 PASS; publikační brána převzala podepsanou účtenku
+s pokrytím původního kódu a následných 67 dokumentačních testů.
+Další krok: fyzická přejímka na Macu, pak vymezit živou Terru a diktování.
+Současný závěrečný dokumentační zápis je místní pro další GitHub balíček;
+nevyvolává další p+n ani restart.
 Modelová role se později aktivuje samostatně podle role registry, doložených
 nákladů a skutečné zkoušky kompatibility, bez vývojových oprávnění a bez
 převzetí obecného profilu R2/Human–Adam.

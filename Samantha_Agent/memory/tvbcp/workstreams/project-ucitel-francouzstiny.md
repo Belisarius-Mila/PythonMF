@@ -18,10 +18,11 @@ Kanonický handoff: `handoffs/workstreams/project-ucitel-francouzstiny.md`.
 
 | Krok | Stav |
 | --- | --- |
-| Schválený layout a založení proudu, MD, TVBCP | Místně připravené |
-| Základ tabule, konečná cvičení, slovník, historie a obnova | Místně implementované |
+| Schválený layout a založení proudu, MD, TVBCP | Nasazené |
+| Základ tabule, konečná cvičení, slovník, historie a obnova | Nasazené, Mac přejímka čeká |
 | Živá Terra bez vývoje, volná analýza, diktování | Následující fáze, neaktivní |
-| Push, nasazení a fyzická přejímka | Čeká na samostatný krok |
+| Push a nasazení | Potvrzené b6e1a5be, smoke5/5 |
+| Fyzická přejímka | Čeká na Mac |
 
 ## Chronologicke zaznamy
 
@@ -93,3 +94,38 @@ a s novým p+n přes Lunu. Zatím nic neopakovat.
 deploy not_started. GitHub audit po výsledku stále `14fcb8fe`, dva místní
 commity. Vykonavatel `release_executor` použil schválenou `gpt-6.1-terra/high`.
 Detail zůstává private ucitel_francouzstiny_phase1_20261202/completion.json.
+
+## 2026-12-02 14:19 CET — Základ učebny skutečně vydaný
+
+### Hotovo
+
+Jana má učebnu dostupnou přes Janičku. Nový samostatný proud je v běžícím
+katalogu a základ ve třech sloupcích je nasazený. Zdrojová stránka, API
+čtyř okruhů/523 kartiček i hotová FR nahrávka byly ověřené proti skutečné
+běžící službě. Fyzická přejímka hlasu a ovládání zůstává otevřená.
+
+### Rozhodnutí
+
+Míla výslovně povolil jediný registrovaný restart Adamem, aby se načetl
+ověřený validator, a následné nové p+n přes Lunu. Nové vydání proběhlo přímo
+pod UcitelFrancouzstiny. Historická nejistá účtenka zůstala nezměněná;
+žádný původní krok se neopakoval. Živá Terra a mikrofon zůstávají další fází.
+
+### Další krok
+
+Obnovit Cockpit na Macu a projít připravenou fyzickou přejímku z Janičky.
+
+### Navrhované další kroky
+
+- Po přejímce vymezit samostatnou omezenou roli živé Terry.
+- Diktování doplnit s kontrolou přepisu a výslovným potvrzením odpovědi.
+
+### Technický důkaz
+
+Job `b866bcdd7ddccc22bc61e16994471eff` completed, push/deploy confirmed,
+head `b6e1a5be`, code stamp `dcb688f97eee4bd9`, smoke5/5. Zdroj2210 PASS;
+registrovaná publikační brána převzala podepsaný důkaz s dokumentačními67.
+Živý GitHub aligned, 36 proudů, učebna HTTP200 a přesná shoda HTML/FR MP3,
+Camino/autosave beze změny. Původní neúspěšná účtenka beze změny.
+Podrobnosti private ucitel_francouzstiny_phase1_20261202/completion.json.
+Závěrečný dokumentační zápis čeká na další balíček, bez dalšího p+n.

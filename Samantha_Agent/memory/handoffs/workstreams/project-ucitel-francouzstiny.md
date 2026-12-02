@@ -4,7 +4,7 @@ Nazev: UcitelFrancouzstiny
 Pracovni proud: project-ucitel-francouzstiny
 Typ: Project
 Priorita: 1
-Stav: ceka na rozhodnuti
+Stav: ceka na retest
 Pripomenout pri startu: ne
 Datum: 2026-12-02
 
@@ -30,24 +30,28 @@ Ověřený commit `e47fd054` je nyní FF začleněný do čistého mainu.
 
 ## Co neni hotove
 
+- Fyzická přejímka Macu, velikosti textu, FR hlasu a mobilního fokusu.
 - Živá Terra, volná pedagogická analýza a diktování s revizí přepisu jsou
   navazující fáze; UI je výslovně označuje jako dosud neaktivní.
-- Fyzická přejímka Macu, FR hlasu a mobilního fokusu.
-- Míla 2.12. samostatně povolil p+n. První zavedení nové registrace přes
-  existující publikující proud Cockpit zastavila publikační brána starého
-  procesu. Úloha `2acd1174ab598bd4583bfb49d41f38fc`: attention, push uncertain,
-  deployment not_started. Původní účtenku zachovat a neopakovat.
-- Následný živý GitHub audit stále ukazuje origin `14fcb8fe`, dva místní
-  commity do `e47fd054`. Čerstvý terminálový validator nad mainem přebral
-  přesnou podepsanou účtenku 2210 PASS; běžící katalog má stále 35 místo 36.
-- Registrovaný proud a vstup se v běžícím Cockpitu objeví až po nasazení.
+
+## Aktuální provozní výsledek
+
+Míla výslovně povolil jeden registrovaný restart Adamem pro načtení nového
+validatoru a potom nové p+n přes Lunu. Restart ověřil nový proces a katalog
+36 proudů. Nová úloha `b866bcdd7ddccc22bc61e16994471eff` patří přímo
+`project-ucitel-francouzstiny`: completed, push confirmed, deploy confirmed.
+Vydané všechny 3 commity do `b6e1a5be`, smoke5/5, chráněné služby beze změny.
+GitHub a nasazení tohoto headu ověřené. Živý vstup Janička i učebna HTTP200,
+HTML přesně shodné se zdrojem, API523 karet/4 okruhy a FR MP3 ověřené.
+
+Původní úloha `2acd1174ab598bd4583bfb49d41f38fc` zůstává historicky
+attention/push uncertain/deploy not_started. Její účtenka se nezměnila;
+nové úspěšné vydání není zpětným potvrzením původního pokusu. Neopakovat jej.
 
 ## Dalsi krok
 
-Vyčkat na výslovný souhlas s jednorázovým registrovaným restartem Cockpitu
-Adamem pro načtení nového validatoru a poté s novým p+n přes Lunu. Souhlas
-je vyžádaný kvůli výjimce z role vykonavatele a zákazu automatického replay.
-Do té doby žádný restart, nové ID ani opakování původní úlohy.
+Obnovit Cockpit na Macu a projít fyzickou přejímku učebny z Janičky podle
+`UcitelFrancouzstiny_faze1_prejimka_2026-12-02.txt` v Downloads.
 
 ## Navrhovane dalsi kroky
 
