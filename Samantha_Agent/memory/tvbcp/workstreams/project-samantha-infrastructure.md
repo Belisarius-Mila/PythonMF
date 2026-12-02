@@ -2685,3 +2685,26 @@ Povinná cílená doménová validace1870 PASS, podepsaná místní účtenka.
 Audit a rollback docs/personal_connector/DISCOVERY.md, projektová paměť
 projects/personal_connector.md. Omezení: dosud bez cloudového propojení,
 fyzické přejímky iPhone/Mac, get_file a senderu. Předchozí projekty zachované.
+
+
+## 2026-12-02 18:53 CET — P+n první etapy osobního konektoru
+
+Hotovo: První místní základ je pushnutý a nasazený v Cockpitu. Stránka
+Servis → Osobní konektor i její stav jsou dostupné; čtení je vypnuté,
+složka nenastavená, GET nevytvořil soukromou DB. Reálné fotografie se nečetly.
+
+Rozhodnutí: Míla výslovně schválil p+n. Rozsah2 commitů, konečný zdroj2dd2db72;
+cloudové propojení ani WhatsApp tato etapa neobsahuje. Centrální role zůstala
+beze změny, vykonavatel gpt-6.1-terra/high dle schválené politiky.
+
+Další krok: Fyzická přejímka místního ovládání na Macu.
+
+Navrhované další kroky: Etapa3 autentizovaný relay; iPhone přes mobilní data;
+později samostatný WhatsApp dry-run/confirm; služba až po přejímce.
+
+Technický důkaz: completed59c7f1f35d87292f343d422626fbebba, push/deploy confirmed,
+1870 PASS reused, smoke5/5 a protected_services_unchanged=true. Code stamp
+d713f5361ec0e6f0; Adam ověřil shodu živého HTML se zdrojem a stav off/bez
+mapování. Fyzická Mac/iPhone přejímka zatím neprovedená; Sites nezměněný.
+Závěrečný důkaz private/personal_connector_20261202/release-verification.json.
+Zápis po vydání je místní pro příští balíček, není důvodem nového p+n.

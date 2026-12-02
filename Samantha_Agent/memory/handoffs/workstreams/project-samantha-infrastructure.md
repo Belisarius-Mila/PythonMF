@@ -1,5 +1,29 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-02 18:53 CET — Osobní konektor: p+n první etapy dokončené
+
+Mílou schválené p+n přes submit_release, účtenka59c7f1f35d87292f343d422626fbebba:
+completed, push/deploy confirmed,2 commity do2dd2db722777. Centrální vykonavatel
+release_executor gpt-6.1-terra/high, role a modelová politika se neměnily.
+Brána1870 PASS převzatá platnou podepsanou účtenkou, smoke5/5, chráněné
+Camino/autosave shodné. Nasazený code stamp d713f5361ec0e6f0.
+
+Adam jednou ověřil GitHub/main na2dd2db72 a HTTP200 /personal-connector;
+živé HTML přesně odpovídá zdroji. Status: enabled=false, configured=false,
+cloud_connected=false, whatsapp_available=false. GET nezaložil DB, reálné
+fotografie nebyly čtené. Soukromý Sites/plugin se tímto p+n neměnil.
+
+Příprava zachovala opuštěný nulový Git index.lock pod novým jménem bez
+mazání a použila řízený restart pro načtení nového validatoru. Vlastní push
+nasazení provedl pouze registrovaný vykonavatel. Původní restart ani job
+neopakovat. Účtenky a konečný důkaz private/personal_connector_20261202/.
+
+Další krok: Na Macu přejmout Servis → Osobní konektor, potom etapa3 relay.
+Fyzická Mac/iPhone přejímka otevřená; browserový host nebyl dostupný.
+Tento závěrečný Git-safe zápis je místní pro příští balíček; nové p+n
+neprovádět automaticky. Předchozí projekty ani služby se neaktivovaly.
+
+
 ## 2026-12-02 17:39 CET — Osobní konektor, první místní etapa
 
 Míla zadal přečíst Samantha_Personal_Connector_v0.2_Codex.zip a zahájit vývoj.
