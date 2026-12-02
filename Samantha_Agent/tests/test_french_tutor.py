@@ -236,6 +236,312 @@ class FrenchTutorTests(unittest.TestCase):
         self.assertEqual(len(service.state()['history']), 4)
         self.assertEqual(hashlib.sha256(catalog.read_bytes()).hexdigest(), digest)
 
+# Phase 2: provider seams are synthetic; no learner data, credentials or paid calls.
+from contextlib import nullcontext
+import base64
+import threading
+from types import SimpleNamespace
+from app.french_tutor_teacher import CodexFrenchTeacher, validate_answer, SCHEMA
+from app.french_tutor_voice import FrenchTutorVoice
+from app import french_tutor_activation as activation
+
+
+def teacher_value(action='chat', verdict='correct', issues=None):
+    return {'reply':'Procvičíme přítomný čas.', 'topic_title':'Parler · vlastní lekce',
+            'exercises':[] if action=='answer' else [dict(prompt='Já mluvím.',prompt_language='cs',instruction='Přelož francouzsky.',accepted_answers=['je parle'],hint='je parle',skill_key='present.parler.je',label='parler · já',source_uids=['vfr-0001'])],
+            'grammar':dict(title='Parler',rule='První osoba má koncovku -e.',example='Je parle. — Mluvím.',forms=[dict(person='je',form='parle')]),
+            'evaluation':dict(verdict=verdict if action=='answer' else 'not_applicable',message='Rozbor odpovědi.',expected='je parle',explanation='Přítomný čas.',issues=issues or [])}
+
+
+class FakeTeacher:
+    def __init__(self):self.calls=[];self.handler=None
+    def available(self):return True
+    def __call__(self,payload,context):
+        self.calls.append(payload)
+        if self.handler:return self.handler(payload)
+        return {'value':teacher_value(payload['action'])}
+
+
+class FakeVoice:
+    def __init__(self):self.calls=[]
+    def capabilities(self):return {'microphone':True,'speech_available':True}
+    def transcribe(self,raw,mime):self.calls.append('transcribe');return {'text':'je parle','language':'fr'}
+    def speak(self,text):self.calls.append(text);return b'fixture-mp3'
+
+
+class FrenchTutorLiveTests(unittest.TestCase):
+    start = FrenchTutorTests.start
+    body = FrenchTutorTests.body
+    new_service = FrenchTutorTests.new_service
+    # Keep these tests separate from inherited foundation assertions.
+    def setUp(self):
+        FrenchTutorTests.setUp(self)
+        self.teacher=FakeTeacher();self.voice=FakeVoice()
+
+    def live(self):
+        return FrenchTutor(self.base/'live',catalog=self.catalog,audio_manifest=self.base/'missing',teacher=self.teacher,voice=self.voice,release_admission=nullcontext,clock=lambda:self.now)
+
+    def test_topic_exit_preserves_graded_part_and_can_switch_without_finishing(self):
+        state=self.start();old=state['lesson']['id']
+        state=self.service.action('answer',self.body(state,answer='parle'))
+        switched=self.service.action('switch',self.body(state,topic='aller'))
+        self.assertNotEqual(switched['lesson']['id'],old)
+        self.assertEqual(switched['totals']['attempts'],1)
+        self.assertEqual(self.service.history_detail(old)['status'],'abandoned')
+        self.assertEqual(len(self.service.history_detail(old)['attempts']),1)
+        with self.assertRaises(TutorConflict):self.service.action('abandon',self.body(state))
+        body=self.body(switched);done=self.service.action('abandon',body)
+        self.assertTrue(done['lesson']['closed'])
+        self.assertEqual(self.service.action('abandon',body),done)
+        self.assertEqual(self.start('vocabulary')['totals']['attempts'],1)
+
+    def test_chat_before_lesson_proposal_and_teacher_grading_are_idempotent(self):
+        s=self.live();body=dict(request_id=str(uuid4()),confirmed=True,lesson_id=None,revision=0,text='Chci procvičovat parler.')
+        state=s.action('chat',body);self.assertEqual(len(self.teacher.calls),1)
+        s.action('chat',body);self.assertEqual(len(self.teacher.calls),1)
+        state=s.action('start_proposal',dict(request_id=str(uuid4()),confirmed=True,lesson_id=None,revision=0,proposal_id=state['proposal']['id']))
+        self.assertEqual(state['lesson']['topic'],'custom');self.assertEqual(state['lesson']['exercise']['prompt'],'Já mluvím.')
+        body=self.body(state,answer='je parle',mode='writing',transcription_id=None)
+        state=s.action('answer',body);s.action('answer',body)
+        self.assertEqual(len(self.teacher.calls),2);self.assertEqual(state['totals']['independent'],1)
+        self.assertIn('parler · já',state['progress'][0]['label'])
+        with self.assertRaises(TutorConflict):s.action('answer',dict(body,answer='autre'))
+
+    def test_unknown_provider_is_never_replayed_even_with_same_id(self):
+        s=self.live();state=s.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='parler'))
+        self.teacher.handler=lambda p:(_ for _ in ()).throw(TimeoutError())
+        body=self.body(state,answer='je parle')
+        with self.assertRaises(RuntimeError):s.action('answer',body)
+        self.assertTrue(s.operation(body['request_id'])['unknown'])
+        duplicate=s.action('answer',body)
+        self.assertEqual(duplicate['operation']['status'],'unknown');self.assertEqual(len(self.teacher.calls),1)
+        with self.assertRaises(TutorConflict):s.action('answer',self.body(state,answer='je parle'))
+        state=s.action('abandon',self.body(state));self.assertTrue(state['lesson']['closed'])
+
+    def test_delivered_invalid_result_is_preserved_and_not_retried(self):
+        s=self.live();self.teacher.handler=lambda p:{'answer':'{"broken":true}'}
+        b=dict(request_id=str(uuid4()),confirmed=True,lesson_id=None,revision=0,text='Téma')
+        self.assertEqual(s.action('chat',b)['operation']['status'],'rejected')
+        s.action('chat',b);self.assertEqual(len(self.teacher.calls),1)
+        with s._connect() as c:self.assertIn('broken',c.execute('SELECT result FROM effects').fetchone()[0])
+
+    def test_user_can_abandon_while_teacher_runs_and_late_grade_stays_in_old_history(self):
+        s=self.live();state=s.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='parler'))
+        entered=threading.Event();finish=threading.Event()
+        def handler(p):entered.set();finish.wait(5);return {'value':teacher_value('answer')}
+        self.teacher.handler=handler
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            task=pool.submit(s.action,'answer',self.body(state,answer='je parle'))
+            self.assertTrue(entered.wait(2))
+            closed=s.action('abandon',self.body(state));self.assertTrue(closed['lesson']['closed'])
+            fresh=s.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='aller'))
+            finish.set();result=task.result(5)
+        self.assertEqual(result['operation']['status'],'stale')
+        self.assertEqual(result['lesson']['id'],fresh['lesson']['id']);self.assertEqual(result['totals']['attempts'],0)
+        old=s.history_detail(state['lesson']['id']);self.assertEqual(old['unapplied'][0]['answer'],'je parle')
+        self.assertEqual(old['unapplied'][0]['evaluation']['verdict'],'correct')
+
+    def test_failed_proposal_rolls_back_old_topic_exit(self):
+        s=self.live();state=s.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='parler'))
+        with self.assertRaises(TutorError):s.action('start_proposal',self.body(state,proposal_id=str(uuid4())))
+        self.assertEqual(s.state(),state)
+
+    def test_transcript_is_reviewed_separately_and_never_grades_spelling_or_pronunciation(self):
+        s=self.live();state=s.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='parler'))
+        b=self.body(state,audio_base64=base64.b64encode(b'audio-data').decode(),mime_type='audio/webm')
+        state=s.action('transcribe',b);s.action('transcribe',b)
+        self.assertEqual(self.voice.calls,['transcribe']);self.assertEqual(state['totals']['attempts'],0)
+        self.assertEqual(s.operation(b['request_id'])['result']['text'],'je parle')
+        self.teacher.handler=lambda p:{'value':teacher_value('answer','incorrect',[dict(kind='spelling',detail='Neoprávněná pravopisná oprava'),dict(kind='pronunciation',detail='Nelze hodnotit')])}
+        state=s.action('answer',self.body(state,answer='je parle',mode='spoken',transcription_id=b['request_id']))
+        self.assertEqual(state['lesson']['evaluation']['verdict'],'check')
+        self.assertEqual(state['lesson']['evaluation']['issues'],[]);self.assertEqual(state['totals']['misses'],0)
+        self.assertTrue(state['progress'][0]['skill'].endswith(':spoken'))
+        with s._connect() as c:
+            requests=' '.join(r[0] for r in c.execute('SELECT request FROM effects'))
+            self.assertNotIn('audio_base64',requests);self.assertNotIn(b['audio_base64'],requests)
+
+    def test_speech_cache_still_marks_help_and_uses_server_text(self):
+        s=self.live();state=s.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='parler'))
+        body=self.body(state,target='answer');state=s.action('speak',body);s.action('speak',body)
+        state=s.action('speak',self.body(state,target='answer'))
+        self.assertEqual(self.voice.calls,['parle']);self.assertTrue(state['lesson']['hinted'])
+        self.assertEqual(s.speech_bytes(body['request_id']),b'fixture-mp3')
+        with self.assertRaises(TutorError):s.action('speak',self.body(state,target='answer',text='client text'))
+
+    def test_old_schema_get_is_read_only_and_first_mutation_migrates(self):
+        state=self.start()
+        with self.service._connect(write=True) as c:
+            c.execute('ALTER TABLE lessons DROP COLUMN status');c.execute('DROP TABLE effects');c.execute('DROP TABLE speech_audio');c.execute('DROP TABLE skill_labels')
+        before=self.service.db.read_bytes();self.service.state();self.assertEqual(self.service.db.read_bytes(),before)
+        state=self.service.action('abandon',self.body(state));self.assertTrue(state['lesson']['closed'])
+        with self.service._connect() as c:self.assertTrue(self.service._has_table(c,'effects'))
+
+    def test_voice_decoder_rejects_long_audio_before_api_and_transcriber_disables_retries(self):
+        import subprocess
+        calls=[]
+        voice=FrenchTutorVoice(client_factory=lambda: calls.append('api'))
+        with patch('app.french_tutor_voice.shutil.which',return_value='/ffmpeg'),patch('app.french_tutor_voice.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout=b'0'*(60*32000+2))):
+            with self.assertRaises(TutorError):voice.transcribe(base64.b64encode(b'raw').decode(),'audio/webm')
+        self.assertEqual(calls,[])
+        class API:
+            def create(self,**kw):calls.append(kw);return SimpleNamespace(text='Je parle.')
+        client=SimpleNamespace(audio=SimpleNamespace(transcriptions=API()),close=lambda:None)
+        voice=FrenchTutorVoice(client_factory=lambda:client,decoder=lambda raw:b'fixture-wav')
+        self.assertEqual(voice.transcribe(base64.b64encode(b'raw').decode(),'audio/webm')['text'],'Je parle.')
+        self.assertEqual(calls[0]['extra_body'],{'languages':['fr']});self.assertNotIn('prompt',calls[0])
+
+
+
+def candidate_binding(evidence='data/private/french_tutor_test/proof.json'):
+    return dict(label='Učitel francouzštiny Jana',preferred_model='gpt-6.1-terra',approved_models=[dict(model='gpt-6.1-terra',reasoning_effort='medium',cost_review='Synthetic bounded test; reviewed Standard pricing.',dry_run_evidence=evidence)])
+
+
+class FrenchTutorRoleTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name).resolve()
+        self.config=self.root/'config/agent_roles.json';self.config.parent.mkdir()
+        self.config.write_text(json.dumps({'schema':1,'roles':{'french_tutor':candidate_binding()}}))
+
+    def test_driver_uses_only_dedicated_role_and_disables_inherited_tools_and_skills(self):
+        from tests.test_routine_tasks import FakeClient
+        class Client(FakeClient):
+            def list_models(self,**_):return [dict(model='gpt-6.1-terra',supportedReasoningEfforts=[dict(reasoningEffort='medium')])]
+            def send_text(self,**kw):
+                value=super().send_text(**kw);value.delivered=True;return value
+        client=Client(answer=teacher_value())
+        teacher=CodexFrenchTeacher(roles_path=self.config,client_factory=lambda:client)
+        context=self.root/'empty';context.mkdir()
+        teacher({'action':'chat','text':'Bonjour'},context)
+        self.assertEqual(len(client.turns),1);start=client.starts[0];turn=client.turns[0]
+        overrides=start['config_overrides']
+        for feature in ('shell_tool','apps','multi_agent','hooks','memories','plugins','browser','computer_use','remote_plugin'):
+            self.assertIs(overrides['features.'+feature],False)
+        self.assertIs(overrides['mcp_servers.test_server.enabled'],False)
+        self.assertEqual(overrides['project_doc_max_bytes'],0);self.assertEqual(overrides['web_search'],'disabled')
+        self.assertEqual(start['base_instructions'],start['developer_instructions']);self.assertIs(start['ephemeral'],False)
+        self.assertEqual(turn['permission_profile'],start['permission_profile'])
+        self.assertFalse(overrides['permissions'][start['permission_profile']]['network']['enabled'])
+        self.assertEqual(turn['service_tier_for_turn'],'default');self.assertEqual(turn['output_schema'],SCHEMA)
+        self.assertNotIn('must-not-leak',turn['text']);self.assertEqual(turn['model'],'gpt-6.1-terra')
+        self.config.write_text(json.dumps({'schema':1,'roles':{'release_executor':candidate_binding()}}))
+        self.assertFalse(teacher.available())
+
+    def test_trial_is_journaled_once_and_activation_requires_live_compatible_parser(self):
+        ident=str(uuid4());calls=[]
+        class Factory:
+            def __init__(self,**_):pass
+            def __call__(self,payload,context,*,on_event=None):
+                on_event('sending','fake-thread');calls.append(payload);value=teacher_value();value['exercises'][0]['source_uids']=['vfr-0512']
+                return {'answer':json.dumps(value),'selection':{'model':'gpt-6.1-terra'},'usage':{},'permission_profile':'data-only-test'}
+        kwargs=dict(request_id=ident,confirmed=True,root=self.root/'activation',teacher_factory=Factory)
+        proof=activation.probe(candidate_binding(),**kwargs);self.assertTrue(proof['accepted'])
+        activation.probe(candidate_binding(),**kwargs);self.assertEqual(len(calls),1)
+        with patch.object(activation,'http_call',return_value={}):
+            with self.assertRaises(TutorError):activation.activation_plan(ident,root=self.root/'activation',config=self.config)
+        live={'teacher_protocol':activation.PROTOCOL,'teacher_execution_digest':activation.execution_digest()}
+        with patch.object(activation,'http_call',return_value=live),patch.object(activation,'consumer_readiness',return_value={'ready':False}):
+            with self.assertRaises(TutorError):activation.activation_plan(ident,root=self.root/'activation',config=self.config)
+        # Shared roles stay unchanged on either failed preparation.
+        self.assertEqual(set(json.loads(self.config.read_text())['roles']),{'french_tutor'})
+
+    def test_activation_preserves_existing_roles_and_rechecks_protocol_and_frozen_input(self):
+        ident=str(uuid4());home=self.root/'activation'/ident;home.mkdir(parents=True)
+        binding=candidate_binding();self.config.write_text(json.dumps({'schema':1,'roles':{'release_executor':binding}}))
+        from app.file_persistence import atomic_write_json
+        atomic_write_json(home/'proof.json',dict(accepted=True,execution_digest=activation.execution_digest(),binding=binding))
+        live={'teacher_protocol':activation.PROTOCOL,'teacher_execution_digest':activation.execution_digest()}
+        with patch.object(activation,'http_call',return_value=live),patch.object(activation,'consumer_readiness',return_value={'ready':True}):
+            activation.activation_plan(ident,root=self.root/'activation',config=self.config)
+            with patch.object(activation,'http_call',return_value={}):
+                with self.assertRaises(TutorError):activation.activate(ident,confirmed=True,root=self.root/'activation',config=self.config)
+            activation.activate(ident,confirmed=True,root=self.root/'activation',config=self.config)
+        roles=json.loads(self.config.read_text())['roles'];self.assertEqual(roles['release_executor'],binding);self.assertEqual(roles['french_tutor'],binding)
+
+    def test_copied_old_parser_blocks_activation_without_importing_or_modifying_it(self):
+        copied=self.root/'runtime/app/communication/agent_roles.py';copied.parent.mkdir(parents=True)
+        copied.write_text('KNOWN_ROLES = frozenset({"release_executor"})\n')
+        receipt=self.root/'receipt.json';receipt.write_text(json.dumps({'runtime':str(self.root/'runtime')}))
+        controller=SimpleNamespace(status=lambda:{'installed':True,'owned':True},receipt_path=receipt)
+        result=activation.consumer_readiness(email_controller=controller,agents_dir=self.root/'no-agents')
+        self.assertFalse(result['ready']);self.assertIn('upgrade',result['reason'])
+
+
+class FrenchTutorReleaseCoordinationTests(unittest.TestCase):
+    def test_release_refuses_an_active_teacher_provider_and_teacher_refuses_active_release(self):
+        from app import french_tutor_activity as activity
+        from app.communication import luna_release
+        from app.file_persistence import exclusive_file_lock
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);provider=root/'data/private/french_tutor/provider-worker';provider.parent.mkdir(parents=True)
+            self.assertFalse(activity.busy(root))
+            with exclusive_file_lock(provider):
+                self.assertTrue(activity.busy(root))
+                with patch.object(luna_release,'PROJECT_ROOT',root):
+                    with self.assertRaises(luna_release.LunaReleaseError):luna_release.audit_release(SimpleNamespace())
+            self.assertFalse(activity.busy(root))
+            store=SimpleNamespace(lock=nullcontext,load=lambda:{'state':next(iter(luna_release.ACTIVE_STATES))})
+            with patch.object(activity,'LunaReleaseStore',return_value=store):
+                with self.assertRaises(TutorConflict):
+                    with activity.admission():self.fail('Provider must not be admitted')
+
+class FrenchTutorRecoveryTests(unittest.TestCase):
+    setUp = FrenchTutorLiveTests.setUp
+    start = FrenchTutorTests.start
+    body = FrenchTutorTests.body
+    new_service = FrenchTutorTests.new_service
+    live = FrenchTutorLiveTests.live
+    def test_existing_teacher_turn_can_be_read_back_without_a_second_model_call(self):
+        s=self.live();state=s.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='parler'))
+        self.teacher.handler=lambda p:(_ for _ in ()).throw(TimeoutError())
+        body=self.body(state,answer='je parle')
+        with self.assertRaises(RuntimeError):s.action('answer',body)
+        reads=[]
+        def recover(path):reads.append(path);return {'answer':json.dumps(teacher_value('answer')),'recovered':True}
+        self.teacher.recover=recover
+        receipt=s.operation(body['request_id']);self.assertTrue(receipt['recorded'])
+        self.assertEqual(receipt['state']['totals']['attempts'],1)
+        s.operation(body['request_id']);self.assertEqual(len(reads),1);self.assertEqual(len(self.teacher.calls),1)
+
+    def test_unfinished_initial_chat_can_be_left_without_waiting_for_a_first_lesson(self):
+        s=self.live();entered=threading.Event();finish=threading.Event()
+        def handler(p):entered.set();finish.wait(5);return {'value':teacher_value()}
+        self.teacher.handler=handler
+        body=dict(request_id=str(uuid4()),confirmed=True,lesson_id=None,revision=0,text='První domluva')
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            task=pool.submit(s.action,'chat',body);self.assertTrue(entered.wait(2))
+            fresh=s.action('switch',dict(request_id=str(uuid4()),confirmed=True,lesson_id=None,revision=0,topic='aller'))
+            finish.set();result=task.result(5)
+        self.assertEqual(fresh['lesson']['topic'],'aller');self.assertEqual(result['operation']['status'],'stale')
+        self.assertIsNone(s.state()['proposal']);self.assertEqual(len(self.teacher.calls),1)
+
+    def test_new_chat_can_be_recovered_after_a_closed_topic_without_losing_its_plan(self):
+        s=self.live();state=s.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='parler'))
+        state=s.action('abandon',self.body(state))
+        self.teacher.handler=lambda p:(_ for _ in ()).throw(TimeoutError())
+        body=self.body(state,text='Teď chci jiné procvičování.')
+        with self.assertRaises(RuntimeError):s.action('chat',body)
+        self.teacher.recover=lambda p:{'answer':json.dumps(teacher_value())}
+        receipt=s.operation(body['request_id']);self.assertTrue(receipt['recorded'])
+        self.assertEqual(receipt['operation']['status'],'done');self.assertIsNotNone(receipt['state']['proposal'])
+        self.assertEqual(len(self.teacher.calls),1)
+
+    def test_driver_recovery_checks_exact_turn_and_client_without_start_or_resume(self):
+        root=self.base/'persisted';root.mkdir()
+        from app.file_persistence import atomic_write_json
+        atomic_write_json(root/'intent.json',dict(thread_id='t',turn_id='v',client_id='c',selection={},permission_profile='profile'))
+        calls=[]
+        response={'thread':{'id':'t','turns':[{'id':'v','status':'completed','items':[{'type':'userMessage','clientId':'wrong'},{'type':'agentMessage','phase':'final_answer','text':json.dumps(teacher_value())}]}]}}
+        class Client:
+            def __enter__(self):return self
+            def __exit__(self,*_):return False
+            transport=SimpleNamespace(request=lambda method,params:(calls.append(method),response)[1])
+        teacher=CodexFrenchTeacher(client_factory=Client)
+        self.assertIsNone(teacher.recover(root));self.assertEqual(calls,['thread/read'])
+        response['thread']['turns'][0]['items'][0]['clientId']='c'
+        self.assertTrue(teacher.recover(root)['recovered'])
+        self.assertEqual(calls,['thread/read','thread/read'])
+
 
 if __name__ == '__main__':
     unittest.main()

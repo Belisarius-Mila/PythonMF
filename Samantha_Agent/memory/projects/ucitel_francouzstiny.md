@@ -1,6 +1,6 @@
 # UcitelFrancouzstiny
 
-Projekt: `project-ucitel-francouzstiny`, aktivní, první vývojová fáze.
+Projekt: `project-ucitel-francouzstiny`, aktivní. Fáze 1 nasazená; fáze 2 lokální, čeká na samostatné vydání a aktivaci.
 Kanonický handoff: `../handoffs/workstreams/project-ucitel-francouzstiny.md`.
 TVBCP: `../tvbcp/workstreams/project-ucitel-francouzstiny.md`.
 Míla 2. 12. 2026 schválil grafické uspořádání z návrhu
@@ -18,7 +18,87 @@ nespouštějí nové vyhodnocení. V uživatelské učebně nejsou vývojové n�
 Vývojový proud Human–Adam je samostatný kontext pro údržbu tohoto projektu,
 nikoli rozšíření oprávnění učitele.
 
-## První fáze: funkční základ
+## Druhá fáze: Terra, zvuk a libovolná změna tématu
+
+Míla 2.12. zadal zapojit Terru a zvuk a výslovně požadoval možnost opustit
+nedokončené téma. Probraná část se zachová; dokončení není podmínkou nového tématu.
+
+- Živý chat funguje i před první lekcí. Terra vrací strukturovaný návrh,
+  který Jana samostatně zahájí. Rozbor odpovědi hodnotí přesné aktuální zadání,
+  přijímá i správnou odlišnou formulaci a rozlišuje nejistotu.
+- Opustit lze i čekající úvodní domluvu před první lekcí; bez nového AI tahu
+  se zahájí vybrané místní téma a starý modelový výsledek se nepoužije.
+- Změnit téma / Ukončit téma zachová odpovědi, rozbory a pokrok. Nový snímek
+  lekce je samostatný. Ukončení funguje i během placeného vyhodnocení; pozdní
+  výsledek patří do historie původního tématu a nemění nové. Rozepsané staré
+  odpovědi se nepřenesou do nového zadání. Historii lze rozkliknout.
+- Mikrofon je výslovný: nahrát (nejvýše 60 s / 6 MB), poslechnout, přepsat,
+  případně opravit text, potvrdit přepis a teprve poté samostatně zkontrolovat
+  odpověď. Lze přejít zpět na psaní. Audio mikrofonu je pouze v paměti,
+  nikdy v localStorage, DB nebo diagnostice; při přepisu odchází do OpenAI.
+- FR přepis používá gpt-transcribe bez českých klíčových slov a bez API retry.
+  Hodnotí se potvrzený přepis, ne výslovnost, pravopis nebo neslyšitelné
+  koncovky. Nejistý přepis se nepočítá jako prokázaná chyba. Psaní a mluvení
+  mají oddělené výsledky a splatnost; slabší látka se nabízí přednostně.
+- FR syntéza Azure HenriNeural čte vzor, gramatický příklad i jednotlivé
+  tvary osob, má cache podle textu. Poslech před odpovědí se počítá jako pomoc.
+  Původní ověřené MP3 slovníku a místní francouzský hlas zůstávají dostupné.
+- Model používá vlastní centrální roli french_tutor, Terra/medium Standard,
+  s minimálním čtecím profilem pouze prázdného kontextu, bez síťových,
+  vývojových, shell, MCP, pluginových, skillových a paměťových nástrojů.
+  Do promptu jde omezený výběr slovníku, poslední domluva a čitelný pokrok.
+  Tato role nepřebírá oprávnění Human–Adam ani roli vydávajícího agenta.
+- Před externí akcí se atomicky založí effects s původním ID; placené volání
+  se automaticky neopakuje. Raw odpověď se zachová před kontrolou formátu.
+  Trvalé ID Codex vlákna/tahu/client zprávy dovolí čtecí dohledání původního
+  výsledku. Ephemeral vlákno pro tuto obnovu nepoužívat. Konverzace s Terrou
+  je také v místní historii Codexu, vedle soukromé DB učebny.
+- Migrace statusu tématu proběhne při první akci; obyčejné otevření stavu DB
+  nemění. Základní tabulky zůstávají; přibývají effects, speech_audio a skill_labels.
+  Pouze výslovné dohledání původní operace může zapsat její nalezený výsledek.
+- Při souběhu s vydáním se nové provider volání a vydání navzájem odmítnou
+  přes stávající release lock a zámek učitele. Ukončení tématu není nový AI tah.
+
+### Ověření a stav aktivace
+
+Cílená sada 40 Python testů včetně 13 Node scénářů pokrývá nový chat/plán,
+režimy, změnu tématu, souběh, migraci, obnovu původního tahu, žádné raw audio
+v úložišti, přesné routy a izolaci rolí. Konečný programový výběr, účtenka a
+commit jsou v `data/private/french_tutor_phase2_20261202/completion.json`.
+Po opravě dohledávání Míla výslovně povolil jeden nový řízený test Terry:
+prošel jediný tah Terra/medium, 3 úlohy parler a gramatika, 6693 vstupních a
+454 výstupních tokenů, bez nástrojových položek. Přesný dokončený tah se
+následně skutečně přečetl bez nového turn/start. Azure syntéza a gpt-transcribe
+prošly na jedné syntetické FR větě (4,104 s), žádná soukromá žákovská nahrávka.
+První preflight selhal ještě před turn/start (explicitní experimental_api
+pro vlastní profil chyběl). Následující ephemeral pokus skončil timeoutem;
+není potvrzený a jeho historie se podle serveru nedá číst. Zůstává oddělený,
+nezpětně nepotvrzený, neopakovat. Úspěšný nový test je samostatné oprávnění.
+
+Standard cena Terra 25 / 1,25 cached / 125 credits za MTok ověřená 2.12. na
+https://learn.chatgpt.com/docs/pricing; gpt-transcribe $0,0045/min dle
+https://developers.openai.com/api/docs/models/gpt-transcribe. Zkouška Terry
+měla numericky 0,224075 credits bez cache; nejistý starý pokus se do tohoto
+potvrzeného výsledku nezapočítává a jeho náklady nejsou doložené.
+
+**Fáze 2 není nasazená.** Shared config/agent_roles.json zatím neobsahuje
+novou roli: starší vlastněná kopie e-mailové služby by nový název odmítla
+při čtení sdíleného registru. Předčasná aktivace by ovlivnila jiné role.
+Bezpečný postup: nejprve samostatně povolené p+n kódu učitele; potom
+registrované ověření/upgrade potřebných vlastněných parserů (případná systémová
+změna služby má vlastní oprávnění a globální brzdu), až pak
+french_tutor_activation.activation_plan/activate nad přesným schváleným
+pokusem a nezměněným centrálním configem. Program kontroluje běžící protokol,
+otisk ověřeného driveru i parsery a zachová všechny ostatní role. Výstupem
+aktivace je další místní konfigurační commit a jeho samostatně povolené p+n.
+Nejde o povolení restartovat nebo měnit e-mailovou službu v tomto vývoji.
+
+Vývoj je v existující Data kopii, větev data/ucitel-francouzstiny-phase2-20261202.
+Main i běžící Cockpit zůstávají ve fázi 1. Fyzická Mac přejímka mikrofonu,
+zvuku, přepínání témat a fokusu je otevřená; browser host je nedostupný.
+Scénář je v Downloads: UcitelFrancouzstiny_faze2_prejimka_2026-12-02.txt.
+
+## Historie první fáze: funkční základ
 
 - Vstup Janička → Francouzština Jana · Učitel → `/ucitel-francouzstiny/`.
 - Jeden pevný serverový žák Jana, psané odpovědi. Přítomný čas parler a aller
@@ -94,7 +174,7 @@ nezměněná a nesmí se opakovat. Účtenka nového vydání ji zpětně nepotv
 
 Zdrojový důkaz: 2210 PASS; publikační brána převzala podepsanou účtenku
 s pokrytím původního kódu a následných 67 dokumentačních testů.
-Další krok: fyzická přejímka na Macu, pak vymezit živou Terru a diktování.
+Tehdejší další krok: fyzická přejímka na Macu, pak vymezit živou Terru a diktování.
 Současný závěrečný dokumentační zápis je místní pro další GitHub balíček;
 nevyvolává další p+n ani restart.
 Modelová role se později aktivuje samostatně podle role registry, doložených

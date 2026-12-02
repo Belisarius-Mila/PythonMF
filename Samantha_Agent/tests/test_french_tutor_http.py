@@ -58,7 +58,7 @@ class FrenchTutorHttpTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('Francouzština'.encode(), raw)
         self.assertIn('frame-ancestors', headers['Content-Security-Policy'])
-        self.assertIn('microphone=()', headers['Permissions-Policy'])
+        self.assertIn('microphone=(self)', headers['Permissions-Policy'])
         status, _, raw = self.call('/api/french-tutor/state')
         self.assertEqual(status, 200)
         self.assertIsNone(json.loads(raw)['lesson'])
@@ -111,6 +111,38 @@ class FrenchTutorHttpTests(unittest.TestCase):
         self.assertEqual(status, 409)
         self.assertIn('mezitím', json.loads(raw)['message'])
         self.assertEqual(self.tutor.state()['progress'], [])
+
+    def test_live_routes_topic_exit_history_transcript_proposal_and_speech(self):
+        from tests.test_french_tutor import FakeTeacher, FakeVoice
+        from contextlib import nullcontext
+        import base64
+        self.tutor.teacher=FakeTeacher();self.tutor.voice=FakeVoice();
+        from tests.test_french_tutor import teacher_value
+        def reply(payload):
+            value=teacher_value(payload['action'])
+            for exercise in value['exercises']:exercise['source_uids']=[]
+            return {'value':value}
+        self.tutor.teacher.handler=reply
+        self.tutor.release_admission=nullcontext
+        state=self.post('chat',lesson_id=None,revision=0,text='Procvičit parler.')
+        # The real catalog has a different UID; the synthetic teacher must refer to a provided card.
+        if state.get('operation',{}).get('status')=='rejected':
+            self.fail('Fake teacher used an unknown fixture UID')
+        state=self.post('start_proposal',lesson_id=None,revision=0,proposal_id=state['proposal']['id'])
+        old=state['lesson']['id']
+        state=self.post('transcribe',state,audio_base64=base64.b64encode(b'fixture').decode(),mime_type='audio/mp4')
+        self.assertEqual(state['result']['text'],'je parle')
+        state=self.post('speak',state,target='answer')
+        status,headers,raw=self.call(state['result']['audio_url']);self.assertEqual(status,200);self.assertEqual(raw,b'fixture-mp3')
+        self.assertIn('blob:',headers['Content-Security-Policy'])
+        state=self.post('switch',state,topic='aller');self.assertNotEqual(state['lesson']['id'],old)
+        status,_,raw=self.call('/api/french-tutor/history/'+old);self.assertEqual(status,200);self.assertEqual(json.loads(raw)['status'],'abandoned')
+        state=self.post('abandon',state);self.assertTrue(state['lesson']['closed'])
+        for path in ('history/../../secret','speech/../../secret'):
+            self.assertEqual(self.call('/api/french-tutor/'+path)[0],400)
+        body=dict(request_id=str(uuid4()),confirmed=True,lesson_id=state['lesson']['id'],revision=state['lesson']['revision'])
+        for action in ('abandon','switch','start_proposal','transcribe','speak'):
+            self.assertEqual(self.call('/api/french-tutor/'+action,body,origin='https://foreign.invalid')[0],403)
 
 
 if __name__ == '__main__':

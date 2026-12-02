@@ -20,6 +20,7 @@ FRONTEND_PAGE_IDS = (
     "cockpit",
 )
 FRONTEND_JAVASCRIPT_MODULES = {
+    "french_tutor": ("recorder.js",),
     "samantha_chat": ("library.js",),
     "email_agent": ("../shared/calendar_delete.js", "calendar_draft.js", "followup_time.js", "followups.js"),
     "calendar_task": ("../shared/calendar_delete.js",),

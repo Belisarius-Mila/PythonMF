@@ -302,6 +302,9 @@ def resolve_release_executor() -> dict[str, Any]:
 def audit_release(service: Any = None, *, require_parent: bool = True) -> dict[str, Any]:
     if service is None:
         service, require_parent = TerminalAuthority(), False
+    from app.french_tutor_activity import busy as french_tutor_busy
+    if french_tutor_busy(PROJECT_ROOT):
+        raise LunaReleaseError("Učitel francouzštiny právě zpracovává placenou akci; vydání počká na její dokončení.")
     workstream_id = service.active_workstream_id
     target = release_target(workstream_id)
     if require_parent and not service.active_service.hub.snapshot().get("thread_id"):

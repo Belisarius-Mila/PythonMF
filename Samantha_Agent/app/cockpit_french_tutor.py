@@ -9,7 +9,7 @@ from app.french_tutor import FrenchTutor, TutorError
 
 _SERVICE = None
 _LOCK = threading.Lock()
-POST_PATHS = frozenset("/api/french-tutor/" + name for name in ("start", "answer", "next", "hint", "chat"))
+POST_PATHS = frozenset("/api/french-tutor/" + name for name in ("start", "answer", "next", "hint", "chat", "abandon", "switch", "start_proposal", "transcribe", "speak"))
 
 
 def service():
@@ -28,8 +28,8 @@ def send(handler, data, *, status=200, content_type="application/json; charset=u
     handler.send_header("Cache-Control", "private, no-store, max-age=0")
     handler.send_header("X-Content-Type-Options", "nosniff")
     handler.send_header("Referrer-Policy", "no-referrer")
-    handler.send_header("Permissions-Policy", "microphone=(), camera=(), geolocation=()")
-    handler.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+    handler.send_header("Permissions-Policy", "microphone=(self), camera=(), geolocation=()")
+    handler.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
     handler.end_headers()
     handler.wfile.write(raw)
 
@@ -46,6 +46,10 @@ def french_tutor_get_route(parsed, handler, *, tutor=None):
             send(handler, (tutor or service()).state())
         elif parsed.path.startswith("/api/french-tutor/operations/"):
             send(handler, (tutor or service()).operation(parsed.path.removeprefix("/api/french-tutor/operations/")))
+        elif parsed.path.startswith("/api/french-tutor/history/"):
+            send(handler, (tutor or service()).history_detail(parsed.path.removeprefix("/api/french-tutor/history/")))
+        elif parsed.path.startswith("/api/french-tutor/speech/"):
+            send(handler, (tutor or service()).speech_bytes(parsed.path.removeprefix("/api/french-tutor/speech/")), content_type="audio/mpeg")
         elif parsed.path.startswith("/api/french-tutor/audio/"):
             send(handler, (tutor or service()).audio_bytes(parsed.path.removeprefix("/api/french-tutor/audio/")), content_type="audio/mpeg")
         else:

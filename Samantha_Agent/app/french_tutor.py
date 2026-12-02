@@ -12,7 +12,6 @@ from pathlib import Path
 import re
 import sqlite3
 import time
-from uuid import UUID
 
 from app.french_tutor_curriculum import TOPICS, exercises, grammar, normalize, skill_label
 
@@ -21,35 +20,22 @@ LEARNER = "jana"
 CURRICULUM_VERSION = "foundation-1"
 
 
-class TutorError(ValueError):
-    status = 400
+from app.french_tutor_protocol import TutorError, TutorConflict, identifier, encode
+from app.french_tutor_live import TutorLiveMixin
+from app.french_tutor_teacher import CodexFrenchTeacher
+from app.french_tutor_voice import FrenchTutorVoice
 
 
-class TutorConflict(TutorError):
-    status = 409
-
-
-def identifier(value: object) -> str:
-    if not isinstance(value, str):
-        raise TutorError("Chybí platné ID požadavku nebo lekce.")
-    try:
-        if str(UUID(value)) != value:
-            raise ValueError()
-    except ValueError as exc:
-        raise TutorError("Neplatné ID požadavku nebo lekce.") from exc
-    return value
-
-
-def encode(value: object) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-
-
-class FrenchTutor:
+class FrenchTutor(TutorLiveMixin):
     def __init__(self, root: Path | None = None, *, catalog: Path | None = None,
-                 audio_manifest: Path | None = None, assets_root: Path | None = None, clock=time.time):
+                 audio_manifest: Path | None = None, assets_root: Path | None = None, clock=time.time, teacher=None, voice=None, release_admission=None):
         self.root = root or PROJECT_ROOT / "data/private/french_tutor"
         self.db = self.root / "lessons.sqlite3"
         self.clock = clock
+        self.teacher = teacher or CodexFrenchTeacher()
+        self.voice = voice or FrenchTutorVoice()
+        from app.french_tutor_activity import admission
+        self.release_admission = release_admission or admission
         catalog = catalog or PROJECT_ROOT.parent / "docs/data/vocabulary-fr-v2.json"
         raw = catalog.read_bytes()
         self.catalog_revision = hashlib.sha256(raw).hexdigest()
@@ -86,6 +72,7 @@ class FrenchTutor:
                 con.execute("CREATE TABLE IF NOT EXISTS progress (skill TEXT PRIMARY KEY, attempts INTEGER NOT NULL, independent INTEGER NOT NULL, helped INTEGER NOT NULL, misses INTEGER NOT NULL, checks INTEGER NOT NULL, due REAL NOT NULL, last_seen REAL NOT NULL)")
                 con.execute("CREATE TABLE IF NOT EXISTS messages (lesson TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, created REAL NOT NULL)")
                 con.execute("CREATE TABLE IF NOT EXISTS operations (id TEXT PRIMARY KEY, digest TEXT NOT NULL, lesson TEXT NOT NULL, revision INTEGER NOT NULL)")
+                self._live_schema(con)
             yield con
             if write:
                 con.commit()
@@ -106,8 +93,7 @@ class FrenchTutor:
         return row
 
     def _base(self):
-        return {"learner": "Jana", "phase": "foundation", "live_teacher": False, "microphone": False,
-                "notice": "První fáze: průvodce a ověřená cvičení. Živý chat s Terrou a hlasové odpovědi zatím nejsou zapnuté.",
+        return {"learner": "Jana", **self._live_flags(), "chat": [], "proposal": None,
                 "catalog_revision": self.catalog_revision, "vocabulary_count": len(self.items),
                 "totals": {key: 0 for key in ("attempts", "independent", "helped", "misses", "checks")},
                 "topics": [{"id": k, "title": v} for k, v in TOPICS.items()
@@ -120,32 +106,37 @@ class FrenchTutor:
         data["progress"] = [dict(skill=r["skill"], label=skill_label(r["skill"], self.items), attempts=r["attempts"], independent=r["independent"],
                                   helped=r["helped"], misses=r["misses"], checks=r["checks"], due=r["due"], ready=r["due"] <= now)
                             for r in con.execute("SELECT * FROM progress ORDER BY due,skill LIMIT 100")]
-        data["history"] = [dict(id=r["id"], topic=r["topic"], created=r["created"])
-                           for r in con.execute("SELECT id,topic,created FROM lessons WHERE learner=? ORDER BY created DESC,rowid DESC LIMIT 10", (LEARNER,))]
+        data["history"] = [dict(id=r["id"], topic=json.loads(r["snapshot"]).get("title",r["topic"]), created=r["created"],
+                                 status=(r["status"] if "status" in r.keys() and r["status"]!="active" else "completed" if self._closed(r) else "active"),
+                                 answered=con.execute("SELECT count(*) FROM attempts WHERE lesson=?",(r["id"],)).fetchone()[0])
+                           for r in con.execute("SELECT * FROM lessons WHERE learner=? ORDER BY created DESC,rowid DESC LIMIT 10", (LEARNER,))]
         if row is None:
             try:
                 row = self._lesson(con)
             except TutorError:
-                return data
+                return self._augment_state(con,data)
         snapshot, queue, pos = json.loads(row["snapshot"]), json.loads(row["queue"]), row["position"]
-        complete = pos >= len(queue)
+        complete = self._closed(row)
         ex = None if complete else snapshot["exercises"][queue[pos]]
         attempt = con.execute("SELECT answer,evaluation FROM attempts WHERE lesson=? AND position=?", (row["id"], pos)).fetchone()
         public_ex = None if ex is None else {k: ex[k] for k in ("key", "uid", "topic", "prompt", "instruction")}
         if public_ex:
+            public_ex['prompt_language']=ex.get('prompt_language','cs' if row['topic'] in {'vocabulary','sentences'} else 'fr')
             public_ex["audio_url"] = f"/api/french-tutor/audio/{ex['uid']}" if self._audio_path(ex["uid"]) else None
             if row["hinted"] or attempt:
                 public_ex["hint"] = ex["hint"]
-        explanation = grammar(row["topic"])
+                if ex.get("hint_explanation"):public_ex["hint_explanation"]=ex["hint_explanation"]
+        explanation = snapshot.get("grammar") or grammar(row["topic"])
         if not (row["hinted"] or attempt):
             explanation = {"title": explanation["title"], "hidden": True}
         data["lesson"] = dict(id=row["id"], topic=row["topic"], revision=row["revision"], position=pos,
-                              total=len(queue), complete=complete, hinted=bool(row["hinted"]), exercise=public_ex,
+                              total=len(queue), complete=complete, closed=(row["status"] != "active" if "status" in row.keys() else False),
+                              title=snapshot.get("title", row["topic"]), hinted=bool(row["hinted"]), exercise=public_ex,
                               catalog_revision=snapshot["catalog_revision"], grammar=explanation,
                               evaluation=json.loads(attempt["evaluation"]) if attempt else None,
                               answer=attempt["answer"] if attempt else None,
                               messages=[dict(role=r["role"], text=r["text"]) for r in con.execute("SELECT role,text FROM (SELECT rowid,role,text FROM messages WHERE lesson=? ORDER BY rowid DESC LIMIT 30) ORDER BY rowid", (row["id"],))])
-        return data
+        return self._augment_state(con,data)
 
     def state(self):
         self._safe_storage()
@@ -157,28 +148,42 @@ class FrenchTutor:
 
     def operation(self, request_id):
         identifier(request_id)
+        self._safe_storage()
+        self._recover_teacher_operation(request_id)
         if not self.db.exists():
             return {"recorded": False}
         with self._connect() as con:
             con.execute("BEGIN")
             row = con.execute("SELECT lesson,revision FROM operations WHERE id=?", (request_id,)).fetchone()
-            return {"recorded": bool(row), "state": self._state(con) if row else None}
+            return {"recorded": True, "state": self._state(con)} if row else self._effect_receipt(con,request_id) or {"recorded": False}
 
     def action(self, action: str, data: dict):
+        if not isinstance(data,dict):raise TutorError("Neplatný požadavek.")
+        if action in {"transcribe","speak"} or (action in {"chat","answer"} and self.teacher.available()) or (action=="chat" and data.get("lesson_id") is None):
+            return self._live_action(action,data)
         common = {"request_id", "confirmed"}
         allowed = {"start": common | {"topic"}, "answer": common | {"lesson_id", "revision", "answer"},
                    "next": common | {"lesson_id", "revision"}, "hint": common | {"lesson_id", "revision"},
-                   "chat": common | {"lesson_id", "revision", "text"}}
+                   "chat": common | {"lesson_id", "revision", "text"},
+                   "abandon":common|{"lesson_id","revision"},
+                   "switch":common|{"lesson_id","revision","topic"},
+                   "start_proposal":common|{"lesson_id","revision","proposal_id"}}
+        if action=="answer" and 'mode' in data:
+            if data.get('mode')!='writing' or data.get('transcription_id') is not None:raise TutorError('Pro hlasové hodnocení je potřeba aktivní Terra.')
+            allowed['answer']|={'mode','transcription_id'}
         if action not in allowed or not isinstance(data, dict) or set(data) != allowed[action] or data["confirmed"] is not True:
             raise TutorError("Neplatná nebo nepotvrzená akce. Rozpracovaný text zachovej.")
         request_id = identifier(data["request_id"])
-        if action == "start":
+        if action in {"start","switch"}:
+            if action=="switch":
+                if data["lesson_id"] is not None:identifier(data["lesson_id"])
+                if type(data["revision"]) is not int:raise TutorError('Neplatná revize.')
             if not isinstance(data["topic"], str) or data["topic"] not in TOPICS:
                 raise TutorError("Vyber připravenou látku.")
             if not exercises(self.items, data["topic"]):
                 raise TutorError("Látka nemá odpovídající kartičky ve slovníku.")
         else:
-            identifier(data["lesson_id"])
+            if action!='start_proposal' or data['lesson_id'] is not None:identifier(data["lesson_id"])
             if type(data["revision"]) is not int or data["revision"] < 0:
                 raise TutorError("Neplatná verze lekce.")
             field = "answer" if action == "answer" else "text" if action == "chat" else None
@@ -186,50 +191,61 @@ class FrenchTutor:
                 raise TutorError("Napiš text o délce 1 až 2000 znaků.")
         digest = hashlib.sha256(encode({"action": action, "data": data}).encode()).hexdigest()
         with self._connect(write=True) as con:
+            if con.execute("SELECT 1 FROM effects WHERE id=?",(request_id,)).fetchone():raise TutorConflict("ID už patří jiné akci.")
             previous = con.execute("SELECT * FROM operations WHERE id=?", (request_id,)).fetchone()
             if previous:
                 if previous["digest"] != digest:
                     raise TutorConflict("Toto ID už patří jiné akci. Nic nebylo znovu odesláno.")
                 return self._state(con)
             now = self.clock()
-            if action == "start":
-                # Only one unfinished lesson; an explicit start after completion creates the next.
+            if action in {"start","switch","start_proposal"}:
                 latest = con.execute("SELECT * FROM lessons WHERE learner=? ORDER BY created DESC,rowid DESC LIMIT 1", (LEARNER,)).fetchone()
-                if latest and latest["position"] < len(json.loads(latest["queue"])):
-                    raise TutorConflict("Nejdřív dokonči rozehranou lekci. Obnov její stav.")
-                candidates = exercises(self.items, data["topic"])
+                if action in {"switch","start_proposal"}:
+                    if (latest and (latest['id']!=data['lesson_id'] or latest['revision']!=data['revision'])) or (not latest and (data['lesson_id'] is not None or data['revision']!=0)):
+                        raise TutorConflict('Téma se mezitím změnilo. Obnov stav.')
+                    if latest and not self._closed(latest):
+                        con.execute("UPDATE lessons SET status='abandoned',revision=revision+1,updated=? WHERE id=?",(now,latest['id']))
+                elif latest and not self._closed(latest):
+                    raise TutorConflict("Téma je rozehrané; můžeš ho kdykoli ukončit nebo vědomě změnit.")
+                topic=data.get('topic','custom')
+                candidates = exercises(self.items, topic) if topic!='custom' else []
                 progress = {r["skill"]: r for r in con.execute("SELECT * FROM progress")}
                 def rank(ex):
-                    p = progress.get(ex["key"] + ":writing")
+                    known=[progress[k] for k in (ex["key"]+":writing",ex["key"]+":spoken") if k in progress]
+                    p = min(known,key=lambda r:r["due"]) if known else None
                     return (0 if p and p["due"] <= now else 1 if not p else 2, p["due"] if p else 0, ex["key"])
                 candidates.sort(key=rank)
                 chosen = candidates[:10]
                 snapshot = {"curriculum": CURRICULUM_VERSION, "catalog_revision": self.catalog_revision,
                             "exercises": {ex["key"]: ex for ex in chosen}}
-                con.execute("INSERT INTO lessons VALUES (?,?,?,?,?,?,?,?,?,?)", (request_id, LEARNER, data["topic"], 0, 0, encode(snapshot), encode([ex["key"] for ex in chosen]), 0, now, now))
+                queue=[ex["key"] for ex in chosen]
+                if action=='start_proposal':snapshot,queue=self._proposal(con,data['proposal_id'])
+                con.execute("INSERT INTO lessons (id,learner,topic,revision,position,snapshot,queue,hinted,created,updated) VALUES (?,?,?,?,?,?,?,?,?,?)", (request_id, LEARNER, topic, 0, 0, encode(snapshot), encode(queue), 0, now, now))
                 lesson_id = request_id
-                con.execute("INSERT INTO messages VALUES (?,?,?,?)", (lesson_id, "guide", "Začneme: " + TOPICS[data["topic"]] + ". Odpověď piš na prostřední tabuli. Dotazy sem se nehodnotí.", now))
+                con.execute("INSERT INTO messages VALUES (?,?,?,?)", (lesson_id, "guide", "Začneme: " + snapshot.get("title",TOPICS.get(topic,topic)) + ". Odpověď piš na prostřední tabuli. Dotazy sem se nehodnotí.", now))
             else:
                 lesson_id = data["lesson_id"]
                 row = self._lesson(con, lesson_id)
                 latest = self._lesson(con)
-                if latest["id"] != lesson_id or row["revision"] != data["revision"]:
+                if latest["id"] != lesson_id or (row["revision"] != data["revision"] and not (action=='abandon' and data['revision']<=row['revision'])):
                     raise TutorConflict("Lekce se mezitím změnila. Obnov stav; rozpracovaný text zůstává.")
                 queue, snapshot, pos = json.loads(row["queue"]), json.loads(row["snapshot"]), row["position"]
-                ex = snapshot["exercises"][queue[pos]] if pos < len(queue) else None
+                ex = snapshot["exercises"][queue[pos]] if not self._closed(row) else None
                 attempt = con.execute("SELECT 1 FROM attempts WHERE lesson=? AND position=?", (lesson_id, pos)).fetchone()
-                if action == "answer":
+                if action=='abandon':
+                    con.execute("UPDATE lessons SET status='abandoned' WHERE id=?",(lesson_id,))
+                elif action == "answer":
                     if ex is None or attempt:
                         raise TutorConflict("Tato odpověď už byla vyhodnocena nebo je lekce dokončená.")
                     matched = normalize(data["answer"]) in {normalize(a) for a in ex["answers"]}
-                    verdict = "correct" if matched else "check" if row["topic"] in {"vocabulary", "sentences"} else "incorrect"
+                    verdict = "correct" if matched else "check" if row["topic"] in {"vocabulary", "sentences", "custom"} else "incorrect"
                     evaluation = {"verdict": verdict, "expected": ex["answers"][0], "helped": bool(row["hinted"]),
                                   "message": "Správně" + (" s nápovědou." if row["hinted"] else " bez nápovědy.") if matched else "Odpověď se liší od kartičky; zkontroluj ji." if verdict == "check" else "Tento tvar se pro danou osobu nehodí.",
                                   "explanation": ex["explanation"], "mode": "writing"}
                     con.execute("INSERT INTO attempts VALUES (?,?,?,?,?,?)", (lesson_id, pos, request_id, data["answer"], encode(evaluation), now))
                     self._record_progress(con, ex, verdict, bool(row["hinted"]), now)
                     if not matched and len(queue) < 20:
-                        queue.insert(min(pos + 3, len(queue)), ex["key"])
+                        queue.insert(min(pos + 3, len(queue)), queue[pos])
                         con.execute("UPDATE lessons SET queue=? WHERE id=?", (encode(queue), lesson_id))
                 elif action == "next":
                     if ex is None or not attempt:
@@ -250,11 +266,11 @@ class FrenchTutor:
             con.execute("INSERT INTO operations VALUES (?,?,?,?)", (request_id, digest, lesson_id, row["revision"]))
             return self._state(con, row)
 
-    def _record_progress(self, con, ex, verdict, helped, now):
+    def _record_progress(self, con, ex, verdict, helped, now, mode="writing"):
         matched = verdict == "correct"
         interval = 3 * 86400 if matched and not helped else 86400 if matched else 0
         con.execute("INSERT INTO progress VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(skill) DO UPDATE SET attempts=attempts+1, independent=independent+excluded.independent, helped=helped+excluded.helped, misses=misses+excluded.misses, checks=checks+excluded.checks, due=excluded.due,last_seen=excluded.last_seen",
-                    (ex["key"] + ":writing", 1, int(matched and not helped), int(matched and helped), int(verdict == "incorrect"), int(verdict == "check"), now + interval, now))
+                    (ex["key"] + ":" + mode, 1, int(matched and not helped), int(matched and helped), int(verdict == "incorrect"), int(verdict == "check"), now + interval, now))
 
     def _audio_path(self, uid):
         item = next((i for i in self.items if i["uid"] == uid), None)

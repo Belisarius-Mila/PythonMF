@@ -20,7 +20,7 @@ Kanonický handoff: `handoffs/workstreams/project-ucitel-francouzstiny.md`.
 | --- | --- |
 | Schválený layout a založení proudu, MD, TVBCP | Nasazené |
 | Základ tabule, konečná cvičení, slovník, historie a obnova | Nasazené, Mac přejímka čeká |
-| Živá Terra bez vývoje, volná analýza, diktování | Následující fáze, neaktivní |
+| Živá Terra bez vývoje, analýza, diktování a změna tématu | Lokální fáze 2, skutečné zkoušky PASS; centrální aktivace čeká |
 | Push a nasazení | Potvrzené b6e1a5be, smoke5/5 |
 | Fyzická přejímka | Čeká na Mac |
 
@@ -129,3 +129,43 @@ registrovaná publikační brána převzala podepsaný důkaz s dokumentačními
 Camino/autosave beze změny. Původní neúspěšná účtenka beze změny.
 Podrobnosti private ucitel_francouzstiny_phase1_20261202/completion.json.
 Závěrečný dokumentační zápis čeká na další balíček, bez dalšího p+n.
+
+## 2026-12-02 15:14 CET — Terra, zvuk a opuštění libovolného tématu
+
+### Hotovo
+
+Jana se může s Terrou domluvit na látce a samostatně zahájit navrženou lekci.
+Může psát i nahrát FR odpověď; přepis před hodnocením opraví a potvrdí.
+Vzor, příklad i jednotlivé tvary lze přečíst francouzsky. Rozpracované téma
+lze kdykoli opustit, i během vyhodnocení. Probrané odpovědi zůstanou v historii
+se svým pokrokem; pozdní rozbor nepoškodí nové téma. Změny jsou zatím místní.
+
+### Rozhodnutí
+
+Míla zadal Terru, zvuk a volnou změnu tématu bez nutnosti dokončení.
+Po nejistém timeoutu výslovně povolil jeden nový řízený test opraveného
+trvalého dohledávání. Ten prošel; původní nejistý tah zůstává oddělený.
+Učitel dostal vlastní roli bez vývojových oprávnění. Přepis nenahrazuje
+měření výslovnosti a nemá penalizovat neslyšitelné koncovky či chyby STT.
+
+### Další krok
+
+Samostatně schválené vydání lokálního kódu přes Lunu.
+
+### Navrhované další kroky
+
+- Ověřit a registrovaně aktualizovat potřebné vlastněné parsery rolí.
+- Bez další modelové zkoušky bezpečně aktivovat roli podle přijaté účtenky,
+  vytvořit konfigurační commit a zvlášť povolit jeho p+n.
+- Mac přejímka mikrofonu, zvuku, obnovy a opouštění témat podle TXT v Downloads.
+
+### Technický důkaz
+
+40 cílených Python testů včetně 13 Node scénářů, skutečný jediný povolený
+nový Terra/medium tah se 3 úlohami a gramatikou a následné přečtení téhož
+dokončeného tahu bez turn/start. Azure FR syntéza + gpt-transcribe PASS,
+syntetické audio 4,104 s. Konečná brána a commit: private
+french_tutor_phase2_20261202/completion.json. Centrální registr zatím beze změny:
+starší parser e-mailové kopie vyžaduje kompatibilní registrovaný upgrade před
+novou rolí. Tento vývoj nepovoluje upgrade služby ani restart/p+n.
+Browser host není dostupný; fyzická Mac přejímka zůstává otevřená.

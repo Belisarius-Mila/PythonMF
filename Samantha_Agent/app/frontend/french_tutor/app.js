@@ -1,67 +1,100 @@
-/* One shared revision; no automatic POST retry, polling, model or development tools. */
+/* Durable request IDs; no automatic provider retry, polling or development tools. */
 'use strict';
 function createTutorController({request, storage, uuid, render, notify}) {
   const prefix = 'janicka.french-tutor.foundation.v1.';
-  let state = null, busy = false;
+  let state = null, busy = false, serial = 0, lastResult = null;
   const read = key => JSON.parse(storage.getItem(prefix + key) || 'null');
   const save = (key, value) => storage.setItem(prefix + key, JSON.stringify(value));
+  const remove = key => storage.removeItem(prefix + key);
   const pending = () => read('pending');
-  const emit = () => render(state, {busy, pending: Boolean(pending())});
+  const emit = () => render(state, {busy, pending:Boolean(pending() || read('pendingLeave')),leaving:Boolean(read('pendingLeave'))});
+  function draftKey(kind) {
+    const l = state && state.lesson;
+    return 'draft.' + kind + '.' + (l ? l.id + (['answer','voice'].includes(kind) ? '.' + l.position : '') : 'setup');
+  }
+  function draft(kind, value) {
+    if (value === undefined) return read(draftKey(kind)) || '';
+    save(draftKey(kind), value); return value;
+  }
+  function receive(result, action, original) {
+    lastResult = result.result || {};
+    if (action === 'transcribe' && lastResult.text && result.operation?.status === 'done') {
+      // A recovered transcript survives the following state refresh and page reload.
+      const l = result.lesson || result.state?.lesson;
+      if (l && l.id === original.lesson_id && l.position === original._position) save('draft.voice.' + l.id + '.' + l.position, {text:lastResult.text,id:original.request_id});
+    }
+  }
+  function detach() {
+    const p = pending();
+    if (p) save('detached', [...(read('detached') || []), {id:p.data.request_id,action:p.action,lesson_id:p.data.lesson_id}].slice(-30));
+    remove('pending');
+  }
   async function load() {
+    if (busy) return state;
     try {
+      const leaving = read('pendingLeave');
+      if (leaving) {
+        const receipt = await request('/api/french-tutor/operations/' + (leaving.data || leaving).request_id);
+        if (receipt.recorded) { detach(); remove('pendingLeave'); serial++; notify('Téma je ukončené. Dosavadní výsledky zůstávají.'); }
+        else notify('Ukončení tématu není potvrzené. Ověř původní operaci později; nic se neopakuje.');
+      }
       const p = pending();
-      if (p) {
+      if (p && !read('pendingLeave')) {
         const receipt = await request('/api/french-tutor/operations/' + p.data.request_id);
         if (receipt.recorded) {
-          storage.removeItem(prefix + 'pending');
-          state = receipt.state;
-          notify('Původní akce je dohledaná. Nic nebylo odesláno znovu.');
-        } else {
-          notify('Původní akce zatím není potvrzená. Text zůstává zachovaný; opakované odeslání je zablokované. Obnov stav později.');
-        }
+          receive({...receipt,state:receipt.state}, p.action, {...p.data,_position:p.position}); remove('pending');
+          notify(receipt.operation?.message || 'Původní akce je dohledaná. Nic nebylo odesláno znovu.');
+        } else notify('Původní akce zatím není potvrzená. Text zůstává zachovaný; opakované odeslání je zablokované. Obnov stav později.');
       }
-      state = await request('/api/french-tutor/state');
-      emit();
+      state = await request('/api/french-tutor/state'); emit();
     } catch (error) { notify(error.message); }
     return state;
   }
   async function act(action, extra = {}) {
-    if (busy || pending()) { notify('Nejdřív ověř původní akci tlačítkem Obnovit stav.'); return false; }
-    const lesson = state && state.lesson;
-    const data = Object.assign({request_id: uuid(), confirmed: true}, action === 'start' ? {} : {lesson_id: lesson && lesson.id, revision: lesson && lesson.revision}, extra);
-    // If browser storage is unavailable, do not send an action that could lose its ID.
-    try { save('pending', {action, data}); } catch (_) { notify('Prohlížeč nemůže uchovat rozpracovaný požadavek. Povol místní úložiště pro tuto učebnu. Nic se neodeslalo.'); return false; }
+    if (busy || pending() || read('pendingLeave')) { notify('Nejdřív ověř původní akci tlačítkem Obnovit stav.'); return false; }
+    const lesson = state && state.lesson, token = serial;
+    const data = Object.assign({request_id:uuid(),confirmed:true}, action === 'start' ? {} : {lesson_id:lesson?.id || null,revision:lesson?.revision || 0}, extra);
+    const persisted = {...data}; delete persisted.audio_base64;
+    try { save('pending',{action,data:persisted,position:lesson?.position}); } catch (_) { notify('Prohlížeč nemůže uchovat rozpracovaný požadavek. Povol místní úložiště pro tuto učebnu. Nic se neodeslalo.'); return false; }
     busy = true; emit();
     try {
-      state = await request('/api/french-tutor/' + action, data);
-      storage.removeItem(prefix + 'pending');
-      notify('Uloženo.');
-      return true;
+      const result = await request('/api/french-tutor/' + action,data);
+      if (token !== serial) return false;
+      receive(result,action,{...data,_position:lesson?.position}); state = result;
+      if (['unknown','sending'].includes(result.operation?.status)) { notify('Původní akce není potvrzená; znovu ji neposílám.'); return false; }
+      remove('pending'); notify(result.operation?.message || 'Uloženo.');
+      return !['rejected','stale'].includes(result.operation?.status);
     } catch (error) {
-      if ([400, 403, 409].includes(error.status)) {
-        storage.removeItem(prefix + 'pending');
-        // Refresh the authoritative revision after rejection, preserving both drafts.
-        try { state = await request('/api/french-tutor/state'); } catch (_) { /* Keep current view. */ }
+      if (token !== serial) return false;
+      if ([400,403,409].includes(error.status)) {
+        remove('pending'); try { state = await request('/api/french-tutor/state'); } catch (_) { /* Keep drafts. */ }
       }
-      notify(error.message);
-      return false;
-    } finally { busy = false; emit(); }
+      notify(error.message); return false;
+    } finally { if (token === serial) { busy = false; emit(); } }
   }
-  function draftKey(kind) {
-    const l = state && state.lesson;
-    return 'draft.' + kind + '.' + (l ? l.id + (kind === 'answer' ? '.' + l.position : '') : 'setup');
+  async function abandon(topic = 'parler') {
+    const l = state?.lesson;
+    if (((!l || l.complete) && !busy && !pending()) || read('pendingLeave')) return false;
+    const action = l ? 'abandon' : 'switch';
+    const data = {request_id:uuid(),confirmed:true,lesson_id:l?.id || null,revision:l?.revision || 0,...(l ? {} : {topic})};
+    try { save('pendingLeave',{action,data}); } catch (_) { notify('Ukončení nelze bezpečně uchovat; nic se neodeslalo.'); return false; }
+    // Detach the in-flight response from the screen, but keep its ID until leave is acknowledged.
+    serial++; busy = false; emit();
+    try {
+      const result = await request('/api/french-tutor/' + action,data);
+      detach(); remove('pendingLeave'); state = result; lastResult = null;
+      notify('Téma je ukončené. Probraná část a výsledky zůstaly uložené.'); emit(); return true;
+    } catch (error) {
+      if ([400,403,409].includes(error.status)) remove('pendingLeave');
+      notify(error.message); emit(); return false;
+    }
   }
-  function draft(kind, value) {
-    if (value === undefined) return read(draftKey(kind)) || '';
-    save(draftKey(kind), value);
-    return value;
-  }
-  return {load, act, draft, getState: () => state};
+  return {load,act,abandon,draft,getState:() => state,getResult:() => lastResult};
 }
 if (typeof module !== 'undefined') module.exports = {createTutorController};
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
-  let current = null, activeAudio = null, grammarOpen = false, renderedDraftKey = '';
+  let current = null, activeAudio = null, grammarOpen = false, renderedDraftKey = '', audioSerial = 0, recorder = null, voiceBlob = null, previewURL = null, recordingScope = '', recorderStatus = 'idle';
   function notify(message) { $('status').textContent = message; }
   function text(parent, tag, value, className = '') {
     const el = document.createElement(tag); el.textContent = value; el.className = className; parent.append(el); return el;
@@ -72,7 +105,7 @@ if (typeof document !== 'undefined') {
     const result = await response.json();
     if (!response.ok) { const error = new Error(result.message || 'Požadavek byl odmítnut.'); error.status = response.status; throw error; }
     if (url.endsWith('/state') || data !== undefined) {
-      if (!result || result.phase !== 'foundation' || !Array.isArray(result.topics)) throw new Error('Výsledek není potvrzený. Obnov původní stav.');
+      if (!result || !['foundation','teacher'].includes(result.phase) || !Array.isArray(result.topics)) throw new Error('Výsledek není potvrzený. Obnov původní stav.');
     }
     return result;
   }
@@ -91,40 +124,58 @@ if (typeof document !== 'undefined') {
       for (const t of state.topics) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.title; $('topic').append(o); }
       if (state.topics.some(t => t.id === topic)) $('topic').value = topic;
       const blocked = flags.busy || flags.pending;
-      $('startBtn').disabled = blocked || Boolean(l && !l.complete);
-      $('topic').disabled = blocked || Boolean(l && !l.complete);
+      $('startBtn').disabled = blocked;
+      $('topic').disabled = blocked && Boolean(l);
+      $('startBtn').textContent = l && !l.complete ? 'Změnit téma' : 'Začít lekci';
+      $('abandonBtn').hidden = (!l || l.complete) && !flags.pending && !flags.busy;
+      $('abandonBtn').disabled = flags.leaving;
+      $('abandonBtn').textContent = l ? 'Ukončit téma · zachovat výsledky' : 'Opustit domluvu a začít vybrané téma';
+      $('proposal').hidden = !state.proposal;
+      $('proposalTitle').textContent = state.proposal ? state.proposal.title + ' · ' + state.proposal.exercise_count + ' zadání' : '';
+      $('proposalBtn').disabled = blocked;
+      $('micBtn').disabled = blocked || !ex || Boolean(l.evaluation) || !state.microphone || !recorder || ['permission','recording'].includes(recorderStatus);
+      $('readFeedbackBtn').disabled = blocked || !l?.evaluation || !(state.speech_available || 'speechSynthesis' in window);
+      $('readGrammarBtn').disabled = blocked || !ex || !(state.speech_available || 'speechSynthesis' in window);
       $('answerBtn').disabled = blocked || !ex || Boolean(l.evaluation);
       $('answerInput').disabled = blocked || !ex || Boolean(l.evaluation);
-      $('chatBtn').disabled = blocked || !l;
+      $('chatBtn').disabled = blocked || (!state.live_teacher && !l);
       $('hintBtn').disabled = blocked || !ex || Boolean(l.evaluation) || l.hinted;
       $('grammarBtn').disabled = blocked || !ex;
-      $('counter').textContent = l ? l.complete ? 'Lekce dokončená' : `${l.position + 1} / ${l.total}` : 'Připraveno';
-      $('lessonLabel').textContent = l ? (state.topics.find(t => t.id === l.topic)?.title || l.topic) : 'DNEŠNÍ LEKCE';
-      $('instruction').textContent = ex ? ex.instruction : l ? 'Hotovo pro dnešek. Můžeš začít další lekci.' : 'Vyber látku vlevo a začni.';
+      $('counter').textContent = l ? l.complete ? l.closed ? 'Téma ukončené' : 'Lekce dokončená' : `${l.position + 1} / ${l.total}` : 'Připraveno';
+      $('lessonLabel').textContent = l ? (state.topics.find(t => t.id === l.topic)?.title || l.title || l.topic) : 'DNEŠNÍ LEKCE';
+      $('instruction').textContent = ex ? ex.instruction : l ? 'Můžeš začít jiné téma nebo se domluvit s Terrou.' : 'Vyber látku vlevo a začni.';
       $('prompt').textContent = ex ? ex.prompt : l ? 'Très bien, Jana.' : 'Bonjour, Jana.';
-      $('prompt').lang = l && l.topic === 'vocabulary' || l && l.topic === 'sentences' ? 'cs' : 'fr';
-      $('source').textContent = ex ? 'Slovník Francouzština Jana · psaní' : `Připraveno ${state.vocabulary_count} kartiček ze slovníku Jany.`;
+      $('prompt').lang = ex?.prompt_language || (['vocabulary','sentences'].includes(l?.topic) ? 'cs' : 'fr');
+      $('source').textContent = ex ? l.topic === 'custom' ? 'Lekce připravená Terrou · psaní nebo potvrzený přepis' : 'Slovník Francouzština Jana · psaní nebo potvrzený přepis' : `Připraveno ${state.vocabulary_count} kartiček ze slovníku Jany.`;
       $('wordAudioBtn').disabled = !ex || !ex.audio_url;
-      $('readBtn').disabled = !ex || !(ex.hint || l.evaluation) || !('speechSynthesis' in window);
+      $('readBtn').disabled = blocked || !ex || !(state.speech_available || ((ex.hint || l.evaluation) && 'speechSynthesis' in window));
       $('nextBtn').hidden = !(l && l.evaluation); $('nextBtn').disabled = blocked;
-      $('hint').hidden = !(ex && ex.hint && !l.evaluation); $('hint').textContent = ex && ex.hint ? 'Nápověda: ' + ex.hint : '';
+      $('hint').hidden = !(ex && ex.hint && !l.evaluation); $('hint').textContent = ex && ex.hint ? 'Nápověda: ' + ex.hint + (ex.hint_explanation ? ' · ' + ex.hint_explanation : '') : '';
       const key = l ? l.id + ':' + l.position : 'setup';
-      if (key !== renderedDraftKey) { grammarOpen = false; renderedDraftKey = key; }
+      if (key !== renderedDraftKey) { grammarOpen = false; renderedDraftKey = key; stopAudio(); if (recorder) recorder.cancel(); clearPreview(); }
+      const voice = controller.draft('voice');
+      $('transcriptPanel').hidden = !voice?.id;
+      if (voice?.id && document.activeElement !== $('transcriptInput')) $('transcriptInput').value = voice.text;
+      if (voice?.id) $('voicePanel').hidden = false;
+      $('writeModeBtn').hidden = !voice?.used;
+      $('answerMode').textContent = voice?.used ? 'Hlasová odpověď · potvrzený přepis (můžeš ho dále opravit)' : 'Psaná odpověď';
       $('answerInput').value = l && l.evaluation ? l.answer : controller.draft('answer');
       $('chatInput').value = controller.draft('chat');
       $('messages').replaceChildren();
-      for (const message of l ? l.messages : []) { const div = text($('messages'), 'div', '', 'message ' + message.role); text(div, 'span', message.role === 'user' ? 'Jana' : 'Průvodce · první fáze', 'who'); text(div, 'div', message.text); }
+      for (const message of state.chat || (l ? l.messages : [])) { const div = text($('messages'), 'div', '', 'message ' + message.role); text(div, 'span', message.role === 'user' ? 'Jana' : message.role === 'teacher' ? 'Terra' : 'Průvodce', 'who'); text(div, 'div', message.text); }
       $('analysis').replaceChildren();
       if (l && l.evaluation) {
         const e = l.evaluation, div = text($('analysis'), 'div', '', 'feedback ' + e.verdict);
         text(div, 'strong', e.message); text(div, 'p', 'Tvoje odpověď: ' + l.answer, 'answer-text');
         text(div, 'p', 'Vzor: ' + e.expected, 'answer-text'); text(div, 'p', e.explanation);
+        for (const issue of e.issues || []) text(div, 'p', issue.detail);
+        if (e.voice_notice) text(div, 'p', e.voice_notice, 'small muted');
       } else text($('analysis'), 'p', 'Výsledek se objeví po odeslání. Není kam spěchat.', 'muted');
       $('grammar').replaceChildren();
       if (l && !l.grammar.hidden) {
         text($('grammar'), 'h3', l.grammar.title); text($('grammar'), 'p', l.grammar.rule); text($('grammar'), 'p', l.grammar.example);
         const table = document.createElement('table'); table.setAttribute('aria-label', 'Tvary slovesa');
-        for (const f of l.grammar.forms) { const tr = document.createElement('tr'); text(tr, 'td', f.person); text(tr, 'td', f.form); table.append(tr); }
+        for (const [i,f] of l.grammar.forms.entries()) { const tr = document.createElement('tr'); text(tr, 'td', f.person); text(tr, 'td', f.form); const cell = document.createElement('td'), b = text(cell,'button','Přečíst'); b.type='button'; b.disabled=blocked; b.setAttribute('aria-label','Přečíst '+f.person+' '+f.form); b.addEventListener('click',() => readFrench('form:'+i)); tr.append(cell); table.append(tr); }
         $('grammar').append(table);
       }
       $('grammar').hidden = !grammarOpen; $('grammarBtn').setAttribute('aria-expanded', String(grammarOpen));
@@ -133,14 +184,18 @@ if (typeof document !== 'undefined') {
       $('progressSummary').textContent = `${totals.attempts} odpovědí · ${totals.independent} správně samostatně · ${totals.helped} s pomocí · ${totals.misses} k opravě · ${totals.checks} ke kontrole varianty.`;
       $('progressList').replaceChildren();
       for (const p of state.progress.filter(p => p.ready).slice(0, 5)) text($('progressList'), 'li', (p.label || 'Látka z předchozí lekce') + ' — připravené k opakování');
-      $('history').textContent = `Uloženo ${state.history.length}${state.history.length === 10 ? '+' : ''} posledních lekcí. Další lekce nabídne přednostně látku k opakování.`;
+      $('history').replaceChildren();
+      for (const h of state.history) { const b = text($('history'),'button',(state.topics.find(t => t.id === h.topic)?.title || h.topic) + ' · ' + (h.status === 'abandoned' ? 'opuštěné' : h.status === 'completed' ? 'dokončené' : 'rozehrané') + ' · ' + h.answered + ' odpovědí'); b.type = 'button'; b.addEventListener('click',() => showHistory(h.id)); }
     }});
-  function stopAudio() { if (activeAudio) { activeAudio.pause(); activeAudio = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+  function stopAudio() { audioSerial++; if (activeAudio) { activeAudio.pause(); activeAudio = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); }
   function saveDraft(kind, value) { try { controller.draft(kind, value); } catch (_) { notify('Rozpracovaný text nelze uložit v prohlížeči. Nezavírej stránku.'); } }
   $('answerInput').addEventListener('input', () => saveDraft('answer', $('answerInput').value));
   $('chatInput').addEventListener('input', () => saveDraft('chat', $('chatInput').value));
-  $('startForm').addEventListener('submit', event => { event.preventDefault(); stopAudio(); controller.act('start', {topic: $('topic').value}); });
-  $('answerForm').addEventListener('submit', event => { event.preventDefault(); saveDraft('answer', $('answerInput').value); stopAudio(); controller.act('answer', {answer: $('answerInput').value}); });
+  function confirmChange() { return !current?.lesson || current.lesson.complete || window.confirm('Ukončit nynější téma a začít jiné? Probrané odpovědi a výsledky zůstanou. Předchozí téma není nutné dokončit.'); }
+  $('startForm').addEventListener('submit', event => { event.preventDefault(); if (!confirmChange()) return; stopAudio(); if (recorder) recorder.cancel(); controller.act(current?.lesson && !current.lesson.complete ? 'switch' : 'start', {topic:$('topic').value}); });
+  $('abandonBtn').addEventListener('click', () => { if (!confirmChange()) return; stopAudio(); if (recorder) recorder.cancel(); controller.abandon($('topic').value); });
+  $('proposalBtn').addEventListener('click', () => { if (!current?.proposal || !confirmChange()) return; stopAudio(); if (recorder) recorder.cancel(); controller.act('start_proposal',{proposal_id:current.proposal.id}); });
+  $('answerForm').addEventListener('submit', event => { event.preventDefault(); if (['permission','recording'].includes(recorderStatus)) { notify('Nejdřív dokonči nebo zahoď nahrávání.'); return; } saveDraft('answer', $('answerInput').value); stopAudio(); const v = controller.draft('voice'); controller.act('answer', {answer:$('answerInput').value,mode:v?.used ? 'spoken' : 'writing',transcription_id:v?.used ? v.id : null}); });
   $('chatForm').addEventListener('submit', async event => {
     event.preventDefault(); const sent = $('chatInput').value; saveDraft('chat', sent);
     const done = await controller.act('chat', {text: sent});
@@ -155,26 +210,74 @@ if (typeof document !== 'undefined') {
     grammarOpen = open; $('grammar').hidden = !open; $('grammarBtn').setAttribute('aria-expanded', String(open)); $('grammarBtn').textContent = open ? 'Sbalit gramatiku' : 'Otevřít gramatiku';
   });
   $('wordAudioBtn').addEventListener('click', async () => {
-    stopAudio(); const lesson = current?.lesson; const url = lesson?.exercise?.audio_url;
+    stopAudio(); if (['permission','recording'].includes(recorderStatus)) { notify('Nejdřív dokonči nahrávání.'); return; } const lesson = current?.lesson; const url = lesson?.exercise?.audio_url;
     if (!url) return;
     // Hearing the French answer is help in a word/translation exercise.
-    if (['vocabulary', 'sentences'].includes(lesson.topic) && !lesson.hinted && !lesson.evaluation) {
+    if (!lesson.hinted && !lesson.evaluation) {
       if (!await controller.act('hint')) return;
     }
     activeAudio = new Audio(url);
     activeAudio.play().catch(() => notify('Nápověda je uložená. Pro poslech znovu klepni na přehrání; prohlížeč vyžaduje ruční spuštění zvuku.'));
   });
-  $('readBtn').addEventListener('click', () => {
-    stopAudio(); const ex = current?.lesson?.exercise; if (!ex?.hint) return;
+  async function readFrench(target) {
+    stopAudio(); const token = audioSerial, scope = current?.lesson?.id;
+    if (['permission','recording'].includes(recorderStatus)) { notify('Nejdřív dokonči nahrávání.'); return; }
+    if (current?.speech_available) {
+      if (!await controller.act('speak',{target})) return;
+      const url = controller.getResult()?.audio_url;
+      if (!url || token !== audioSerial || current?.lesson?.id !== scope) return;
+      activeAudio = new Audio(url); activeAudio.play().catch(() => notify('Zvuk je připravený; znovu ručně klepni na přehrání.'));
+      return;
+    }
+    if (target === 'grammar' && current?.lesson?.grammar.hidden && !await controller.act('hint')) return;
+    const l = current?.lesson;
+    const form = target.startsWith('form:') ? l?.grammar.forms?.[Number(target.split(':')[1])] : null;
+    const value = form ? form.person + ' ' + form.form : target === 'grammar' ? l?.grammar.example?.split(' — ')[0] : target === 'feedback' ? l?.evaluation?.expected : l?.exercise?.hint;
+    if (!value || !('speechSynthesis' in window)) return;
     const voice = speechSynthesis.getVoices().find(v => /^fr[-_]/i.test(v.lang));
-    if (!voice) { notify('V tomto prohlížeči není připravený francouzský hlas. Nahrávku slovíčka lze přehrát samostatně.'); return; }
-    const utterance = new SpeechSynthesisUtterance(ex.hint); utterance.lang = 'fr-FR'; utterance.voice = voice; utterance.rate = 0.85;
+    if (!voice) { notify('V tomto prohlížeči není připravený francouzský hlas.'); return; }
+    const utterance = new SpeechSynthesisUtterance(value); utterance.lang = 'fr-FR'; utterance.voice = voice; utterance.rate = 0.85;
     utterance.onerror = () => notify('Francouzský text se nepodařilo přečíst.'); speechSynthesis.speak(utterance);
+  }
+  $('readBtn').addEventListener('click', () => readFrench('answer'));
+  $('readGrammarBtn').addEventListener('click', () => readFrench('grammar'));
+  $('readFeedbackBtn').addEventListener('click', () => readFrench('feedback'));
+  function clearPreview() { voiceBlob = null; if (previewURL) URL.revokeObjectURL(previewURL); previewURL = null; $('voicePanel').hidden = true; }
+  if (window.FrenchTutorRecorder && navigator.mediaDevices && window.MediaRecorder) recorder = window.FrenchTutorRecorder({mediaDevices:navigator.mediaDevices,Recorder:window.MediaRecorder,onState(info) {
+    recorderStatus = info.status;
+    $('voicePanel').hidden = false;
+    $('voiceStatus').textContent = info.message || ({idle:'Nahrávání zastavené.',permission:'Povol mikrofon v prohlížeči (nejvýše 20 s).',recording:'Nahrávám francouzskou odpověď · nejvýše 60 s.',ready:'Nahrávka je pouze v paměti. Můžeš ji poslechnout nebo výslovně přepsat.'}[info.status]);
+    $('micStopBtn').disabled = info.status !== 'recording';
+    $('previewBtn').disabled = $('transcribeBtn').disabled = info.status !== 'ready';
+    if (info.blob) voiceBlob = info.blob;
+    $('micBtn').disabled = ['permission','recording'].includes(info.status) || !current?.microphone || !current?.lesson?.exercise || Boolean(current?.lesson?.evaluation);
+  }});
+  $('micBtn').addEventListener('click', () => { stopAudio(); clearPreview(); recordingScope = renderedDraftKey; recorder?.start(); });
+  $('micStopBtn').addEventListener('click', () => recorder?.stop());
+  $('voiceCancelBtn').addEventListener('click', () => { stopAudio(); recorder?.cancel(); clearPreview(); });
+  $('previewBtn').addEventListener('click', () => { if (!voiceBlob) return; stopAudio(); if (previewURL) URL.revokeObjectURL(previewURL); previewURL = URL.createObjectURL(voiceBlob); activeAudio = new Audio(previewURL); activeAudio.play().catch(() => notify('Přehrávání vyžaduje ruční spuštění.')); });
+  $('transcribeBtn').addEventListener('click', async () => {
+    if (!voiceBlob || recordingScope !== renderedDraftKey) return;
+    stopAudio(); $('transcribeBtn').disabled = true;
+    const raw = new Uint8Array(await voiceBlob.arrayBuffer()); let binary = ''; for (const byte of raw) binary += String.fromCharCode(byte);
+    if (await controller.act('transcribe',{audio_base64:btoa(binary),mime_type:voiceBlob.type})) { voiceBlob = null; $('transcribeBtn').disabled = true; $('previewBtn').disabled = true; }
   });
+  $('transcriptInput').addEventListener('input', () => { const v = controller.draft('voice'); if (v?.id) saveDraft('voice',{...v,text:$('transcriptInput').value}); });
+  $('useTranscriptBtn').addEventListener('click', () => { const v = controller.draft('voice'); if (!v?.id || !$('transcriptInput').value.trim()) return; const value = $('transcriptInput').value; saveDraft('voice',{...v,text:value,used:true}); saveDraft('answer',value); $('answerInput').value = value; $('answerMode').textContent = 'Hlasová odpověď · potvrzený přepis'; $('writeModeBtn').hidden = false; $('answerInput').focus({preventScroll:true}); });
+  $('writeModeBtn').addEventListener('click', () => { const v = controller.draft('voice'); if (v?.id) saveDraft('voice',{...v,used:false}); $('answerMode').textContent = 'Psaná odpověď'; $('writeModeBtn').hidden = true; });
+  async function showHistory(id) {
+    try {
+      const h = await request('/api/french-tutor/history/' + id), panel = $('historyDetail'); panel.replaceChildren(); panel.hidden = false;
+      text(panel,'h3','Uložená probraná část');
+      for (const a of h.attempts) { text(panel,'p',a.prompt); text(panel,'p','Tvoje odpověď: ' + a.answer); text(panel,'p',a.evaluation.message); }
+      for (const a of h.unapplied) { text(panel,'p','Dřívější požadavek (' + a.status + '): ' + (a.answer || a.text || a.kind)); if (a.reply) text(panel,'p',a.reply); if (a.evaluation?.message) text(panel,'p',a.evaluation.message); }
+      if (!h.attempts.length && !h.unapplied.length) text(panel,'p','Toto téma zatím nemá vyhodnocenou odpověď.');
+    } catch (error) { notify(error.message); }
+  }
   $('stopAudioBtn').addEventListener('click', stopAudio);
   $('fontSize').addEventListener('change', () => document.documentElement.style.setProperty('--board-font', $('fontSize').value + 'px'));
   $('layoutBtn').addEventListener('click', () => { const wide = $('desk').classList.toggle('wide'); $('layoutBtn').setAttribute('aria-pressed', String(wide)); $('layoutBtn').textContent = wide ? 'Pracovní stůl' : 'Velká tabule'; });
   $('refreshBtn').addEventListener('click', () => controller.load());
-  window.addEventListener('pagehide', stopAudio);
+  window.addEventListener('pagehide', () => { stopAudio(); recorder?.cancel(); clearPreview(); });
   controller.load();
 }

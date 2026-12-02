@@ -4,73 +4,82 @@ Nazev: UcitelFrancouzstiny
 Pracovni proud: project-ucitel-francouzstiny
 Typ: Project
 Priorita: 1
-Stav: ceka na retest
+Stav: ceka na nasazeni
 Pripomenout pri startu: ne
 Datum: 2026-12-02
 
 ## Co se resilo
 
-Míla schválil návrh tří sloupců v TXT a zadal první fázi základu, nový
-projekt, samostatný proud Human–Adam, MD a TVBCP. Vývoj probíhá izolovaně
-na větvi `data/ucitel-francouzstiny-phase1-20261202`, základ `7ad59474`.
-Ověřený commit `e47fd054` je nyní FF začleněný do čistého mainu.
+Fáze 2: zapojení Terry a zvuku. Mílův výslovný požadavek: téma lze
+kdykoli opustit a začít jiné, bez dokončení; probrané výsledky zůstávají.
+Vývoj pouze v existující Data kopii na data/ucitel-francouzstiny-phase2-20261202,
+základ f3e272f2. Main ani běžící Cockpit tímto krokem neměnit.
 
 ## Co je hotove
 
-- Registrovaný projekt a kanonická paměťová dvojice; nevytváří soukromé
-  vlákno, workspace nebo modelový tah jen přidáním katalogu.
-- Učebna se vstupem z Janičky: průvodce, tabule, psaná odpověď, rozbor,
-  nápověda a gramatika, velký text, přesun gramatiky pod tabuli.
-- Slovník Jany pouze pro čtení, 4 okruhy, soukromá SQLite historie a
-  opakování podle doložených výsledků. Nejistá varianta není prokázaná chyba.
-- Obnova stejného zadání a draftů, atomický zápis, revize, jediná účtenka
-  pro původní request ID a zákaz automatického opakování po výpadku.
-- Hotové slovíčkové FR MP3 a čtení vzoru prohlížečovým FR hlasem.
-- 20 cílených testů prošlo; konečná brána a commit mají soukromou účtenku níže.
+- Vlastní omezený učitel Terra, chat i před lekcí, samostatné zahájení návrhu,
+  rozbor přesného zadání a společná aktualizace tabule, gramatiky a pokroku.
+- Ukončení a změna rozpracovaného tématu, čitelná historie. Opuštění funguje
+  i během AI volání; starý výsledek se nikdy nepřipíše novému tématu.
+- Nahrávání FR → přepis → editace/potvrzení → vědomé vyhodnocení. Přechod
+  zpět na psaní; 60 s/6 MB, bez archivace mikrofonového audia. Hodnotí se
+  potvrzený text, nikoli výslovnost, pravopis nebo neslyšitelné koncovky.
+- Azure FR čtení vzoru, příkladu a jednotlivých osob s cache a započtením pomoci.
+- Trvalý journal původního ID a Codex vlákna/tahu; pouze čtecí obnova původního
+  dokončeného výsledku. Žádné automatické nové turn/start ani API retry.
+- Skutečný nový výslovně povolený test Terra/medium PASS, 3 úlohy + výklad,
+  přesná historie téhož dokončeného tahu přečtená bez nového odeslání.
+  Skutečná Azure syntéza + FR gpt-transcribe PASS na syntetické větě.
+- 40 cílených Python testů včetně 13 Node scénářů; konečnou programovou bránu
+  a přesný commit dokládá private french_tutor_phase2_20261202/completion.json.
 
 ## Co neni hotove
 
-- Fyzická přejímka Macu, velikosti textu, FR hlasu a mobilního fokusu.
-- Živá Terra, volná pedagogická analýza a diktování s revizí přepisu jsou
-  navazující fáze; UI je výslovně označuje jako dosud neaktivní.
-
-## Aktuální provozní výsledek
-
-Míla výslovně povolil jeden registrovaný restart Adamem pro načtení nového
-validatoru a potom nové p+n přes Lunu. Restart ověřil nový proces a katalog
-36 proudů. Nová úloha `b866bcdd7ddccc22bc61e16994471eff` patří přímo
-`project-ucitel-francouzstiny`: completed, push confirmed, deploy confirmed.
-Vydané všechny 3 commity do `b6e1a5be`, smoke5/5, chráněné služby beze změny.
-GitHub a nasazení tohoto headu ověřené. Živý vstup Janička i učebna HTTP200,
-HTML přesně shodné se zdrojem, API523 karet/4 okruhy a FR MP3 ověřené.
-
-Původní úloha `2acd1174ab598bd4583bfb49d41f38fc` zůstává historicky
-attention/push uncertain/deploy not_started. Její účtenka se nezměnila;
-nové úspěšné vydání není zpětným potvrzením původního pokusu. Neopakovat jej.
+- Fáze 2 není v mainu, pushnutá ani nasazená. V běžící učebně stále fáze 1.
+- Centrální role french_tutor zatím úmyslně neaktivovaná: starší parsery sdíleného
+  registru v existující vlastněné e-mailové kopii ji neumějí. Předčasné přidání
+  by ohrozilo čtení ostatních rolí. Připravený activator tuto podmínku hlídá.
+- Fyzická Mac přejímka mikrofonu, zvuku, velikosti textu a fokusu; browser host
+  nedostupný. Kompletní scénář fáze 2 je v TXT v Downloads.
 
 ## Dalsi krok
 
-Obnovit Cockpit na Macu a projít fyzickou přejímku učebny z Janičky podle
-`UcitelFrancouzstiny_faze1_prejimka_2026-12-02.txt` v Downloads.
+Samostatně schválené vydání lokálního kódu přes Lunu. Před tím žádný restart,
+upgrade služby ani změna centrálního modelového registru.
 
 ## Navrhovane dalsi kroky
 
-- Samostatná role a kompatibilitní/cenové ověření Terry, strukturovaná odpověď
-  učitele aktualizující společný stav všech panelů.
-- Vědomé diktování FR → kontrola přepisu → výslovné potvrzení odpovědi.
-- Po nasazení přejímka na Janině Macu, hlas a obnova po zavření prohlížeče.
+- Registrovaně ověřit/aktualizovat potřebné vlastněné parsery rolí; pokud je nutný
+  upgrade e-mailové služby, vyžádat jeho samostatné systémové oprávnění.
+- Po kompatibilním runtime activation_plan/activate s ověřeným trial ID z completion,
+  místní konfigurační commit a samostatné p+n. Neopakovat modelovou zkoušku.
+- Mac přejímka podle UcitelFrancouzstiny_faze2_prejimka_2026-12-02.txt.
 
 ## Zmenene nebo relevantni soubory
 
-- `app/french_tutor.py`, `app/french_tutor_curriculum.py`, `app/cockpit_french_tutor.py`.
-- `app/frontend/french_tutor/`, vstup Janička, katalog, capability/validation registry.
-- `memory/projects/ucitel_francouzstiny.md`, vlastní TVBCP, ACTIVE_PROJECTS a index.
-- Finální důkaz: `data/private/ucitel_francouzstiny_phase1_20261202/completion.json`.
+french_tutor*.py, cockpit_french_tutor.py, cockpit.py, cockpit_frontend.py,
+agent_roles.py (jen parser), luna_release.py (souběh učitele), frontend/french_tutor,
+tři stávající Python testové moduly a Node scénáře. Projektová paměť:
+projects/ucitel_francouzstiny.md; TVBCP: tvbcp/workstreams/project-ucitel-francouzstiny.md.
+Autorita přesného výsledku: data/private/french_tutor_phase2_20261202/completion.json.
+
+## Historické provozní důkazy a nejistoty
+
+Fáze 1 vydaná b6e1a5be, job b866bcdd7ddccc22bc61e16994471eff completed,
+push/deploy confirmed, smoke5/5, Janička/učebna HTTP200, 523 karet/4 okruhy.
+Její dřívější attention job 2acd1174ab598bd4583bfb49d41f38fc se neopakuje.
+Jednorázový restart pro validator byl spotřebovaný jen touto první fází.
+
+První preflight fáze 2 neodeslal modelový tah (chybělo experimental_api).
+Další ephemeral tah s timeoutem zůstal nejistý; server nepovoluje jeho historii.
+Nový test po Mílově zvláštním souhlasu je samostatný důkaz, starý nepotvrzuje.
+Úspěšný trial, thread/turn/client ID, soukromé účtenky a oddělené neúspěchy jsou
+v completion; žádný nejistý pokus automaticky neopakovat.
 
 ## Bezpecnost / neukladat
 
-Soukromé odpovědi pouze v DB Jany; zdrojový slovník ani hry neměnit.
-Do Gitu nepatří DB, chat, klíče, audio žáka nebo browserové drafty.
-Učebna nemá agentní runtime, nástroje, shell, Git, nasazení ani volbu jiného
-žáka. Vývojový proud Human–Adam je kontext údržby; není učitelem.
-Při nejistotě číst původní účtenku, nic automaticky neposílat znovu.
+Soukromá DB a Codex historie, odpovědi, chat, klíče a drafty nepatří do Gitu.
+Mikrofonové audio nearchivovat. Slovník Jany ani stávající hry neměnit.
+Učitel má jen minimální prázdný kontext, žádný shell, vývoj, síťové nástroje,
+MCP, pluginy či skills; od Human–Adam i vydávací role je oddělený.
+Ateliér i fotografie v tomto kroku beze změny. Vývoj nepovoluje p+n.

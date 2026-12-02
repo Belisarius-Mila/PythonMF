@@ -637,7 +637,7 @@ def cockpit_response_security_headers(path: str) -> tuple[tuple[str, str], ...]:
     """Only the main private page needs camera, local WASM and catalog images."""
     clean_path = urlparse(path).path
     if clean_path in {"/ucitel-francouzstiny", "/ucitel-francouzstiny/"} or clean_path.startswith("/api/french-tutor/"):
-        return tuple((name, "camera=(), geolocation=(), microphone=()" if name == "Permissions-Policy" else value)
+        return tuple((name, "camera=(), geolocation=(), microphone=(self)" if name == "Permissions-Policy" else value)
                      for name, value in COCKPIT_SECURITY_HEADERS)
     if clean_path != "/":
         return COCKPIT_SECURITY_HEADERS
@@ -8789,10 +8789,15 @@ def shell_quote_for_applescript(value: str) -> str:
 
 COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
     {"path": "/api/french-tutor/start", "label": "Učitel francouzštiny: start", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
-    {"path": "/api/french-tutor/answer", "label": "Učitel francouzštiny: answer", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
+    {"path": "/api/french-tutor/answer", "label": "Učitel francouzštiny: answer", "risk": "external_ai", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
     {"path": "/api/french-tutor/next", "label": "Učitel francouzštiny: next", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
     {"path": "/api/french-tutor/hint", "label": "Učitel francouzštiny: hint", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
-    {"path": "/api/french-tutor/chat", "label": "Učitel francouzštiny: chat", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
+    {"path": "/api/french-tutor/abandon", "label": "Učitel francouzštiny: abandon", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
+    {"path": "/api/french-tutor/switch", "label": "Učitel francouzštiny: switch", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
+    {"path": "/api/french-tutor/start_proposal", "label": "Učitel francouzštiny: start_proposal", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
+    {"path": "/api/french-tutor/transcribe", "label": "Učitel francouzštiny: transcribe", "risk": "external_ai", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
+    {"path": "/api/french-tutor/speak", "label": "Učitel francouzštiny: speak", "risk": "external_ai", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
+    {"path": "/api/french-tutor/chat", "label": "Učitel francouzštiny: chat", "risk": "external_ai", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
     {'path': '/api/photos/authorize', 'label': 'Soukromé fotografie: authorize', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/search-control', 'label': 'Soukromé fotografie: ovládání hledání', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/search', 'label': 'Soukromé fotografie: search', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
@@ -10396,6 +10401,21 @@ class CockpitServer:
                     french_tutor_post_route(parsed, self)
                     return
                 if parsed.path == "/api/french-tutor/hint":
+                    french_tutor_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/french-tutor/abandon":
+                    french_tutor_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/french-tutor/switch":
+                    french_tutor_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/french-tutor/start_proposal":
+                    french_tutor_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/french-tutor/transcribe":
+                    french_tutor_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/french-tutor/speak":
                     french_tutor_post_route(parsed, self)
                     return
                 if parsed.path == "/api/french-tutor/chat":

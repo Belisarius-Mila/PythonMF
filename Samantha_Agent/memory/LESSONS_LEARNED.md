@@ -3251,3 +3251,17 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
   skutečné Git historie, nesouvisejícího commitu, jiného cíle, času,
   neúplného důkazu a aktivního requested. Finální brána/integrační výsledek:
   private family_calendar/sms_review_completion_20261201/.
+
+
+### 2026-12-02 15:14 CET — Dohledání modelového tahu potřebuje trvalou historii
+
+- Problém: ephemeral Codex vlákno po timeoutu nepovoluje includeTurns ani
+  thread/turns/list; metadata samotná nedokládají dokončenou odpověď.
+- Řešení: pro interakci vyžadující obnovu ephemeral=false, před odesláním
+  uložit vlastní client ID a thread ID, při ACK přesné turn ID. Zachovat
+  úzký čtecí profil prázdného adresáře a explicitní experimental_api. Obnova
+  pouze čte původní thread/read a ověří dokončený turn + client ID, nic znovu
+  neposílá. Nejistou placenou zkoušku neopakovat bez nového souhlasu.
+- Ověření: skutečný zvlášť povolený nový test Terry a čtecí readback stejného
+  dokončeného tahu PASS; izolace/recovery v test_french_tutor. Starý ephemeral
+  timeout zůstává nejistý. Důkaz private french_tutor_phase2_20261202/completion.json.

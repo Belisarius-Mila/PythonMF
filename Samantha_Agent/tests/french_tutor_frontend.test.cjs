@@ -95,3 +95,58 @@ test('denied localStorage still renders the classroom and prevents an untraceabl
   await f.elements.hintBtn.handlers.click();await f.settle();
   assert.equal(f.posts.length,0);assert.match(f.elements.status.textContent,/Nic se neodeslalo/);
 });
+
+test('abandon detaches an in-flight answer and a late response cannot overwrite the new topic', async () => {
+  const values=new Map(),posts=[];let release;
+  const old={phase:'teacher',topics:[],lesson:{id:'old',position:0,revision:0,complete:false}};
+  const closed={...old,lesson:{...old.lesson,revision:1,complete:true,closed:true}};
+  const fresh={...old,lesson:{id:'fresh',position:0,revision:0,complete:false}};
+  let server=old;
+  const controller=createTutorController({storage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},uuid:()=>require('node:crypto').randomUUID(),render:()=>{},notify:()=>{},request:async(url,data)=>{
+    if (!data) return server;
+    posts.push({url,data});
+    if(url.endsWith('/answer')) return await new Promise(resolve=>{release=()=>resolve({...old,operation:{status:'stale'}});});
+    if(url.endsWith('/abandon')) {server=closed;return closed;}
+    server=fresh;return fresh;
+  }});
+  await controller.load();const answering=controller.act('answer',{answer:'je parle'});
+  await controller.abandon();await controller.act('start',{topic:'aller'});
+  release();assert.equal(await answering,false);assert.equal(controller.getState().lesson.id,'fresh');
+  assert.equal(posts.length,3);assert.ok([...values.values()].some(v=>v.includes('old')&&v.includes('answer')));
+});
+test('microphone bytes are never stored in localStorage and recovered text is still editable before grading', async () => {
+  const f=fixture();await f.controller.load();
+  f.setFailure(new Error('timeout'));await f.controller.act('transcribe',{audio_base64:'PRIVATE-RECORDING',mime_type:'audio/webm'});
+  assert.ok(![...f.values.values()].some(v=>v.includes('PRIVATE-RECORDING')));
+  assert.equal(f.calls.filter(c=>c.data).length,1);assert.equal(f.controller.draft('answer'),'');
+});
+test('recorder cancels late permission, stops tracks and never starts a recording after leaving', async () => {
+  const {createFrenchRecorder}=require('../app/frontend/french_tutor/recorder.js');
+  let grant,stopped=0,starts=0;const states=[];
+  const recorder=createFrenchRecorder({mediaDevices:{getUserMedia:()=>new Promise(resolve=>{grant=resolve;})},Recorder:class{constructor(){starts++;}},onState:s=>states.push(s.status)});
+  const pending=recorder.start();recorder.cancel();grant({getTracks:()=>[{stop(){stopped++;}}]});await pending;
+  assert.equal(stopped,1);assert.equal(starts,0);assert.equal(states.at(-1),'idle');
+});
+test('recorder enforces a minute and keeps audio local until explicit transcription', async () => {
+  const {createFrenchRecorder}=require('../app/frontend/french_tutor/recorder.js');
+  let instance,stops=0;const scheduled=[],states=[];
+  class Recorder {
+    static isTypeSupported(type){return type==='audio/mp4';}
+    constructor(){instance=this;this.state='inactive';this.mimeType='audio/mp4';}
+    start(){this.state='recording';}
+    stop(){this.state='inactive';this.ondataavailable({data:new Blob(['audio'])});if(this.onstop)this.onstop();}
+  }
+  const r=createFrenchRecorder({mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){stops++;}}]})},Recorder,onState:s=>states.push(s),timers:{setTimeout:(fn,ms)=>{scheduled.push({fn,ms});return scheduled.length;},clearTimeout:()=>{}}});
+  await r.start();assert.equal(instance.state,'recording');assert.equal(scheduled.at(-1).ms,60000);
+  scheduled.at(-1).fn();assert.equal(stops,1);assert.equal(states.at(-1).status,'ready');assert.equal(r.getBlob().size,5);
+});
+test('initial chat without any lesson can be detached into a new local topic', async () => {
+  const values=new Map(),posts=[];let release;let server={phase:'teacher',topics:[],lesson:null};
+  const c=createTutorController({storage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},uuid:()=>require('node:crypto').randomUUID(),render:()=>{},notify:()=>{},request:async(url,data)=>{
+    if(!data)return server;posts.push({url,data});
+    if(url.endsWith('/chat'))return new Promise(resolve=>{release=()=>resolve({phase:'teacher',topics:[],lesson:null});});
+    server={phase:'teacher',topics:[],lesson:{id:'new',revision:0,position:0,complete:false}};return server;
+  }});
+  await c.load();const chat=c.act('chat',{text:'První téma'});await c.abandon('aller');release();await chat;
+  assert.equal(posts[1].url,'/api/french-tutor/switch');assert.equal(posts[1].data.lesson_id,null);assert.equal(posts[1].data.topic,'aller');assert.equal(c.getState().lesson.id,'new');
+});
