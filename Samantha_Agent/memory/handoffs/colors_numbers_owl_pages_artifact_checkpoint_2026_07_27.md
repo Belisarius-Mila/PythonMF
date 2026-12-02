@@ -587,3 +587,21 @@ Původní publikace nebyla opakovaná a její účtenka se zpětně nemění.
 Původní pracovní proud UcitelFrancouzstiny obnovený. Samostatný důkaz:
 data/daily_3am/receipts/20261202_publication.json a revisions/20261202_manual/.
 Výsledkový lokální zápis není důvodem k dalšímu p+n.
+
+
+## 2026-12-02 21:01 CET — Oprava zakončení CSV pro CI
+
+Hotovo: Nový CSV záznam používá LF jako zbytek souboru. Všechny parsované
+hodnoty včetně doslovného zdrojového textu zůstaly shodné, MP3 se nemění.
+
+Rozhodnutí: Jde o opravu chyby tohoto zveřejnění v již schváleném rozsahu.
+Žádná nová syntéza ani opakování původního Pages běhu.
+
+Další krok: Dokončit navazující registrované p+n opravy a ověřit jeho CI.
+
+Navrhované další kroky: Uživatelský poslech a uložený další krok Adam SDK.
+
+Technický důkaz: GitHub CI46955042049 selhalo na git diff --check kvůli
+CR v posledním řádku CSV; kontrola celého původního rozsahu po opravě PASS.
+Důkaz csv_line_ending_fix.json v revisions/20261202_manual. Veřejné audio
+a učitel zůstávají doložené předchozím vydáním c1b45ca7.
