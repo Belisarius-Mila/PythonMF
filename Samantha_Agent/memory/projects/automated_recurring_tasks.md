@@ -854,3 +854,16 @@ Pages 45959449347 success nad přesným zdrojem, deployment 8104391644.
 25 cílených testů a programová brána 107 PASS. Protected services unchanged.
 Veřejná účtenka data/daily_3am/receipts/20261127_publication.json.
 Výsledkový místní zápis neopakuje publikaci.
+
+
+## 2026-12-02 20:26 CET — Mikulášská soví promluva připravená místně
+
+Hotovo: Přesně dodaný text je v jednom CSV záznamu, včetně koncového Húúú a odstavce. Jedna syntéza vytvořila owl_021226.mp3, 268128 B /44,688 s. Obě místní webové kopie používají stejnou MP3 a nové cache otisky.
+
+Rozhodnutí: Míla zadal novou promluvu. Hlas Antonin, tempo -10 %, text bez úprav. Pracovní datum2.12. podle aktuálního dne; případný jiný termín lze upravit bez další syntézy. Veřejné zveřejnění nebylo v tomto kroku potvrzené ani provedené. Automatika zůstává vypnutá.
+
+Další krok: Uživatelský poslech a případné samostatné potvrzení veřejného zveřejnění; upřesnění data, pokud má být jiné.
+
+Navrhované další kroky: Po sovím meziúkolu navázat v samostatném Adam SDK na uložený další krok po90ed707; nový vývoj zde nezačíná.
+
+Technický důkaz: Úplné dekódování FFmpeg PASS, SHA-256 35bbad7324f753f8421d7dca8ddd3e8e9138fe02ff8e8b41d5bfd116339b2b42. Důkaz data/daily_3am/revisions/20261202_manual/manifest.json. Text se do paměťového zápisu nekopíruje. Samostatný TVBCP pro tento obsahový krok nebyl dohodnutý.
