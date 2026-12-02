@@ -4,9 +4,33 @@ Nazev: UcitelFrancouzstiny
 Pracovni proud: project-ucitel-francouzstiny
 Typ: Project
 Priorita: 1
-Stav: lokalne pripraveno, ceka na samostatne p+n
+Stav: nasazeno, ceka na fyzickou Mac prejimku
 Pripomenout pri startu: ne
 Datum: 2026-12-02
+
+## Aktuální výsledek — 2026-12-02 20:50 CET
+
+Rozšíření témat je nasazené: živé API nabízí 131 sloves/slovesných spojení,
+devět časů a způsobů a sedm okruhů. Učebna HTTP 200 obsahuje výrazné
+Zahájit navržené téma a Změnit téma. Terra, mikrofon a FR čtení mají příznak
+true; fyzická přejímka skutečné výuky a hlasu zůstává otevřená.
+
+Míla výslovně schválil nový společný balíček Sovičky a Datova učitele.
+Registrované p+n 31f0dcd2b3c4645ece5b8016a3e33572 dokončilo push tří commitů
+do c1b45ca7 i nasazení Cockpitu; 158 PASS převzato, smoke 5/5, chráněné
+služby beze změny. GitHub tento head potvrdil čerstvým síťovým čtením.
+WhatsApp c3ff6c6c zůstává oddělený a není součástí tohoto vydání.
+
+Původní neúspěšné vydání 67a831d4f0409f5843f5921257b774b4 nebylo opakované;
+jeho historická účtenka zůstává zachovaná. Samostatná publikace Sovičky na
+Pages je dokončená a doložená čtecím auditem původního workflow; nejde o další
+nasazení Cockpitu. Původní pracovní proud UcitelFrancouzstiny byl obnovený.
+
+Důkaz: data/daily_3am/revisions/20261202_manual/release_cockpit_receipt.json
+a french_live_summary.json; neobsahují osobní odpovědi. Žádné nové placené
+teacher/audio zkoušky. Další krok: Mac přejímka výběru sloves, změny tématu,
+živé Terry a hlasu. Následující lokální výsledkový commit není důvodem
+k opakování p+n; starší časované záznamy níže jsou historie.
 
 ## Aktuální pokračování — 2026-12-02 20:17 CET
 

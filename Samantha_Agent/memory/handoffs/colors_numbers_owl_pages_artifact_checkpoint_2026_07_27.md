@@ -560,3 +560,30 @@ Další krok: Uživatelský poslech a případné samostatné potvrzení veřejn
 Navrhované další kroky: Po sovím meziúkolu navázat v samostatném Adam SDK na uložený další krok po90ed707; nový vývoj zde nezačíná.
 
 Technický důkaz: Úplné dekódování FFmpeg PASS, SHA-256 35bbad7324f753f8421d7dca8ddd3e8e9138fe02ff8e8b41d5bfd116339b2b42. Důkaz data/daily_3am/revisions/20261202_manual/manifest.json. Text se do paměťového zápisu nekopíruje. Samostatný TVBCP pro tento obsahový krok nebyl dohodnutý.
+
+
+## 2026-12-02 20:51 CET — Mikulášská Sovička zveřejněná
+
+Hotovo: Připravená promluva je veřejná v ColorsAndNumbers. Veřejné HTML,
+JavaScript i MP3 přesně odpovídají zdroji; audio má 268128 B /44,688 s,
+HTTP 200 audio/mp3, shodný SHA-256 a prošlo úplným dekódováním FFmpeg.
+Uživatelský poslech zatím nepotvrzený.
+
+Rozhodnutí: Míla výslovně schválil zveřejnění i p+n Datova dokončeného učitele.
+Společný balíček c1b45ca7 je na GitHubu a v Cockpitu, Sovička má samostatný
+Pages cíl. Žádná nová syntéza; soví automatika zůstává vypnutá.
+
+Další krok: Uživatelský poslech zveřejněné promluvy.
+
+Navrhované další kroky: Po meziúkolu navázat v samostatném Adam SDK na uložený
+krok po90ed707. Případná oprava převzetí Pages účtenky je samostatný úkol.
+
+Technický důkaz: Cockpit job31f0dcd2b3c4645ece5b8016a3e33572 completed,
+158 PASS převzato, smoke5/5, chráněné služby beze změny. Pages
+jobc36ce687cc0738e1d0b67514cb71d131 zůstal attention/deployment uncertain,
+ale jeho původní workflow46955901041 dokončilo success nad přesným c1b45ca7;
+GitHub deployment8236460891 success a veřejné soubory ověřené čtecím auditem.
+Původní publikace nebyla opakovaná a její účtenka se zpětně nemění.
+Původní pracovní proud UcitelFrancouzstiny obnovený. Samostatný důkaz:
+data/daily_3am/receipts/20261202_publication.json a revisions/20261202_manual/.
+Výsledkový lokální zápis není důvodem k dalšímu p+n.

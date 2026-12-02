@@ -328,3 +328,38 @@ i kontrastní zahájení návrhu. FakeTeacher bez placeného volání a bez osob
 DB; nejde o přejímku skutečné Terry či mikrofonu. Konečná programová brána,
 účtenka a lokální commit: private french_tutor_topics_20261202/completion.json
 v Data kopii. Vývoj bez push/nasazení, stávající běžící učebna beze změny.
+
+
+## 2026-12-02 20:51 CET — Rozšíření témat nasazené
+
+### Hotovo
+
+V živé učebně je všech 131 sloves/spojení, devět časů a způsobů a sedm
+okruhů. Výrazné Zahájit navržené téma a Změnit téma jsou dostupné; Terra,
+mikrofon a FR čtení mají příznak true. Žádné nové placené zkoušky.
+
+### Rozhodnutí
+
+Míla schválil společný balíček Sovičky a Datova učitele. Původní neúspěšné
+p+n se neopakuje; nové registrované vydání do c1b45ca7 je potvrzené.
+WhatsApp c3ff6c6c zůstává v oddělené větvi mimo vydání.
+
+### Další krok
+
+Fyzicky na Macu přejmout živou výuku, změnu tématu a hlas.
+
+### Navrhované další kroky
+
+Další plán beze změny; dokončené p+n ani modelové pokusy neopakovat.
+
+### Technický důkaz
+
+Job31f0dcd2b3c4645ece5b8016a3e33572 completed, push/deploy confirmed,
+3 commity do c1b45ca7, 158 PASS převzato, smoke5/5 a chráněné služby
+beze změny. API vrací131 sloves/9 časů/7 okruhů, učebna HTTP200 s novými
+ovladači. Protokol french-teacher-2 a driver digest odpovídají. Původní
+attention job67a831d4f0409f5843f5921257b774b4 zůstává historicky zachovaný.
+Soukromý důkaz data/daily_3am/revisions/20261202_manual/
+release_cockpit_receipt.json a french_live_summary.json. Mac přejímka
+živého modelu a zvuku není nahrazená HTTP auditem. Závěrečný lokální
+výsledkový commit čeká na další balíček, nové p+n není potřeba.

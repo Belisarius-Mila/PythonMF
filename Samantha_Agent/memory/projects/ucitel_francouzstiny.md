@@ -1,6 +1,6 @@
 # UcitelFrancouzstiny
 
-Projekt: `project-ucitel-francouzstiny`, aktivní. Rozšíření témat a výběru sloves je připravené lokálně v Data větvi `data/ucitel-francouzstiny-topics-20261202`, bez push/nasazení. Poslední zde doložené vydání učitele je fáze 2 e3dae83a; fyzická přejímka hlasu zůstává otevřená.
+Projekt: `project-ucitel-francouzstiny`, aktivní. Rozšíření témat a výběru sloves je od 2. 12. nasazené v c1b45ca7: živě 131 sloves/spojení, devět časů/způsobů a sedm okruhů. Fyzická Mac přejímka skutečné Terry a hlasu zůstává otevřená.
 Kanonický handoff: `../handoffs/workstreams/project-ucitel-francouzstiny.md`.
 TVBCP: `../tvbcp/workstreams/project-ucitel-francouzstiny.md`.
 Míla 2. 12. 2026 schválil grafické uspořádání z návrhu
@@ -316,3 +316,38 @@ nevyvolává další p+n ani restart.
 Modelová role se později aktivuje samostatně podle role registry, doložených
 nákladů a skutečné zkoušky kompatibility, bez vývojových oprávnění a bez
 převzetí obecného profilu R2/Human–Adam.
+
+
+## 2026-12-02 20:51 CET — Rozšíření témat nasazené
+
+### Hotovo
+
+V živé učebně je všech 131 sloves/spojení, devět časů a způsobů a sedm
+okruhů. Výrazné Zahájit navržené téma a Změnit téma jsou dostupné; Terra,
+mikrofon a FR čtení mají příznak true. Žádné nové placené zkoušky.
+
+### Rozhodnutí
+
+Míla schválil společný balíček Sovičky a Datova učitele. Původní neúspěšné
+p+n se neopakuje; nové registrované vydání do c1b45ca7 je potvrzené.
+WhatsApp c3ff6c6c zůstává v oddělené větvi mimo vydání.
+
+### Další krok
+
+Fyzicky na Macu přejmout živou výuku, změnu tématu a hlas.
+
+### Navrhované další kroky
+
+Další plán beze změny; dokončené p+n ani modelové pokusy neopakovat.
+
+### Technický důkaz
+
+Job31f0dcd2b3c4645ece5b8016a3e33572 completed, push/deploy confirmed,
+3 commity do c1b45ca7, 158 PASS převzato, smoke5/5 a chráněné služby
+beze změny. API vrací131 sloves/9 časů/7 okruhů, učebna HTTP200 s novými
+ovladači. Protokol french-teacher-2 a driver digest odpovídají. Původní
+attention job67a831d4f0409f5843f5921257b774b4 zůstává historicky zachovaný.
+Soukromý důkaz data/daily_3am/revisions/20261202_manual/
+release_cockpit_receipt.json a french_live_summary.json. Mac přejímka
+živého modelu a zvuku není nahrazená HTTP auditem. Závěrečný lokální
+výsledkový commit čeká na další balíček, nové p+n není potřeba.
