@@ -37,11 +37,12 @@ class PersonalConnectorHttpTests(unittest.TestCase):
         self.server.server_close()
         self.thread.join()
 
-    def call(self, path, body=None, origin='same'):
+    def call(self, path, body=None, origin='same', extra_headers=None):
         connection = http.client.HTTPConnection('127.0.0.1', self.server.server_port)
         headers = {'Content-Type': 'application/json'}
         if origin is not None:
             headers['Origin'] = 'http://' + self.host if origin == 'same' else origin
+        headers.update(extra_headers or {})
         connection.request('GET' if body is None else 'POST', path, body=None if body is None else json.dumps(body), headers=headers)
         response = connection.getresponse()
         result = response.status, dict(response.getheaders()), response.read()
@@ -99,4 +100,94 @@ class PersonalConnectorHttpTests(unittest.TestCase):
     def test_query_is_rejected(self):
         code, _, _ = self.call('/api/personal-connector/control?root=/etc', {'action': 'disable', 'confirmed': True})
         self.assertEqual(code, 400)
+        self.assertFalse(self.connector.private_root.exists())
+
+    def enable_connector(self):
+        for action, extra in [('configure',{'root':str(self.photos)}),('enable',{})]:
+            code,_,raw=self.call('/api/personal-connector/control',{'action':action,'confirmed':True,**extra})
+            self.assertEqual(code,200,raw)
+
+    def wa_post(self,action,payload):
+        return self.call('/api/personal-connector/whatsapp/'+action,payload)
+
+    def pair_wa_contact(self):
+        from uuid import uuid4
+        code,_,raw=self.wa_post('contact',{'request_id':str(uuid4()),'confirmed':True,'alias':'Jana','display_name':'Test Jana','phone':'+12025550123'})
+        self.assertEqual(code,200,raw)
+        return json.loads(raw)
+
+    def test_whatsapp_status_is_read_only_and_honest(self):
+        code,headers,raw=self.call('/api/personal-connector/whatsapp/state')
+        self.assertEqual(code,200,raw)
+        self.assertFalse(json.loads(raw)['automatic_sending'])
+        self.assertFalse(json.loads(raw)['prepare_available'])
+        self.assertFalse(self.connector.private_root.exists())
+
+    def test_whatsapp_complete_preview_and_manual_handoff_without_send(self):
+        from uuid import uuid4
+        self.enable_connector()
+        Image.new('RGB',(16,16),'red').save(self.photos/'sample.jpg')
+        code,_,raw=self.call('/api/personal-connector/photos',{'limit':3})
+        file_id=json.loads(raw)['files'][0]['file_id']
+        contact=self.pair_wa_contact()
+        rid=str(uuid4())
+        code,_,raw=self.wa_post('prepare',{'contact_id':contact['contact_id'],'text':'Bonjour\nExact','file_ids':[file_id],'request_id':rid})
+        self.assertEqual(code,200,raw);draft=json.loads(raw)
+        code,headers,raw=self.call('/api/personal-connector/whatsapp/drafts/'+draft['draft_id'])
+        self.assertEqual(code,200,raw);preview=json.loads(raw)
+        self.assertEqual(preview['text'],'Bonjour\nExact')
+        self.assertEqual(preview['recipient']['phone'],'+12025550123')
+        self.assertIn('no-store',headers['Cache-Control'])
+        code,_,raw=self.wa_post('confirm',{'request_id':str(uuid4()),'confirmed':True,'draft_id':draft['draft_id'],'digest':draft['digest']})
+        self.assertEqual(code,200,raw);handoff=json.loads(raw)
+        self.assertFalse(handoff['sent'])
+        self.assertEqual(handoff['chat_url'],'https://wa.me/12025550123')
+        code,headers,raw=self.wa_post('attachment',{'draft_id':draft['draft_id'],'grant':handoff['grant'],'index':0})
+        self.assertEqual(code,200,raw)
+        self.assertEqual(raw,(self.photos/'sample.jpg').read_bytes())
+        self.assertEqual(headers['Content-Type'],'application/octet-stream')
+        self.assertIn('attachment;',headers['Content-Disposition'])
+        self.assertIn('no-store',headers['Cache-Control'])
+        code,_,raw=self.call('/api/personal-connector/whatsapp/operations/'+rid)
+        self.assertEqual(code,200,raw)
+        self.assertNotIn(b'Bonjour',raw)
+        self.assertNotIn(b'+12025550123',raw)
+        code,_,_=self.wa_post('send',{'draft_id':draft['draft_id'],'confirmed':True})
+        self.assertEqual(code,404)
+
+    def test_whatsapp_mutations_require_local_origin_and_explicit_confirmation(self):
+        from uuid import uuid4
+        self.enable_connector()
+        payload={'request_id':str(uuid4()),'confirmed':True,'alias':'Jana','display_name':'Test','phone':'+12025550123'}
+        for origin in [None,'https://evil.example']:
+            code,_,raw=self.call('/api/personal-connector/whatsapp/contact',payload,origin)
+            self.assertEqual(code,403,raw)
+        code,_,raw=self.wa_post('contact',{**payload,'confirmed':False})
+        self.assertEqual(code,400,raw)
+        code,_,raw=self.call('/api/personal-connector/whatsapp/state')
+        self.assertEqual(json.loads(raw)['contacts'],[])
+
+    def test_whatsapp_contact_can_be_deactivated_without_modifying_whatsapp(self):
+        from uuid import uuid4
+        self.enable_connector();contact=self.pair_wa_contact()
+        code,_,raw=self.wa_post('contact-disable',{'request_id':str(uuid4()),'confirmed':True,'contact_id':contact['contact_id']})
+        self.assertEqual(code,200,raw)
+        self.assertFalse(json.loads(raw)['active'])
+        code,_,raw=self.call('/api/personal-connector/whatsapp/state')
+        self.assertEqual(json.loads(raw)['contacts'],[])
+
+    def test_whatsapp_prefix_rejects_queries_and_unknown_actions(self):
+        code,_,raw=self.call('/api/personal-connector/whatsapp/state?grant=hidden')
+        self.assertEqual(code,400,raw)
+        code,_,raw=self.wa_post('prepare',{'path':'/etc/passwd'})
+        self.assertEqual(code,400,raw)
+
+
+    def test_proxy_headers_cannot_turn_remote_access_into_local_authority(self):
+        for header in ['Forwarded','X-Forwarded-For','X-Real-IP','X-Forwarded-Host','X-Forwarded-Proto','Tailscale-User-Login']:
+            with self.subTest(header=header):
+                code,_,raw=self.call('/api/personal-connector/whatsapp/state',extra_headers={header:'proxy'})
+                self.assertEqual(code,403,raw)
+                code,_,raw=self.call('/api/personal-connector/control',{'action':'configure','root':str(self.photos),'confirmed':True},extra_headers={header:'proxy'})
+                self.assertEqual(code,403,raw)
         self.assertFalse(self.connector.private_root.exists())

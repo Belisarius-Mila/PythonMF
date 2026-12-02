@@ -7,7 +7,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 from agents import Agent, Runner, function_tool
 
-from app.personal_connector_tools import personal_connector_status, personal_connector_latest_photos
+from app.personal_connector_tools import (personal_connector_status, personal_connector_latest_photos,
+    personal_connector_whatsapp_contact, personal_connector_whatsapp_prepare, personal_connector_whatsapp_operation)
 
 from app.memory_store import (
     MAX_MEMORY_RESULTS,
@@ -910,6 +911,9 @@ LOKALNI PAMET:
         tools=[
             personal_connector_status,
             personal_connector_latest_photos,
+            personal_connector_whatsapp_contact,
+            personal_connector_whatsapp_prepare,
+            personal_connector_whatsapp_operation,
             search_memory,
             memory_status,
             samantha_health_check,

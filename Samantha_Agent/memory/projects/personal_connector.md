@@ -5,11 +5,11 @@ v Cockpitu jako2dd2db72, code stamp d713f5361ec0e6f0. Kanonický pracovní proud
 `project-samantha-infrastructure`, jeho existující handoff a TVBCP. Nový
 TVBCP ani druhý SDK agent se nezakládají. Úplný audit: `docs/personal_connector/DISCOVERY.md`.
 
-## Nasazený místní základ
+## Nasazené čtení a aktivované Dokumenty
 
 Stávající Samantha SDK dostává dva nástroje: `personal_connector_status` a
-`personal_connector_latest_photos`. Výchozí stav vypnuto, složka nenastavená;
-žádná automatická volba Documents. Model nemůže měnit oprávnění ani poslat
+`personal_connector_latest_photos`. Po výslovném pokynu Míly jsou celé Dokumenty nastavené a čtení zapnuté;
+adaptér stále prochází jen první úroveň a podporované fotografie. Model nemůže měnit oprávnění ani poslat
 obsah. Native Python operace jsou zapsané v capability registry.
 
 Cockpit má odkaz Servis → Osobní konektor, stránku `/personal-connector`,
@@ -21,8 +21,8 @@ Krátkodobé file_id vážou generaci oprávnění a identitu/SHA-256; vypnutí 
 zneplatní i po zapnutí. Před dalším použitím se soubor znovu ověřuje.
 
 Privátní SQLite v `data/private/personal_connector/`, bez skutečných dat v
-Gitu. Status a otevření stránky netvoří DB. Konektor nebyl nakonfigurován
-na reálné složce, nebyly čtené skutečné fotografie. Testy používají tmp.
+Gitu. Status a otevření stránky netvoří DB. Míla nyní povolil Dokumenty přes místní control API. Aktivace nečetla skutečné
+fotografie; vývojové testy používají tmp.
 Místní stav rozlišuje čtení na Macu od dosud nepřipojeného cloudu.
 
 ## Zachované a otevřené
@@ -63,3 +63,25 @@ status vypnuto/bez mapování/bez cloudu/bez WhatsApp a nepřítomnost nové DB.
 Přímá terminálová účtenka byla převzatá; returned_to_adam=false je portálový
 příznak a není důvodem opakování. Detaily v soukromé release-verification.json.
 Tento následný dokumentační zápis čeká na příští balíček.
+
+
+## Navazující vývoj WhatsAppu (místní, dosud bez p+n)
+
+`personal_connector_whatsapp.py` přidává ruční párování ověřeného čísla,
+přesné hledání kontaktu, bezpečný návrh s přílohami, úplný místní náhled,
+potvrzené podklady, zrušení a ověření původní operace. SDK má jen hledání,
+přípravu a redigované dohledání; párování/potvrzení/export jsou jen místní UI.
+Model nemůže odeslat. UI obsahuje chat link bez textu v URL, kopírování textu
+a stažení přesně ověřených příloh pro ruční vložení do WhatsAppu.
+
+Jde o ruční variantu povolenou zadáním, protože osobní API/bezpečný GUI sender
+nebyly doložené. Skutečné odeslání je na uživateli v aplikaci WhatsApp;
+výsledek je not_observed, ne tvrzení o neodeslání nebo doručení. Automatický
+sender, cloud relay a mobilní volání nejsou součástí tohoto kroku.
+
+77 cílených kontrol PASS a syntetická UI cesta v Safari až po podklady.
+Povinná doménová brána podle skutečného kandidáta má vlastní podepsanou účtenku.
+Technický kontrakt a primární zdroje: `technical/personal_connector_whatsapp.md`.
+Dokumenty zůstávají skutečně aktivované v nasazené první etapě; nová WhatsApp
+část je pouze v Data a čeká na samostatné p+n. Reálný kontakt se nepároval,
+žádné zprávy ani fotografie se neposlaly, síťová/službová konfigurace beze změny.

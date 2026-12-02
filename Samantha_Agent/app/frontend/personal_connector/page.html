@@ -1,1 +1,32 @@
-<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Samantha Personal Connector</title><style>{{SAMANTHA_CSS}}</style><main><a href="/">← Cockpit</a><h1>Osobní konektor</h1><p>Lokální čtení fotografií. Propojení s ChatGPT a WhatsApp se teprve připravuje.</p><p id="status" role="status" aria-live="polite">Načítám stav…</p><p>Povolená složka: <strong id="folder">—</strong>. Čte se pouze její první úroveň.</p><label for="root">Absolutní cesta složky na tomto Macu</label><input id="root" autocomplete="off" placeholder="Vyber jednu složku s fotografiemi"><button id="configure">Potvrdit složku (konektor se vypne)</button><div class="actions"><button id="enable">Povolit čtení</button><button id="disable">Vypnout konektor</button><button id="refresh">Obnovit stav</button><button id="photos">Vypsat poslední 3 fotografie</button></div><p id="message" role="status" aria-live="polite"></p><ul id="results"></ul></main><script>{{SAMANTHA_JAVASCRIPT}}</script></html>
+<!doctype html>
+<html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Samantha Personal Connector</title><style>{{SAMANTHA_CSS}}</style>
+<main><a href="/">← Cockpit</a><h1>Osobní konektor</h1>
+<p>Fotografie a příprava WhatsApp zpráv na tomto Macu. Propojení s ChatGPT přes cloud se ještě připravuje.</p>
+<p id="status" role="status" aria-live="polite">Načítám stav…</p>
+<section><h2>Povolená složka</h2><p><strong id="folder">—</strong>. Čte se pouze její první úroveň.</p>
+<label for="root">Absolutní cesta složky na tomto Macu</label><input id="root" autocomplete="off" placeholder="Vyber jednu složku s fotografiemi">
+<button id="configure">Potvrdit složku (konektor se vypne)</button>
+<div class="actions"><button id="enable">Povolit čtení</button><button id="disable">Vypnout konektor</button><button id="refresh">Obnovit stav</button><button id="photos">Vypsat poslední 3 fotografie</button></div>
+<ul id="results"></ul></section>
+<section><h2>WhatsApp · ruční odeslání</h2><p id="waStatus">Načítám…</p>
+<p>Návrh ani potvrzení nic neodesílá. Otevřeš vybraný chat, zkopíruješ text a vložíš přílohy; poslední kontrolu i Odeslat provedeš ve WhatsAppu.</p>
+<details><summary>Spárovat kontakt</summary>
+<p>Číslo nejprve ověř přímo v kontaktních informacích WhatsAppu. Jméno samotné nestačí.</p>
+<label for="contactAlias">Krátké označení (např. Jana)</label><input id="contactAlias" maxlength="100" autocomplete="off">
+<label for="contactName">Zobrazené jméno</label><input id="contactName" maxlength="100" autocomplete="off">
+<label for="contactPhone">Ověřené číslo s mezinárodní předvolbou</label><input id="contactPhone" type="tel" autocomplete="off" placeholder="+420…">
+<label class="check"><input type="checkbox" id="contactVerified">Ověřil jsem, že číslo patří správnému člověku.</label>
+<button id="pairContact">Spárovat ověřené číslo</button></details>
+<label for="contact">Příjemce</label><select id="contact"><option value="">Vyber spárovaný kontakt</option></select><button id="disableContact">Vyřadit vybraný kontakt</button>
+<label for="waText">Text zprávy</label><textarea id="waText" maxlength="4096" rows="6"></textarea>
+<p>Přílohy vyber zaškrtnutím fotografií v seznamu výše. Bez výběru se připraví pouze text.</p>
+<button id="prepareWa">Připravit náhled</button><button id="recoverWa">Ověřit původní operaci</button>
+</section>
+<section id="waPreview" hidden><h2>Kontrola návrhu</h2><p id="waRecipient"></p><pre id="waBody"></pre><p id="waExpiry"></p><ul id="waAttachments"></ul>
+<label class="check"><input type="checkbox" id="waReviewed">Zkontroloval jsem příjemce, celý text a všechny uvedené přílohy.</label>
+<button id="confirmWa">Připravit podklady k ručnímu vložení</button><button id="cancelWa">Zrušit návrh</button>
+<div id="waHandoff" hidden><p>Konektor nic neodeslal. Výsledek ručního odeslání tady nesledujeme. Zkontroluj správný chat a ručně vložené přílohy ještě před Odeslat.</p>
+<a id="openWa" target="_blank" rel="noopener noreferrer">Otevřít chat ve WhatsAppu</a><button id="copyWa">Zkopírovat text</button><div id="waDownloads"></div></div></section>
+<p id="message" role="status" aria-live="polite"></p>
+</main><script>{{SAMANTHA_JAVASCRIPT}}</script></html>

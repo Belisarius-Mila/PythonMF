@@ -1,3 +1,15 @@
+## Osobní konektor — WhatsApp příprava (2026-12-02)
+
+personal_connector_whatsapp_contact/prepare/operation jsou wrappery původního
+SDK a registrované Python schopnosti. Model jen hledá ručně spárovaný kontakt,
+připraví návrh nebo čte původní účtenku. Žádný sender ani grant pro model.
+Místní loopback Cockpit obsluhuje párování/vyřazení, celý náhled, potvrzení,
+zrušení a vydání znovu ověřených bajtů přílohy. Odmítá proxy/forwarded hlavičky.
+Ruční předání používá pevné wa.me bez textu v URL a neznamená odeslání/doručení.
+Dokumenty aktivované výslovným souhlasem; nová část zatím jen v Data.
+Kontrakt technical/personal_connector_whatsapp.md. Cloudové MCP ani služba
+nejsou aktivované; p+n je další samostatný krok.
+
 ## Fotografie — jednorázový úklid testů a stop (2026-11-30)
 
 photo_library_test_cleanup je destruktivní registrované workflow s přesnou

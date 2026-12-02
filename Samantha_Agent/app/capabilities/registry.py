@@ -12,6 +12,62 @@ from app.capabilities.models import (
 
 CAPABILITIES: tuple[CapabilityRecord, ...] = (
     CapabilityRecord(
+        capability_id="personal_connector_whatsapp_contact", label="Najít ručně spárovaný kontakt WhatsAppu",
+        risk=RiskLevel.READ_ONLY, reads=("exact private paired alias and masked phone hint",), writes=(),
+        tool="personal_connector_whatsapp_contact", audit=AuditPolicy.REDACTED,
+        notes="No fuzzy match, contact scraping, pairing, token extraction, network or sender.",
+    ),
+    CapabilityRecord(
+        capability_id="personal_connector_whatsapp_prepare", label="Připravit místní návrh WhatsAppu",
+        risk=RiskLevel.LOCAL_WRITE, reads=("paired contact, explicit text and verified expiring photo IDs",),
+        writes=("private draft and durable exact-request receipt",),
+        tool="personal_connector_whatsapp_prepare", audit=AuditPolicy.REDACTED,
+        notes="Manual handoff only. The model cannot confirm, export content or send. Five-minute expiry, revalidation, kill-switch and contact revision binding.",
+    ),
+    CapabilityRecord(
+        capability_id="personal_connector_whatsapp_operation", label="Ověřit původní operaci WhatsAppu",
+        risk=RiskLevel.READ_ONLY, reads=("private operation metadata",), writes=(),
+        tool="personal_connector_whatsapp_operation", audit=AuditPolicy.REDACTED,
+        notes="No replay, text, full phone, grant or delivery claim.",
+    ),
+    CapabilityRecord(
+        capability_id="personal_connector_whatsapp_pair", label="Ručně spárovat kontakt WhatsAppu",
+        risk=RiskLevel.LOCAL_WRITE, reads=("human-verified name and international number",),
+        writes=("private pinned contact identity and request receipt",),
+        tool="app.personal_connector_whatsapp.PersonalWhatsApp.pair_contact", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+        notes="Trusted loopback Cockpit only, never an SDK or MCP tool. Does not read Contacts or WhatsApp history.",
+    ),
+    CapabilityRecord(
+        capability_id="personal_connector_whatsapp_unpair", label="Vyřadit spárovaný WhatsApp kontakt",
+        risk=RiskLevel.LOCAL_WRITE, reads=("exact paired contact ID",), writes=("private inactive flag and revision",),
+        tool="app.personal_connector_whatsapp.PersonalWhatsApp.deactivate_contact", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+        notes="No file deletion, sender or WhatsApp contact modification. Existing drafts and grants become unusable.",
+    ),
+    CapabilityRecord(
+        capability_id="personal_connector_whatsapp_confirm", label="Potvrdit ruční podklady WhatsAppu",
+        risk=RiskLevel.LOCAL_WRITE, reads=("complete trusted local preview, digest and reverified attachments",),
+        writes=("one private manual-handoff grant and receipt",),
+        tool="app.personal_connector_whatsapp.PersonalWhatsApp.confirm", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+        notes="No send or delivery claim. Exact original confirmation replay only; no grant to model. Click-to-chat contains phone only, never text or attachment URLs.",
+    ),
+    CapabilityRecord(
+        capability_id="personal_connector_whatsapp_attachment", label="Připravit potvrzenou přílohu k ručnímu vložení",
+        risk=RiskLevel.PRIVATE_EXPORT, reads=("reviewed private grant, pinned reference and freshly hashed photo bytes",),
+        writes=(), tool="app.personal_connector_whatsapp.PersonalWhatsApp.attachment", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+        notes="Loopback POST body only; no tokens in URLs, arbitrary paths or network upload. User downloads a local copy and attaches it manually.",
+    ),
+    CapabilityRecord(
+        capability_id="personal_connector_whatsapp_cancel", label="Zrušit návrh WhatsAppu",
+        risk=RiskLevel.LOCAL_WRITE, reads=("exact draft identity",), writes=("private cancellation state",),
+        tool="app.personal_connector_whatsapp.PersonalWhatsApp.cancel", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+        notes="Revokes grants; no source deletion and no attempt to unsend a message.",
+    ),
+    CapabilityRecord(
         capability_id="personal_connector_status", label="Stav osobního konektoru",
         risk=RiskLevel.READ_ONLY, reads=("redacted local connector configuration",), writes=(),
         tool="personal_connector_status", audit=AuditPolicy.REDACTED,

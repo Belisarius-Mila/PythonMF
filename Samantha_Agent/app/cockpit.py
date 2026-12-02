@@ -8789,6 +8789,12 @@ def shell_quote_for_applescript(value: str) -> str:
 
 
 COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
+    {"path": "/api/personal-connector/whatsapp/contact", "label": "WhatsApp: contact", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
+    {"path": "/api/personal-connector/whatsapp/contact-disable", "label": "WhatsApp: contact-disable", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
+    {"path": "/api/personal-connector/whatsapp/prepare", "label": "WhatsApp: prepare", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
+    {"path": "/api/personal-connector/whatsapp/confirm", "label": "WhatsApp: confirm", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
+    {"path": "/api/personal-connector/whatsapp/cancel", "label": "WhatsApp: cancel", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
+    {"path": "/api/personal-connector/whatsapp/attachment", "label": "WhatsApp: attachment", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
     {"path": "/api/personal-connector/control", "label": "Osobní konektor: místní oprávnění", "risk": "private_write", "confirmation": "explicit_loopback_action", "handler_name": "connector_post_route", "test_level": "direct"},
     {"path": "/api/personal-connector/photos", "label": "Osobní konektor: seznam fotografií", "risk": "private_write", "confirmation": "explicit_loopback_action", "handler_name": "connector_post_route", "test_level": "direct"},
     {"path": "/api/french-tutor/start", "label": "Učitel francouzštiny: start", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
@@ -10396,6 +10402,24 @@ class CockpitServer:
             def do_POST(self) -> None:  # noqa: N802
                 self.validate_request_access(require_origin=True)
                 parsed = urlparse(self.path)
+                if parsed.path == "/api/personal-connector/whatsapp/contact":
+                    connector_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/personal-connector/whatsapp/contact-disable":
+                    connector_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/personal-connector/whatsapp/prepare":
+                    connector_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/personal-connector/whatsapp/confirm":
+                    connector_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/personal-connector/whatsapp/cancel":
+                    connector_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/personal-connector/whatsapp/attachment":
+                    connector_post_route(parsed, self)
+                    return
                 if parsed.path == "/api/personal-connector/control":
                     connector_post_route(parsed, self)
                     return

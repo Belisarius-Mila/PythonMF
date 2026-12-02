@@ -1,0 +1,102 @@
+# Osobní konektor — místní podklady pro WhatsApp
+
+Stav 2026-12-02, pracovní proud `project-samantha-infrastructure`.
+Vývojová větev `data/samantha-personal-connector-p1-20261202`, základ110aa25c.
+Nasazená první etapa2dd2db72; tento nový vývoj vyžaduje samostatné p+n.
+
+## Aktivace Dokumentů
+
+Míla výslovně potvrdil celé Dokumenty. Nasazený konektor je přes své místní
+control API nakonfigurovaný na Dokumenty a enabled=true. Stávající adaptér
+čte pouze první úroveň, JPEG/PNG/HEIC; souhlas nebyl rozšířen na rekurzi,
+obsah ostatních souborů nebo odesílání. Při aktivaci se fotografie nečetly.
+Provozní důkaz mimo Git: private/personal_connector_20261202/activation-documents.json.
+
+## Zvolený transport této etapy
+
+Ověřená dokumentace Meta nabízí rozhraní WhatsApp Business Platform. Nedokládá
+transport pro stávající osobní účet. Veřejný MCP plugin pro WhatsApp v této
+relaci dostupný není; existující macOS aplikace26.46.74 byla přes UI otevřená
+s přihlášeným účtem. Nebyly čtené databáze nebo extrahované přihlašovací tokeny.
+
+Specifikace ZIP v0.2 výslovně připouští místní přípravu s ručním odesláním,
+pokud nelze bezpečně automatizovat. Tato etapa používá právě tuto variantu:
+žádný GUI sender ani síťový API sender. Click-to-chat je dokumentovaná funkce
+WhatsAppu; odkaz obsahuje jen ručně ověřené číslo. Celý text se do URL nevkládá.
+Uživatel otevře chat, zkopíruje text a ručně vloží stažené ověřené přílohy.
+Správný chat, text i přílohy znovu zkontroluje před skutečným Odeslat.
+
+Primární podklady ověřené 2026-12-02:
+- [Meta WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview)
+- [WhatsApp click to chat](https://faq.whatsapp.com/5913398998672934/)
+- [WhatsApp podmínky pro EEA](https://www.whatsapp.com/legal/terms-of-service-eea)
+
+Není tím doloženo oprávnění k neoficiální automatizaci osobního účtu.
+Pro případný automatický transport je nutné samostatně doložit podporu,
+bezpečnou identitu příjemce, ověřené přiložení a důkaz výsledku; při
+nejistotě žádný další pokus. Etapy relay/iPhone/služba zůstávají otevřené.
+
+## Kontakty a návrhy
+
+`PersonalWhatsApp` používá stejnou soukromou SQLite jako konektor, transakce
+BEGIN IMMEDIATE, soukromý adresář0700 a DB0600. Žádné skutečné kontakty,
+texty nebo fotografie nepatří do Gitu ani diagnostických logů.
+
+- Kontakt ručně páruje člověk v localhost Cockpitu: označení, jméno a číslo
+  v mezinárodním formátu E.164. Číslo ověří v aplikaci WhatsApp. Žádný
+  kontakt Jana se nepředvybírá. Dvě osoby stejného označení znamenají
+  AMBIGUOUS_CONTACT, model nemá fuzzy fallback. Po vypnutí a novém spárování
+  dostane kontakt novou revizi; původní návrhy ani granty se neobnoví.
+- prepare přijímá jen contact_id, text do4096 znaků, nejvýše10 unikátních
+  file_id a stabilní request_id. Přílohy dohromady nejvýše50 MiB, jednotlivec
+  podle původního limitu25 MiB. Nejvýše30 nových návrhů/hodinu.
+- Návrh připne přesného příjemce/revizi, celý text, všechny přílohy s názvy,
+  velikostmi/SHA-256, generaci oprávnění a digest. Platnost nejvýše5 minut,
+  případně kratší podle nejstaršího odkazu na fotografii. Změna souboru,
+  kořene, generace, kontaktu nebo expirace další použití odmítne.
+- Místní náhled zobrazí celé číslo, text a počet/názvy všech příloh.
+  Potvrzení s přesným digestem vytvoří pouze podklady pro ruční vložení.
+  Tentýž request_id vrátí původní výsledek; změněný obsah odmítne CONFLICT.
+  Druhé potvrzení pod jiným ID je ALREADY_HANDED_OFF, nevznikne další grant.
+- Grant je jen pro místní browser, nikdy pro model. Je v POST těle pro
+  attachment, nikoli v URL. Příloha se před vydáním znovu načte přes FD
+  bez symlinku, ověří se identita, hash a expirace; vracené bajty pocházejí
+  z téhož čtení. Zdrojové fotografie se nemění. Staženou kopii vkládá uživatel.
+- Stav manual_handoff není sent. sent=null, sent_by_connector=false a
+  delivery_state=not_observed: výsledek ručního odeslání není monitorovaný.
+  Žádná akce neumí odeslat, označit doručení nebo automaticky opakovat POST.
+- Ruční zrušení, vyřazení kontaktu a vypnutí konektoru zneplatní podklady.
+  Metadata operace lze číst podle původního ID bez nového běhu. Po7 dnech
+  se při další změnové akci vyprázdní staré texty/přílohová metadata návrhů;
+  idempotentní tombstones zůstávají. Pravidelný cleanup není instalovaný.
+
+## Veřejné schopnosti a místní brána
+
+SDK původní Samanthy má navíc `personal_connector_whatsapp_contact`,
+`personal_connector_whatsapp_prepare`, `personal_connector_whatsapp_operation`.
+Nemá párování, potvrzení, grant, export bajtů ani sender. Registry i capability
+audit používají shodná jména wrapperů. Celkový stav odděluje dostupnost návrhů
+od automatického odesílání a připojení cloudu.
+
+POST cesty /api/personal-connector/whatsapp/{contact,contact-disable,prepare,
+confirm,cancel,attachment} jsou explicitně v COCKPIT_POST_ACTIONS. Vyžadují
+loopback klienta, localhost Host/Origin a nepřítomnost proxy/forwarded hlaviček.
+Čtecí state/drafts/operations jsou také jen místní. Plné číslo a text vrací
+jen místní preview. Ochrana odmítá i přeposlaný požadavek s loopback Hostem.
+Samostatná cloudová autentizace se tím nenahrazuje a nebyla aktivovaná.
+
+## Ověření a přejímka
+
+77 cílených testů PASS před doménovou bránou: původní čtení, API, registry a
+WhatsApp, včetně dvojího jména, přesné idempotence, chybného digestu/grantu,
+změn souboru/kontaktu, revokace, expirace, restartu, rušení, limitů, zbylých
+metadat po retenci a nejistého výsledku ručního odeslání. HTTP ověřil i
+bajtovou shodu vydané syntetické přílohy a odmítnutí proxy/Origin/extra polí.
+Konečný programový výsledek doménové brány je v podepsané místní účtence.
+
+Safari přes CUA: dočasná složka se syntetickým JPEG a fiktivní kontakt;
+konfigurace → zapnutí → výpis/zaškrtnutí → ruční párování → celý náhled →
+potvrzení → zobrazený chat link, kopírování a přílohové podklady. Odkaz na
+WhatsApp se neotevřel, žádné zprávy se neposlaly. Testovací panel byl zavřený,
+původní uživatelský panel zachovaný. Reálný kontakt a první skutečné odeslání
+jsou samostatná budoucí přejímka; nezačínají se automaticky po p+n.

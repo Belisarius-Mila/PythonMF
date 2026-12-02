@@ -2708,3 +2708,29 @@ d713f5361ec0e6f0; Adam ověřil shodu živého HTML se zdrojem a stav off/bez
 mapování. Fyzická Mac/iPhone přejímka zatím neprovedená; Sites nezměněný.
 Závěrečný důkaz private/personal_connector_20261202/release-verification.json.
 Zápis po vydání je místní pro příští balíček, není důvodem nového p+n.
+
+
+## 2026-12-02 19:44 CET — Dokumenty a místní WhatsApp příprava
+
+Hotovo: Míla povolil celé Dokumenty; skutečný konektor je nastavený a zapnutý.
+Místně vyvinuté párování ověřeného kontaktu, návrh s přílohami, celý náhled,
+krátkodobé potvrzení a podklady k ručnímu vložení do WhatsAppu. Nečtou se chaty,
+nezískávají tokeny, žádná zpráva se neposlala. Zdrojové fotografie se nemění.
+
+Rozhodnutí: Výslovný souhlas pokrývá Dokumenty a vývoj. Použitá ruční varianta
+je povolená specifikací pro nedoložený osobní transport. Odeslání potvrzuje
+uživatel ve WhatsAppu; konektor jeho výsledek neověřuje. Nové p+n zadané nebylo.
+
+Další krok: Samostatné p+n nové WhatsApp části.
+
+Navrhované další kroky: Ruční spárování reálného čísla a přejímka; první
+skutečný test vlastního chatu po výslovném potvrzení; relay/iPhone/služba
+podle dalších etap ZIPu. Automatický sender potřebuje doložený podporovaný
+transport a ověření identity/příloh/výsledku.
+
+Technický důkaz:77 cílených kontrol PASS; CUA/Safari nad syntetickou složkou
+prošla až po úplný náhled a podklady bez odeslání. Povinný programový výběr
+má konečný výsledek v podepsané validační účtence. Kontrakt
+technical/personal_connector_whatsapp.md; provozní aktivace a výsledky v
+private/personal_connector_20261202/. Dokumenty čtené jen v první úrovni,
+nový kód v Data bez nasazení; existující cloud/MCP a služby se neměnily.

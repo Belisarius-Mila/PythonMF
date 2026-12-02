@@ -82,7 +82,9 @@ class PersonalConnector:
                 'directory_id': 'documents', 'folder': Path(config['root']).name if config['root'] else None,
                 'configured': bool(config['root']), 'macConnected': False,
                 'cloud_connected': False, 'whatsapp_available': False,
-                'capabilities': ['list_latest_photos'] if config['enabled'] else []}
+                'whatsapp_drafts_available': bool(config['enabled']), 'whatsapp_mode': 'manual_handoff',
+                'automatic_sending': False,
+                'capabilities': ['list_latest_photos','whatsapp_prepare'] if config['enabled'] else []}
 
     def control(self, payload):
         if not isinstance(payload, dict) or set(payload) - {'action', 'root', 'confirmed'} or payload.get('confirmed') is not True:
@@ -138,7 +140,7 @@ class PersonalConnector:
             os.close(fd)
 
     @staticmethod
-    def _read(root_fd, name):
+    def _read(root_fd, name, *, include_bytes=False):
         if Path(name).name != name or name.startswith('.') or Path(name).suffix.lower() not in FORMATS:
             raise ConnectorError('FORBIDDEN', 'Nepovolený soubor.')
         try:
@@ -166,11 +168,14 @@ class PersonalConnector:
                 source.seek(0)
                 digest = hashlib.sha256()
                 total = 0
+                chunks = [] if include_bytes else None
                 while chunk := source.read(1024 * 1024):
                     total += len(chunk)
                     if total > MAX_BYTES:
                         raise ConnectorError('RESOURCE_LIMIT', 'Fotografie přesahuje mez 25 MiB.')
                     digest.update(chunk)
+                    if chunks is not None:
+                        chunks.append(chunk)
             except ConnectorError:
                 raise
             except (Image.DecompressionBombError, Image.DecompressionBombWarning):
@@ -180,7 +185,10 @@ class PersonalConnector:
             after = os.fstat(source.fileno())
             if identity(before) != identity(after) or total != after.st_size:
                 raise ConnectorError('FILE_CHANGED', 'Fotografie se při čtení změnila.')
-            return {'name': name, 'identity': identity(after), 'sha256': digest.hexdigest()}
+            record = {'name': name, 'identity': identity(after), 'sha256': digest.hexdigest()}
+            if include_bytes:
+                record['_bytes'] = b''.join(chunks)
+            return record
 
     def list_latest_photos(self, directory_id='documents', limit=3):
         if directory_id != 'documents' or type(limit) is not int or not 1 <= limit <= 20:
@@ -226,20 +234,30 @@ class PersonalConnector:
         return {'mode': 'local-readonly', 'directory_id': directory_id, 'files': files, 'count': len(files),
                 'rejected_non_photos': rejected, 'recursive': False, 'cloud_connected': False}
 
+    def _verified_reference(self, connection, config, file_id, *, include_bytes=False):
+        """Private transaction boundary shared with the WhatsApp draft store."""
+        if not isinstance(file_id, str) or not 40 <= len(file_id) <= 64:
+            raise ConnectorError('FORBIDDEN', 'Neznámý odkaz na fotografii.')
+        row = connection.execute('SELECT * FROM refs WHERE id=?', (file_id,)).fetchone()
+        if not row or row['generation'] != config['generation']:
+            raise ConnectorError('FORBIDDEN', 'Odkaz už není povolený.')
+        if row['expires'] <= self.clock():
+            raise ConnectorError('EXPIRED', 'Odkaz na fotografii vypršel.')
+        expected = json.loads(row['body'])
+        with self._root(config) as fd:
+            actual = self._read(fd, expected['name'], include_bytes=True) if include_bytes else self._read(fd, expected['name'])
+        payload = actual.pop('_bytes', None)
+        if actual != expected:
+            raise ConnectorError('FILE_CHANGED', 'Fotografie se změnila; připrav nový výběr.')
+        if row['expires'] <= self.clock():
+            raise ConnectorError('EXPIRED', 'Odkaz na fotografii vypršel během čtení.')
+        return actual, row['expires'], payload
+
     def verify_file(self, file_id):
         """Internal preparation boundary, returns metadata only, never a path/bytes."""
-        if not isinstance(file_id, str) or not 40 <= len(file_id) <= 64 or not self.database.exists():
+        if not self.database.exists():
             raise ConnectorError('FORBIDDEN', 'Neznámý odkaz na fotografii.')
         with self._db(write=True) as connection:
             config = self._config(connection)
-            row = connection.execute('SELECT * FROM refs WHERE id=?', (file_id,)).fetchone()
-            if not row or row['generation'] != config['generation']:
-                raise ConnectorError('FORBIDDEN', 'Odkaz už není povolený.')
-            if row['expires'] <= self.clock():
-                raise ConnectorError('EXPIRED', 'Odkaz na fotografii vypršel.')
-            expected = json.loads(row['body'])
-            with self._root(config) as fd:
-                actual = self._read(fd, expected['name'])
-            if actual != expected:
-                raise ConnectorError('FILE_CHANGED', 'Fotografie se změnila; připrav nový výběr.')
+            actual, _, _ = self._verified_reference(connection, config, file_id)
             return {'file_id': file_id, 'verified': True, 'name': actual['name'], 'sha256': actual['sha256']}

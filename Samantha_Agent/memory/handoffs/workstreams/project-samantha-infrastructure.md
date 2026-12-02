@@ -1,5 +1,31 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-02 19:44 CET — Dokumenty zapnuté, WhatsApp návrhy vyvinuté místně
+
+Míla výslovně potvrdil celé Dokumenty a vývoj pro WhatsApp. Nasazený konektor
+má documents→Dokumenty, enabled=true; stále jen první úroveň fotografií.
+Aktivace proběhla přes registrované místní control API, bez čtení fotografií.
+Soukromá autorita private/personal_connector_20261202/activation-documents.json.
+
+V existující Data větvi na základu110aa25c je připravený místní WhatsApp:
+ruční párování čísla, kontakt bez fuzzy fallbacku, návrh/text/přílohy,
+celý důvěryhodný náhled, krátkodobé potvrzení, ruční podklady a původní účtenka.
+Generace/hash/revize/TTL zablokují změněné nebo zrušené podklady. Model nemá
+grant, export ani sender. Bezpečná automatizace osobního účtu nebyla doložená;
+použita ruční varianta podle specifikace ZIP. Výsledek ručního odeslání se
+nesleduje (not_observed), API nemá akci send. Nové p+n nebylo provedené.
+
+77 cílených kontrol PASS a CUA/Safari syntetická cesta až po náhled/podklady,
+bez otevření cílového chatu, skutečných příloh nebo odeslání. Doménová brána
+má konečný důkaz v podepsané validační účtence. Kontrakt v
+technical/personal_connector_whatsapp.md; projekt projects/personal_connector.md.
+
+Další krok: samostatné p+n nové WhatsApp části, potom ruční párování reálného
+kontaktu a přejímka. První skutečný test ve vlastním chatu jen po konkrétním
+potvrzení. Cloud/relay/iPhone a služba zůstávají otevřené, původní vydání
+59c7f1f3 se neopakuje. Jiný proud ani placené modelové úlohy se neobnovily.
+
+
 ## 2026-12-02 18:53 CET — Osobní konektor: p+n první etapy dokončené
 
 Mílou schválené p+n přes submit_release, účtenka59c7f1f35d87292f343d422626fbebba:

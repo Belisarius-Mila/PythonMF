@@ -29,6 +29,18 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-139 — Ruční předání podkladů není důkaz o výsledku zprávy
+
+- Problém: příprava a potvrzení podkladů k ručnímu odeslání mohou svádět
+  k nepravdivému stavu sent=false nebo sent=true po návratu uživatele do UI.
+- Typ: opakující se
+- Řešení nalezeno: 02122026
+- Řešení: Oddělit vlastní akci konektoru od nepozorované ruční akce. Pro
+  manual_handoff vracet sent=null, sent_by_connector=false a not_observed;
+  nepřevádět jej na doručení ani automatický retry. Ověřeno testem návrhu,
+  potvrzení i dohledání původní operace, skutečný sender se nevolá.
+
+
 ### LL-138 — Nový SDK nástroj musí pokrýt i capability audit
 
 - Problém: Python schopnosti byly registrované, ale audit nepoznal dva nové
