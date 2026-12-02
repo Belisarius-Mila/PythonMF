@@ -90,6 +90,18 @@
           "dry_run_evidence": "data/private/photos_terra_probe_20261129/proof.json"
         }
       ]
+    },
+    "french_tutor": {
+      "label": "Terra · učitel francouzštiny Jany",
+      "preferred_model": "gpt-6.1-terra",
+      "approved_models": [
+        {
+          "model": "gpt-6.1-terra",
+          "reasoning_effort": "medium",
+          "cost_review": "Mila chose Terra 2026-12-02. Standard credits/MTok 25 input / 1.25 cached / 125 output; learn.chatgpt.com/docs/pricing checked today. One bounded data-only synthetic trial, no auto retry.",
+          "dry_run_evidence": "data/private/french_tutor_phase2_20261202/activation/46674485-3069-443e-8eac-97c768c243cf/proof.json"
+        }
+      ]
     }
   }
 }

@@ -45,26 +45,38 @@ Prázdný opuštěný Git lock se pouze zachoval v private diagnostice, nesmazal
 Legacy Human–Adam/Knihovna čistě zarovnané. Závěrečný dokumentační commit
 čeká na další balíček; dokončené p+n neopakovat.
 
+## Aktuální aktivace po systémovém souhlasu
+
+Míla výslovně potvrdil globální brzdu pro e-mailový upgrade a zapnutí Terry.
+Registrovaný pause/prepare/upgrade dokončený, e-mailová kopieef09a359 má399
+ověřených souborů, owned/loaded/enabled. První heartbeat already_completed.
+513 původních položek přesně, pravidla/nastavení/ruční záležitosti zachované,
+kurzory neklesly. Instalovaný parser načte všechny modelové role.
+
+Role french_tutor aktivovaná z přijatého trialu46674485-3069-443e-8eac-97c768c243cf,
+Terra/medium Standard. Živý runtime live_teacher=true, speech_available=true.
+Read-only katalog potvrdil přesný přijatý model/úsilí/otisk. Ostatní role beze změny,
+žádný nový teacher/modelový test ani placený přepis/syntéza. Základní testovací
+učebny teď používají výslovně synteticky neaktivního učitele, bez rizika inference.
+
 ## Co neni hotove
-- Centrální role french_tutor zatím úmyslně neaktivovaná: starší parsery sdíleného
-  registru v existující vlastněné e-mailové kopii ji neumějí. Předčasné přidání
-  by ohrozilo čtení ostatních rolí. Připravený activator tuto podmínku hlídá.
-- Fyzická Mac přejímka mikrofonu, zvuku, velikosti textu a fokusu; browser host
-  nedostupný. Kompletní scénář fáze 2 je v TXT v Downloads.
+
+Živý microphone=false: launchd má potvrzený PATH bez Homebrew. FFmpeg je
+nainstalovaný v/usr/local/bin. Místní úzká oprava hledá standardní umístění,
+nemění systémový PATH ani službu Cockpitu. Skutečné dekódování syntetického FR
+MP3 s minimálním launchd PATH prošlo bez modelového/API volání. Oprava čeká
+na další samostatně schválené p+n. Fyzická Mac přejímka zůstává otevřená.
 
 ## Dalsi krok
 
-Samostatně povolit pozastavení, registrovaný upgrade a obnovení aktivní vlastněné
-e-mailové služby kvůli kompatibilnímu parseru. Systémový krok vyžaduje přesnou
-větu z global_safety_brake.md; současné p+n ho nepovoluje. Pak bezpečná aktivace
-Terry podle již přijatého trialu. Žádný nový placený test bez dalšího souhlasu.
+Samostatně povolené p+n připravené lokální konfigurace a opravy FFmpeg přes Lunu;
+potom ověřit microphone=true a scénář Macu. E-mailový upgrade a aktivaci role
+neopakovat. Žádné nové placené zkoušky nejsou potřeba.
 
 ## Navrhovane dalsi kroky
 
-- Registrovaně ověřit/aktualizovat potřebné vlastněné parsery rolí; pokud je nutný
-  upgrade e-mailové služby, vyžádat jeho samostatné systémové oprávnění.
-- Po kompatibilním runtime activation_plan/activate s ověřeným trial ID z completion,
-  místní konfigurační commit a samostatné p+n. Neopakovat modelovou zkoušku.
+- Vydat připravený lokální commit a čtecím GET ověřit mikrofon.
+- Role a e-mailová služba už jsou aktivované; bez dalšího modelového testu.
 - Mac přejímka podle UcitelFrancouzstiny_faze2_prejimka_2026-12-02.txt.
 
 ## Zmenene nebo relevantni soubory

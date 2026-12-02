@@ -7,6 +7,7 @@ import threading
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
+from types import SimpleNamespace
 
 from app import cockpit
 from app.french_tutor import FrenchTutor
@@ -16,7 +17,8 @@ class FrenchTutorHttpTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.tutor = FrenchTutor(Path(self.tmp.name).resolve() / 'private')
+        self.tutor = FrenchTutor(Path(self.tmp.name).resolve() / 'private',
+                                 teacher=SimpleNamespace(available=lambda: False))
         patched = patch('app.cockpit_french_tutor.service', return_value=self.tutor)
         patched.start()
         self.addCleanup(patched.stop)

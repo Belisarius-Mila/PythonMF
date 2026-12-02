@@ -1,3 +1,16 @@
+## 2026-12-02 16:21 CET — Kompatibilní servisní upgrade pro roli učitele francouzštiny
+
+Po Mílově přesné globální větě registrovaný pause/prepare/upgrade vlastní služby
+0109311e→ef09a359.399 souborů přesně podle manifestu, owned/loaded/enabled,
+první skutečný check already_completed. E-mailový doménový kód nezměněný.
+Původní513 položky přesně, preference/oznámení/ruční záležitosti/nastavení
+zachované, kurzory neklesly; stará kopie a záloha ponechané. Skutečný
+instalovaný parser načte všechny role včetně nového french_tutor. E-mailová
+Terra/high a ostatní původní role beze změny; učitel používá samostatnou
+Terra/medium. Servis neopakovat. Kanonický zápis tohoto kroku je v handoffu/
+TVBCP project-ucitel-francouzstiny. Private důkaz french_tutor_phase2_20261202/
+service-upgrade-result.json, service-upgrade-verification.json a email-preservation-proof.json.
+
 ## 2026-11-29 22:38 CET — Filtr i hodinová služba nasazené, historie vyčištěná
 
 Nové „Příště nezobrazovat od odesílatele“ filtruje posouzené nedůležité zprávy podle přesné adresy a účtu bez podmínky předmětu. Starších145 úzkých pravidel je přesně zachovaných; důležité karty zůstávají.26ece5bf/0109311e vydané přes Terru,638testová účtenka a Cockpit smoke5/5 PASS; živé HTML přesně odpovídá zdroji.

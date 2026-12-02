@@ -1,6 +1,6 @@
 # UcitelFrancouzstiny
 
-Projekt: `project-ucitel-francouzstiny`, aktivní. Kód fáze 2 nasazený 9bad8a35; centrální role Terry čeká na samostatně povolenou aktualizaci e-mailové služby.
+Projekt: `project-ucitel-francouzstiny`, aktivní. Kód fáze 2 nasazený9bad8a35; Terra aktivovaná. Mikrofon čeká na vydání místní opravy vyhledávání FFmpeg.
 Kanonický handoff: `../handoffs/workstreams/project-ucitel-francouzstiny.md`.
 TVBCP: `../tvbcp/workstreams/project-ucitel-francouzstiny.md`.
 Míla 2. 12. 2026 schválil grafické uspořádání z návrhu
@@ -61,7 +61,7 @@ nedokončené téma. Probraná část se zachová; dokončení není podmínkou 
 
 ### Ověření a stav aktivace
 
-Cílená sada 40 Python testů včetně 13 Node scénářů pokrývá nový chat/plán,
+Cílená sada 42 Python testů včetně 13 Node scénářů pokrývá nový chat/plán,
 režimy, změnu tématu, souběh, migraci, obnovu původního tahu, žádné raw audio
 v úložišti, přesné routy a izolaci rolí. Konečný programový výběr, účtenka a
 commit jsou v `data/private/french_tutor_phase2_20261202/completion.json`.
@@ -118,6 +118,60 @@ zachovaný přejmenováním do soukromé diagnostiky; žádný soubor se nesmaza
 Post-release dokumentační commit je místní pro další balíček; toto vydání
 se neopakuje. Autorita: private french_tutor_phase2_20261202/completion.json,
 release-result.json a live-code-verification.json. Fyzická Mac QA čeká.
+
+
+## 2026-12-02 16:21 CET — Terra aktivovaná, e-mailová služba kompatibilní
+
+### Hotovo
+
+Po Mílově přesné globální větě proběhl registrovaný pause/prepare/upgrade
+vlastněné aktivní e-mailové služby z0109311e naef09a359.399 Python souborů
+odpovídá manifestu, owned/loaded/enabled. První skutečný heartbeat již dokončený
+slot přeskočil jako already_completed.513 původních položek zůstalo přesně,
+pravidla, oznámení, ruční záležitosti i nastavení zachované; kurzory neklesly.
+Původní běhová kopie a servisní záloha zůstávají. Sdílené modelové role se
+kromě přidání french_tutor nezměnily. Skutečný instalovaný parser načte všechny.
+
+Aktivátor přidal jen přijatou roli french_tutor, Terra/medium Standard podle
+trialu46674485-3069-443e-8eac-97c768c243cf. Živý runtime hlásí live_teacher=true,
+speech_available=true. Katalog potvrzuje stejný schválený model/úsilí/policy digest;
+žádný nový teacher thread/start, turn/start ani placená zvuková zkouška.
+Testy základní učebny nyní výslovně používají neaktivního syntetického učitele,
+aby skutečně aktivovaná role nemohla při validaci spustit modelové volání.
+
+Mikrofon v živém Cockpitu zatím není aktivní: launchd má potvrzené PATH jen
+/usr/bin:/bin:/usr/sbin:/sbin, FFmpeg je v/usr/local/bin. Úzká místní oprava
+hledá standardní Homebrew umístění a používá tutéž cestu pro readiness i dekódování;
+systémový PATH a LaunchAgent Cockpitu nemění. S minimálním launchd PATH se
+skutečné původní syntetické FR MP3 správně dekóduje, bez placeného API.
+Načtení této opravy do běžícího Cockpitu vyžaduje samostatné další p+n.
+
+### Rozhodnutí
+
+Míla výslovně povolil pozastavení, aktualizaci a obnovení e-mailové služby
+s následnou aktivací Terry přesnou větou globální brzdy. Tento souhlas
+nepřepisuje historii nejistých pokusů ani neopakuje placenou zkoušku.
+Oprava dostupnosti FFmpeg je nutná pro nasazené nahrávání; role a FR čtení
+mohou fungovat už před jejím vydáním. Nové p+n v tomto kroku neprovádět.
+
+### Další krok
+
+Samostatně povolené p+n lokálního konfiguračního/aktivačního balíčku s opravou
+vyhledávání FFmpeg, potom čtecí ověření microphone=true a Mac přejímka.
+
+### Navrhované další kroky
+
+- Ověřit přímo v prohlížeči Jana: domluvu, hlas, revizi přepisu a změnu tématu.
+- Při nejistotě číst původní operaci, nikdy automaticky nespouštět nový modelový tah.
+
+### Technický důkaz
+
+42 cílených Python testů včetně13 Node scénářů; skutečné dekódování s launchd PATH,
+instalovaný parser všech rolí a čtecí katalog přesně podle přijatého trialu.
+Konečný programový výběr/účtenka/commit: private french_tutor_phase2_20261202/
+completion.json. Servisní, preservation a activation účtenky jsou ve stejném
+private adresáři; žádné e-mailové obsahy nebo klíče nepatří do Gitu.
+Fyzická Mac QA zůstává otevřená; živý mikrofon čeká na vydání opravy.
 
 ## Historie první fáze: funkční základ
 

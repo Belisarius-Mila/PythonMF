@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from types import SimpleNamespace
 from uuid import uuid4
 
 from app.french_tutor import FrenchTutor, TutorError, TutorConflict
@@ -26,7 +27,8 @@ class FrenchTutorTests(unittest.TestCase):
 
     def new_service(self):
         return FrenchTutor(self.base / 'private', catalog=self.catalog,
-                           audio_manifest=self.base / 'missing.json', clock=lambda: self.now)
+                           audio_manifest=self.base / 'missing.json', clock=lambda: self.now,
+                           teacher=SimpleNamespace(available=lambda: False))
 
     def start(self, topic='parler'):
         return self.service.action('start', dict(request_id=str(uuid4()), confirmed=True, topic=topic))
@@ -221,7 +223,7 @@ class FrenchTutorTests(unittest.TestCase):
         self.assertEqual(target.read_bytes(), b'do not change')
 
     def test_real_catalog_can_complete_all_first_phase_topics_without_source_writes(self):
-        service = FrenchTutor(self.base / 'real')
+        service = FrenchTutor(self.base / 'real', teacher=SimpleNamespace(available=lambda: False))
         catalog = Path(__file__).resolve().parents[2] / 'docs/data/vocabulary-fr-v2.json'
         digest = hashlib.sha256(catalog.read_bytes()).hexdigest()
         state = service.state()
@@ -240,7 +242,6 @@ class FrenchTutorTests(unittest.TestCase):
 from contextlib import nullcontext
 import base64
 import threading
-from types import SimpleNamespace
 from app.french_tutor_teacher import CodexFrenchTeacher, validate_answer, SCHEMA
 from app.french_tutor_voice import FrenchTutorVoice
 from app import french_tutor_activation as activation
@@ -541,6 +542,31 @@ class FrenchTutorRecoveryTests(unittest.TestCase):
         response['thread']['turns'][0]['items'][0]['clientId']='c'
         self.assertTrue(teacher.recover(root)['recovered'])
         self.assertEqual(calls,['thread/read','thread/read'])
+
+
+class FrenchTutorLaunchdVoiceTests(unittest.TestCase):
+    def test_homebrew_decoder_works_with_launchd_path_without_changing_environment(self):
+        import os
+        import wave
+        import io
+        from app.french_tutor_voice import decoder_path
+        minimal='/usr/bin:/bin:/usr/sbin:/sbin'
+        with patch.dict(os.environ,{'PATH':minimal,'OPENAI_API_KEY':'synthetic-test'}),patch('app.french_tutor_voice.shutil.which',return_value=None),patch('app.french_tutor_voice.Path.is_file',return_value=True),patch('app.french_tutor_voice.os.access',side_effect=lambda name,_:name=='/usr/local/bin/ffmpeg'):
+            self.assertEqual(decoder_path(),'/usr/local/bin/ffmpeg')
+            v=FrenchTutorVoice()
+            self.assertTrue(v.capabilities()['microphone'])
+            with patch('app.french_tutor_voice.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout=b'0'*32000)) as run:
+                audio=v.decode(b'fixture-recording')
+            self.assertEqual(run.call_args.args[0][0],'/usr/local/bin/ffmpeg')
+            with wave.open(io.BytesIO(audio)) as wav:self.assertEqual(wav.getnframes(),16000)
+            self.assertEqual(os.environ['PATH'],minimal)
+
+    def test_absent_decoder_remains_unavailable_without_starting_an_external_call(self):
+        import os
+        with patch.dict(os.environ,{'OPENAI_API_KEY':'synthetic-test'}),patch('app.french_tutor_voice.shutil.which',return_value=None),patch('app.french_tutor_voice.Path.is_file',return_value=False):
+            voice=FrenchTutorVoice()
+            self.assertFalse(voice.capabilities()['microphone'])
+            with self.assertRaises(TutorError):voice.decode(b'fixture')
 
 
 if __name__ == '__main__':

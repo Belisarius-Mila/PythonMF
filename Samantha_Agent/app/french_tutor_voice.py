@@ -1,5 +1,6 @@
 """Bounded explicit voice calls, no retries and no archived microphone audio."""
 import io
+import os
 import shutil
 import subprocess
 import wave
@@ -13,6 +14,15 @@ MAX_SECONDS = 60
 MAX_BYTES = 6 * 1024 * 1024
 
 
+def decoder_path():
+    found=shutil.which('ffmpeg')
+    if found:return found
+    # GUI launchd jobs normally inherit only the system PATH. Do not mutate it.
+    for name in ('/opt/homebrew/bin/ffmpeg','/usr/local/bin/ffmpeg'):
+        if Path(name).is_file() and os.access(name,os.X_OK):return name
+    return None
+
+
 class FrenchTutorVoice:
     def __init__(self, *, env_path=None, client_factory=None, decoder=None, synthesizer=None):
         self.env_path=env_path or Path(__file__).resolve().parents[1]/'.env'
@@ -22,12 +32,12 @@ class FrenchTutorVoice:
         from dotenv import dotenv_values
         import os
         env={**dotenv_values(self.env_path),**os.environ}
-        return {'microphone':bool(env.get('OPENAI_API_KEY') and shutil.which('ffmpeg')),
+        return {'microphone':bool(env.get('OPENAI_API_KEY') and decoder_path()),
                 'speech_available':bool(env.get('AZURE_SPEECH_KEY') and env.get('AZURE_SPEECH_REGION'))}
 
     def decode(self, raw):
         if self.decoder:return self.decoder(raw)
-        executable=shutil.which('ffmpeg')
+        executable=decoder_path()
         if not executable:raise TutorError('Pro přepis chybí zvukový dekodér.')
         try:
             result=subprocess.run([executable,'-v','error','-nostdin','-i','pipe:0','-t','61','-vn',
