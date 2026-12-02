@@ -105,6 +105,19 @@ class WorkstreamCatalogTests(unittest.TestCase):
             self.assertTrue((PROJECT_ROOT / relative).is_file())
         self.assertFalse(record.capabilities.private_archive_enabled)
 
+    def test_french_tutor_has_its_own_project_and_memory_without_private_resource_creation(self) -> None:
+        from app.communication.human_adam_workstream_memory import WorkstreamMemoryRegistry
+
+        record = next(item for item in WORKSTREAM_CATALOG if item.workstream_id == "project-ucitel-francouzstiny")
+        self.assertEqual((record.name, record.workstream_type, record.mode), ("UcitelFrancouzstiny", "Project", "active"))
+        self.assertFalse(record.capabilities.private_archive_enabled)
+        self.assertEqual(record.capabilities.production_deployment_target, "")
+        binding = WorkstreamMemoryRegistry().binding(record.workstream_id)
+        self.assertEqual(binding.handoff_relative_path, "memory/handoffs/workstreams/project-ucitel-francouzstiny.md")
+        self.assertEqual(binding.tvbcp_relative_path, "memory/tvbcp/workstreams/project-ucitel-francouzstiny.md")
+        for path in (binding.handoff_relative_path, binding.tvbcp_relative_path):
+            self.assertTrue((PROJECT_ROOT / path).is_file())
+
     def test_vocabulary_en_is_a_distinct_pages_project(self) -> None:
         record = next(
             item for item in WORKSTREAM_CATALOG
@@ -171,16 +184,16 @@ class WorkstreamCatalogTests(unittest.TestCase):
             misc_ids,
             {"misc-brainstorm", "misc-unclassified-development"},
         )
-        self.assertEqual(len(WORKSTREAM_CATALOG), 35)
+        self.assertEqual(len(WORKSTREAM_CATALOG), 36)
 
     def test_catalog_has_expected_type_distribution(self) -> None:
         self.assertEqual(
             Counter(record.workstream_type for record in WORKSTREAM_CATALOG),
-            {"Project": 29, "Tool": 4, "Misc": 2},
+            {"Project": 30, "Tool": 4, "Misc": 2},
         )
         self.assertEqual(
             Counter(record.mode for record in WORKSTREAM_CATALOG),
-            {"active": 33, "paused": 2},
+            {"active": 34, "paused": 2},
         )
 
     def test_to_be_to_have_is_an_active_project_with_legacy_name_aliases(self) -> None:

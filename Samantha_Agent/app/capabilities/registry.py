@@ -12,6 +12,20 @@ from app.capabilities.models import (
 
 CAPABILITIES: tuple[CapabilityRecord, ...] = (
     CapabilityRecord(
+        capability_id="french_tutor_read", label="Načíst soukromou učebnu Jany",
+        risk=RiskLevel.READ_ONLY, reads=("reviewed French vocabulary and Jana lesson state",), writes=(),
+        tool="app.french_tutor.FrenchTutor.state", audit=AuditPolicy.REDACTED,
+        notes="Fixed learner; no agent, model, development, archive or network tools. GET creates no storage.",
+    ),
+    CapabilityRecord(
+        capability_id="french_tutor_lesson", label="Potvrdit jeden krok francouzské lekce",
+        risk=RiskLevel.LOCAL_WRITE, reads=("fixed Jana lesson revision and read-only vocabulary",),
+        writes=("owned private SQLite lessons, attempts, progress and operation receipts",),
+        tool="app.french_tutor.FrenchTutor.action", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+        notes="Explicit classroom action, immutable request ID, atomic revision check. No automatic replay, audio upload, model or development capabilities.",
+    ),
+    CapabilityRecord(
         capability_id="document_trash_read", label="Náhled koše a konkrétní položky",
         risk=RiskLevel.READ_ONLY, reads=("private scan and vault lifecycle metadata",), writes=(),
         tool="app.documents.lifecycle.trash_status", audit=AuditPolicy.REDACTED,

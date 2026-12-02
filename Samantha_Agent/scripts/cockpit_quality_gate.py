@@ -386,6 +386,9 @@ SHELL_PATHS = (
 )
 
 TEST_MODULES = (
+    "tests.test_french_tutor",
+    "tests.test_french_tutor_http",
+    "tests.test_french_tutor_frontend",
     "tests.test_shared_chat",
     "tests.test_shared_chat_runtime",
     "tests.test_shared_chat_library",

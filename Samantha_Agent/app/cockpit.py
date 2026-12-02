@@ -57,6 +57,7 @@ from app.cockpit_document_readers import (
     purchase_reader_page_html,
 )
 from app.cockpit_photo_library import photo_get_route, photo_post_route
+from app.cockpit_french_tutor import french_tutor_get_route, french_tutor_post_route
 from app.cockpit_frontend import (
     COCKPIT_HTML,
     EMAIL_AGENT_HTML,
@@ -634,7 +635,11 @@ COCKPIT_SECURITY_HEADERS: tuple[tuple[str, str], ...] = (
 
 def cockpit_response_security_headers(path: str) -> tuple[tuple[str, str], ...]:
     """Only the main private page needs camera, local WASM and catalog images."""
-    if urlparse(path).path != "/":
+    clean_path = urlparse(path).path
+    if clean_path in {"/ucitel-francouzstiny", "/ucitel-francouzstiny/"} or clean_path.startswith("/api/french-tutor/"):
+        return tuple((name, "camera=(), geolocation=(), microphone=()" if name == "Permissions-Policy" else value)
+                     for name, value in COCKPIT_SECURITY_HEADERS)
+    if clean_path != "/":
         return COCKPIT_SECURITY_HEADERS
     headers = []
     for name, value in COCKPIT_SECURITY_HEADERS:
@@ -8783,6 +8788,11 @@ def shell_quote_for_applescript(value: str) -> str:
 
 
 COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
+    {"path": "/api/french-tutor/start", "label": "Učitel francouzštiny: start", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
+    {"path": "/api/french-tutor/answer", "label": "Učitel francouzštiny: answer", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
+    {"path": "/api/french-tutor/next", "label": "Učitel francouzštiny: next", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
+    {"path": "/api/french-tutor/hint", "label": "Učitel francouzštiny: hint", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
+    {"path": "/api/french-tutor/chat", "label": "Učitel francouzštiny: chat", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
     {'path': '/api/photos/authorize', 'label': 'Soukromé fotografie: authorize', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/search-control', 'label': 'Soukromé fotografie: ovládání hledání', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/search', 'label': 'Soukromé fotografie: search', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
@@ -9932,6 +9942,8 @@ class CockpitServer:
             def do_GET(self) -> None:  # noqa: N802
                 self.validate_request_access(require_origin=False)
                 parsed = urlparse(self.path)
+                if french_tutor_get_route(parsed, self):
+                    return
                 if photo_get_route(parsed, self):
                     return
                 if document_lifecycle.dispatch_get(parsed, self):
@@ -10374,6 +10386,21 @@ class CockpitServer:
             def do_POST(self) -> None:  # noqa: N802
                 self.validate_request_access(require_origin=True)
                 parsed = urlparse(self.path)
+                if parsed.path == "/api/french-tutor/start":
+                    french_tutor_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/french-tutor/answer":
+                    french_tutor_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/french-tutor/next":
+                    french_tutor_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/french-tutor/hint":
+                    french_tutor_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/french-tutor/chat":
+                    french_tutor_post_route(parsed, self)
+                    return
                 if parsed.path == "/api/photos/authorize":
                     photo_post_route(parsed, self)
                     return

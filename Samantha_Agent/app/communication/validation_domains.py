@@ -15,6 +15,7 @@ CORE_TESTS = ("tests.test_cockpit_http_security", "tests.test_cockpit_server",
 # Full regression is a separate nightly/manual operation. Runtime selection
 # expands domain/consumer contracts; it never selects the whole registry.
 SOURCES = {
+    "french_tutor": ("app/french_tutor*.py", "app/cockpit_french_tutor.py", "app/frontend/french_tutor/*", "tests/test_french_tutor*.py", "tests/french_tutor*.test.cjs"),
     "project_integration": ("app/communication/project_integration.py", "tests/test_project_integration.py"),
     "human_adam_permissions": ("app/communication/human_adam_file_access.py",
                                "config/human_adam_file_access.json", "tests/test_human_adam_file_access.py",
@@ -86,6 +87,7 @@ SOURCES = {
 }
 
 TEST_PREFIXES = {
+    "french_tutor": ("tests.test_french_tutor", "tests.test_french_tutor_http", "tests.test_french_tutor_frontend"),
     "project_integration": ("tests.test_project_integration", "tests.test_human_adam_project_workspaces",
                             "tests.test_human_adam_profiles", "tests.test_human_adam_ui",
                             "tests.test_human_adam_interrupt_http", "tests.test_luna_release",

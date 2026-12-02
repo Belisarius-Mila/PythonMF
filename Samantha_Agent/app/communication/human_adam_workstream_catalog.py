@@ -278,6 +278,16 @@ WORKSTREAM_CATALOG = validate_workstream_catalog(
             "Janička Cockpit / používání a převzetí Samanthy",
         ),
         _record(
+            "project-ucitel-francouzstiny",
+            "Project",
+            "UcitelFrancouzstiny",
+            "active",
+            "1",
+            "UcitelFrancouzstiny",
+            query_aliases=("Učitel francouzštiny", "Francouzský učitel"),
+            # This is the development project. The classroom itself has no agent tools.
+        ),
+        _record(
             "project-r2-adam-janicka",
             "Project",
             "R2-Adam / Janička",

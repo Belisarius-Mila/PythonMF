@@ -1,0 +1,117 @@
+import http.client
+from http.server import ThreadingHTTPServer
+import json
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+from uuid import uuid4
+
+from app import cockpit
+from app.french_tutor import FrenchTutor
+
+
+class FrenchTutorHttpTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.tutor = FrenchTutor(Path(self.tmp.name).resolve() / 'private')
+        patched = patch('app.cockpit_french_tutor.service', return_value=self.tutor)
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), cockpit.CockpitServer().make_handler())
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self.close)
+        self.host = f'127.0.0.1:{self.server.server_port}'
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+
+    def call(self, path, body=None, origin='same', host=None):
+        connection = http.client.HTTPConnection('127.0.0.1', self.server.server_port)
+        headers = {'Content-Type': 'application/json'}
+        if host is not None:
+            headers['Host'] = host
+        if origin is not None:
+            headers['Origin'] = 'http://' + self.host if origin == 'same' else origin
+        connection.request('GET' if body is None else 'POST', path, body=None if body is None else json.dumps(body), headers=headers)
+        response = connection.getresponse()
+        status, result_headers, raw = response.status, dict(response.getheaders()), response.read()
+        connection.close()
+        return status, result_headers, raw
+
+    def post(self, action, state=None, **extra):
+        data = dict(request_id=str(uuid4()), confirmed=True, **extra)
+        if state:
+            data.update(lesson_id=state['lesson']['id'], revision=state['lesson']['revision'])
+        status, headers, raw = self.call('/api/french-tutor/' + action, data)
+        self.assertEqual(status, 200, raw)
+        self.assertIn('no-store', headers['Cache-Control'])
+        return json.loads(raw)
+
+    def test_real_cockpit_routing_and_read_only_open(self):
+        status, headers, raw = self.call('/ucitel-francouzstiny/')
+        self.assertEqual(status, 200)
+        self.assertIn('Francouzština'.encode(), raw)
+        self.assertIn('frame-ancestors', headers['Content-Security-Policy'])
+        self.assertIn('microphone=()', headers['Permissions-Policy'])
+        status, _, raw = self.call('/api/french-tutor/state')
+        self.assertEqual(status, 200)
+        self.assertIsNone(json.loads(raw)['lesson'])
+        self.assertFalse(self.tutor.root.exists())
+        self.assertIn('href="/ucitel-francouzstiny/"', cockpit.COCKPIT_HTML)
+        local_host = f'localhost:{self.server.server_port}'
+        status, _, _ = self.call('/api/french-tutor/start', dict(request_id=str(uuid4()), confirmed=True, topic='parler'),
+                                 origin='http://' + local_host, host=local_host)
+        self.assertEqual(status, 200)
+
+
+    def test_all_five_explicit_actions_and_receipt_recovery(self):
+        state = self.post('start', topic='aller')
+        state = self.post('chat', state, text='Prosím pomaleji.')
+        state = self.post('hint', state)
+        self.assertEqual(state['lesson']['exercise']['hint'], 'vais')
+        state = self.post('answer', state, answer='vais')
+        state = self.post('next', state)
+        self.assertEqual(state['lesson']['position'], 1)
+        self.assertEqual(state['progress'][0]['helped'], 1)
+        status, _, raw = self.call('/api/french-tutor/state')
+        self.assertEqual(json.loads(raw), state)
+        status, _, raw = self.call('/api/french-tutor/operations/' + state['lesson']['id'])
+        self.assertTrue(json.loads(raw)['recorded'])
+
+    def test_missing_and_foreign_origin_never_creates_lesson(self):
+        body = dict(request_id=str(uuid4()), confirmed=True, topic='parler')
+        for origin in (None, 'https://foreign.invalid', 'http://' + self.host + '/page', 'http://' + self.host + '?x'):
+            status, _, _ = self.call('/api/french-tutor/start', body, origin=origin)
+            self.assertEqual(status, 403, origin)
+        self.assertFalse(self.tutor.root.exists())
+
+    def test_forged_scope_unknown_action_and_queries_rejected(self):
+        body = dict(request_id=str(uuid4()), confirmed=True, topic='parler')
+        for extra in ({'learner': 'someone'}, {'tools': ['shell']}, {'path': '/tmp'}, {'confirmed': False}):
+            status, _, _ = self.call('/api/french-tutor/start', dict(body, **extra))
+            self.assertEqual(status, 400)
+        for path in ('/api/french-tutor/start?learner=other', '/api/french-tutor/develop'):
+            status, _, _ = self.call(path, body)
+            self.assertIn(status, (400, 404))
+        self.assertFalse(self.tutor.root.exists())
+        status, _, _ = self.call('/api/french-tutor/audio/../../secret')
+        self.assertEqual(status, 400)
+
+    def test_conflict_returns_explanation_and_does_not_consume_answer(self):
+        state = self.post('start', topic='parler')
+        self.post('hint', state)
+        status, _, raw = self.call('/api/french-tutor/answer', dict(request_id=str(uuid4()), confirmed=True,
+                                  lesson_id=state['lesson']['id'], revision=0, answer='parle'))
+        self.assertEqual(status, 409)
+        self.assertIn('mezitím', json.loads(raw)['message'])
+        self.assertEqual(self.tutor.state()['progress'], [])
+
+
+if __name__ == '__main__':
+    unittest.main()

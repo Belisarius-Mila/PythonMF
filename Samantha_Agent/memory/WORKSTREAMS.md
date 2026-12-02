@@ -12,7 +12,7 @@ prace.
 
 Katalog zahrnuje oblasti z `ACTIVE_PROJECTS.md`, samostatné projekty
 Vocabulary EN/FR/IT a dva dohodnuté výchozí proudy `Misc`. Výsledkem je
-35 proudů: 29 projektů, 4 tooly a 2 `Misc`. Jeden projekt je nyní `paused`.
+36 proudů: 30 projektů, 4 tooly a 2 `Misc`. Dva projekty jsou nyní `paused`.
 
 2026-11-13: Vocabulary EN je nově registrovaný pro samostatné vydání galerie
 na existujícím Pages publisheru s přesnou cestou `vocabulary-en/`. Tato místní
@@ -59,6 +59,7 @@ nesmi smesovat s Knihovnou clanku.
 | --- | --- | --- | --- | --- | --- |
 | `project-mmtx` | `Project` | MMTX | active | 1 | MMTX |
 | `project-janicka-cockpit` | `Project` | Janička Cockpit | active | 1 | Janička Cockpit / používání a převzetí Samanthy |
+| `project-ucitel-francouzstiny` | `Project` | UcitelFrancouzstiny | active | 1 | UcitelFrancouzstiny |
 | `project-r2-adam-janicka` | `Project` | R2-Adam / Janička | active | 2 | R2-Adam / Janička |
 | `project-family-emergency-plan` | `Project` | Pozůstalost / rodinný nouzový balík | active | 1 | Pozustalost / rodinny nouzovy balik |
 | `project-neuberk-kacenka` | `Project` | Interiérový architekt | paused | 2 | Interiérový architekt |

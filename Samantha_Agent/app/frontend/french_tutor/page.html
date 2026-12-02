@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Francouzština Jana · Učitel</title><style>{{SAMANTHA_CSS}}</style></head>
+<body>
+<header><div><a href="/">← Cockpit · Janička</a><h1>Francouzština <span>Jana</span></h1><p>Tvůj pracovní stůl pro francouzštinu</p></div><div class="toolbar"><label>Velikost textu <select id="fontSize"><option value="32">Pohodlná</option><option value="40">Velká</option><option value="48">Největší</option></select></label><button id="layoutBtn" type="button" aria-pressed="false">Velká tabule</button><button id="refreshBtn" type="button">Obnovit stav</button></div></header>
+<div class="notice" id="notice">Načítám učebnu…</div>
+<div id="status" role="status" aria-live="polite"></div>
+<main class="desk" id="desk">
+<section class="panel chat-panel" aria-labelledby="chatTitle"><div class="eyebrow">DOMLUVA A NAVÁZÁNÍ</div><h2 id="chatTitle">Průvodce lekcí</h2><p class="muted">Živá Terra bude připojena v další fázi.</p>
+<form id="startForm"><label for="topic">Co dnes procvičíme?</label><select id="topic"></select><button class="primary" id="startBtn" type="submit">Začít lekci</button></form>
+<div id="messages" class="messages" aria-label="Rozhovor k lekci"></div>
+<form id="chatForm"><label for="chatInput">Poznámka nebo dotaz k lekci</label><textarea id="chatInput" rows="3" maxlength="2000" placeholder="Sem patří dotaz, odpověď piš na tabuli."></textarea><button id="chatBtn" type="submit">Uložit do rozhovoru</button></form><p class="small muted">Rozepsaný text zůstává v tomto prohlížeči. Odeslané odpovědi a výsledky se ukládají do soukromé databáze Jany.</p></section>
+<section class="work" aria-label="Pracovní tabule">
+<div class="panel board"><div class="row"><div class="eyebrow" id="lessonLabel">DNEŠNÍ LEKCE</div><span class="badge" id="counter">Připraveno</span></div><h2 id="instruction">Vyber látku vlevo a začni.</h2><div class="prompt" id="prompt" lang="fr"></div><p class="muted" id="source"></p><div class="row"><button id="wordAudioBtn" type="button" disabled>Poslech slovíčka / nápověda</button><button id="readBtn" type="button" disabled>Přečíst francouzský text</button><button id="stopAudioBtn" type="button">Zastavit zvuk</button></div>
+<form id="answerForm"><label for="answerInput">Tvoje odpověď</label><textarea id="answerInput" rows="2" lang="fr" spellcheck="false" autocapitalize="off" maxlength="2000" placeholder="Napiš francouzsky…"></textarea><div class="row"><button id="answerBtn" class="primary" type="submit">Zkontrolovat odpověď</button><button id="hintBtn" type="button">Nápověda</button><button type="button" disabled title="Hlasové odpovědi budou doplněny v další fázi.">Mikrofon · později</button></div></form><p id="hint" class="hint" hidden></p></div>
+<section class="panel analysis" aria-labelledby="analysisTitle"><div class="eyebrow">ZPĚTNÁ VAZBA</div><h2 id="analysisTitle">Společně se podíváme na odpověď</h2><div id="analysis"><p class="muted">Výsledek se objeví po odeslání. Není kam spěchat.</p></div><button id="nextBtn" class="primary" type="button" hidden>Další zadání →</button></section>
+<section class="panel progress" aria-labelledby="progressTitle"><div class="eyebrow">CO SI ZOPAKUJEME</div><h2 id="progressTitle">Moje učení</h2><p id="progressSummary">Zatím žádná uložená odpověď.</p><ul id="progressList"></ul><p class="small muted" id="history"></p></section>
+</section>
+<aside class="panel grammar-panel" aria-labelledby="grammarTitle"><div class="eyebrow">SOUVISLOSTI</div><h2 id="grammarTitle">Gramatika a příklady</h2><p class="muted">Výklad se vztahuje ke stejné látce jako zadání. Otevření před odpovědí se počítá jako nápověda.</p><button id="grammarBtn" type="button" aria-expanded="false">Otevřít gramatiku</button><div id="grammar" hidden></div></aside>
+</main>
+<script>{{SAMANTHA_JAVASCRIPT}}</script></body></html>
