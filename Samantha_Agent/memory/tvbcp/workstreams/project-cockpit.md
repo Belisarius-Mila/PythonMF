@@ -4083,11 +4083,11 @@ zápis sám není doklad nasazení ani povolení opakovat původní Pages běh.
 ## 2026-12-02 23:00 CET — Společné p+n konektoru a Pages opravy ověřené
 
 Hotovo: Oba Datovy commity a úzká oprava pozdního Pages důkazu jsou v
-GitHubu i společném Cockpitu jakob9f8f3ce. Jediné registrované p+n
-job74dbe460cb7ef3473114502be88d2012 completed:5 commitů, push/deploy
-confirmed,1755 programových testů PASS převzato, smoke5/5 a chráněné
+GitHubu i společném Cockpitu jako b9f8f3ce. Jediné registrované p+n
+job 74dbe460cb7ef3473114502be88d2012 completed: 5 commitů, push/deploy
+confirmed, 1755 programových testů PASS převzato, smoke 5/5 a chráněné
 Camino/autosave beze změny. Živé HTML konektoru přesně odpovídá zdroji,
-nový runtime81162 má otiskcc0a990b52de8f54.
+nový runtime 81162 má otisk cc0a990b52de8f54.
 
 Rozhodnutí: Mílou schválené p+n provedla centrální role release_executor,
 gpt-6.1-terra/high, bez změny modelové politiky. Příprava řízeně načetla
@@ -4095,18 +4095,27 @@ nový testovací registr. Hlavní Adam jednou ověřil skutečný GitHub head,
 runtime a místní stránku/stav. Původní Pages účtenka c36ce687 má stejné
 bajty i mtime; nový podepsaný důkaz převzal původní běh, nic nepublikoval.
 
-Další krok: Samostatné rozhodnutí o publikaci existujícího soukromého Site
-zdroje8913ba58; potom výslovné párování a fyzická přejímka.
+Další krok: Samostatná diagnostika startu izolovaného italského serveru v CI;
+příčinu nelze odvodit z timeoutu. Publikace existujícího soukromého Site
+zdroje 8913ba58, párování a fyzická přejímka zůstávají samostatná rozhodnutí.
 Navrhované další kroky: Vlastní syntetický WhatsApp test až po přejímce
 nativního adaptéru; iPhone přes mobilní data; návrat k výběru otázek Adam SDK.
 
 Technický důkaz: release-result.json a release-verification.json pod
-private/personal_connector_release_20261202/;1755 PASS/platná validation-v3,
-smoke5/5 a živá shoda HTML. Čtení zůstává dříve potvrzené enabled/configured;
+private/personal_connector_release_20261202/; 1755 PASS/platná validation-v3,
+smoke 5/5 a živá shoda HTML. Čtení zůstává dříve potvrzené enabled/configured;
 cloud_connected=false, whatsapp_available=false, manual_handoff a
 automatické odesílání false. Žádné skutečné fotografie či zprávy se v
 tomto kroku nezpracovávaly. Hosted Site, párování, služba, native acceptance
 ani reálné odeslání se neaktivovaly. Spool nemá automatický úklid.
-Konečný CI běh původního push je46979686627; stav v ci-final.json. Tento
+Doplnění 2026-12-02 23:19 CET: navazující GitHub CI 46979686627 skončilo v obou
+pokusech se stejnou jedinou chybou: test izolovaného exportu italské hry
+nestihl start serveru do 10 s a ukončení do 5 s. Druhý pokus: 1755 testů,
+1 ERROR, 13 SKIP; žádné další selhání. Přesný test lokálně PASS (4,868 s).
+Test i oba serverové soubory jsou proti předchozímu vydání 49dbd07f beze
+změny. Příčina v CI není ověřená; celý CI výsledek není zelený. Předchozí
+běh 46959305445 byl zrušený, proto nepotvrzuje stejnou chybu v základu.
+Důkazy: ci-final.json, ci-retry-final.json a oba uložené chybové logy vedle
+completion.json. Další retry ani nové vydání nebyly spuštěné. Tento
 výsledkový místní zápis patří do příštího GitHub balíčku; není důvodem
 opakovat p+n ani původní Pages publikaci. Přesný checkpoint v completion.json.

@@ -644,9 +644,13 @@ private/personal_connector_release_20261202/completion.json.
 ## 2026-12-02 23:00 CET — Oprava převzetí Pages účtenky nasazená
 
 Hotovo: Společný software s dodatečným čtecím převzetím původního Pages
-výsledku je nasazenýb9f8f3ce, job74dbe460 completed/push+deploy confirmed,
-1755 PASS převzato/smoke5. Původní Sovička zůstává zveřejněná původním
-run46955901041/deployment8236460891; žádný nový Pages běh ani TTS.
+výsledku je nasazený b9f8f3ce, job 74dbe460 completed/push+deploy confirmed,
+1755 PASS převzato/smoke 5. Původní Sovička zůstává zveřejněná původním
+run 46955901041/deployment 8236460891; žádný nový Pages běh ani TTS.
+Navazující CI 46979686627 je po dvou pokusech NEZELENÉ: jediný timeout
+nezměněného testu izolovaného italského serveru; přesný lokální test PASS.
+Příčina neověřená; samostatný další krok v handoffech infrastruktury/Cockpitu.
+Žádné další opakování CI ani p+n; tento stav nemění původní Pages důkaz.
 Rozhodnutí: Původní attention účtenka zůstala bajtově i mtime beze změny;
 samostatný podepsaný důkaz strojově dokládá původní dokončení.
 Další krok: Uživatelský poslech. Technický důkaz v hlavním checkoutu
