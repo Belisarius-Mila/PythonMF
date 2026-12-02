@@ -14,6 +14,7 @@ import sqlite3
 import time
 
 from app.french_tutor_curriculum import TOPICS, exercises, grammar, normalize, skill_label
+from app.french_tutor_options import LessonOptions, THEMES, TENSES
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 LEARNER = "jana"
@@ -28,7 +29,7 @@ from app.french_tutor_voice import FrenchTutorVoice
 
 class FrenchTutor(TutorLiveMixin):
     def __init__(self, root: Path | None = None, *, catalog: Path | None = None,
-                 audio_manifest: Path | None = None, assets_root: Path | None = None, clock=time.time, teacher=None, voice=None, release_admission=None):
+                 audio_manifest: Path | None = None, assets_root: Path | None = None, clock=time.time, teacher=None, voice=None, release_admission=None, verb_catalog=None):
         self.root = root or PROJECT_ROOT / "data/private/french_tutor"
         self.db = self.root / "lessons.sqlite3"
         self.clock = clock
@@ -40,12 +41,13 @@ class FrenchTutor(TutorLiveMixin):
         raw = catalog.read_bytes()
         self.catalog_revision = hashlib.sha256(raw).hexdigest()
         content = json.loads(raw)
-        self.items = [dict(uid=i["uid"], fr=i["fr"], cz=i["cz"]) for i in content["items"]
+        self.items = [dict(uid=i["uid"], fr=i["fr"], cz=i["cz"], partOfSpeech=i.get("partOfSpeech",[]), lemma=i.get("lemma")) for i in content["items"]
                       if i.get("active") is True and re.fullmatch(r"vfr-\d{4,8}", i.get("uid", ""))
                       and isinstance(i.get("fr"), str) and isinstance(i.get("cz"), str)
                       and i["fr"].strip() and i["cz"].strip()]
         if len({i["uid"] for i in self.items}) != len(self.items):
             raise TutorError("Slovník má duplicitní identitu kartičky.")
+        self.lesson_options = LessonOptions(self.items,verb_catalog)
         self.assets_root = assets_root or PROJECT_ROOT.parent / "docs"
         manifest = audio_manifest or PROJECT_ROOT.parent / "docs/data/vocabulary-fr-audio.json"
         self.audio = json.loads(manifest.read_text()) if manifest.is_file() else {}
@@ -96,8 +98,10 @@ class FrenchTutor(TutorLiveMixin):
         return {"learner": "Jana", **self._live_flags(), "chat": [], "proposal": None,
                 "catalog_revision": self.catalog_revision, "vocabulary_count": len(self.items),
                 "totals": {key: 0 for key in ("attempts", "independent", "helped", "misses", "checks")},
-                "topics": [{"id": k, "title": v} for k, v in TOPICS.items()
-                           if exercises(self.items, k)], "lesson": None, "progress": [], "history": []}
+                "topics": [{"id":k,"title":v,"planning":k not in {'vocabulary','sentences','verbs'}} for k,v in THEMES.items()],
+                "verbs": self.lesson_options.public(), "tenses":[{"id":k,"title":v} for k,v in TENSES.items()],
+                "conjugation_revision":self.lesson_options.revision,
+                "lesson": None, "progress": [], "history": []}
 
     def _state(self, con, row=None):
         data = self._base()
@@ -168,6 +172,8 @@ class FrenchTutor(TutorLiveMixin):
                    "abandon":common|{"lesson_id","revision"},
                    "switch":common|{"lesson_id","revision","topic"},
                    "start_proposal":common|{"lesson_id","revision","proposal_id"}}
+        if action in {'start','switch'} and data.get('topic')=='verbs':
+            allowed[action] |= {'verb','tense'}
         if action=="answer" and 'mode' in data:
             if data.get('mode')!='writing' or data.get('transcription_id') is not None:raise TutorError('Pro hlasové hodnocení je potřeba aktivní Terra.')
             allowed['answer']|={'mode','transcription_id'}
@@ -178,10 +184,13 @@ class FrenchTutor(TutorLiveMixin):
             if action=="switch":
                 if data["lesson_id"] is not None:identifier(data["lesson_id"])
                 if type(data["revision"]) is not int:raise TutorError('Neplatná revize.')
-            if not isinstance(data["topic"], str) or data["topic"] not in TOPICS:
-                raise TutorError("Vyber připravenou látku.")
-            if not exercises(self.items, data["topic"]):
-                raise TutorError("Látka nemá odpovídající kartičky ve slovníku.")
+            if data.get('topic')=='verbs':
+                self.lesson_options.lesson(data['verb'],data['tense'])
+            else:
+                if not isinstance(data["topic"], str) or data["topic"] not in TOPICS:
+                    raise TutorError("Vyber připravenou látku nebo si připrav návrh s Terrou.")
+                if not exercises(self.items, data["topic"]):
+                    raise TutorError("Látka nemá odpovídající kartičky ve slovníku.")
         else:
             if action!='start_proposal' or data['lesson_id'] is not None:identifier(data["lesson_id"])
             if type(data["revision"]) is not int or data["revision"] < 0:
@@ -208,7 +217,11 @@ class FrenchTutor(TutorLiveMixin):
                 elif latest and not self._closed(latest):
                     raise TutorConflict("Téma je rozehrané; můžeš ho kdykoli ukončit nebo vědomě změnit.")
                 topic=data.get('topic','custom')
-                candidates = exercises(self.items, topic) if topic!='custom' else []
+                chosen_title=chosen_grammar=None
+                if topic=='verbs':
+                    chosen_title,chosen_grammar,candidates=self.lesson_options.lesson(data['verb'],data['tense'])
+                else:
+                    candidates = exercises(self.items, topic) if topic!='custom' else []
                 progress = {r["skill"]: r for r in con.execute("SELECT * FROM progress")}
                 def rank(ex):
                     known=[progress[k] for k in (ex["key"]+":writing",ex["key"]+":spoken") if k in progress]
@@ -218,6 +231,8 @@ class FrenchTutor(TutorLiveMixin):
                 chosen = candidates[:10]
                 snapshot = {"curriculum": CURRICULUM_VERSION, "catalog_revision": self.catalog_revision,
                             "exercises": {ex["key"]: ex for ex in chosen}}
+                if topic=='verbs':
+                    snapshot.update(title=chosen_title,grammar=chosen_grammar,selection={'verb':data['verb'],'tense':data['tense']},conjugation_revision=self.lesson_options.revision)
                 queue=[ex["key"] for ex in chosen]
                 if action=='start_proposal':snapshot,queue=self._proposal(con,data['proposal_id'])
                 con.execute("INSERT INTO lessons (id,learner,topic,revision,position,snapshot,queue,hinted,created,updated) VALUES (?,?,?,?,?,?,?,?,?,?)", (request_id, LEARNER, topic, 0, 0, encode(snapshot), encode(queue), 0, now, now))
@@ -268,6 +283,8 @@ class FrenchTutor(TutorLiveMixin):
 
     def _record_progress(self, con, ex, verdict, helped, now, mode="writing"):
         matched = verdict == "correct"
+        if ex.get('label'):
+            con.execute('INSERT OR REPLACE INTO skill_labels VALUES (?,?)',(ex['key']+':'+mode,ex['label']))
         interval = 3 * 86400 if matched and not helped else 86400 if matched else 0
         con.execute("INSERT INTO progress VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(skill) DO UPDATE SET attempts=attempts+1, independent=independent+excluded.independent, helped=helped+excluded.helped, misses=misses+excluded.misses, checks=checks+excluded.checks, due=excluded.due,last_seen=excluded.last_seen",
                     (ex["key"] + ":" + mode, 1, int(matched and not helped), int(matched and helped), int(verdict == "incorrect"), int(verdict == "check"), now + interval, now))

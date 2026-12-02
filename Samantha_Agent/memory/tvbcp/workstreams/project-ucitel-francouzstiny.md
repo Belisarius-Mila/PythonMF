@@ -292,3 +292,39 @@ ze zdroje, API523, protokol i driver digest shodné; live_teacher=true,
 microphone=true, speech_available=true. E-mail owned/loaded/enabled.
 Finální dokumentační brána/commit: private french_tutor_phase2_20261202/completion.json.
 Závěrečný dokumentační zápis pro další balíček, bez dalšího p+n.
+
+## 2026-12-02 20:17 CET — Všechna slovesa, časy a volná změna tématu
+
+### Hotovo
+
+Jana vybírá všechna dostupná slovesa a k nim čas či způsob. Přibyly předložky,
+spojky a souvětí, číslovky a vlastní téma; způsob práce domluví s Terrou.
+Změnit téma zachová probranou část a výsledky. Samostatné Ukončit téma
+zmizelo, Zahájit navržené téma je výrazné a nad výběrem. Historie uchová
+odpověď, hodnocení, vzor a vysvětlení; chybnější látka se vrací přednostně.
+
+### Rozhodnutí
+
+Výslovný Mílův požadavek: žádná pevná nabídka pouze dvou sloves, výběr času,
+libovolná domluva v chatu a jediné Změnit téma bez nutnosti původní dokončit.
+Chybějící místní tvary připravuje Terra až na vědomý pokyn; výběr menu sám
+nikdy nevolá model. Soukromá data a kanonické slovníky zůstávají zachované.
+
+### Další krok
+
+Samostatně schválit p+n tohoto lokálně dokončeného rozšíření.
+
+### Navrhované další kroky
+
+- Po vydání přejmout živou Terru, hlas a změnu tématu na Macu v Janičce.
+- WhatsApp pokračování ponechat v jeho oddělené větvi c3ff6c6c.
+
+### Technický důkaz
+
+131 nabízených sloves/spojení, všechny aktivní slovesné UID pokryté, 9 časů
+nebo způsobů. 50 cílených Python testů včetně spuštění17 Node scénářů;
+Safari nad oddělenou syntetickou učebnou ověřilo výběr, nedokončenou změnu
+i kontrastní zahájení návrhu. FakeTeacher bez placeného volání a bez osobní
+DB; nejde o přejímku skutečné Terry či mikrofonu. Konečná programová brána,
+účtenka a lokální commit: private french_tutor_topics_20261202/completion.json
+v Data kopii. Vývoj bez push/nasazení, stávající běžící učebna beze změny.

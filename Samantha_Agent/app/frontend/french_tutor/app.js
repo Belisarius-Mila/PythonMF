@@ -35,7 +35,7 @@ function createTutorController({request, storage, uuid, render, notify}) {
       const leaving = read('pendingLeave');
       if (leaving) {
         const receipt = await request('/api/french-tutor/operations/' + (leaving.data || leaving).request_id);
-        if (receipt.recorded) { detach(); remove('pendingLeave'); serial++; notify('Téma je ukončené. Dosavadní výsledky zůstávají.'); }
+        if (receipt.recorded) { detach(); remove('pendingLeave'); serial++; notify('Téma je uložené. Můžeš vybrat nové; dosavadní výsledky zůstávají.'); }
         else notify('Ukončení tématu není potvrzené. Ověř původní operaci později; nic se neopakuje.');
       }
       const p = pending();
@@ -83,7 +83,7 @@ function createTutorController({request, storage, uuid, render, notify}) {
     try {
       const result = await request('/api/french-tutor/' + action,data);
       detach(); remove('pendingLeave'); state = result; lastResult = null;
-      notify('Téma je ukončené. Probraná část a výsledky zůstaly uložené.'); emit(); return true;
+      notify('Probraná část a výsledky jsou uložené. Vyber nové téma nebo se domluv s Terrou.'); emit(); return true;
     } catch (error) {
       if ([400,403,409].includes(error.status)) remove('pendingLeave');
       notify(error.message); emit(); return false;
@@ -109,27 +109,51 @@ if (typeof document !== 'undefined') {
     }
     return result;
   }
+  let choices = {};
   let browserStorage;
   try { browserStorage = window.localStorage; }
   catch (_) {
     browserStorage = {getItem: () => null, removeItem: () => {}, setItem: () => { throw new Error('Úložiště není dostupné.'); }};
+  }
+  try { choices = JSON.parse(browserStorage.getItem('janicka.french-tutor.choices.v1') || '{}'); } catch (_) { choices = {}; }
+  if (!choices || typeof choices !== 'object') choices = {};
+  function fillSelect(id, rows, value, label) {
+    $(id).replaceChildren();
+    for (const row of rows) { const option = document.createElement('option'); option.value = row.id; option.textContent = label(row); $(id).append(option); }
+    $(id).value = rows.some(row => row.id === value) ? value : rows[0]?.id || '';
+  }
+  function localSelection() {
+    if ($('topicNote').value.trim()) return false;
+    if (['vocabulary','sentences'].includes($('topic').value)) return true;
+    return $('topic').value === 'verbs' && Boolean(current?.verbs?.find(v => v.id === $('verb').value)?.local_tenses.includes($('tense').value));
+  }
+  function selectionUI() {
+    $('verbChoices').hidden = $('topic').value !== 'verbs';
+    const local = localSelection();
+    $('startBtn').textContent = local ? 'Začít lekci' : 'Připravit návrh s Terrou';
+    $('startBtn').disabled = $('topic').disabled || (!local && !current?.live_teacher);
+    $('selectionHelp').textContent = local ? 'Zadání jsou připravená. Volitelné přání můžeš probrat s Terrou.' : 'Terra připraví téma podle výběru a přání. Pak ho zahájíš výrazným tlačítkem pod návrhem.';
+  }
+  function rememberChoices() {
+    choices = {topic:$('topic').value,verb:$('verb').value,tense:$('tense').value,note:$('topicNote').value};
+    try { browserStorage.setItem('janicka.french-tutor.choices.v1', JSON.stringify(choices)); } catch (_) { /* Sending still requires the durable controller journal. */ }
+    selectionUI();
   }
   const controller = createTutorController({request, storage: browserStorage, uuid: () => crypto.randomUUID(), notify,
     render(state, flags) {
       if (!state) return;
       current = state; const l = state.lesson, ex = l && l.exercise;
       $('notice').textContent = state.notice;
-      const topic = $('topic').value;
-      $('topic').replaceChildren();
-      for (const t of state.topics) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.title; $('topic').append(o); }
-      if (state.topics.some(t => t.id === topic)) $('topic').value = topic;
+      fillSelect('topic', state.topics, choices.topic, row => row.title);
+      fillSelect('verb', [...(state.verbs || [])].sort((a,b) => a.fr.localeCompare(b.fr,'fr')), choices.verb, row => row.fr + ' — ' + row.cz);
+      fillSelect('tense', state.tenses || [], choices.tense, row => row.title);
+      if (document.activeElement !== $('topicNote')) $('topicNote').value = choices.note || '';
       const blocked = flags.busy || flags.pending;
-      $('startBtn').disabled = blocked;
-      $('topic').disabled = blocked && Boolean(l);
-      $('startBtn').textContent = l && !l.complete ? 'Změnit téma' : 'Začít lekci';
-      $('abandonBtn').hidden = (!l || l.complete) && !flags.pending && !flags.busy;
-      $('abandonBtn').disabled = flags.leaving;
-      $('abandonBtn').textContent = l ? 'Ukončit téma · zachovat výsledky' : 'Opustit domluvu a začít vybrané téma';
+      for (const id of ['topic','verb','tense','topicNote']) $(id).disabled = blocked;
+      $('startForm').hidden = Boolean(l && !l.complete);
+      $('changeTopicBtn').hidden = (!l || l.complete) && !flags.pending && !flags.busy;
+      $('changeTopicBtn').disabled = flags.leaving;
+      selectionUI();
       $('proposal').hidden = !state.proposal;
       $('proposalTitle').textContent = state.proposal ? state.proposal.title + ' · ' + state.proposal.exercise_count + ' zadání' : '';
       $('proposalBtn').disabled = blocked;
@@ -141,8 +165,8 @@ if (typeof document !== 'undefined') {
       $('chatBtn').disabled = blocked || (!state.live_teacher && !l);
       $('hintBtn').disabled = blocked || !ex || Boolean(l.evaluation) || l.hinted;
       $('grammarBtn').disabled = blocked || !ex;
-      $('counter').textContent = l ? l.complete ? l.closed ? 'Téma ukončené' : 'Lekce dokončená' : `${l.position + 1} / ${l.total}` : 'Připraveno';
-      $('lessonLabel').textContent = l ? (state.topics.find(t => t.id === l.topic)?.title || l.title || l.topic) : 'DNEŠNÍ LEKCE';
+      $('counter').textContent = l ? l.complete ? l.closed ? 'Téma uložené' : 'Lekce dokončená' : `${l.position + 1} / ${l.total}` : 'Připraveno';
+      $('lessonLabel').textContent = l ? ((l.title !== l.topic && l.title) || state.topics.find(t => t.id === l.topic)?.title || l.topic) : 'DNEŠNÍ LEKCE';
       $('instruction').textContent = ex ? ex.instruction : l ? 'Můžeš začít jiné téma nebo se domluvit s Terrou.' : 'Vyber látku vlevo a začni.';
       $('prompt').textContent = ex ? ex.prompt : l ? 'Très bien, Jana.' : 'Bonjour, Jana.';
       $('prompt').lang = ex?.prompt_language || (['vocabulary','sentences'].includes(l?.topic) ? 'cs' : 'fr');
@@ -185,16 +209,35 @@ if (typeof document !== 'undefined') {
       $('progressList').replaceChildren();
       for (const p of state.progress.filter(p => p.ready).slice(0, 5)) text($('progressList'), 'li', (p.label || 'Látka z předchozí lekce') + ' — připravené k opakování');
       $('history').replaceChildren();
-      for (const h of state.history) { const b = text($('history'),'button',(state.topics.find(t => t.id === h.topic)?.title || h.topic) + ' · ' + (h.status === 'abandoned' ? 'opuštěné' : h.status === 'completed' ? 'dokončené' : 'rozehrané') + ' · ' + h.answered + ' odpovědí'); b.type = 'button'; b.addEventListener('click',() => showHistory(h.id)); }
+      for (const h of state.history) { const b = text($('history'),'button',(state.topics.find(t => t.id === h.topic)?.title || h.topic) + ' · ' + (h.status === 'abandoned' ? 'uložené rozpracované' : h.status === 'completed' ? 'dokončené' : 'rozehrané') + ' · ' + h.answered + ' odpovědí'); b.type = 'button'; b.addEventListener('click',() => showHistory(h.id)); }
     }});
   function stopAudio() { audioSerial++; if (activeAudio) { activeAudio.pause(); activeAudio = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); }
   function saveDraft(kind, value) { try { controller.draft(kind, value); } catch (_) { notify('Rozpracovaný text nelze uložit v prohlížeči. Nezavírej stránku.'); } }
   $('answerInput').addEventListener('input', () => saveDraft('answer', $('answerInput').value));
   $('chatInput').addEventListener('input', () => saveDraft('chat', $('chatInput').value));
-  function confirmChange() { return !current?.lesson || current.lesson.complete || window.confirm('Ukončit nynější téma a začít jiné? Probrané odpovědi a výsledky zůstanou. Předchozí téma není nutné dokončit.'); }
-  $('startForm').addEventListener('submit', event => { event.preventDefault(); if (!confirmChange()) return; stopAudio(); if (recorder) recorder.cancel(); controller.act(current?.lesson && !current.lesson.complete ? 'switch' : 'start', {topic:$('topic').value}); });
-  $('abandonBtn').addEventListener('click', () => { if (!confirmChange()) return; stopAudio(); if (recorder) recorder.cancel(); controller.abandon($('topic').value); });
-  $('proposalBtn').addEventListener('click', () => { if (!current?.proposal || !confirmChange()) return; stopAudio(); if (recorder) recorder.cancel(); controller.act('start_proposal',{proposal_id:current.proposal.id}); });
+  function confirmChange() { return !current?.lesson || current.lesson.complete || window.confirm('Změnit téma? Probraná část, odpovědi a výsledky zůstanou uložené v historii. Předchozí téma není nutné dokončit.'); }
+  for (const id of ['topic','verb','tense']) $(id).addEventListener('change', rememberChoices);
+  $('topicNote').addEventListener('input', rememberChoices);
+  $('startForm').addEventListener('submit', async event => {
+    event.preventDefault(); rememberChoices(); stopAudio(); if (recorder) recorder.cancel(); clearPreview();
+    const topic = $('topic').value;
+    if (localSelection()) {
+      await controller.act('start', {topic,...(topic === 'verbs' ? {verb:$('verb').value,tense:$('tense').value} : {})});
+      return;
+    }
+    const title = current?.topics.find(t => t.id === topic)?.title || topic;
+    const verb = current?.verbs?.find(v => v.id === $('verb').value);
+    const tense = current?.tenses?.find(t => t.id === $('tense').value);
+    let plan = 'Připrav prosím návrh lekce: ' + title + '.';
+    if (topic === 'verbs' && verb && tense) plan += ' Sloveso: ' + verb.fr + ' (' + verb.cz + '). Čas nebo způsob: ' + tense.title + '.';
+    if ($('topicNote').value.trim()) plan += ' Způsob procvičování a přání: ' + $('topicNote').value.trim();
+    const draft = controller.draft('chat'); if (draft.trim()) plan += '\nDoplňující domluva: ' + draft;
+    if (plan.length > 2000) { notify('Domluva je příliš dlouhá. Zkrať doplňující přání nebo rozepsaný chat. Nic se neodeslalo.'); return; }
+    saveDraft('chat', plan); $('chatInput').value = plan;
+    if (await controller.act('chat', {text:plan}) && controller.draft('chat') === plan) { saveDraft('chat',''); $('chatInput').value = ''; }
+  });
+  $('changeTopicBtn').addEventListener('click', async () => { if (!confirmChange()) return; stopAudio(); if (recorder) recorder.cancel(); clearPreview(); await controller.abandon('vocabulary'); });
+  $('proposalBtn').addEventListener('click', () => { if (!current?.proposal || !confirmChange()) return; stopAudio(); if (recorder) recorder.cancel(); clearPreview(); controller.act('start_proposal',{proposal_id:current.proposal.id}); });
   $('answerForm').addEventListener('submit', event => { event.preventDefault(); if (['permission','recording'].includes(recorderStatus)) { notify('Nejdřív dokonči nebo zahoď nahrávání.'); return; } saveDraft('answer', $('answerInput').value); stopAudio(); const v = controller.draft('voice'); controller.act('answer', {answer:$('answerInput').value,mode:v?.used ? 'spoken' : 'writing',transcription_id:v?.used ? v.id : null}); });
   $('chatForm').addEventListener('submit', async event => {
     event.preventDefault(); const sent = $('chatInput').value; saveDraft('chat', sent);
@@ -232,7 +275,7 @@ if (typeof document !== 'undefined') {
     if (target === 'grammar' && current?.lesson?.grammar.hidden && !await controller.act('hint')) return;
     const l = current?.lesson;
     const form = target.startsWith('form:') ? l?.grammar.forms?.[Number(target.split(':')[1])] : null;
-    const value = form ? form.person + ' ' + form.form : target === 'grammar' ? l?.grammar.example?.split(' — ')[0] : target === 'feedback' ? l?.evaluation?.expected : l?.exercise?.hint;
+    const value = form ? form.person + (/[’']$/.test(form.person) ? '' : ' ') + form.form : target === 'grammar' ? l?.grammar.example?.split(' — ')[0] : target === 'feedback' ? l?.evaluation?.expected : l?.exercise?.hint;
     if (!value || !('speechSynthesis' in window)) return;
     const voice = speechSynthesis.getVoices().find(v => /^fr[-_]/i.test(v.lang));
     if (!voice) { notify('V tomto prohlížeči není připravený francouzský hlas.'); return; }
@@ -269,8 +312,8 @@ if (typeof document !== 'undefined') {
     try {
       const h = await request('/api/french-tutor/history/' + id), panel = $('historyDetail'); panel.replaceChildren(); panel.hidden = false;
       text(panel,'h3','Uložená probraná část');
-      for (const a of h.attempts) { text(panel,'p',a.prompt); text(panel,'p','Tvoje odpověď: ' + a.answer); text(panel,'p',a.evaluation.message); }
-      for (const a of h.unapplied) { text(panel,'p','Dřívější požadavek (' + a.status + '): ' + (a.answer || a.text || a.kind)); if (a.reply) text(panel,'p',a.reply); if (a.evaluation?.message) text(panel,'p',a.evaluation.message); }
+      for (const a of h.attempts) { text(panel,'p',a.prompt); text(panel,'p','Tvoje odpověď: ' + a.answer); text(panel,'p',a.evaluation.message); text(panel,'p','Vzor: ' + a.evaluation.expected); text(panel,'p',a.evaluation.explanation); }
+      for (const a of h.unapplied) { text(panel,'p','Dřívější požadavek (' + a.status + '): ' + (a.answer || a.text || a.kind)); if (a.reply) text(panel,'p',a.reply); if (a.evaluation?.message) text(panel,'p',a.evaluation.message); text(panel,'p','Vzor: ' + a.evaluation.expected); text(panel,'p',a.evaluation.explanation); }
       if (!h.attempts.length && !h.unapplied.length) text(panel,'p','Toto téma zatím nemá vyhodnocenou odpověď.');
     } catch (error) { notify(error.message); }
   }

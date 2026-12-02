@@ -229,14 +229,58 @@ class FrenchTutorTests(unittest.TestCase):
         state = service.state()
         self.assertGreater(state['vocabulary_count'], 500)
         self.assertFalse(state['live_teacher'])
-        for topic in state['topics']:
-            lesson = service.action('start', dict(request_id=str(uuid4()), confirmed=True, topic=topic['id']))
+        for topic in ('parler','aller','vocabulary','sentences'):
+            lesson = service.action('start', dict(request_id=str(uuid4()), confirmed=True, topic=topic))
             while not lesson['lesson']['complete']:
                 lesson = service.action('hint', self.body(lesson))
                 lesson = service.action('answer', self.body(lesson, answer=lesson['lesson']['exercise']['hint']))
                 lesson = service.action('next', self.body(lesson))
         self.assertEqual(len(service.state()['history']), 4)
         self.assertEqual(hashlib.sha256(catalog.read_bytes()).hexdigest(), digest)
+
+    def test_all_vocabulary_verbs_and_maintained_infinitives_are_selectable(self):
+        import csv
+        service=FrenchTutor(self.base/'all-verbs',teacher=SimpleNamespace(available=lambda:False))
+        state=service.state(); options={v['id']:v for v in state['verbs']}
+        with (Path(__file__).resolve().parents[2]/'VocabularyFR/VerbeFR.csv').open(encoding='utf-8-sig',newline='') as source:
+            infinitives={r['InfFR'] for r in csv.DictReader(source)}
+        self.assertTrue(infinitives <= options.keys())
+        linked={uid for v in options.values() for uid in v['source_uids']}
+        self.assertTrue({i['uid'] for i in service.items if 'verb' in i.get('partOfSpeech',[])} <= linked)
+        self.assertIn('passe_compose',{t['id'] for t in state['tenses']})
+        self.assertTrue({'prepositions','conjunctions','numerals','custom'} <= {t['id'] for t in state['topics']})
+        self.assertFalse(service.root.exists())
+
+    def test_selected_verb_and_tense_have_separate_progress_and_frozen_grammar(self):
+        state=self.service.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='verbs',verb='être',tense='future'))
+        old=state['lesson']['id']
+        self.assertIn('futur simple',state['lesson']['title'])
+        self.assertEqual(state['lesson']['exercise']['key'],'verb:être:future:0')
+        state=self.service.action('answer',self.body(state,answer='serai'))
+        self.assertEqual(state['lesson']['evaluation']['verdict'],'correct')
+        self.assertIn('être',state['progress'][0]['label'])
+        saved=state['lesson']['grammar']
+        state=self.service.action('switch',self.body(state,topic='verbs',verb='être',tense='imperfect'))
+        state=self.service.action('answer',self.body(state,answer='étais'))
+        self.assertEqual(state['totals']['independent'],2)
+        self.assertEqual(len(state['progress']),2)
+        self.assertEqual(self.service.history_detail(old)['attempts'][0]['evaluation']['expected'],'serai')
+        self.assertEqual(saved['example'],'je serai')
+        self.assertEqual(state['lesson']['grammar']['example'],"j'étais")
+        self.assertEqual(self.new_service().state(),state)
+
+    def test_missing_paradigm_and_forged_selections_do_not_start_or_infer(self):
+        for verb,tense in [('être','passe_compose'),('not-a-verb','present'),('être','not-a-tense')]:
+            with self.subTest(verb=verb,tense=tense),self.assertRaises(TutorError):
+                self.service.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='verbs',verb=verb,tense=tense))
+        self.assertFalse(self.service.root.exists())
+
+    def test_defective_verb_only_asks_existing_person(self):
+        state=self.service.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='verbs',verb='falloir',tense='present'))
+        self.assertEqual(state['lesson']['total'],1)
+        self.assertEqual(state['lesson']['exercise']['prompt'],'il … (falloir)')
+        state=self.service.action('answer',self.body(state,answer='faut'))
+        self.assertEqual(state['lesson']['evaluation']['verdict'],'correct')
 
 # Phase 2: provider seams are synthetic; no learner data, credentials or paid calls.
 from contextlib import nullcontext
@@ -281,6 +325,42 @@ class FrenchTutorLiveTests(unittest.TestCase):
 
     def live(self):
         return FrenchTutor(self.base/'live',catalog=self.catalog,audio_manifest=self.base/'missing',teacher=self.teacher,voice=self.voice,release_admission=nullcontext,clock=lambda:self.now)
+
+    def test_arbitrary_chat_theme_and_used_proposal_do_not_follow_new_topic(self):
+        service=self.live()
+        for text in ('Procvičování předložek místa formou doplňování vět.', 'Spojky v souvětí: parce que, quand, mais.', 'Číslovky nad sto, odpovídat slovně.'):
+            state=service.state();lesson=state['lesson']
+            state=service.action('chat',dict(request_id=str(uuid4()),confirmed=True,lesson_id=lesson['id'] if lesson else None,revision=lesson['revision'] if lesson else 0,text=text))
+            self.assertEqual(self.teacher.calls[-1]['text'],text)
+            self.assertIn('spojky',self.teacher.calls[-1]['planning_guidance'])
+            state=service.action('start_proposal',dict(request_id=str(uuid4()),confirmed=True,lesson_id=state['lesson']['id'] if state['lesson'] else None,revision=state['lesson']['revision'] if state['lesson'] else 0,proposal_id=state['proposal']['id']))
+            self.assertIsNone(state['proposal'])
+            state=service.action('answer',self.body(state,answer='je parle',mode='writing',transcription_id=None))
+            old=state['lesson']['id']
+            state=service.action('abandon',self.body(state))
+            self.assertTrue(state['lesson']['closed'])
+            self.assertIsNone(state['proposal'])
+            self.assertEqual(service.history_detail(old)['attempts'][0]['evaluation']['message'],'Rozbor odpovědi.')
+        self.assertEqual(state['totals']['independent'],3)
+        self.assertTrue(self.teacher.calls[-1]['previous_topics'])
+
+    def test_unstarted_proposal_is_hidden_after_changing_topic_but_new_chat_can_plan(self):
+        service=self.live()
+        state=service.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='parler'))
+        state=service.action('chat',self.body(state,text='Připrav předložky.'))
+        self.assertIsNotNone(state['proposal'])
+        state=service.action('abandon',self.body(state))
+        self.assertIsNone(state['proposal'])
+        state=service.action('chat',self.body(state,text='Nově číslovky.'))
+        self.assertIsNotNone(state['proposal'])
+
+    def test_verb_audio_uses_elision_from_stored_paradigm(self):
+        service=self.live()
+        state=service.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='verbs',verb='avoir',tense='present'))
+        state=service.action('speak',self.body(state,target='form:0'))
+        self.assertEqual(self.voice.calls,["j’ai"])
+        self.assertTrue(state['lesson']['hinted'])
+        self.assertEqual(self.teacher.calls,[])
 
     def test_topic_exit_preserves_graded_part_and_can_switch_without_finishing(self):
         state=self.start();old=state['lesson']['id']

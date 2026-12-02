@@ -4,9 +4,37 @@ Nazev: UcitelFrancouzstiny
 Pracovni proud: project-ucitel-francouzstiny
 Typ: Project
 Priorita: 1
-Stav: ceka na retest
+Stav: lokalne pripraveno, ceka na samostatne p+n
 Pripomenout pri startu: ne
 Datum: 2026-12-02
+
+## Aktuální pokračování — 2026-12-02 20:17 CET
+
+Lokálně hotové rozšíření nabídky: všech 131 sloves/slovesných spojení z
+propojeného zdroje (107 udržovaných infinitivů + slovesné karty Jany), devět
+časů/způsobů, předložky, spojky a souvětí, číslovky a vlastní domluva s Terrou.
+Úplné místní tabulky fungují přímo, ostatní výběry připraví Terra až na
+výslovný pokyn. Žádné automatické volání po změně menu ani automatický retry.
+Jediné Změnit téma archivuje probranou část a hodnocení, pak dovolí nový
+výběr; samostatné Ukončit téma v UI odstraněné. Backend abandon zůstává
+kvůli kompatibilitě a bezpečnému odpojení čekajícího výsledku. Úvodní čekající
+chat bez lekce přejde bezpečně do místních slovíček jako v dosavadní obnově.
+Výrazné Zahájit navržené téma je nad formulářem, starý návrh se po startu
+či změně nenabízí znovu. Nové výsledky rozlišují sloveso/čas/osobu/režim,
+historie ukazuje odpověď, hodnocení, vzor i vysvětlení. Staré lekce zachované.
+
+Vývoj je v existující Data kopii na `data/ucitel-francouzstiny-topics-20261202`,
+základ main 110aa25c. WhatsApp commit c3ff6c6c zachovaný v jeho původní větvi,
+není součástí tohoto vývoje. Main ani běžící Cockpit se tímto krokem nemění;
+pozdější nasazení konektoru samo nedokládá nasazení nových voleb učitele.
+
+Důkaz: 50 cílených Python testů včetně 17 Node scénářů, skutečná Safari UI
+kontrola s odděleným FakeTeacher a syntetickou DB. Žádný nový placený model,
+mikrofonový přepis či syntéza. Finální programová brána, commit a stav Git
+jsou v private `french_tutor_topics_20261202/completion.json` Data kopie.
+Další krok: samostatně schválené p+n, pak Mac přejímka skutečné výuky/hlasu.
+Fyzická kontrola s FakeTeacher nepotvrzuje kvalitu živé výuky ani mikrofon.
+Starší vydání a aktivace níže jsou historické důkazy; neopakovat jejich joby.
 
 ## Co se resilo
 

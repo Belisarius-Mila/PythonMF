@@ -29,7 +29,7 @@ class TutorLiveMixin:
         voice=self.voice.capabilities()
         return {'phase':'teacher','live_teacher':enabled,**voice,'microphone':enabled and voice['microphone'],'role_parser_ready':True,'teacher_protocol':__import__('app.french_tutor_teacher',fromlist=['PROTOCOL']).PROTOCOL,
                 'teacher_execution_digest':__import__('app.french_tutor_activation',fromlist=['execution_digest']).execution_digest(),
-                'notice':'Terra · francouzština pro Janu. Téma můžeš kdykoli ukončit; výsledky zůstanou uložené.' if enabled else 'Základ učebny funguje. Živá Terra čeká na bezpečnou aktivaci své samostatné role.'}
+                'notice':'Terra · francouzština pro Janu. Téma můžeš kdykoli změnit; výsledky zůstanou uložené.' if enabled else 'Základ učebny funguje. Živá Terra čeká na bezpečnou aktivaci své samostatné role.'}
 
     def _augment_state(self, con, data):
         data['chat']=[dict(role=r['role'],text=r['text']) for r in con.execute('SELECT role,text FROM (SELECT rowid,role,text FROM messages ORDER BY rowid DESC LIMIT 30) ORDER BY rowid')]
@@ -38,7 +38,10 @@ class TutorLiveMixin:
             for p in data['progress']:p['label']=labels.get(p['skill'],p['label'])
         data['proposal']=None
         if self._has_table(con,'effects'):
-            for r in con.execute("SELECT id,result FROM effects WHERE kind='chat' AND state='done' ORDER BY created DESC,rowid DESC LIMIT 10"):
+            current=data.get('lesson')
+            used={json.loads(r['snapshot']).get('proposal_id') for r in con.execute('SELECT snapshot FROM lessons')}
+            for r in con.execute("SELECT id,result,revision FROM effects WHERE kind='chat' AND state='done' AND lesson IS ? ORDER BY created DESC,rowid DESC LIMIT 10",(current['id'] if current else None,)):
+                if r['id'] in used or (current and current['closed'] and r['revision']<current['revision']-1):continue
                 value=json.loads(r['result']).get('value',{})
                 if value.get('exercises'):
                     data['proposal']={'id':r['id'],'title':value['topic_title'],'exercise_count':len(value['exercises'])};break
@@ -92,7 +95,7 @@ class TutorLiveMixin:
         # Distinct repeated instances share one mastery key, but keep different prompts.
         frozen={f'{ex["key"]}:{n}':ex for n,ex in enumerate(exs)}
         return {'curriculum':'teacher-2','title':value['topic_title'],'grammar':value['grammar'],
-                'catalog_revision':self.catalog_revision,'exercises':frozen},list(frozen)
+                'catalog_revision':self.catalog_revision,'proposal_id':ident,'exercises':frozen},list(frozen)
 
     def _live_action(self, kind, data):
         common={'request_id','confirmed','lesson_id','revision'}
@@ -169,7 +172,7 @@ class TutorLiveMixin:
                             if target.startswith('form:'):
                                 index=int(target.split(':')[1])
                                 if index>=len(g['forms']):raise TutorError('Tento tvar není v přehledu.')
-                                form=g['forms'][index];text=form['person']+' '+form['form']
+                                form=g['forms'][index];text=form['person']+('' if form['person'].endswith(("'",'’')) else ' ')+form['form']
                             else:text=g['example'].split(' — ')[0]
                             con.execute('UPDATE lessons SET hinted=1,revision=revision+1 WHERE id=?',(lesson,));data=dict(data,revision=row['revision']+1)
                         if not text or len(text)>1500:raise TutorError('Pro poslech vyber kratší francouzský text.')
@@ -281,7 +284,10 @@ class TutorLiveMixin:
         from app.french_tutor_curriculum import skill_label
         skills=[dict(skill=r['skill'],label=labels.get(r['skill'],skill_label(r['skill'],self.items)),misses=r['misses'],checks=r['checks'],helped=r['helped'],independent=r['independent']) for r in con.execute('SELECT * FROM progress ORDER BY due LIMIT 12')]
         return {'action':kind,'text':text,'answer':data.get('answer'),'mode':data.get('mode','writing'),
-                'exercise':ex,'recent_messages':recent,'vocabulary':chosen,'review_skills':skills}
+                'exercise':ex,'recent_messages':recent,'vocabulary':chosen,'review_skills':skills,
+                'planning_guidance':'Uživatel může vybrat libovolné sloveso, čas či způsob, předložky, spojky a souvětí, číslovky nebo jiné téma. Respektuj přesnou domluvu i způsob procvičování. Při nejasnosti se zeptej; při dostatečném zadání vrať plán. Předchozí téma není nutné dokončit.',
+                'previous_topics':[dict(title=json.loads(r['snapshot']).get('title',r['topic']),answered=r['answered']) for r in con.execute('SELECT l.topic,l.snapshot,(SELECT COUNT(*) FROM attempts a WHERE a.lesson=l.id) answered FROM lessons l ORDER BY l.created DESC,l.rowid DESC LIMIT 5')]}
+
 
     def _apply_teacher_grade(self, con, row, ex, data, value, ident):
         verdict=value['verdict'];mode=data.get('mode','writing')
