@@ -59,25 +59,35 @@ Read-only katalog potvrdil přesný přijatý model/úsilí/otisk. Ostatní role
 žádný nový teacher/modelový test ani placený přepis/syntéza. Základní testovací
 učebny teď používají výslovně synteticky neaktivního učitele, bez rizika inference.
 
+## Konečný stav po opravném p+n
+
+Job429f2dbb5bf7bec47039f0ca15a69f89 completed,2 commity, push/deploy confirmed,
+e3dae83a, code stamp93018a5dc7c0035d, smoke5/5. Chráněné služby beze změny,
+publikační brána převzala podepsaných278 PASS. Živý GitHub aligned; učebna HTTP200
+s přesným HTML ze zdroje. french-teacher-2 a otisk ověřeného driveru shodné,
+API523 karet. live_teacher=true, microphone=true, speech_available=true.
+E-mailová služba je owned/loaded/enabled, kompatibilní kopieef09a359.
+Servis a role se znovu neaktivovaly; placené modelové/audio testy se neopakovaly.
+Příčina původního microphone=false byla omezená launchd PATH; vyhledání
+Homebrew FFmpeg funguje bez zásahu do systémového PATH/LaunchAgentu Cockpitu.
+
 ## Co neni hotove
 
-Živý microphone=false: launchd má potvrzený PATH bez Homebrew. FFmpeg je
-nainstalovaný v/usr/local/bin. Místní úzká oprava hledá standardní umístění,
-nemění systémový PATH ani službu Cockpitu. Skutečné dekódování syntetického FR
-MP3 s minimálním launchd PATH prošlo bez modelového/API volání. Oprava čeká
-na další samostatně schválené p+n. Fyzická Mac přejímka zůstává otevřená.
+Pouze fyzická přejímka na Macu: skutečné povolení mikrofonu a nahrávání,
+poslech, kontrola přepisu, pohodlí rozložení/fokusu a libovolná změna tématu.
+Programové PASS ani flags tuto osobní přejímku nenahrazují.
 
 ## Dalsi krok
 
-Samostatně povolené p+n připravené lokální konfigurace a opravy FFmpeg přes Lunu;
-potom ověřit microphone=true a scénář Macu. E-mailový upgrade a aktivaci role
-neopakovat. Žádné nové placené zkoušky nejsou potřeba.
+Obnovit učebnu z Janičky a projít UcitelFrancouzstiny_faze2_prejimka_2026-12-02.txt
+v Downloads. Neopakovat dokončené p+n, e-mailový upgrade, aktivaci role ani
+modelové zkoušky. Závěrečný dokumentační commit čeká na příští balíček;
+sám není důvodem k dalšímu p+n.
 
 ## Navrhovane dalsi kroky
 
-- Vydat připravený lokální commit a čtecím GET ověřit mikrofon.
-- Role a e-mailová služba už jsou aktivované; bez dalšího modelového testu.
-- Mac přejímka podle UcitelFrancouzstiny_faze2_prejimka_2026-12-02.txt.
+- Mac přejímka reálného hlasu, opravy přepisu, obnovy a změny nedokončeného tématu.
+- Zjištěné konkrétní odchylky opravit až podle výsledku přejímky.
 
 ## Zmenene nebo relevantni soubory
 

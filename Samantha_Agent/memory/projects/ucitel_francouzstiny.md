@@ -1,6 +1,6 @@
 # UcitelFrancouzstiny
 
-Projekt: `project-ucitel-francouzstiny`, aktivní. Kód fáze 2 nasazený9bad8a35; Terra aktivovaná. Mikrofon čeká na vydání místní opravy vyhledávání FFmpeg.
+Projekt: `project-ucitel-francouzstiny`, aktivní. Fáze 2 vydanáe3dae83a. Terra, mikrofon i FR čtení jsou aktivní; čeká fyzická Mac přejímka.
 Kanonický handoff: `../handoffs/workstreams/project-ucitel-francouzstiny.md`.
 TVBCP: `../tvbcp/workstreams/project-ucitel-francouzstiny.md`.
 Míla 2. 12. 2026 schválil grafické uspořádání z návrhu
@@ -81,20 +81,18 @@ https://developers.openai.com/api/docs/models/gpt-transcribe. Zkouška Terry
 měla numericky 0,224075 credits bez cache; nejistý starý pokus se do tohoto
 potvrzeného výsledku nezapočítává a jeho náklady nejsou doložené.
 
-**Kód fáze 2 je nasazený, živá Terra zatím neaktivní.** Shared config/agent_roles.json zatím neobsahuje
-novou roli: starší vlastněná kopie e-mailové služby by nový název odmítla
-při čtení sdíleného registru. Předčasná aktivace by ovlivnila jiné role.
-První krok, povolené p+n kódu učitele, je hotový. Následuje
-registrované ověření/upgrade potřebných vlastněných parserů (případná systémová
-změna služby má vlastní oprávnění a globální brzdu), až pak
-french_tutor_activation.activation_plan/activate nad přesným schváleným
-pokusem a nezměněným centrálním configem. Program kontroluje běžící protokol,
-otisk ověřeného driveru i parsery a zachová všechny ostatní role. Výstupem
-aktivace je další místní konfigurační commit a jeho samostatně povolené p+n.
-Nejde o povolení restartovat nebo měnit e-mailovou službu v tomto vývoji.
+**Kód fáze 2, role Terry i oprava mikrofonu jsou vydané a aktivní.**
+Sdílený registr obsahuje vlastní french_tutor podle přijaté skutečné zkoušky.
+Před aktivací proběhl po výslovné globální větě registrovaný upgrade vlastněné
+aktivní e-mailové kopie naef09a359. Nový parser všech rolí je skutečně ověřený;
+bez tohoto kroku by starší e-mailová kopie nový název odmítala. Původní role,
+služba i obchodní evidence zůstaly zachované. Aktivátor zkontroloval protokol,
+otisk ověřeného driveru, vlastníky parserů a původní centrální config.
+Nové p+n přes Lunu vydalo konfiguraci i opravu dostupnosti FFmpeg jakoe3dae83a.
+Další modelová zkouška, placený přepis ani syntéza se neprováděly.
 
 Vývoj je v existující Data kopii, větev data/ucitel-francouzstiny-phase2-20261202.
-Kód je FF začleněný do mainu, push i nasazení 9bad8a35 potvrzené. Fyzická Mac přejímka mikrofonu,
+Kód je FF začleněný do mainu; push i nasazení finálníe3dae83a potvrzené. Fyzická Mac přejímka mikrofonu,
 zvuku, přepínání témat a fokusu je otevřená; browser host je nedostupný.
 Scénář je v Downloads: UcitelFrancouzstiny_faze2_prejimka_2026-12-02.txt.
 
@@ -172,6 +170,25 @@ Konečný programový výběr/účtenka/commit: private french_tutor_phase2_2026
 completion.json. Servisní, preservation a activation účtenky jsou ve stejném
 private adresáři; žádné e-mailové obsahy nebo klíče nepatří do Gitu.
 Fyzická Mac QA zůstává otevřená; živý mikrofon čeká na vydání opravy.
+
+### 2026-12-02 16:39 CET — Celá fáze 2 živě dostupná
+
+Míla zadal další p+n hotového balíčku. Nový job429f2dbb5bf7bec47039f0ca15a69f89
+completed,2 commity, push/deploy confirmed, e3dae83a, code stamp93018a5dc7c0035d,
+smoke5/5 a chráněné služby beze změny. Publikační brána převzala podepsaných278 PASS.
+GitHub přesněe3dae83a. Učebna HTTP200 a HTML přesně ze zdroje, API523 kartiček,
+french-teacher-2 i driver digest shodné. Živě live_teacher=true, microphone=true,
+speech_available=true; politika dovoluje mikrofon jen vlastnímu dokumentu.
+E-mailová služba owned/loaded/enabled, instalovaná kompatibilní kopieef09a359.
+Nová aktivace role ani servisní upgrade se při tomto p+n neopakovaly.
+
+Další krok: obnovit učebnu v Janičce a provést fyzickou Mac přejímku podle TXT
+v Downloads. Diktování teprve po výslovném tlačítku, přepis opravit/potvrdit,
+potom odeslat ke kontrole. Opuštění tématu zachovává probranou část.
+Nový placený teacher/audio test nebyl proveden; fyzická QA tím není nahrazená.
+Důkaz private french_tutor_phase2_20261202/voice-release-result.json,
+voice-live-verification.json a completion.json. Závěrečný dokumentační commit
+čeká na příští balíček; sám není důvodem k dalšímu p+n.
 
 ## Historie první fáze: funkční základ
 

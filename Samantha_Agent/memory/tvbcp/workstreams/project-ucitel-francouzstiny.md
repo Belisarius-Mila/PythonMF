@@ -20,8 +20,8 @@ Kanonický handoff: `handoffs/workstreams/project-ucitel-francouzstiny.md`.
 | --- | --- |
 | Schválený layout a založení proudu, MD, TVBCP | Nasazené |
 | Základ tabule, konečná cvičení, slovník, historie a obnova | Nasazené, Mac přejímka čeká |
-| Živá Terra bez vývoje, analýza, diktování a změna tématu | Kód nasazený, Terra aktivní; mikrofon čeká na vydání opravy FFmpeg |
-| Push a nasazení | Fáze 2 potvrzená9bad8a35, smoke5/5 |
+| Živá Terra bez vývoje, analýza, diktování a změna tématu | Nasazené a aktivní včetně mikrofonu; Mac přejímka čeká |
+| Push a nasazení | Fáze 2 potvrzenáe3dae83a, smoke5/5 |
 | Fyzická přejímka | Čeká na Mac |
 
 ## Chronologicke zaznamy
@@ -258,3 +258,37 @@ Konečný programový výběr/účtenka/commit: private french_tutor_phase2_2026
 completion.json. Servisní, preservation a activation účtenky jsou ve stejném
 private adresáři; žádné e-mailové obsahy nebo klíče nepatří do Gitu.
 Fyzická Mac QA zůstává otevřená; živý mikrofon čeká na vydání opravy.
+
+## 2026-12-02 16:39 CET — Terra i mikrofon skutečně zapnuté v učebně
+
+### Hotovo
+
+Jana má dostupný chat s Terrou, francouzský poslech a mikrofonové odpovědi
+s kontrolou přepisu. Rozpracované téma lze opustit bez ztráty probrané části.
+Oprava vyhledávání FFmpeg se načetla do skutečného Cockpitu; mikrofon už
+není blokovaný omezeným PATH služby. E-mailová služba zůstává aktivní.
+
+### Rozhodnutí
+
+Míla samostatně povolil p+n nového hotového balíčku. Vydání provedla Luna
+registrovaným postupem. Servis e-mailu a aktivace role se neopakovaly;
+nové placené modelové ani zvukové zkoušky se nespouštěly.
+
+### Další krok
+
+Obnovit učebnu v Janičce a projít fyzickou Mac přejímku podle TXT v Downloads.
+
+### Navrhované další kroky
+
+- Ověřit vlastní hlas, opravu přepisu, poslech a změnu nedokončeného tématu.
+- Při výpadku dohledat původní ID bez nového automatického odeslání.
+
+### Technický důkaz
+
+Job429f2dbb5bf7bec47039f0ca15a69f89 completed,2 commity, push/deploy confirmed,
+e3dae83a, code stamp93018a5dc7c0035d, smoke5/5, chráněné služby beze změny.
+Brána převzala podepsaných278 PASS. Živý GitHub aligned, HTTP200 a HTML přesně
+ze zdroje, API523, protokol i driver digest shodné; live_teacher=true,
+microphone=true, speech_available=true. E-mail owned/loaded/enabled.
+Finální dokumentační brána/commit: private french_tutor_phase2_20261202/completion.json.
+Závěrečný dokumentační zápis pro další balíček, bez dalšího p+n.
