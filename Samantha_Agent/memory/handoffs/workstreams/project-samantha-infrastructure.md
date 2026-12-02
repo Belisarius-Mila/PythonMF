@@ -1,5 +1,27 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-02 17:39 CET — Osobní konektor, první místní etapa
+
+Míla zadal přečíst Samantha_Personal_Connector_v0.2_Codex.zip a zahájit vývoj.
+Etapy1–2 místně připravené v Data, větev data/samantha-personal-connector-p1-20261202:
+existující SDK rozšířený o stav a ověřený seznam fotografií; Cockpit místní
+nastavení složky/vypínač. Default off a bez mapování, tmp testy bez osobních
+snímků. Identita/hash, TTL5min, revokace generací; žádné symlinky, rekurze,
+obsahový export, cloud queue nebo sender. Auditovaný soukromý Sites zůstává
+nezměněný; MCP demo8/8 PASS. Fyzická přejímka místní stránky dosud neprovedena.
+
+Důkaz:22 nových funkčních/HTTP testů; programová cílená doménová brána
+1870 PASS, podepsaná účtenka. Browserové připojení nebylo dostupné. DISCOVERY.md a projects/personal_connector.md
+obsahují přesné zdroje, rozsah, meze a rollback. Aktuální vývojový závěr
+není doklad nasazení. Push, nasazení obou cílů, služba, WhatsApp a reálné
+odeslání nebyly provedené ani tímto zadáním povolené.
+
+Další krok: etapa3, autentizovaný HTTPS relay na zachovaném soukromém Sites,
+trvalé úlohy a oddělená identita Macu. Servisní přístup/persistence prověřit
+před zapojením reálných dat. Nepřepínat web na public, nedělat Funnel ani
+nový plugin. Změny dřívějších recovery/SSD úkolů tento krok neobnovuje.
+
+
 ## Nedělní kontrola změn postupu obnovy od 29. listopadu 2026
 
 Míla schválil cílenou aktualizaci provozního TXT každou neděli od 09:00 Europe/Prague. Kontrola porovná Git změny od přijatého základu, použije nejvýše jeden modelový tah a ověřenou publikaci do PythonMF a iCloud Dokumentů. Prázdný rozdíl zachová soubor i datum bez modelu. Externí disk slouží zálohování a obnově, týdenní kontrola ho nečte.

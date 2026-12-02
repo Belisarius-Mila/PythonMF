@@ -25,6 +25,13 @@ class CapabilityArea:
 
 CAPABILITY_AREAS = (
     CapabilityArea(
+        name="Personal connector",
+        level="L2/L3",
+        safety="disabled by default; human-selected folder; photo metadata only; no cloud or WhatsApp sender",
+        tools=("personal_connector_status", "personal_connector_latest_photos"),
+        follow_up="Choose a folder explicitly in localhost Cockpit; remote relay is a separate development stage.",
+    ),
+    CapabilityArea(
         name="Memory and system reports",
         level="L3",
         safety="read-only; quantitative snapshot writes only aggregate JSONL on request",

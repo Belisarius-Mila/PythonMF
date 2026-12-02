@@ -57,6 +57,7 @@ from app.cockpit_document_readers import (
     purchase_reader_page_html,
 )
 from app.cockpit_photo_library import photo_get_route, photo_post_route
+from app.cockpit_personal_connector import connector_get_route, connector_post_route
 from app.cockpit_french_tutor import french_tutor_get_route, french_tutor_post_route
 from app.cockpit_frontend import (
     COCKPIT_HTML,
@@ -8788,6 +8789,8 @@ def shell_quote_for_applescript(value: str) -> str:
 
 
 COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
+    {"path": "/api/personal-connector/control", "label": "Osobní konektor: místní oprávnění", "risk": "private_write", "confirmation": "explicit_loopback_action", "handler_name": "connector_post_route", "test_level": "direct"},
+    {"path": "/api/personal-connector/photos", "label": "Osobní konektor: seznam fotografií", "risk": "private_write", "confirmation": "explicit_loopback_action", "handler_name": "connector_post_route", "test_level": "direct"},
     {"path": "/api/french-tutor/start", "label": "Učitel francouzštiny: start", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
     {"path": "/api/french-tutor/answer", "label": "Učitel francouzštiny: answer", "risk": "external_ai", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
     {"path": "/api/french-tutor/next", "label": "Učitel francouzštiny: next", "risk": "private_write", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
@@ -9947,6 +9950,8 @@ class CockpitServer:
             def do_GET(self) -> None:  # noqa: N802
                 self.validate_request_access(require_origin=False)
                 parsed = urlparse(self.path)
+                if connector_get_route(parsed, self):
+                    return
                 if french_tutor_get_route(parsed, self):
                     return
                 if photo_get_route(parsed, self):
@@ -10391,6 +10396,12 @@ class CockpitServer:
             def do_POST(self) -> None:  # noqa: N802
                 self.validate_request_access(require_origin=True)
                 parsed = urlparse(self.path)
+                if parsed.path == "/api/personal-connector/control":
+                    connector_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/personal-connector/photos":
+                    connector_post_route(parsed, self)
+                    return
                 if parsed.path == "/api/french-tutor/start":
                     french_tutor_post_route(parsed, self)
                     return

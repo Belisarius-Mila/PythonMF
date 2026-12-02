@@ -7,6 +7,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 from agents import Agent, Runner, function_tool
 
+from app.personal_connector_tools import personal_connector_status, personal_connector_latest_photos
+
 from app.memory_store import (
     MAX_MEMORY_RESULTS,
     MEMORY_DIR,
@@ -906,6 +908,8 @@ LOKALNI PAMET:
         name="Samantha",
         instructions=instructions,
         tools=[
+            personal_connector_status,
+            personal_connector_latest_photos,
             search_memory,
             memory_status,
             samantha_health_check,

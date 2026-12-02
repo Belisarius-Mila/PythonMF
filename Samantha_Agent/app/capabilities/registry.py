@@ -12,6 +12,27 @@ from app.capabilities.models import (
 
 CAPABILITIES: tuple[CapabilityRecord, ...] = (
     CapabilityRecord(
+        capability_id="personal_connector_status", label="Stav osobního konektoru",
+        risk=RiskLevel.READ_ONLY, reads=("redacted local connector configuration",), writes=(),
+        tool="personal_connector_status", audit=AuditPolicy.REDACTED,
+        notes="No filesystem scan, network, model or storage creation.",
+    ),
+    CapabilityRecord(
+        capability_id="personal_connector_latest_photos", label="Vypsat povolené fotografie",
+        risk=RiskLevel.LOCAL_WRITE, reads=("explicitly enabled folder; root-level JPEG PNG HEIC",),
+        writes=("private expiring identity/hash references",),
+        tool="personal_connector_latest_photos", audit=AuditPolicy.REDACTED,
+        notes="Source files read-only, no symlinks, paths from model, content export, network or sender.",
+    ),
+    CapabilityRecord(
+        capability_id="personal_connector_control", label="Místní oprávnění osobního konektoru",
+        risk=RiskLevel.LOCAL_WRITE, reads=("human-selected local folder identity",),
+        writes=("private enabled flag, folder mapping and generation",),
+        tool="app.personal_connector.PersonalConnector.control", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+        notes="Loopback Cockpit human action only. Never exposed as an SDK/MCP tool. Folder changes disable reading; kill switch revokes all references.",
+    ),
+    CapabilityRecord(
         capability_id="french_tutor_read", label="Načíst soukromou učebnu Jany",
         risk=RiskLevel.READ_ONLY, reads=("reviewed French vocabulary and Jana lesson state",), writes=(),
         tool="app.french_tutor.FrenchTutor.state", audit=AuditPolicy.REDACTED,

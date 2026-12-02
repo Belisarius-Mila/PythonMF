@@ -7,6 +7,7 @@ FRONTEND_ROOT = Path(__file__).resolve().with_name("frontend")
 CSS_MARKER = "{{SAMANTHA_CSS}}"
 JAVASCRIPT_MARKER = "{{SAMANTHA_JAVASCRIPT}}"
 FRONTEND_PAGE_IDS = (
+    "personal_connector",
     "french_tutor",
     "photo_library",
     "samantha_chat",

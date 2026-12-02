@@ -1,0 +1,245 @@
+"""Local, disabled-by-default photo reader for the existing Samantha SDK.
+
+No network, queue, model, content export or WhatsApp sender lives here.
+Only the trusted local control surface may change the directory mapping.
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import sqlite3
+import stat
+import time
+import warnings
+
+from PIL import Image
+from pillow_heif import register_heif_opener
+
+register_heif_opener()
+FORMATS = {'.jpg': 'JPEG', '.jpeg': 'JPEG', '.png': 'PNG', '.heic': 'HEIF'}
+MAX_BYTES = 25 * 1024 * 1024
+MAX_PIXELS = 40_000_000
+MAX_ENTRIES = 10_000
+MAX_CANDIDATES = 256
+REFERENCE_TTL = 300
+
+
+class ConnectorError(ValueError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def identity(info):
+    return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+
+
+class PersonalConnector:
+    def __init__(self, private_root=None, *, clock=time.time):
+        self.private_root = Path(private_root or Path(__file__).resolve().parents[1] / 'data/private/personal_connector')
+        self.database = self.private_root / 'state.sqlite3'
+        self.clock = clock
+
+    @contextmanager
+    def _db(self, *, write=False):
+        if write:
+            self.private_root.mkdir(parents=True, mode=0o700, exist_ok=True)
+            if self.private_root.is_symlink() or self.database.is_symlink():
+                raise ConnectorError('FORBIDDEN', 'Soukromé úložiště není bezpečné.')
+            os.chmod(self.private_root, 0o700)
+            # Create with restrictive permissions before SQLite opens it.
+            fd = os.open(self.database, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            os.close(fd)
+            os.chmod(self.database, 0o600)
+        connection = sqlite3.connect(str(self.database) if write else self.database.as_uri() + '?mode=ro', uri=not write, timeout=5)
+        connection.row_factory = sqlite3.Row
+        try:
+            if write:
+                connection.execute('BEGIN IMMEDIATE')
+                connection.execute('CREATE TABLE IF NOT EXISTS config (singleton INTEGER PRIMARY KEY CHECK(singleton=1), body TEXT NOT NULL)')
+                connection.execute('CREATE TABLE IF NOT EXISTS refs (id TEXT PRIMARY KEY, expires REAL NOT NULL, generation TEXT NOT NULL, body TEXT NOT NULL)')
+            yield connection
+            if write:
+                connection.commit()
+        finally:
+            connection.close()
+
+    @staticmethod
+    def _config(connection):
+        row = connection.execute('SELECT body FROM config WHERE singleton=1').fetchone()
+        return json.loads(row['body']) if row else {'enabled': False, 'root': None, 'generation': ''}
+
+    def status(self):
+        config = {'enabled': False, 'root': None}
+        if self.database.exists():
+            with self._db() as connection:
+                config = self._config(connection)
+        return {'mode': 'local-readonly', 'enabled': config['enabled'],
+                'directory_id': 'documents', 'folder': Path(config['root']).name if config['root'] else None,
+                'configured': bool(config['root']), 'macConnected': False,
+                'cloud_connected': False, 'whatsapp_available': False,
+                'capabilities': ['list_latest_photos'] if config['enabled'] else []}
+
+    def control(self, payload):
+        if not isinstance(payload, dict) or set(payload) - {'action', 'root', 'confirmed'} or payload.get('confirmed') is not True:
+            raise ConnectorError('CONFIRMATION_REQUIRED', 'Změnu potvrď v místním ovládání konektoru.')
+        action = payload.get('action')
+        if action not in {'configure', 'enable', 'disable'} or ('root' in payload and action != 'configure'):
+            raise ConnectorError('INVALID_ARGUMENTS', 'Neplatná místní akce.')
+        if action in {'enable', 'disable'} and not self.database.exists():
+            if action == 'enable':
+                raise ConnectorError('FORBIDDEN', 'Nejprve vyber povolenou složku.')
+            return self.status()
+        mapping = None
+        if action == 'configure':
+            raw = payload.get('root')
+            if not isinstance(raw, str) or not raw or len(raw) > 4096 or not Path(raw).is_absolute():
+                raise ConnectorError('FORBIDDEN', 'Vyber absolutní cestu jedné složky s fotografiemi.')
+            try:
+                root = Path(raw).resolve(strict=True)
+                if root in {Path('/'), Path.home()} or any(part.startswith('.') for part in root.parts):
+                    raise ConnectorError('FORBIDDEN', 'Kořen disku, domov a skryté složky nejsou povolené.')
+                fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                try:
+                    info = os.fstat(fd)
+                    mapping = {'root': str(root), 'root_identity': [info.st_dev, info.st_ino]}
+                finally:
+                    os.close(fd)
+            except OSError:
+                raise ConnectorError('FORBIDDEN', 'Složku nelze bezpečně otevřít.') from None
+        with self._db(write=True) as connection:
+            config = self._config(connection)
+            if action == 'enable' and not config['root']:
+                raise ConnectorError('FORBIDDEN', 'Nejprve vyber povolenou složku.')
+            if mapping:
+                config.update(mapping)
+            config.update(enabled=action == 'enable', generation=secrets.token_urlsafe(32))
+            connection.execute('INSERT OR REPLACE INTO config VALUES (1, ?)', (json.dumps(config),))
+        return self.status()
+
+    @contextmanager
+    def _root(self, config):
+        if not config['enabled'] or not config['root']:
+            raise ConnectorError('FORBIDDEN', 'Konektor je vypnutý nebo nemá povolenou složku.')
+        try:
+            fd = os.open(config['root'], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except OSError:
+            raise ConnectorError('FORBIDDEN', 'Povolená složka není dostupná.') from None
+        try:
+            info = os.fstat(fd)
+            if [info.st_dev, info.st_ino] != config['root_identity']:
+                raise ConnectorError('FILE_CHANGED', 'Povolená složka se změnila; vyber ji znovu.')
+            yield fd
+        finally:
+            os.close(fd)
+
+    @staticmethod
+    def _read(root_fd, name):
+        if Path(name).name != name or name.startswith('.') or Path(name).suffix.lower() not in FORMATS:
+            raise ConnectorError('FORBIDDEN', 'Nepovolený soubor.')
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=root_fd)
+        except OSError:
+            raise ConnectorError('FORBIDDEN', 'Fotografii nelze bezpečně otevřít.') from None
+        with os.fdopen(fd, 'rb') as source:
+            before = os.fstat(source.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                raise ConnectorError('FORBIDDEN', 'Povoleny jsou jen běžné soubory.')
+            if before.st_size > MAX_BYTES:
+                raise ConnectorError('RESOURCE_LIMIT', 'Fotografie přesahuje mez 25 MiB.')
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter('error', Image.DecompressionBombWarning)
+                    image = Image.open(source)
+                    if image.format != FORMATS[Path(name).suffix.lower()]:
+                        raise ConnectorError('INVALID_PHOTO', 'Obsah neodpovídá povolené fotografii.')
+                    if image.width * image.height > MAX_PIXELS:
+                        raise ConnectorError('RESOURCE_LIMIT', 'Fotografie má příliš mnoho pixelů.')
+                    image.verify()
+                    source.seek(0)
+                    decoded = Image.open(source)
+                    decoded.load()
+                source.seek(0)
+                digest = hashlib.sha256()
+                total = 0
+                while chunk := source.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > MAX_BYTES:
+                        raise ConnectorError('RESOURCE_LIMIT', 'Fotografie přesahuje mez 25 MiB.')
+                    digest.update(chunk)
+            except ConnectorError:
+                raise
+            except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+                raise ConnectorError('RESOURCE_LIMIT', 'Fotografie má příliš mnoho pixelů.') from None
+            except (OSError, SyntaxError, ValueError):
+                raise ConnectorError('INVALID_PHOTO', 'Soubor není platná podporovaná fotografie.') from None
+            after = os.fstat(source.fileno())
+            if identity(before) != identity(after) or total != after.st_size:
+                raise ConnectorError('FILE_CHANGED', 'Fotografie se při čtení změnila.')
+            return {'name': name, 'identity': identity(after), 'sha256': digest.hexdigest()}
+
+    def list_latest_photos(self, directory_id='documents', limit=3):
+        if directory_id != 'documents' or type(limit) is not int or not 1 <= limit <= 20:
+            raise ConnectorError('INVALID_ARGUMENTS', 'Povoleno je documents a limit 1 až 20.')
+        if not self.database.exists():
+            raise ConnectorError('FORBIDDEN', 'Konektor je vypnutý.')
+        # Serializes listings against kill-switch/config changes, including across processes.
+        with self._db(write=True) as connection:
+            config = self._config(connection)
+            with self._root(config) as fd:
+                candidates = []
+                with os.scandir(fd) as entries:
+                    for count, entry in enumerate(entries, 1):
+                        if count > MAX_ENTRIES:
+                            raise ConnectorError('RESOURCE_LIMIT', 'Složka má příliš mnoho položek; vyber menší složku.')
+                        if not entry.name.startswith('.') and Path(entry.name).suffix.lower() in FORMATS:
+                            if entry.is_file(follow_symlinks=False):
+                                info = entry.stat(follow_symlinks=False)
+                                candidates.append((-info.st_mtime_ns, entry.name, identity(info)))
+                files, rejected = [], 0
+                for index, (_, name, observed) in enumerate(sorted(candidates)):
+                    if len(files) >= limit:
+                        break
+                    if index >= MAX_CANDIDATES:
+                        raise ConnectorError('RESOURCE_LIMIT', 'Příliš mnoho kandidátů k ověření.')
+                    try:
+                        record = self._read(fd, name)
+                    except ConnectorError as exc:
+                        if exc.code != 'INVALID_PHOTO':
+                            raise
+                        rejected += 1
+                        continue
+                    if record['identity'] != observed:
+                        raise ConnectorError('FILE_CHANGED', 'Složka se při výběru změnila; výsledek nebyl potvrzen.')
+                    token = secrets.token_urlsafe(32)
+                    expires = self.clock() + REFERENCE_TTL
+                    connection.execute('DELETE FROM refs WHERE expires <= ?', (self.clock(),))
+                    if connection.execute('SELECT count(*) FROM refs').fetchone()[0] >= 1000:
+                        raise ConnectorError('RESOURCE_LIMIT', 'Příliš mnoho platných odkazů; počkej na jejich vypršení.')
+                    connection.execute('INSERT INTO refs VALUES (?, ?, ?, ?)', (token, expires, config['generation'], json.dumps(record)))
+                    files.append({'file_id': token, 'name': name, 'size_bytes': record['identity'][2],
+                                  'modified_at': record['identity'][3] / 1e9, 'expires_at': expires})
+        return {'mode': 'local-readonly', 'directory_id': directory_id, 'files': files, 'count': len(files),
+                'rejected_non_photos': rejected, 'recursive': False, 'cloud_connected': False}
+
+    def verify_file(self, file_id):
+        """Internal preparation boundary, returns metadata only, never a path/bytes."""
+        if not isinstance(file_id, str) or not 40 <= len(file_id) <= 64 or not self.database.exists():
+            raise ConnectorError('FORBIDDEN', 'Neznámý odkaz na fotografii.')
+        with self._db(write=True) as connection:
+            config = self._config(connection)
+            row = connection.execute('SELECT * FROM refs WHERE id=?', (file_id,)).fetchone()
+            if not row or row['generation'] != config['generation']:
+                raise ConnectorError('FORBIDDEN', 'Odkaz už není povolený.')
+            if row['expires'] <= self.clock():
+                raise ConnectorError('EXPIRED', 'Odkaz na fotografii vypršel.')
+            expected = json.loads(row['body'])
+            with self._root(config) as fd:
+                actual = self._read(fd, expected['name'])
+            if actual != expected:
+                raise ConnectorError('FILE_CHANGED', 'Fotografie se změnila; připrav nový výběr.')
+            return {'file_id': file_id, 'verified': True, 'name': actual['name'], 'sha256': actual['sha256']}

@@ -2662,3 +2662,26 @@ Všechny ostatní reference nezměněné, archivy po operaci ověřené. Původn
 108 PASS, aktuální záznamy67 PASS a7 Git fixture zkoušek. Závěrečný commit,
 kontrola jeho dokumentů a konečné zarovnání jsou v soukromé autoritě
  data/private/repo_alignment_20261201/completion.json.
+
+
+## 2026-12-02 17:39 CET — Samantha Personal Connector: první místní základ
+
+Hotovo: Podklady ZIPu přečtené, existující SDK a soukromý Sites dohledané.
+Místně připravený seznam skutečně ověřených JPEG/PNG/HEIC, krátkodobé odkazy,
+stav a místní Cockpit ovládání složky/vypnutí. Default vypnuto; žádné čtení
+osobních fotek, cloudové změny nebo WhatsApp zprávy.
+
+Rozhodnutí: Realizace respektuje etapy1–2 dodaného zadání a původní SDK;
+nové architektonické rozhodnutí ani souhlas s publikací nevznikly.
+
+Další krok: Autentizovaný relay na existujícím soukromém Sites (etapa3).
+
+Navrhované další kroky: Trvalá fronta a identity/polling; fyzický iPhone mimo
+Wi-Fi; později samostatný WhatsApp dry-run a důvěryhodné potvrzení; instalace
+služby až po přejímce. Publikaci Cockpitu i Sites autorizovat samostatně.
+
+Technický důkaz:22 nových funkčních/HTTP testů;8/8 původních MCP testů PASS.
+Povinná cílená doménová validace1870 PASS, podepsaná místní účtenka.
+Audit a rollback docs/personal_connector/DISCOVERY.md, projektová paměť
+projects/personal_connector.md. Omezení: dosud bez cloudového propojení,
+fyzické přejímky iPhone/Mac, get_file a senderu. Předchozí projekty zachované.

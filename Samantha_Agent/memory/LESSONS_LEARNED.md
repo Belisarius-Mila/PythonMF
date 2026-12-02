@@ -29,6 +29,19 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-138 — Nový SDK nástroj musí pokrýt i capability audit
+
+- Problém: Python schopnosti byly registrované, ale audit nepoznal dva nové
+  SDK nástroje; označil je za nepokryté a integrační brána selhala.
+- Typ: opakující se
+- Řešení nalezeno: 02122026
+- Řešení: U SDK nástroje sjednotit pole `tool` v CapabilityRecord se skutečným
+  jménem function_tool a doplnit odpovídající CAPABILITY_AREAS. Pouhá cesta
+  k vnitřní Python metodě nepokrývá veřejný SDK wrapper. Před delší doménovou
+  bránou ověřit tests.test_capability_audit a tests.test_capability_registry;
+  samotná validita struktury registru nestačí. Ověřeno cíleně i1870 testy.
+
+
 ### LL-137 — Registr HTTP akcí musí zůstat staticky čitelný
 
 - Problém: generátor záznamů v COCKPIT_POST_ACTIONS fungoval za běhu, ale bezpečnostní kontrakt vyřazených hlasových rozhraní čte registr přes ast.literal_eval a odmítl Starred uzel.

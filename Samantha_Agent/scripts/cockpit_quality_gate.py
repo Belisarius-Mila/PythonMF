@@ -386,6 +386,8 @@ SHELL_PATHS = (
 )
 
 TEST_MODULES = (
+    "tests.test_personal_connector",
+    "tests.test_personal_connector_http",
     "tests.test_french_tutor",
     "tests.test_french_tutor_http",
     "tests.test_french_tutor_frontend",
