@@ -78,10 +78,17 @@ class PersonalWhatsApp:
                     for row in connection.execute('SELECT * FROM wa_contacts WHERE active=1 ORDER BY alias_key,id'):
                         value = json.loads(row['body'])
                         contacts.append(self._contact_view(row['id'], value))
-        return {'mode': 'manual_handoff', 'prepare_available': status['enabled'],
-                'automatic_sending': False, 'delivery_verified': False, 'cloud_connected': False,
+        return {'mode': status['whatsapp_mode'], 'prepare_available': status['enabled'],
+                'automatic_sending': False, 'delivery_verified': False, 'cloud_connected': status['cloud_connected'],
                 'app_installed': (Path('/Applications/WhatsApp.app').is_dir() or (Path.home() / 'Applications/WhatsApp.app').is_dir()),
                 'login_status': 'not_checked', 'contacts': contacts}
+
+    def pending_drafts(self):
+        if not self.connector.database.exists() or not self.connector.status()['enabled']:return []
+        with self.connector._db() as con:
+            if not con.execute("SELECT 1 FROM sqlite_master WHERE name='wa_drafts'").fetchone():return []
+            config=self.connector._config(con)
+            return [self._summary(row,config) for row in con.execute("SELECT * FROM wa_drafts WHERE state='prepared' AND expires>? ORDER BY created DESC LIMIT 20",(self.clock(),))]
 
     @staticmethod
     def _contact_view(contact_id, body):
@@ -243,6 +250,21 @@ class PersonalWhatsApp:
             return {'draft_id':row['id'],'state':'manual_handoff','grant':grant['token'],
                     'chat_url':'https://wa.me/'+body['recipient']['phone'][1:],
                     'expires_at':row['expires'],'sent':None,'sent_by_connector':False,'delivery_state':'not_observed','automatic_sending':False}
+
+    def preview_photo(self, payload):
+        if (not isinstance(payload,dict) or set(payload)!={'draft_id','digest','index'}
+                or type(payload['index']) is not int):
+            raise ConnectorError('INVALID_ARGUMENTS','Neplatný náhled přílohy.')
+        with self._transaction(schema=False) as (connection,config):
+            _,body,_=self._valid(connection,config,payload['draft_id'],payload['digest'])
+            if not 0<=payload['index']<len(body['attachments']):
+                raise ConnectorError('INVALID_ARGUMENTS','Příloha neexistuje.')
+            item=body['attachments'][payload['index']]
+            actual,_,raw=self.connector._verified_reference(connection,config,item['file_id'],include_bytes=True)
+            if actual['sha256']!=item['sha256']:
+                raise ConnectorError('FILE_CHANGED','Příloha se změnila.')
+            from app.personal_connector_actions import photo_preview
+            return photo_preview(raw)
 
     def attachment(self, payload):
         if (not isinstance(payload,dict) or set(payload)!={'draft_id','grant','index'} or

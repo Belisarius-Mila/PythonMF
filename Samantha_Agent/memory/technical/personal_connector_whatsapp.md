@@ -1,5 +1,13 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
+Aktuální rozšíření2.12.21:34 CET: `personal_connector_sdk_relay.md`. Nové
+nástroje/relay a lidsky potvrzovaný sender jsou vyvinuté místně, bez
+publikace/párování/fyzické přejímky. Nepřejatý sender je off. Níže je
+zachovaný kontrakt předchozí fáze ručních podkladů; tvrzení „bez senderu“
+se vztahují pouze k této historické fázi. Původní ruční podklady stále platí.
+
+## Předchozí fáze ručních podkladů
+
 Stav 2026-12-02, pracovní proud `project-samantha-infrastructure`.
 Vývojová větev `data/samantha-personal-connector-p1-20261202`, základ110aa25c.
 Nasazená první etapa2dd2db72; tento nový vývoj vyžaduje samostatné p+n.

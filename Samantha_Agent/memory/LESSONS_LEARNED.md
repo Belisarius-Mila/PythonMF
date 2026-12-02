@@ -29,6 +29,22 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-140 — Validační základ musí být předkem pracovní větve
+
+- Problém: po posunu main odmítla oddělená Data větev výchozí origin/main
+  při merge-base --is-ancestor; obecná hláška vypadala jako nečitelný Git.
+- Typ: opakující se
+- Řešení nalezeno: 02122026
+- Řešení: nejdřív ověřit obě revize a jejich návaznost. Pro místní checkpoint
+  izolované větve předat validate_project --base s ověřeným společným předkem,
+  aby program zahrnul všechny její commity, pracovní změny a nové soubory.
+  Nevolit ruční testy, --skip-unit-tests ani skrytou plnou náhradu. Pozdější
+  integrace a vydání znovu posuzují celý skutečný balíček vůči jeho základu.
+- Ověření: základ110aa25c zahrnul předchozí WhatsApp commit i nový relay;
+  cílená programová brána1484 PASS a podepsaná validation-v3. Kód politiky
+  nebyl kvůli této chybě upravovaný.
+
+
 ### LL-139 — Ruční předání podkladů není důkaz o výsledku zprávy
 
 - Problém: příprava a potvrzení podkladů k ručnímu odeslání mohou svádět

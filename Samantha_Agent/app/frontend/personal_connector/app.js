@@ -1,5 +1,6 @@
 'use strict';
 const el = id => document.getElementById(id);
+let nativeReady = false, previewsReady = false;
 let busy = false, connectorEnabled = false, connectorConfigured = false, draft = null, handoff = null;
 let lastOperation = null;
 try { lastOperation = JSON.parse(sessionStorage.getItem('connector-last-operation') || 'null'); } catch { /* No private text or phone is stored in browser storage. */ }
@@ -21,6 +22,7 @@ function controls() {
   el('disableContact').disabled = busy || !connectorEnabled || !el('contact').value;
   el('prepareWa').disabled = busy || !connectorEnabled || !el('contact').value;
   el('confirmWa').disabled = busy || !connectorEnabled || !draft || !el('waReviewed').checked || draft.expires_at * 1000 <= Date.now();
+  el('sendWa').disabled = busy || !nativeReady || !previewsReady || (lastOperation?.kind === 'send' && lastOperation.draft_id === draft?.draft_id) || !connectorEnabled || !draft || !el('waReviewed').checked || draft.attachments.length !== 1 || draft.expires_at * 1000 <= Date.now();
   el('cancelWa').disabled = busy || !draft;
   el('recoverWa').disabled = busy || !lastOperation;
   el('photos').disabled = busy || !connectorEnabled;
@@ -29,15 +31,19 @@ function clearHandoff() { handoff = null; el('waHandoff').hidden = true; el('ope
 async function refresh() {
   const state = await request('status');
   connectorEnabled = state.enabled; connectorConfigured = state.configured;
-  el('status').textContent = state.enabled ? 'Čtení na Macu je povolené. Cloud není propojený.' : 'Konektor je vypnutý. Cloud není propojený.';
+  el('status').textContent = state.enabled ? 'Čtení na Macu je povolené. ' + (state.cloud_connected ? 'Spojení s pluginem je čerstvě ověřené.' : 'Spojení s pluginem není aktivní nebo vypršelo.') : 'Konektor je vypnutý. Cloud není propojený.';
   el('folder').textContent = state.folder || 'Žádná';
   el('enable').disabled = busy || !state.configured || state.enabled;
   const whatsapp = await request('whatsapp/state');
-  el('waStatus').textContent = 'Místní návrhy: ' + (whatsapp.prepare_available ? 'povolené' : 'vypnuté') + '. Automatické odesílání není zapnuté. Přihlášení ověř ve WhatsAppu.';
+  nativeReady = whatsapp.native_sender_ready === true;
+  el('waStatus').textContent = 'Místní návrhy: ' + (whatsapp.prepare_available ? 'povolené' : 'vypnuté') + (nativeReady ? '. Potvrzované odesílání jedné fotografie je přejaté.' : '. Místní odesílací adaptér ještě čeká na fyzickou přejímku; dostupné jsou ruční podklady.');
   const selected = el('contact').value;
   el('contact').replaceChildren(new Option('Vyber spárovaný kontakt', ''));
   for (const contact of whatsapp.contacts) el('contact').append(new Option(`${contact.alias} · ${contact.display_name} · ${contact.phone_hint}`,contact.contact_id));
   if (whatsapp.contacts.some(contact => contact.contact_id === selected)) el('contact').value = selected;
+  const pending = await request('whatsapp/pending');
+  el('pendingDrafts').replaceChildren();
+  for (const item of pending.drafts || []) { const button=document.createElement('button'); button.type='button'; button.textContent=(item.recipient?.display_name || 'Návrh') + ' · foto: ' + item.attachments.length; button.disabled=busy; button.addEventListener('click',()=>run(async()=>{await showDraft(item.draft_id);return 'Zkontroluj celý návrh před potvrzením.';})); el('pendingDrafts').append(button); }
   if (!connectorEnabled) clearHandoff();
   controls();
 }
@@ -90,6 +96,7 @@ el('disableContact').addEventListener('click', () => run(async () => {
   clearHandoff();
 }));
 async function showDraft(draft_id) {
+  previewsReady = false; el('waReviewed').checked = false;
   const next = await request('whatsapp/drafts/' + encodeURIComponent(draft_id));
   draft = next; clearHandoff();
   el('waPreview').hidden = false;
@@ -97,7 +104,16 @@ async function showDraft(draft_id) {
   el('waBody').textContent = draft.text;
   el('waExpiry').textContent = `Platnost do ${new Date(draft.expires_at * 1000).toLocaleTimeString()}. ${draft.attachment_count} příloh.`;
   el('waAttachments').replaceChildren();
-  for (const file of draft.attachments) { const li = document.createElement('li'); li.textContent = `${file.name} (${file.size_bytes} B)`; el('waAttachments').append(li); }
+  for (const [index,file] of draft.attachments.entries()) {
+    const li = document.createElement('li'); li.textContent = `${file.name} (${file.size_bytes} B)`;
+    el('waAttachments').append(li);
+    const preview=await request('whatsapp/preview-photo',{draft_id:draft.draft_id,digest:draft.digest,index});
+    if (preview.mime_type !== 'image/jpeg' || typeof preview.data !== 'string' || preview.data.length > 88000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(preview.data)) throw new Error('Náhled fotografie není ověřený; odeslání je zablokované.');
+    const image=document.createElement('img'); image.alt='Náhled přílohy: '+file.name; image.src='data:image/jpeg;base64,'+preview.data;
+    li.append(image);
+    if (typeof image.decode === 'function') await image.decode();
+  }
+  previewsReady = true;
   el('waReviewed').checked = false;
 }
 el('prepareWa').addEventListener('click', () => run(async () => {
@@ -137,8 +153,20 @@ el('cancelWa').addEventListener('click', () => run(async () => {
 }));
 el('recoverWa').addEventListener('click', () => run(async () => {
   if (!lastOperation) throw new Error('Původní ID operace není dostupné.');
+  if (lastOperation.kind === 'send') {
+    const result=await request('whatsapp/sends/'+encodeURIComponent(lastOperation.request_id));
+    return result.state==='sent' ? 'Původní odeslání je potvrzené. Nic se neopakovalo.' : 'Původní odeslání není potvrzené ('+(result.state || 'nezapsané')+'). Zkontroluj WhatsApp; nic znovu neposílám.';
+  }
   const operation = await request('whatsapp/operations/' + encodeURIComponent(lastOperation.request_id));
   if (['prepare','confirm'].includes(operation.kind)) { remember(operation.kind,lastOperation.request_id,operation.target_id); await showDraft(operation.target_id); }
   return 'Původní operace byla zapsaná. Konektor nic neodeslal a nic automaticky neopakoval. Ruční odeslání ve WhatsAppu tady nesledujeme.';
 }));
 run(async () => {});
+
+el('sendWa').addEventListener('click',()=>run(async()=>{
+  if (!draft || !nativeReady || !previewsReady || !el('waReviewed').checked) throw new Error('Nejprve přejmi adaptér a zkontroluj celý návrh včetně fotografie.');
+  const request_id=crypto.randomUUID(); remember('send',request_id,draft.draft_id);
+  const result=await request('whatsapp/send',{request_id,confirmed:true,draft_id:draft.draft_id,digest:draft.digest});
+  draft=null;el('waPreview').hidden=true;
+  return result.state==='sent' ? 'WhatsApp potvrdil odeslání podle ověřeného výsledku.' : 'Výsledek není potvrzený. Původní odeslání se nesmí opakovat; ověř zprávu přímo ve WhatsAppu.';
+}));

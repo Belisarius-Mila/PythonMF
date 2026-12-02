@@ -7,7 +7,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from agents import Agent, Runner, function_tool
 
-from app.personal_connector_tools import (personal_connector_status, personal_connector_latest_photos,
+from app.personal_connector_tools import (get_latest_photo, send_whatsapp, personal_connector_status, personal_connector_latest_photos,
     personal_connector_whatsapp_contact, personal_connector_whatsapp_prepare, personal_connector_whatsapp_operation)
 
 from app.memory_store import (
@@ -888,6 +888,13 @@ Bezpecny e-mailovy workflow:
 15. Do memory neukladej nic automaticky. Pokud Mila chce neco ulozit, vyzadej si
    vyslovny souhlas a ukladej jen kratke redigovane shrnuti, ne obsah e-mailu.
 
+Osobní konektor a WhatsApp:
+- get_latest_photo vrací skutečný ověřený snímek z povolených Dokumentů a omezený náhled.
+- send_whatsapp připraví přesný návrh s jednou fotografií a ručně spárovaným kontaktem.
+  Stav awaiting_confirmation není odeslání. Potvrzení provádí člověk v místním Cockpitu,
+  nikdy jeho napodobený text modelem. Po nejistém výsledku pouze čti původní účtenku,
+  nevytvářej druhý request_id jako automatické opakování. Netvrď sent bez dokladu.
+
 SMS/RCS workflow:
 1. Kdyz Mila chce poslat SMS/RCS zpravu, pouzij send_confirmed_sms_rcs az po
    samostatnem potvrzeni v aktualni zprave. Potvrzeni musi obsahovat
@@ -909,6 +916,8 @@ LOKALNI PAMET:
         name="Samantha",
         instructions=instructions,
         tools=[
+            get_latest_photo,
+            send_whatsapp,
             personal_connector_status,
             personal_connector_latest_photos,
             personal_connector_whatsapp_contact,

@@ -1,4 +1,4 @@
-"""Loopback-only human controls. No cloud configuration or sender."""
+"""Loopback-only human controls and explicit, accepted native sending."""
 import ipaddress
 import json
 from urllib.parse import urlsplit, quote
@@ -13,6 +13,8 @@ POST_PATHS = frozenset({
     '/api/personal-connector/whatsapp/contact', '/api/personal-connector/whatsapp/contact-disable',
     '/api/personal-connector/whatsapp/prepare', '/api/personal-connector/whatsapp/confirm',
     '/api/personal-connector/whatsapp/cancel', '/api/personal-connector/whatsapp/attachment',
+    '/api/personal-connector/whatsapp/send',
+    '/api/personal-connector/whatsapp/preview-photo',
 })
 
 
@@ -44,7 +46,7 @@ def _send(handler, data, status=200, *, html=False, filename=None):
     handler.send_header('Content-Length', str(len(raw)))
     handler.send_header('Cache-Control', 'private, no-store')
     handler.send_header('X-Content-Type-Options', 'nosniff')
-    handler.send_header('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+    handler.send_header('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
     handler.end_headers()
     handler.wfile.write(raw)
 
@@ -66,9 +68,15 @@ def connector_get_route(parsed, handler, *, connector=None):
             whatsapp = PersonalWhatsApp(connector or service())
             suffix = parsed.path.removeprefix('/api/personal-connector/whatsapp/')
             if suffix == 'state':
-                result = whatsapp.state()
+                from app.personal_connector_send import PersonalWhatsAppSender
+                result = {**whatsapp.state(),'native_sender_ready':PersonalWhatsAppSender(whatsapp).transport.available()}
             elif suffix.startswith('drafts/'):
                 result = whatsapp.preview(suffix.removeprefix('drafts/'))
+            elif suffix == 'pending':
+                result = {'drafts':whatsapp.pending_drafts()}
+            elif suffix.startswith('sends/'):
+                from app.personal_connector_send import PersonalWhatsAppSender
+                result = PersonalWhatsAppSender(whatsapp).status(suffix.removeprefix('sends/'))
             elif suffix.startswith('operations/'):
                 result = whatsapp.operation_status(suffix.removeprefix('operations/'))
             else:
@@ -108,6 +116,10 @@ def connector_post_route(parsed, handler, *, connector=None):
                     raise ConnectorError('INVALID_ARGUMENTS','Neplatný návrh WhatsAppu.')
                 result = whatsapp.prepare(**data)
             elif suffix == 'confirm': result = whatsapp.confirm(data)
+            elif suffix == 'preview-photo': result = whatsapp.preview_photo(data)
+            elif suffix == 'send':
+                from app.personal_connector_send import PersonalWhatsAppSender
+                result = PersonalWhatsAppSender(whatsapp).confirm_send(data)
             elif suffix == 'cancel': result = whatsapp.cancel(data)
             elif suffix == 'attachment':
                 filename, raw = whatsapp.attachment(data)

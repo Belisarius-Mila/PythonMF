@@ -1,5 +1,72 @@
 # Samantha Personal Connector
 
+## 2026-12-02 21:59 CET — Obnovený místní checkpoint konektoru
+
+Hotovo: Po restartu obnovený Datův kandidát SDK/MCP fotografie a WhatsApp.
+Celá větev včetně původního WhatsApp commitu prošla programovou cílenou
+bránou:1484 testů PASS. Zdroj Swiftu prošel typecheck bez spuštění adaptéru.
+Samostatný Site commit8913ba58 a úplný místní Git bundle jsou zachované.
+
+Rozhodnutí: Míla schválil pouze místní checkpoint. Výchozí origin/main
+nebyl předkem této větve; místní brána proto používá ověřeného společného
+předka110aa25c, ne zúžený ruční seznam. Kód validátoru se neměnil. Tento
+checkpoint neprovádí integraci, push, nasazení, párování, službu ani zprávu.
+
+Další krok: Zkontrolovat a připravit řízenou integraci dvou Datových commitů
+do aktuálního mainu; před případným vydáním ověřit celý výsledný balíček.
+Navrhované další kroky: Samostatně schválené vydání soukromého Site;
+párování/foreground worker; konkrétně potvrzená vlastní syntetická WhatsApp
+přejímka; teprve poté samostatná iPhone přejímka.
+
+Technický důkaz: Podepsaná validation-v3,1484 PASS/508,3s; doplněné
+projektové zápisy ověří stejný program převzetím skutečného pokrytí.
+Přesný lokální commit a konečná účtenka jsou v
+private/personal_connector_tools_20261202/completion.json. Fyzická přejímka
+native senderu zůstává otevřená; tento krok nevytvořil acceptance.json.
+Spool kopie stále nemají automatický úklid a cloud TTL vyžaduje heartbeat.
+Dřívější ping/AX/build důkazy jsou historické; po restartu nebyly opakovány.
+
+## 2026-12-02 21:34 CET — SDK a relay vyvinuté místně
+
+Doplněné místní nástroje get_latest_photo a send_whatsapp v původním SDK,
+sdílený deterministický relay, trvalá D1 fronta s oddělenou identitou Macu a
+potvrzení konkrétního odeslání pouze v localhost Cockpitu. Obrázkový náhled,
+revize/TTL/hash/generace a trvalé sending/unknown účtenky brání změně podkladů
+a automatickému replay. Ztracená odpověď ani probuzení Macu nespouštějí druhé
+odeslání. Původní ruční podklady zůstaly zachované.
+
+Data: data/samantha-personal-connector-tools-20261202, základc3ff6c6c.
+Samostatný soukromý Site zdroj8913ba5855faddb2cd1cdc5820ff012ab5fb946e,
+základ78c117ea, čistý checkout a místní Git bundle. Nevznikl push/nasazení
+ani hosted D1; současný plugin při přímém ping stále0.1.0/test-data/offline.
+Main a společný runtime vlastní Will, p+n mu Míla výslovně přenechal.
+
+96 cílených Python testů (včetně runneru3 Node frontend scénářů),17 Site
+Node testů, tsc a oficiální build PASS. Syntetická integrace plugin→SDK→
+worker→místní náhled→falešný send→původní cloud receipt PASS:1 transport call,
+0 replay,0 skutečných zpráv. Safari potvrdil obrázek a zablokovaný nativní
+send i po checkboxu. Swift sestavení a čtecí preflight PASS (WhatsApp26.46.74,
+AX trusted=true,0 send); attachment preview/caption/Send dosud fyzicky
+NEPŘEJATÉ. Bez acceptance.json svázané s binárkou/verzí zůstává sender off.
+
+Klíčenka nepoužitá, Mac nespárovaný, worker/služba nespouštěné nad reálnými
+daty. Nečetla se skutečná fotografie a žádná zpráva se neposlala. Zdrojové
+fotky se nemění; případné privátní send-spool kopie zatím nemají auto úklid.
+Povinná doménová brána: přesný konečný výsledek/podepsaná účtenka je v
+private/personal_connector_tools_20261202/completion.json; text sám není
+provozní nebo publikační důkaz.
+
+Další krok: Willova koordinovaná integrace/p+n; samostatně schválené vydání
+existujícího soukromého Sites, poté párování/foreground worker a přesně
+potvrzený jediný vlastní WhatsApp test se syntetickou fotografií. Jana a
+fyzický iPhone odděleně. Nezakládat nový plugin, neměnit audience na public,
+neinstalovat službu a neopakovat staré p+n ani nejisté odeslání.
+Kontrakt technical/personal_connector_sdk_relay.md; projekt
+projects/personal_connector.md; handoff/TVBCP project-samantha-infrastructure.
+
+## Historie předchozích etap
+
+
 Stav 2026-12-02: první místní základ podle ZIP v0.2 je pushnutý a nasazený
 v Cockpitu jako2dd2db72, code stamp d713f5361ec0e6f0. Kanonický pracovní proud
 `project-samantha-infrastructure`, jeho existující handoff a TVBCP. Nový

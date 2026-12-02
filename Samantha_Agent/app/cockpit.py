@@ -8794,6 +8794,8 @@ COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
     {"path": "/api/personal-connector/whatsapp/prepare", "label": "WhatsApp: prepare", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
     {"path": "/api/personal-connector/whatsapp/confirm", "label": "WhatsApp: confirm", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
     {"path": "/api/personal-connector/whatsapp/cancel", "label": "WhatsApp: cancel", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
+    {"path": "/api/personal-connector/whatsapp/send", "label": "WhatsApp: potvrdit konkrétní odeslání", "risk": "external_send", "confirmation": "explicit_reviewed_loopback_send", "handler_name": "connector_post_route", "test_level": "direct"},
+    {"path": "/api/personal-connector/whatsapp/preview-photo", "label": "WhatsApp: místní náhled fotografie", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
     {"path": "/api/personal-connector/whatsapp/attachment", "label": "WhatsApp: attachment", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
     {"path": "/api/personal-connector/control", "label": "Osobní konektor: místní oprávnění", "risk": "private_write", "confirmation": "explicit_loopback_action", "handler_name": "connector_post_route", "test_level": "direct"},
     {"path": "/api/personal-connector/photos", "label": "Osobní konektor: seznam fotografií", "risk": "private_write", "confirmation": "explicit_loopback_action", "handler_name": "connector_post_route", "test_level": "direct"},
@@ -10415,6 +10417,12 @@ class CockpitServer:
                     connector_post_route(parsed, self)
                     return
                 if parsed.path == "/api/personal-connector/whatsapp/cancel":
+                    connector_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/personal-connector/whatsapp/send":
+                    connector_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/personal-connector/whatsapp/preview-photo":
                     connector_post_route(parsed, self)
                     return
                 if parsed.path == "/api/personal-connector/whatsapp/attachment":

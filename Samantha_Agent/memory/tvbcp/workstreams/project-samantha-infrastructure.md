@@ -2734,3 +2734,66 @@ má konečný výsledek v podepsané validační účtence. Kontrakt
 technical/personal_connector_whatsapp.md; provozní aktivace a výsledky v
 private/personal_connector_20261202/. Dokumenty čtené jen v první úrovni,
 nový kód v Data bez nasazení; existující cloud/MCP a služby se neměnily.
+
+
+## 2026-12-02 21:34 CET — SDK/MCP get_latest_photo a send_whatsapp
+
+Hotovo: Původní SDK má nové dva nástroje, sdílenou službu a odchozí relay.
+Soukromý Site má místní D1 frontu, oddělené Mac identity, párování/odvolání,
+operation_status, TTL a lease. Cockpit má úplný místní návrh s obrázkem a
+jediné lidsky potvrzené odeslání, trvalé sending/unknown a žádný replay.
+Nativní Swift sender je sestavený, ale default off do fyzické přejímky.
+
+Rozhodnutí: Jde o vývoj na Mílovo výslovné pokračování; původní plugin,
+SDK a owner-only publikum zachované. Will vlastní main a Míla mu přenechal
+p+n. Adam neprovedl push/nasazení, skutečné párování, Klíčenku, aktivaci
+workeru/služby nebo zprávu. První skutečný test musí být zvlášť potvrzený,
+ve vlastním chatu s konkrétním syntetickým obrázkem a textem. Kompilace ani
+mock neopravňují vytvořit native acceptance.json.
+
+Další krok: Koordinovaná integrace WhatsApp commitc3ff6c6c a nového navazujícího
+commitu do Willova mainu; samostatný souhlas a oficiální publikace existujícího
+soukromého Site zdroje8913ba5855faddb2cd1cdc5820ff012ab5fb946e.
+
+Navrhované další kroky: Schválené párování/foreground worker; vlastní reálný
+WhatsApp test1 fotografie+1 text, po přejímce Jana a iPhone přes mobilní data.
+Nezakládat druhý plugin, nezveřejňovat službu, nepřidávat LaunchAgent.
+
+Technický důkaz:96 Python PASS včetně3 Node frontend scénářů,17 Site Node
+PASS, tsc/oficiální build PASS; syntetický celý řetězec1 fake send/0 replay/
+0 reálných zpráv. Safari obrázkový návrh a bezpečně disabled send PASS.
+Swift compile/read-only preflight WhatsApp26.46.74/AX trusted/0 send PASS;
+attachment preview/caption/Send fyzicky otevřené. Mac relay připojení ani
+hosted D1 nejsou aktivované; přímý živý plugin ping nadále0.1.0/test-data.
+Povinná doménová brána a lokální commity mají konečnou autoritu v
+private/personal_connector_tools_20261202/completion.json. Rizika: native UI
+nepřejaté, zdrojový Site commit jen místně, spool kopie bez automatického
+úklidu; cloud TTL je oportunistické vyprázdnění při heartbeat. Technický
+kontrakt technical/personal_connector_sdk_relay.md; project personal_connector.md.
+
+
+## 2026-12-02 21:59 CET — Obnovený místní checkpoint konektoru
+
+Hotovo: Po restartu obnovený Datův kandidát SDK/MCP fotografie a WhatsApp.
+Celá větev včetně původního WhatsApp commitu prošla programovou cílenou
+bránou:1484 testů PASS. Zdroj Swiftu prošel typecheck bez spuštění adaptéru.
+Samostatný Site commit8913ba58 a úplný místní Git bundle jsou zachované.
+
+Rozhodnutí: Míla schválil pouze místní checkpoint. Výchozí origin/main
+nebyl předkem této větve; místní brána proto používá ověřeného společného
+předka110aa25c, ne zúžený ruční seznam. Kód validátoru se neměnil. Tento
+checkpoint neprovádí integraci, push, nasazení, párování, službu ani zprávu.
+
+Další krok: Zkontrolovat a připravit řízenou integraci dvou Datových commitů
+do aktuálního mainu; před případným vydáním ověřit celý výsledný balíček.
+Navrhované další kroky: Samostatně schválené vydání soukromého Site;
+párování/foreground worker; konkrétně potvrzená vlastní syntetická WhatsApp
+přejímka; teprve poté samostatná iPhone přejímka.
+
+Technický důkaz: Podepsaná validation-v3,1484 PASS/508,3s; doplněné
+projektové zápisy ověří stejný program převzetím skutečného pokrytí.
+Přesný lokální commit a konečná účtenka jsou v
+private/personal_connector_tools_20261202/completion.json. Fyzická přejímka
+native senderu zůstává otevřená; tento krok nevytvořil acceptance.json.
+Spool kopie stále nemají automatický úklid a cloud TTL vyžaduje heartbeat.
+Dřívější ping/AX/build důkazy jsou historické; po restartu nebyly opakovány.

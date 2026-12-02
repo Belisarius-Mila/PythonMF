@@ -152,8 +152,9 @@ class PersonalConnectorHttpTests(unittest.TestCase):
         self.assertEqual(code,200,raw)
         self.assertNotIn(b'Bonjour',raw)
         self.assertNotIn(b'+12025550123',raw)
-        code,_,_=self.wa_post('send',{'draft_id':draft['draft_id'],'confirmed':True})
-        self.assertEqual(code,404)
+        code,_,raw=self.wa_post('send',{'draft_id':draft['draft_id'],'confirmed':True})
+        self.assertEqual(code,400)
+        self.assertEqual(json.loads(raw)['error'],'CONFIRMATION_REQUIRED')
 
     def test_whatsapp_mutations_require_local_origin_and_explicit_confirmation(self):
         from uuid import uuid4
@@ -191,3 +192,51 @@ class PersonalConnectorHttpTests(unittest.TestCase):
                 code,_,raw=self.call('/api/personal-connector/control',{'action':'configure','root':str(self.photos),'confirmed':True},extra_headers={header:'proxy'})
                 self.assertEqual(code,403,raw)
         self.assertFalse(self.connector.private_root.exists())
+
+    def test_send_endpoint_requires_loopback_and_does_not_bypass_missing_native_acceptance(self):
+        from uuid import uuid4
+        self.enable_connector()
+        Image.new('RGB',(16,16),'blue').save(self.photos/'sample.jpg')
+        _,_,raw=self.wa_post('contact',{'request_id':str(uuid4()),'confirmed':True,'alias':'Jana','display_name':'Synthetic','phone':'+12025550123'})
+        contact=json.loads(raw)
+        files=self.connector.list_latest_photos()['files']
+        _,_,raw=self.wa_post('prepare',{'request_id':str(uuid4()),'contact_id':contact['contact_id'],'text':'Synthetic','file_ids':[files[0]['file_id']]})
+        draft=json.loads(raw)
+        payload={'request_id':str(uuid4()),'confirmed':True,'draft_id':draft['draft_id'],'digest':draft['digest']}
+        for origin in (None,'https://evil.invalid'):
+            code,_,_=self.call('/api/personal-connector/whatsapp/send',payload,origin=origin)
+            self.assertEqual(code,403)
+        code,_,_=self.call('/api/personal-connector/whatsapp/send',payload,extra_headers={'X-Forwarded-For':'127.0.0.1'})
+        self.assertEqual(code,403)
+        code,_,raw=self.wa_post('send',payload)
+        self.assertEqual(code,400);self.assertEqual(json.loads(raw)['error'],'GUI_UNAVAILABLE')
+        from app.personal_connector_send import PersonalWhatsAppSender
+        self.assertFalse(PersonalWhatsAppSender(__import__('app.personal_connector_whatsapp',fromlist=['PersonalWhatsApp']).PersonalWhatsApp(self.connector)).status(payload['request_id'])['recorded'])
+
+    def test_actual_frontend_preserves_unknown_send_and_never_automatically_reposts(self):
+        import subprocess
+        result=subprocess.run(['node','--test','tests/personal_connector_frontend.test.cjs'],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=30)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
+    def test_photo_preview_requires_local_origin_and_pinned_current_draft(self):
+        from uuid import uuid4
+        import base64
+        import io
+        self.enable_connector()
+        Image.new('RGB',(16,16),'blue').save(self.photos/'sample.jpg')
+        contact=self.pair_wa_contact()
+        file=self.connector.list_latest_photos()['files'][0]
+        _,_,raw=self.wa_post('prepare',{'request_id':str(uuid4()),'contact_id':contact['contact_id'],'text':'Synthetic','file_ids':[file['file_id']]})
+        draft=json.loads(raw);payload={'draft_id':draft['draft_id'],'digest':draft['digest'],'index':0}
+        for origin in (None,'https://evil.invalid'):
+            code,_,_=self.call('/api/personal-connector/whatsapp/preview-photo',payload,origin=origin)
+            self.assertEqual(code,403)
+        code,headers,raw=self.wa_post('preview-photo',payload)
+        self.assertEqual(code,200,raw);self.assertIn('no-store',headers['Cache-Control'])
+        preview=json.loads(raw);image=Image.open(io.BytesIO(base64.b64decode(preview['data'])))
+        self.assertEqual(image.format,'JPEG');self.assertEqual(image.size,(16,16))
+        code,_,raw=self.wa_post('preview-photo',{**payload,'digest':'0'*64})
+        self.assertEqual(code,400);self.assertEqual(json.loads(raw)['error'],'CONFLICT')
+        Image.new('RGB',(16,16),'red').save(self.photos/'sample.jpg')
+        code,_,raw=self.wa_post('preview-photo',payload)
+        self.assertEqual(code,400);self.assertEqual(json.loads(raw)['error'],'FILE_CHANGED')

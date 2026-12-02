@@ -12,6 +12,44 @@ from app.capabilities.models import (
 
 CAPABILITIES: tuple[CapabilityRecord, ...] = (
     CapabilityRecord(
+        capability_id="personal_connector_relay_pair", label="Spárovat Mac se soukromým pluginem",
+        risk=RiskLevel.SYSTEM_CHANGE, reads=("explicit private Sites service credential",),
+        writes=("Keychain device identity and one expiring cloud pairing",),
+        tool="app.personal_connector_worker.start_pairing", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+        notes="Interactive CLI only; no model access, service installation or access-policy change.",
+    ),
+    CapabilityRecord(
+        capability_id="personal_connector_relay_poll", label="Zpracovat jednu povolenou úlohu soukromého pluginu",
+        risk=RiskLevel.PRIVATE_EXPORT, reads=("authenticated leased typed job and enabled photo mapping",),
+        writes=("durable no-replay receipt and bounded cloud result",),
+        tool="app.personal_connector_worker.ConnectorWorker.once", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.APPROVAL_CARD, audit=AuditPolicy.REDACTED,
+        notes="Outbound HTTPS only; cannot confirm or send. SDK actions without a second model call.",
+    ),
+    CapabilityRecord(
+        capability_id="get_latest_photo", label="Získat poslední fotografii z Dokumentů",
+        risk=RiskLevel.PRIVATE_EXPORT, reads=("enabled mapped Documents photo and verified bytes",),
+        writes=("private expiring reference",), tool="get_latest_photo", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+        notes="Bounded metadata-free JPEG preview only, no arbitrary path; originals remain local.",
+    ),
+    CapabilityRecord(
+        capability_id="send_whatsapp", label="Vyžádat potvrzované odeslání fotografie WhatsAppem",
+        risk=RiskLevel.LOCAL_WRITE, reads=("exact paired alias, text and verified photo IDs",),
+        writes=("private immutable draft awaiting trusted human confirmation",),
+        tool="send_whatsapp", audit=AuditPolicy.REDACTED,
+        notes="This model tool cannot grant confirmation or click Send. One stable request ID, no replay.",
+    ),
+    CapabilityRecord(
+        capability_id="personal_connector_send_confirm", label="Potvrdit konkrétní místní odeslání WhatsAppu",
+        risk=RiskLevel.EXTERNAL_SEND, reads=("complete preview, pinned contact revision, digest and photo hash",),
+        writes=("durable sending receipt before native GUI effect",),
+        tool="app.personal_connector_send.PersonalWhatsAppSender.confirm_send", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+        notes="Trusted loopback UI only, no SDK/MCP confirmation. Unknown effects are never retried.",
+    ),
+    CapabilityRecord(
         capability_id="personal_connector_whatsapp_contact", label="Najít ručně spárovaný kontakt WhatsAppu",
         risk=RiskLevel.READ_ONLY, reads=("exact private paired alias and masked phone hint",), writes=(),
         tool="personal_connector_whatsapp_contact", audit=AuditPolicy.REDACTED,

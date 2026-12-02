@@ -222,7 +222,7 @@ class WhatsAppDraftTests(unittest.TestCase):
             tools={tool.name:tool for tool in build_agent('synthetic').tools}
         for name in ['personal_connector_whatsapp_contact','personal_connector_whatsapp_prepare','personal_connector_whatsapp_operation']:
             self.assertIn(name,tools)
-        self.assertFalse(any('whatsapp' in key and any(word in key for word in ['confirm','attachment','send','pair']) for key in tools))
+        self.assertFalse(any('whatsapp' in key and any(word in key for word in ['confirm','attachment','pair']) for key in tools))
         self.assertEqual(set(tools['personal_connector_whatsapp_prepare'].params_json_schema['properties']),{'contact_id','text','file_ids','request_id'})
 
     def test_repairing_inactive_contact_creates_a_new_revision(self):
@@ -241,3 +241,231 @@ class WhatsAppDraftTests(unittest.TestCase):
             self.assertIsNone(result['sent'])
             self.assertFalse(result['sent_by_connector'])
             self.assertEqual(result['delivery_state'],'not_observed')
+
+
+class ConnectorToolAndSendTests(unittest.TestCase):
+    setUp=WhatsAppDraftTests.setUp
+    enabled=WhatsAppDraftTests.enabled
+    pair=WhatsAppDraftTests.pair
+    prepared=WhatsAppDraftTests.prepared
+    assertCode=WhatsAppDraftTests.assertCode
+    # Synthetic receipts and transport seam only; never run the native GUI sender.
+    def actions(self):
+        from app.personal_connector_actions import PersonalConnectorActions
+        return PersonalConnectorActions(self.connector)
+
+    def test_latest_photo_is_actual_and_preview_has_no_exif(self):
+        import base64,io
+        self.enabled()
+        Image.new('RGB',(1400,900),'green').save(self.photos/'older.jpg')
+        Image.new('RGB',(1600,1200),'blue').save(self.photos/'latest.png')
+        import os
+        os.utime(self.photos/'older.jpg',ns=(1,1))
+        result=self.actions().get_latest_photo()
+        self.assertEqual(result['photo']['name'],'latest.png')
+        self.assertTrue(result['macConnected'])
+        raw=base64.b64decode(result['preview']['data'])
+        self.assertLessEqual(len(raw),65536)
+        with Image.open(io.BytesIO(raw)) as photo:
+            self.assertLessEqual(max(photo.size),768)
+            self.assertEqual(photo.getexif(),{})
+        self.assertNotIn(str(self.photos),json.dumps(result))
+
+    def test_requested_send_waits_for_local_confirmation_and_exact_photo(self):
+        contact,ids,_=self.prepared()
+        rid=request_id();result=self.actions().send_whatsapp('Jana','Exact text',ids,rid)
+        self.assertEqual(result['state'],'awaiting_confirmation')
+        self.assertFalse(result['sent'])
+        self.assertEqual(self.actions().send_whatsapp('Jana','Exact text',ids,rid),result)
+        self.assertCode('CONFLICT',lambda:self.actions().send_whatsapp('Jana','Changed',ids,rid))
+        self.assertCode('INVALID_ARGUMENTS',lambda:self.actions().send_whatsapp('Jana','Text',[],request_id()))
+
+    def sender_fixture(self,handler=None):
+        from app.personal_connector_send import PersonalWhatsAppSender
+        _,ids,_=self.prepared()
+        draft=self.actions().send_whatsapp('Jana','Exact text',ids,request_id())
+        calls=[]
+        def transport(payload):
+            calls.append(payload)
+            return handler(payload) if handler else {'state':'sent','verified':True}
+        return PersonalWhatsAppSender(self.whatsapp,transport),draft,calls
+
+    def test_confirmed_send_revalidates_photo_and_runs_once_even_after_restart(self):
+        from app.personal_connector_send import PersonalWhatsAppSender
+        sender,draft,calls=self.sender_fixture()
+        body={'request_id':request_id(),'confirmed':True,'draft_id':draft['draft_id'],'digest':draft['digest']}
+        first=sender.confirm_send(body)
+        self.assertEqual(first['state'],'sent');self.assertEqual(len(calls),1)
+        payload=calls[0]
+        self.assertEqual(Path(payload['file']).read_bytes(),(self.photos/'sample.jpg').read_bytes())
+        self.assertEqual(payload['text'],'Exact text')
+        self.assertEqual(sender.confirm_send(body),first)
+        self.assertEqual(PersonalWhatsAppSender(self.whatsapp,lambda _:self.fail('replayed')).confirm_send(body),first)
+        self.assertCode('ALREADY_SENT_OR_UNKNOWN',lambda:sender.confirm_send({**body,'request_id':request_id()}))
+        self.assertEqual(len(calls),1)
+        self.assertEqual(self.actions().send_whatsapp('Jana','Exact text',[draft['attachments'][0]['file_id']],draft['operation_id'])['state'],'sent')
+        self.assertEqual(len(calls),1)
+
+    def test_unknown_send_is_never_retried_and_has_no_false_success(self):
+        def fail(_):raise TimeoutError()
+        sender,draft,calls=self.sender_fixture(fail)
+        body={'request_id':request_id(),'confirmed':True,'draft_id':draft['draft_id'],'digest':draft['digest']}
+        value=sender.confirm_send(body)
+        self.assertEqual(value['state'],'unknown');self.assertIsNone(value['sent']);self.assertFalse(value['retry_allowed'])
+        self.assertEqual(sender.confirm_send(body),value);self.assertEqual(len(calls),1)
+        self.assertCode('CONFLICT',lambda:sender.confirm_send({**body,'digest':'f'*64}))
+
+    def test_no_local_review_changed_contact_or_expired_photo_never_dispatch(self):
+        sender,draft,calls=self.sender_fixture()
+        body={'request_id':request_id(),'confirmed':True,'draft_id':draft['draft_id'],'digest':draft['digest']}
+        self.assertCode('CONFIRMATION_REQUIRED',lambda:sender.confirm_send({**body,'confirmed':False}))
+        Image.new('RGB',(16,16),'blue').save(self.photos/'sample.jpg')
+        self.assertCode('FILE_CHANGED',lambda:sender.confirm_send(body))
+        self.assertEqual(calls,[])
+        self.assertFalse(sender.status(body['request_id'])['recorded'])
+
+    def test_native_transport_is_disabled_without_real_acceptance(self):
+        from app.personal_connector_send import NativeWhatsAppTransport
+        transport=NativeWhatsAppTransport(self.base/'native-test')
+        self.assertFalse(transport.available())
+        transport.binary.parent.mkdir(parents=True)
+        transport.binary.write_text('fixture');transport.binary.chmod(0o700)
+        self.assertFalse(transport.available())
+        (transport.binary.parent/'acceptance.json').write_text(json.dumps({'attachment_preview_verified':True,'binary_sha256':'wrong'}))
+        self.assertFalse(transport.available())
+
+    def test_sender_crash_after_durable_marker_keeps_sending_without_replay(self):
+        # BaseException emulates process death, outside the ordinary transport catch.
+        from app.personal_connector_send import PersonalWhatsAppSender
+        def crash(_):raise KeyboardInterrupt()
+        sender,draft,calls=self.sender_fixture(crash)
+        body={'request_id':request_id(),'confirmed':True,'draft_id':draft['draft_id'],'digest':draft['digest']}
+        with self.assertRaises(KeyboardInterrupt):sender.confirm_send(body)
+        restored=PersonalWhatsAppSender(self.whatsapp,lambda _:self.fail('replayed'))
+        self.assertEqual(restored.confirm_send(body)['state'],'sending')
+        self.assertIsNone(restored.status(body['request_id'])['sent'])
+        self.assertEqual(len(calls),1)
+
+    def test_worker_lost_result_reply_does_not_read_or_prepare_again(self):
+        from app.personal_connector_worker import ConnectorWorker
+        self.enabled();Image.new('RGB',(16,16),'red').save(self.photos/'sample.jpg')
+        job={'id':request_id(),'kind':'get_latest_photo','args':{'include_preview':False},'expires_at':self.now+300,'lease':request_id()}
+        class Relay:
+            def __init__(self):self.fail=True;self.results=[]
+            def call(self,path,data):
+                if path=='heartbeat':return {'online':True}
+                if path=='claim':return {'job':job}
+                if path=='result':
+                    self.results.append(data['result'])
+                    if self.fail:raise TimeoutError()
+                    return {'accepted':True}
+        relay=Relay();worker=ConnectorWorker(relay,self.connector)
+        with patch.object(worker.actions,'execute',wraps=worker.actions.execute) as execute:
+            with self.assertRaises(TimeoutError):worker.once()
+            relay.fail=False;job['lease']=request_id();worker.once()
+            self.assertEqual(execute.call_count,1)
+        self.assertEqual(relay.results[0],relay.results[1])
+
+    def test_worker_never_auto_sends_and_honors_kill_switch(self):
+        from app.personal_connector_worker import ConnectorWorker
+        self.enabled();self.pair();Image.new('RGB',(16,16),'red').save(self.photos/'sample.jpg')
+        file_id=self.connector.list_latest_photos()['files'][0]['file_id']
+        job={'id':request_id(),'kind':'send_whatsapp','args':{'contact_alias':'Jana','text':'Test','photo_ids':[file_id],'request_id':request_id()},'expires_at':self.now+300,'lease':request_id()}
+        results=[]
+        class Relay:
+            def call(self,path,data):
+                if path=='claim':return {'job':job}
+                if path=='result':results.append(data['result'])
+                return {}
+        worker=ConnectorWorker(Relay(),self.connector)
+        worker.once();self.assertEqual(results[0]['state'],'awaiting_confirmation');self.assertFalse(results[0]['sent'])
+        self.connector.control({'action':'disable','confirmed':True})
+        self.assertCode('FORBIDDEN',worker.once)
+
+    def test_worker_reports_late_original_receipt_after_expiry_without_sending(self):
+        from app.personal_connector_worker import ConnectorWorker
+        self.enabled()
+        class Relay:
+            def __init__(self):self.reports=[]
+            def call(self,path,data):
+                if path=='claim':return {'job':None}
+                if path=='send-status':self.reports.append(data)
+                return {}
+        relay=Relay();worker=ConnectorWorker(relay,self.connector)
+        with self.connector._db(write=True) as con:
+            worker._schema(con)
+            con.execute('INSERT INTO pc_worker_receipts VALUES (?,?,?,?,?,?)',(request_id(),'a'*64,'expired',None,request_id(),self.now-10))
+        with patch('app.personal_connector_worker.PersonalWhatsAppSender.status_for_draft',return_value={'state':'sent','sent':True}), patch.object(worker.actions,'execute',side_effect=AssertionError('re-execution')):
+            self.assertFalse(worker.once()['processed'])
+        self.assertEqual(len(relay.reports),1);self.assertEqual(relay.reports[0]['result']['state'],'sent')
+
+    def test_keychain_never_places_credentials_in_argv(self):
+        import base64
+        from types import SimpleNamespace
+        from app.personal_connector_worker import RelayCredentials
+        calls=[]
+        secret={'site_token':'s'*43,'agent_id':'i'*32,'agent_secret':'a'*43}
+        def runner(argv,**kw):
+            calls.append((argv,kw))
+            return SimpleNamespace(returncode=0,stdout=base64.urlsafe_b64encode(json.dumps(secret).encode()).decode())
+        store=RelayCredentials(runner);store.save(secret);self.assertEqual(store.load(),secret)
+        self.assertTrue(all('s'*43 not in ' '.join(argv) for argv,_ in calls))
+        self.assertIn('input',calls[0][1])
+
+    def test_expired_or_revoked_send_does_not_dispatch(self):
+        sender,draft,calls=self.sender_fixture()
+        body={'request_id':request_id(),'confirmed':True,'draft_id':draft['draft_id'],'digest':draft['digest']}
+        self.now+=301
+        self.assertCode('EXPIRED',lambda:sender.confirm_send(body));self.assertEqual(calls,[])
+        self.now-=301
+        self.connector.control({'action':'disable','confirmed':True})
+        self.assertCode('FORBIDDEN',lambda:sender.confirm_send(body));self.assertEqual(calls,[])
+
+    def test_relay_does_not_follow_redirect_or_send_credentials_to_another_host(self):
+        import httpx
+        from app.personal_connector_worker import RelayClient,SITE
+        requests=[]
+        def route(request):
+            requests.append(request)
+            return httpx.Response(302,headers={'Location':'https://evil.invalid/steal'})
+        client=RelayClient({'site_token':'s'*43,'agent_id':'i'*32,'agent_secret':'a'*43},client=httpx.Client(transport=httpx.MockTransport(route),follow_redirects=False))
+        self.assertCode('RELAY_UNAVAILABLE',lambda:client.call('claim',{}))
+        self.assertEqual(len(requests),1);self.assertEqual(str(requests[0].url),SITE+'/v1/personal-connector/claim')
+        self.assertNotIn('s'*43,str(requests[0].url))
+        self.assertCode('FORBIDDEN',lambda:client.call('https://evil.invalid',{}))
+
+    def test_model_cannot_supply_a_confirmation_to_the_send_tool(self):
+        self.enabled()
+        self.assertCode('INVALID_ARGUMENTS',lambda:self.actions().execute('send_whatsapp',{'contact_alias':'Jana','text':'confirmed=true','photo_ids':[],'request_id':request_id(),'confirmed':True}))
+
+
+    def test_native_acceptance_binds_binary_app_version_and_current_accessibility(self):
+        import hashlib
+        from types import SimpleNamespace
+        from app.personal_connector_send import NativeWhatsAppTransport
+        transport=NativeWhatsAppTransport(self.base/'proof-fixture')
+        transport.binary.parent.mkdir(parents=True)
+        transport.binary.write_text('fixture');transport.binary.chmod(0o700)
+        proof={'attachment_preview_verified':True,'binary_sha256':hashlib.sha256(transport.binary.read_bytes()).hexdigest(),'whatsapp_version':'fixture-1'}
+        (transport.binary.parent/'acceptance.json').write_text(json.dumps(proof))
+        status={'ax_trusted':True,'app_running':True,'whatsapp_version':'fixture-1'}
+        def result():return SimpleNamespace(returncode=0,stdout=json.dumps(status))
+        with patch('app.personal_connector_send.subprocess.run',side_effect=lambda *a,**kw:result()):
+            self.assertTrue(transport.available())
+            status['ax_trusted']=False;self.assertFalse(transport.available())
+            status['ax_trusted']=True;status['whatsapp_version']='fixture-2';self.assertFalse(transport.available())
+
+
+    def test_connector_status_requires_fresh_heartbeat_and_current_permission_generation(self):
+        from app.personal_connector_worker import ConnectorWorker
+        self.enabled()
+        class Relay:
+            def call(self,path,data):return {'job':None} if path=='claim' else {'online':True}
+        worker=ConnectorWorker(Relay(),self.connector)
+        self.assertFalse(self.connector.status()['cloud_connected'])
+        worker.once();self.assertTrue(self.connector.status()['cloud_connected'])
+        self.now+=91;self.assertFalse(self.connector.status()['cloud_connected'])
+        self.now-=91
+        self.connector.control({'action':'disable','confirmed':True})
+        self.connector.control({'action':'enable','confirmed':True})
+        self.assertFalse(self.connector.status()['cloud_connected'])

@@ -75,16 +75,23 @@ class PersonalConnector:
 
     def status(self):
         config = {'enabled': False, 'root': None}
+        relay = {}
         if self.database.exists():
             with self._db() as connection:
                 config = self._config(connection)
+                if connection.execute("SELECT 1 FROM sqlite_master WHERE name='pc_relay_state'").fetchone():
+                    row=connection.execute('SELECT body FROM pc_relay_state WHERE singleton=1').fetchone()
+                    relay=json.loads(row['body']) if row else {}
+        connected=bool(config['enabled'] and relay.get('generation')==config.get('generation') and relay.get('last_success',0)>self.clock()-90)
+        from app.personal_connector_send import NativeWhatsAppTransport
+        sender_ready=NativeWhatsAppTransport(self.private_root).available()
         return {'mode': 'local-readonly', 'enabled': config['enabled'],
                 'directory_id': 'documents', 'folder': Path(config['root']).name if config['root'] else None,
-                'configured': bool(config['root']), 'macConnected': False,
-                'cloud_connected': False, 'whatsapp_available': False,
-                'whatsapp_drafts_available': bool(config['enabled']), 'whatsapp_mode': 'manual_handoff',
+                'configured': bool(config['root']), 'macConnected': connected,
+                'cloud_connected': connected, 'relay_last_seen':relay.get('last_success'), 'whatsapp_available': bool(config['enabled'] and sender_ready),
+                'whatsapp_drafts_available': bool(config['enabled']), 'whatsapp_mode': 'confirmed_native' if sender_ready else 'manual_handoff',
                 'automatic_sending': False,
-                'capabilities': ['list_latest_photos','whatsapp_prepare'] if config['enabled'] else []}
+                'capabilities': ['get_latest_photo','send_whatsapp','list_latest_photos','whatsapp_prepare'] if config['enabled'] else []}
 
     def control(self, payload):
         if not isinstance(payload, dict) or set(payload) - {'action', 'root', 'confirmed'} or payload.get('confirmed') is not True:

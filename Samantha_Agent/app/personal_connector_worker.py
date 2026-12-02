@@ -1,0 +1,137 @@
+"""Outbound-only private relay worker; deterministic tools, no second AI agent.
+
+No listener, automatic service installation or GUI sends. Stable local receipts
+separate a lost cloud reply from permission to perform an operation again.
+"""
+import base64
+import hashlib
+import json
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import time
+from app.personal_connector import PersonalConnector, ConnectorError
+from app.personal_connector_actions import PersonalConnectorActions
+from app.personal_connector_send import PersonalWhatsAppSender
+from app.file_persistence import exclusive_file_lock, FileLockTimeoutError
+
+SITE='https://samantha-personal-connector.fairfly9.chatgpt.site'
+KEYCHAIN_SERVICE='cz.samantha.personal-connector'
+KEYCHAIN_ACCOUNT='macbook-relay-v1'
+
+
+class RelayCredentials:
+    def __init__(self,runner=subprocess.run):self.runner=runner
+
+    def load(self):
+        value=self.runner(['/usr/bin/security','find-generic-password','-s',KEYCHAIN_SERVICE,'-a',KEYCHAIN_ACCOUNT,'-w'],capture_output=True,text=True,timeout=10,check=False)
+        if value.returncode:raise ConnectorError('NOT_PAIRED','Nejprve spáruj Mac se soukromým pluginem.')
+        try:result=json.loads(base64.urlsafe_b64decode(value.stdout.strip()))
+        except Exception as exc:raise ConnectorError('NOT_PAIRED','Uložené připojení nelze načíst.') from exc
+        if not isinstance(result,dict) or set(result)!={'site_token','agent_id','agent_secret'} or any(not isinstance(v,str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,256}',v) for v in result.values()):
+            raise ConnectorError('NOT_PAIRED','Neplatné připojení v Klíčence.')
+        return result
+
+    def save(self,value):
+        # The value goes only through security's stdin, never argv/env/files/logs.
+        encoded=base64.urlsafe_b64encode(json.dumps(value,separators=(',',':')).encode()).decode()
+        result=self.runner(['/usr/bin/security','-i'],input=f'add-generic-password -U -s {KEYCHAIN_SERVICE} -a {KEYCHAIN_ACCOUNT} -w {encoded}\n',text=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=15,check=False)
+        if result.returncode:raise ConnectorError('KEYCHAIN_UNAVAILABLE','Připojení se nepodařilo bezpečně uložit.')
+
+
+class RelayClient:
+    def __init__(self,credentials,*,client=None):
+        import httpx
+        self.credentials=credentials
+        self.client=client or httpx.Client(timeout=15,follow_redirects=False,trust_env=False)
+
+    def call(self,path,data):
+        if path not in {'pair/start','pair/status','heartbeat','claim','result','receipt','send-status'}:
+            raise ConnectorError('FORBIDDEN','Nepovolená cesta relay.')
+        headers={'OAI-Sites-Authorization':'Bearer '+self.credentials['site_token'],
+                 'X-Samantha-Agent':self.credentials['agent_id'],'Authorization':'Bearer '+self.credentials['agent_secret']}
+        try:
+            with self.client.stream('POST',SITE+'/v1/personal-connector/'+path,json=data,headers=headers) as response:
+                raw=b''
+                for chunk in response.iter_bytes():
+                    raw+=chunk
+                    if len(raw)>140000:raise ConnectorError('RESOURCE_LIMIT','Příliš velká odpověď relay.')
+                if response.status_code!=200:raise ConnectorError('RELAY_UNAVAILABLE','Relay požadavek nepotvrdil. Nepřipravuj náhradní odeslání.')
+                value=json.loads(raw)
+                if not isinstance(value,dict):raise ValueError()
+                return value
+        except ConnectorError:raise
+        except Exception as exc:raise ConnectorError('RELAY_UNAVAILABLE','Spojení relay není potvrzené; původní operace se neopakuje.') from exc
+
+
+class ConnectorWorker:
+    def __init__(self,client,connector=None):
+        self.client=client;self.connector=connector or PersonalConnector()
+        self.actions=PersonalConnectorActions(self.connector)
+
+    def _schema(self,con):
+        con.execute('CREATE TABLE IF NOT EXISTS pc_worker_receipts (job TEXT PRIMARY KEY, digest TEXT NOT NULL, state TEXT NOT NULL, result TEXT, draft TEXT, expires REAL NOT NULL)')
+
+    def _cached(self,job):
+        digest=hashlib.sha256(json.dumps({'kind':job['kind'],'args':job['args']},sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+        with self.connector._db(write=True) as con:
+            self._schema(con)
+            row=con.execute('SELECT * FROM pc_worker_receipts WHERE job=?',(job['id'],)).fetchone()
+            if row:
+                if row['digest']!=digest:raise ConnectorError('CONFLICT','Stejné ID relay má jiný obsah.')
+                return json.loads(row['result']) if row['result'] else {'state':'unknown','error':'UNKNOWN_OPERATION_STATE'}
+            con.execute('INSERT INTO pc_worker_receipts VALUES (?,?,?,?,?,?)',(job['id'],digest,'executing',None,None,job['expires_at']))
+        try:result=self.actions.execute(job['kind'],job['args'])
+        except ConnectorError as exc:result={'state':'failed','error':exc.code}
+        except Exception:result={'state':'unknown','error':'UNKNOWN_OPERATION_STATE'}
+        with self.connector._db(write=True) as con:
+            con.execute('UPDATE pc_worker_receipts SET state=?,result=?,draft=? WHERE job=?',(result['state'],json.dumps(result,ensure_ascii=False),result.get('draft_id'),job['id']))
+        return result
+
+    def once(self):
+        if not self.connector.status()['enabled']:
+            raise ConnectorError('FORBIDDEN','Konektor je vypnutý; worker nečte složku ani frontu.')
+        try:
+            with exclusive_file_lock(self.connector.private_root/'relay-worker',timeout=0):
+                return self._once_locked()
+        except FileLockTimeoutError as exc:raise ConnectorError('BUSY','Relay worker už běží.') from exc
+
+    def _once_locked(self):
+        self.client.call('heartbeat',{})
+        with self.connector._db(write=True) as con:
+            con.execute('CREATE TABLE IF NOT EXISTS pc_relay_state (singleton INTEGER PRIMARY KEY CHECK(singleton=1), body TEXT NOT NULL)')
+            con.execute('INSERT OR REPLACE INTO pc_relay_state VALUES (1,?)',(json.dumps({'last_success':self.connector.clock(),'generation':self.connector._config(con)['generation']}),))
+            self._schema(con)
+            pending=[dict(r) for r in con.execute("SELECT * FROM pc_worker_receipts WHERE draft IS NOT NULL AND state IN ('awaiting_confirmation','expired')")]
+            # Keep immutable request tombstones; no source files are removed.
+            con.execute("UPDATE pc_worker_receipts SET result=NULL,state='expired' WHERE expires<=? AND state NOT IN ('sent','unknown','expired')",(self.connector.clock(),))
+        sender=PersonalWhatsAppSender(self.actions.whatsapp)
+        for row in pending:
+            status=sender.status_for_draft(row['draft'])
+            if status.get('state') in {'sent','unknown'}:
+                self.client.call('send-status',{'job_id':row['job'],'result':status})
+                with self.connector._db(write=True) as con:con.execute('UPDATE pc_worker_receipts SET state=?,result=? WHERE job=?',(status['state'],json.dumps(status),row['job']))
+        value=self.client.call('claim',{});job=value.get('job')
+        if job is None:return {'processed':False}
+        if (not isinstance(job,dict) or set(job)!={'id','kind','args','expires_at','lease'} or
+                not isinstance(job['id'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',job['id']) or
+                type(job['expires_at']) not in {int,float} or job['expires_at']<=self.connector.clock() or
+                job['kind'] not in {'get_latest_photo','send_whatsapp'} or not isinstance(job['args'],dict) or
+                not isinstance(job['lease'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',job['lease'])):
+            raise ConnectorError('INVALID_ARGUMENTS','Relay vrátil neplatnou nebo vypršelou úlohu.')
+        result=self._cached(job)
+        self.client.call('result',{'job_id':job['id'],'lease':job['lease'],'result':result})
+        return {'processed':True,'operation_id':job['id'],'state':result['state']}
+
+
+def start_pairing(site_token,*,credentials=None,client_factory=RelayClient):
+    if not isinstance(site_token,str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,256}',site_token):
+        raise ConnectorError('INVALID_ARGUMENTS','Neplatný servisní údaj Sites.')
+    value={'site_token':site_token,'agent_id':secrets.token_urlsafe(24),'agent_secret':secrets.token_urlsafe(32)}
+    credentials=credentials or RelayCredentials()
+    result=client_factory(value).call('pair/start',{'agent_id':value['agent_id'],'secret_hash':hashlib.sha256(value['agent_secret'].encode()).hexdigest()})
+    if not isinstance(result.get('code'),str) or not re.fullmatch(r'\d{10}',result['code']):
+        raise ConnectorError('RELAY_UNAVAILABLE','Párování nebylo potvrzené.')
+    credentials.save(value)
+    return {'code':result['code'],'expires_at':result['expires_at'],'approval_url':SITE}

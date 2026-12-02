@@ -1,0 +1,53 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
+function fixture({native=true,loseSend=false,losePreview=false}={}){
+ const all=[];
+ class Element{
+  constructor(tag='button'){this.tag=tag;this.children=[];this.handlers={};this.value='';this.checked=false;this.disabled=false;all.push(this);}
+  append(...items){this.children.push(...items);}
+  replaceChildren(...items){this.children=[...items];}
+  addEventListener(name,fn){this.handlers[name]=fn;}
+  removeAttribute(name){delete this[name];}
+ }
+ const html=fs.readFileSync('app/frontend/personal_connector/page.html','utf8');const ids=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(x=>[x[1],new Element()]));
+ const storage=new Map(),posts=[],gets=[];
+ const draft={draft_id:'draft-12345678',digest:'a'.repeat(64),state:'prepared',expires_at:Date.now()/1000+300,text:'Synthetic text',recipient:{display_name:'Synthetic Jana',phone:'+12025550123'},attachments:[{name:'synthetic.jpg',file_id:'photo-12345678',size_bytes:64}]};
+ const context={document:{getElementById:id=>ids[id],createElement:tag=>new Element(tag),querySelectorAll:selector=>selector==='button'?all.filter(e=>e.tag==='button'):[]},
+  sessionStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},crypto:require('node:crypto'),Option:class extends Element{constructor(text,value){super('option');this.textContent=text;this.value=value;}},URL,
+  fetch:async(url,options)=>{
+   if(options.method==='POST'){
+    const body=JSON.parse(options.body);if (!url.endsWith('/preview-photo')) posts.push({url,body});
+    if(url.endsWith('/preview-photo')&&losePreview)throw new Error('Synthetic preview unavailable');
+    if(url.endsWith('/send')&&loseSend)throw new Error('Synthetic lost reply');
+   }else gets.push(url);
+   let result={};
+   if(url.endsWith('/status'))result={enabled:true,configured:true,folder:'Synthetic'};
+   if(url.endsWith('/whatsapp/state'))result={prepare_available:true,native_sender_ready:native,contacts:[]};
+   if(url.endsWith('/whatsapp/pending'))result={drafts:[draft]};
+   if(url.includes('/whatsapp/drafts/'))result=draft;
+   if(url.includes('/whatsapp/sends/'))result={recorded:true,state:'unknown',sent:null};
+   if(url.endsWith('/send'))result={state:'sent',sent:true};
+   if(url.endsWith('/preview-photo'))result={mime_type:'image/jpeg',data:'YQ=='};
+   return {ok:true,json:async()=>result};
+  }};
+ vm.runInNewContext(fs.readFileSync('app/frontend/personal_connector/app.js','utf8'),context);
+ return {ids,posts,gets,storage,settle:()=>new Promise(r=>setImmediate(r)),async show(){await ids.pendingDrafts.children[0].handlers.click();await this.settle();ids.waReviewed.checked=true;ids.waReviewed.handlers.change();}};
+}
+test('native send remains disabled until physical acceptance and human review',async()=>{
+ const f=fixture({native:false});await f.settle();await f.show();assert.equal(f.ids.sendWa.disabled,true);assert.equal(f.posts.length,0);
+ const ready=fixture();await ready.settle();await ready.show();assert.equal(ready.ids.sendWa.disabled,false);
+ ready.ids.waReviewed.checked=false;ready.ids.waReviewed.handlers.change();assert.equal(ready.ids.sendWa.disabled,true);
+});
+test('a lost send reply retains original id and recovery only reads its receipt',async()=>{
+ const f=fixture({loseSend:true});await f.settle();await f.show();await f.ids.sendWa.handlers.click();await f.settle();
+ assert.equal(f.posts.length,1);const original=f.posts[0].body.request_id;
+ assert.equal(f.ids.sendWa.disabled,true);assert.ok([...f.storage.values()].some(v=>v.includes(original)));
+ await f.ids.recoverWa.handlers.click();await f.settle();assert.equal(f.posts.length,1);
+ assert.ok(f.gets.some(url=>url.endsWith('/whatsapp/sends/'+original)));
+ assert.match(f.ids.message.textContent,/nepotvrzené|není potvrzené/);
+});
+test('a missing photo preview blocks sending even with human review checked',async()=>{
+ const f=fixture({losePreview:true});await f.settle();await f.show();
+ assert.equal(f.ids.sendWa.disabled,true);assert.equal(f.posts.length,0);
+ assert.match(f.ids.message.textContent,/preview unavailable/);
+});
