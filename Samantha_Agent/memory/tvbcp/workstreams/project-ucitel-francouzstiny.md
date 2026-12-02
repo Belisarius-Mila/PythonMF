@@ -20,8 +20,8 @@ Kanonický handoff: `handoffs/workstreams/project-ucitel-francouzstiny.md`.
 | --- | --- |
 | Schválený layout a založení proudu, MD, TVBCP | Nasazené |
 | Základ tabule, konečná cvičení, slovník, historie a obnova | Nasazené, Mac přejímka čeká |
-| Živá Terra bez vývoje, analýza, diktování a změna tématu | Lokální fáze 2, skutečné zkoušky PASS; centrální aktivace čeká |
-| Push a nasazení | Potvrzené b6e1a5be, smoke5/5 |
+| Živá Terra bez vývoje, analýza, diktování a změna tématu | Kód fáze 2 nasazený; role a mikrofon čekají na kompatibilní e-mailovou kopii |
+| Push a nasazení | Fáze 2 potvrzená9bad8a35, smoke5/5 |
 | Fyzická přejímka | Čeká na Mac |
 
 ## Chronologicke zaznamy
@@ -169,3 +169,39 @@ french_tutor_phase2_20261202/completion.json. Centrální registr zatím beze zm
 starší parser e-mailové kopie vyžaduje kompatibilní registrovaný upgrade před
 novou rolí. Tento vývoj nepovoluje upgrade služby ani restart/p+n.
 Browser host není dostupný; fyzická Mac přejímka zůstává otevřená.
+
+## 2026-12-02 16:01 CET — Kód fáze 2 vydaný, aktivace Terry čeká
+
+### Hotovo
+
+V učebně je nasazené ovládání nových témat, historie, hlasového přepisu a
+francouzského poslechu. Rozpracované téma lze opustit bez ztráty probrané části.
+Nové rozhraní odpovídá zdrojům. Azure poslech je dostupný. Živý chat Terry
+ani mikrofon ještě nejsou zapnuté, dokud není kompatibilní sdílený registr rolí.
+
+### Rozhodnutí
+
+Míla samostatně zadal p+n. Celý ověřený dvoucommitový balíček převzala Luna
+registrovanou cestou. E-mailová služba je aktivní; její systémová aktualizace
+není součástí tohoto souhlasu a zůstává chráněná samostatným potvrzením.
+
+### Další krok
+
+Samostatně povolit a registrovaně provést potřebný upgrade aktivní vlastněné
+e-mailové služby, pak zapnout vlastní roli Terry podle již přijaté zkoušky.
+
+### Navrhované další kroky
+
+- Aktivace modelové role se zachováním všech ostatních rolí a vlastním ověřením.
+- Samostatný konfigurační commit a povolené p+n; staré modelové pokusy neopakovat.
+- Fyzická Mac přejímka zvuku, mikrofonu, obnovy a přepínání témat podle TXT.
+
+### Technický důkaz
+
+Job5f6c460e600eae1e037d3907beb192b1 completed, push/deploy confirmed,
+9bad8a35, code stamp3c945938b8f73b76, smoke5/5, chráněné služby beze změny.
+Publikační brána převzala podepsaných148 PASS. Živý GitHub aligned, HTTP200,
+HTML přesně ze zdroje, french-teacher-2 a driver digest shodné, API523,
+speech_available=true, live_teacher=false, microphone=false. Detail a přesný
+dokumentační commit: private french_tutor_phase2_20261202/completion.json.
+Závěrečný zápis je místní pro další balíček, bez dalšího p+n.

@@ -4,7 +4,7 @@ Nazev: UcitelFrancouzstiny
 Pracovni proud: project-ucitel-francouzstiny
 Typ: Project
 Priorita: 1
-Stav: ceka na nasazeni
+Stav: ceka na retest
 Pripomenout pri startu: ne
 Datum: 2026-12-02
 
@@ -12,8 +12,8 @@ Datum: 2026-12-02
 
 Fáze 2: zapojení Terry a zvuku. Mílův výslovný požadavek: téma lze
 kdykoli opustit a začít jiné, bez dokončení; probrané výsledky zůstávají.
-Vývoj pouze v existující Data kopii na data/ucitel-francouzstiny-phase2-20261202,
-základ f3e272f2. Main ani běžící Cockpit tímto krokem neměnit.
+Vývoj v existující Data kopii na data/ucitel-francouzstiny-phase2-20261202,
+základ f3e272f2. Po Mílově p+n FF do mainu a potvrzené vydání kódu9bad8a35.
 
 ## Co je hotove
 
@@ -33,9 +33,19 @@ základ f3e272f2. Main ani běžící Cockpit tímto krokem neměnit.
 - 40 cílených Python testů včetně 13 Node scénářů; konečnou programovou bránu
   a přesný commit dokládá private french_tutor_phase2_20261202/completion.json.
 
-## Co neni hotove
+## Aktuální výsledek vydání
 
-- Fáze 2 není v mainu, pushnutá ani nasazená. V běžící učebně stále fáze 1.
+Job 5f6c460e600eae1e037d3907beb192b1 completed, 2 commity, push/deploy confirmed,
+head9bad8a35, code stamp3c945938b8f73b76, smoke5/5, chráněné služby beze změny.
+Brána převzala podepsaných148 PASS. GitHub aligned; učebna HTTP200 a HTML přesně
+ze zdroje, french-teacher-2 i driver digest odpovídají. API523, FR poslech
+speech_available=true. live_teacher=false a microphone=false jsou čekající aktivace.
+Původní nejisté modelové/publikační pokusy nejsou tímto zpětně potvrzené.
+Prázdný opuštěný Git lock se pouze zachoval v private diagnostice, nesmazal.
+Legacy Human–Adam/Knihovna čistě zarovnané. Závěrečný dokumentační commit
+čeká na další balíček; dokončené p+n neopakovat.
+
+## Co neni hotove
 - Centrální role french_tutor zatím úmyslně neaktivovaná: starší parsery sdíleného
   registru v existující vlastněné e-mailové kopii ji neumějí. Předčasné přidání
   by ohrozilo čtení ostatních rolí. Připravený activator tuto podmínku hlídá.
@@ -44,8 +54,10 @@ základ f3e272f2. Main ani běžící Cockpit tímto krokem neměnit.
 
 ## Dalsi krok
 
-Samostatně schválené vydání lokálního kódu přes Lunu. Před tím žádný restart,
-upgrade služby ani změna centrálního modelového registru.
+Samostatně povolit pozastavení, registrovaný upgrade a obnovení aktivní vlastněné
+e-mailové služby kvůli kompatibilnímu parseru. Systémový krok vyžaduje přesnou
+větu z global_safety_brake.md; současné p+n ho nepovoluje. Pak bezpečná aktivace
+Terry podle již přijatého trialu. Žádný nový placený test bez dalšího souhlasu.
 
 ## Navrhovane dalsi kroky
 

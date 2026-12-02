@@ -1,6 +1,6 @@
 # UcitelFrancouzstiny
 
-Projekt: `project-ucitel-francouzstiny`, aktivní. Fáze 1 nasazená; fáze 2 lokální, čeká na samostatné vydání a aktivaci.
+Projekt: `project-ucitel-francouzstiny`, aktivní. Kód fáze 2 nasazený 9bad8a35; centrální role Terry čeká na samostatně povolenou aktualizaci e-mailové služby.
 Kanonický handoff: `../handoffs/workstreams/project-ucitel-francouzstiny.md`.
 TVBCP: `../tvbcp/workstreams/project-ucitel-francouzstiny.md`.
 Míla 2. 12. 2026 schválil grafické uspořádání z návrhu
@@ -81,10 +81,10 @@ https://developers.openai.com/api/docs/models/gpt-transcribe. Zkouška Terry
 měla numericky 0,224075 credits bez cache; nejistý starý pokus se do tohoto
 potvrzeného výsledku nezapočítává a jeho náklady nejsou doložené.
 
-**Fáze 2 není nasazená.** Shared config/agent_roles.json zatím neobsahuje
+**Kód fáze 2 je nasazený, živá Terra zatím neaktivní.** Shared config/agent_roles.json zatím neobsahuje
 novou roli: starší vlastněná kopie e-mailové služby by nový název odmítla
 při čtení sdíleného registru. Předčasná aktivace by ovlivnila jiné role.
-Bezpečný postup: nejprve samostatně povolené p+n kódu učitele; potom
+První krok, povolené p+n kódu učitele, je hotový. Následuje
 registrované ověření/upgrade potřebných vlastněných parserů (případná systémová
 změna služby má vlastní oprávnění a globální brzdu), až pak
 french_tutor_activation.activation_plan/activate nad přesným schváleným
@@ -94,9 +94,30 @@ aktivace je další místní konfigurační commit a jeho samostatně povolené 
 Nejde o povolení restartovat nebo měnit e-mailovou službu v tomto vývoji.
 
 Vývoj je v existující Data kopii, větev data/ucitel-francouzstiny-phase2-20261202.
-Main i běžící Cockpit zůstávají ve fázi 1. Fyzická Mac přejímka mikrofonu,
+Kód je FF začleněný do mainu, push i nasazení 9bad8a35 potvrzené. Fyzická Mac přejímka mikrofonu,
 zvuku, přepínání témat a fokusu je otevřená; browser host je nedostupný.
 Scénář je v Downloads: UcitelFrancouzstiny_faze2_prejimka_2026-12-02.txt.
+
+### 2026-12-02 16:01 CET — Ověřené p+n kódu fáze 2
+
+Míla zadal p+n. Registrované submit_release(wait=True), přesný job
+5f6c460e600eae1e037d3907beb192b1, completed; 2 commity, push/deploy confirmed,
+head 9bad8a35, code stamp 3c945938b8f73b76, smoke5/5, chráněné služby beze změny.
+Publikační brána převzala podepsanou účtenku148 PASS s pokrytím20 modulů.
+GitHub přesně9bad8a35; učebna HTTP200 a HTML přesně shodné se zdrojem.
+Živý protokol french-teacher-2 a otisk ověřeného driveru odpovídají zdroji.
+API523 karet, Azure FR poslech dostupný, live_teacher=false, microphone=false.
+Role a mikrofon záměrně čekají na kompatibilní parser e-mailové runtime kopie.
+Vlastněná e-mailová služba je loaded/enabled=true. Její pozastavení/upgrade/
+obnovení není povolené tímto p+n; systémový upgrade vyžaduje samostatnou
+přesnou větu dle global_safety_brake.md. Žádné nové AI zkoušky nejsou potřeba.
+
+Před FF byl několik minut neměnný prázdný index.lock bez Git procesu
+zachovaný přejmenováním do soukromé diagnostiky; žádný soubor se nesmazal.
+Čisté legacy Human–Adam i Knihovna se registrovaně FF zarovnaly na main.
+Post-release dokumentační commit je místní pro další balíček; toto vydání
+se neopakuje. Autorita: private french_tutor_phase2_20261202/completion.json,
+release-result.json a live-code-verification.json. Fyzická Mac QA čeká.
 
 ## Historie první fáze: funkční základ
 
