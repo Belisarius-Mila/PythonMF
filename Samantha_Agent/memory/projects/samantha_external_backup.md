@@ -1,5 +1,20 @@
 # Samantha external backup
 
+## 2026-12-02 — Šifrovaná záloha a zkouška obnovy
+
+Dokončený snímek `20261202_085145` má profil recovery na svazku
+`SamanthaSecureBackup`. Z 283 814 souborových položek nástroj zkopíroval
+115 267, převzal 168 356 pomocí pevných odkazů a obnovil 191 symbolických
+odkazů. Přeskočených položek bylo 0. Manifest a provozní evidence odkazují
+na tentýž snímek. Výluky auth.json a nouzového autosave byly ověřené.
+
+Při obnově do oddělené dočasné složky se všech šest otisků SHA-256 shodovalo
+se zdrojem. Vzorek pokryl projektové instrukce, index paměti, spouštěcí
+skript a implementaci zálohy i oba návody k obnově včetně
+`OBNOVA_SAMANTHY_NOVY_MAC.txt`. Doplněk Camina `20261202_091547-3cd1660c`
+obsahuje 1 647 souborů. Čtyři databáze prošly kontrolou SQLite a registrovaný
+postup po opětovném spuštění služby ověřil její dostupnost.
+
 ## 2026-11-25 — Limit znaků před tokenovou bránou
 
 Míla přijal doplňkový plán15/250/1000,21 kroků a publikační baseline15.8.3.
