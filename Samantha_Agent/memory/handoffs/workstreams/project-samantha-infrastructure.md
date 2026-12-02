@@ -1,5 +1,36 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-02 23:00 CET — Společné p+n konektoru a Pages opravy ověřené
+
+Hotovo: Oba Datovy commity a úzká oprava pozdního Pages důkazu jsou v
+GitHubu i společném Cockpitu jakob9f8f3ce. Jediné registrované p+n
+job74dbe460cb7ef3473114502be88d2012 completed:5 commitů, push/deploy
+confirmed,1755 programových testů PASS převzato, smoke5/5 a chráněné
+Camino/autosave beze změny. Živé HTML konektoru přesně odpovídá zdroji,
+nový runtime81162 má otiskcc0a990b52de8f54.
+
+Rozhodnutí: Mílou schválené p+n provedla centrální role release_executor,
+gpt-6.1-terra/high, bez změny modelové politiky. Příprava řízeně načetla
+nový testovací registr. Hlavní Adam jednou ověřil skutečný GitHub head,
+runtime a místní stránku/stav. Původní Pages účtenka c36ce687 má stejné
+bajty i mtime; nový podepsaný důkaz převzal původní běh, nic nepublikoval.
+
+Další krok: Samostatné rozhodnutí o publikaci existujícího soukromého Site
+zdroje8913ba58; potom výslovné párování a fyzická přejímka.
+Navrhované další kroky: Vlastní syntetický WhatsApp test až po přejímce
+nativního adaptéru; iPhone přes mobilní data; návrat k výběru otázek Adam SDK.
+
+Technický důkaz: release-result.json a release-verification.json pod
+private/personal_connector_release_20261202/;1755 PASS/platná validation-v3,
+smoke5/5 a živá shoda HTML. Čtení zůstává dříve potvrzené enabled/configured;
+cloud_connected=false, whatsapp_available=false, manual_handoff a
+automatické odesílání false. Žádné skutečné fotografie či zprávy se v
+tomto kroku nezpracovávaly. Hosted Site, párování, služba, native acceptance
+ani reálné odeslání se neaktivovaly. Spool nemá automatický úklid.
+Konečný CI běh původního push je46979686627; stav v ci-final.json. Tento
+výsledkový místní zápis patří do příštího GitHub balíčku; není důvodem
+opakovat p+n ani původní Pages publikaci. Přesný checkpoint v completion.json.
+
 ## 2026-12-02 22:28 CET — Společný kandidát konektoru a opravy Pages ověření
 
 Hotovo: Připravené sloučení obou Datových commitůc3ff6c6c/485d08ac s

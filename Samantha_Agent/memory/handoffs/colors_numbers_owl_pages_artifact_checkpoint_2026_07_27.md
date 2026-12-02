@@ -640,3 +640,15 @@ publikace Sovičky, TTS nebo aktivace automatiky se neprovedly.
 Další krok: Uživatelský poslech promluvy; společný software se vydává ve
 schváleném proudu konektoru. Technický důkaz je v jeho hlavním checkoutu
 private/personal_connector_release_20261202/completion.json.
+
+## 2026-12-02 23:00 CET — Oprava převzetí Pages účtenky nasazená
+
+Hotovo: Společný software s dodatečným čtecím převzetím původního Pages
+výsledku je nasazenýb9f8f3ce, job74dbe460 completed/push+deploy confirmed,
+1755 PASS převzato/smoke5. Původní Sovička zůstává zveřejněná původním
+run46955901041/deployment8236460891; žádný nový Pages běh ani TTS.
+Rozhodnutí: Původní attention účtenka zůstala bajtově i mtime beze změny;
+samostatný podepsaný důkaz strojově dokládá původní dokončení.
+Další krok: Uživatelský poslech. Technický důkaz v hlavním checkoutu
+private/personal_connector_release_20261202/release-verification.json.
+Výsledkový lokální zápis pro příští balíček, publikaci neopakovat.
