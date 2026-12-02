@@ -4,9 +4,44 @@ Nazev: UcitelFrancouzstiny
 Pracovni proud: project-ucitel-francouzstiny
 Typ: Project
 Priorita: 1
-Stav: lokalne pripraveno, ceka na samostatne p+n
+Stav: p+n zastavene, soubezny rozpracovany main
 Pripomenout pri startu: ne
 Datum: 2026-12-02
+
+## Výsledek autorizovaného p+n — 2026-12-02 20:30 CET
+
+Míla výslovně povolil p+n rozšíření sloves a témat. Commit151528f6 byl
+bez konfliktu FF začleněný do mainu a aktivní proud přešel na UcitelFrancouzstiny.
+Jediné nové registrované vydání67a831d4f0409f5843f5921257b774b4 skončilo attention
+ve fázi push_requested. Účtenka hlásí push_state=uncertain, deployment=not_started.
+Čerstvý GitHub však zůstává na2dd2db72; žádný nový push ani nasazení nepotvrzené.
+V publikačním logu158 PASS. Během brány vzniklo v mainu10 cizích změn souvisejících
+s mikulášskou Sovičkou: webové JS/HTML, OwlSpeech.csv, dokumentace a dvě MP3.
+Čerstvý registrovaný GitHub audit přímo odmítá nečistý main. Rozpracovanou
+Sovičku nepřepisovat, nestashovat, necommitovat za jejího vlastníka a nepřibrat
+do francouzského vydání. Její vlastní zápis uvádí veřejné zveřejnění nepotvrzené.
+
+Živá učebna stále vrací původní4 témata, nikoli nových131 sloves/9 časů.
+Terra, mikrofon a FR čtení mají nadále příznak true; žádné nové placené
+teacher/audio zkoušky ani samostatný restart neproběhly. Původní neúspěšnou
+úlohu neopakovat. Vyčkat, až vlastník bezpečně oddělí práci Sovičky od mainu,
+pak připravit a samostatně potvrdit nový přesný balíček pro vydání.
+
+Soukromá autorita v hlavním checkoutu: french_tutor_topics_20261202/
+release-result.json a release-blocked-verification.json. Obsahují původní
+účtenku, čerstvý remote, rozsah/otisky souběžných změn a živé4 okruhy.
+Tento výsledkový zápis vzniká pouze v Data větvi, protože main patří
+souběžné rozpracované práci; nesmí se do ní promíchat bez bezpečné integrace.
+
+
+Aktualizace po dokončení druhé relace: main je čistý na c1b45ca7, Sovička je
+už uložená v samostatném lokálním commitu. Nový registrovaný audit je ready:
+3 commity od2dd2db72 doc1b45ca7, project-ucitel-francouzstiny → Cockpit.
+Oproti původně potvrzenému headu151528f6 se rozsah rozšířil. Čeká se na
+Mílovo výslovné potvrzení nového společného push a nasazení; žádná nová
+úloha dosud spuštěná není. Tento běžný Cockpit cíl nespouští samostatný
+GitHub Pages workflow Sovičky (ten je workflow_dispatch). Audit je uložený
+v main private french_tutor_topics_20261202/new-batch-audit.json.
 
 ## Aktuální pokračování — 2026-12-02 20:17 CET
 

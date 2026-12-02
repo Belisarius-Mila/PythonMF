@@ -328,3 +328,46 @@ i kontrastní zahájení návrhu. FakeTeacher bez placeného volání a bez osob
 DB; nejde o přejímku skutečné Terry či mikrofonu. Konečná programová brána,
 účtenka a lokální commit: private french_tutor_topics_20261202/completion.json
 v Data kopii. Vývoj bez push/nasazení, stávající běžící učebna beze změny.
+
+## 2026-12-02 20:30 CET — Povolené vydání zastavené souběžnou prací
+
+### Hotovo
+
+Dokončené rozšíření učitele je bezpečně integrované do mainu. Výsledky testů
+zůstávají platným vývojovým důkazem; nová nabídka zatím není nasazená.
+
+### Rozhodnutí
+
+Míla výslovně povolil p+n. Publikační kontrola odmítla změněné vstupy, zatímco
+v mainu druhá relace připravovala Sovičku. Její nepublikovanou práci zachovat,
+žádné automatické opakování původního vydání ani přibrání cizího WIP.
+
+### Další krok
+
+Main je po uložení Sovičky čistý na c1b45ca7. Nový audit3 commitů pro Cockpit
+je ready; čeká se na Mílovo potvrzení rozšířeného balíčku. Pages workflow
+Sovičky se běžným Cockpit p+n nespouští.
+
+### Navrhované další kroky
+
+- Po skutečném vydání Mac přejímka nového výběru sloves, Terry a hlasu.
+- Původní neúspěšnou účtenku ponechat beze změny, neopakovat ji.
+
+### Technický důkaz
+
+Job67a831d4f0409f5843f5921257b774b4 attention/push uncertain/deploy not_started,
+2 commity do151528f6. Log publikační brány158 PASS, čerstvý GitHub2dd2db72,
+registrovaný audit odmítá nečistý main (10 souběžných změn). Živá učebna4 témata,
+Terra/mikrofon/FR čtení true. Soukromé release-result.json a
+release-blocked-verification.json v hlavním checkoutu pod
+french_tutor_topics_20261202. Výsledková dokumentace pouze v Data větvi,
+žádný cizí soubor nepřepsaný ani nový modelový/audio pokus.
+
+Aktualizace po dokončení druhé relace: main je čistý na c1b45ca7, Sovička je
+už uložená v samostatném lokálním commitu. Nový registrovaný audit je ready:
+3 commity od2dd2db72 doc1b45ca7, project-ucitel-francouzstiny → Cockpit.
+Oproti původně potvrzenému headu151528f6 se rozsah rozšířil. Čeká se na
+Mílovo výslovné potvrzení nového společného push a nasazení; žádná nová
+úloha dosud spuštěná není. Tento běžný Cockpit cíl nespouští samostatný
+GitHub Pages workflow Sovičky (ten je workflow_dispatch). Audit je uložený
+v main private french_tutor_topics_20261202/new-batch-audit.json.
