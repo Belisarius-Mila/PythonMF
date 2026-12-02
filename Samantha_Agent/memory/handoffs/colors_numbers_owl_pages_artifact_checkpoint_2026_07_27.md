@@ -605,3 +605,26 @@ Technický důkaz: GitHub CI46955042049 selhalo na git diff --check kvůli
 CR v posledním řádku CSV; kontrola celého původního rozsahu po opravě PASS.
 Důkaz csv_line_ending_fix.json v revisions/20261202_manual. Veřejné audio
 a učitel zůstávají doložené předchozím vydáním c1b45ca7.
+
+
+## 2026-12-02 21:07 CET — Navazující oprava CSV vydaná
+
+Hotovo: Metadata promluvy prošla opravou konce řádku, přesný text i veřejná
+MP3 zůstávají shodné. GitHub a Cockpit jsou na49dbd07f; veřejné Pages
+zůstávají doložené původním úspěšným během nad c1b45ca7, jeho webové assety
+jsou totožné s novým mainem.
+
+Rozhodnutí: Dokončená oprava v již schváleném p+n. Žádné nové TTS ani
+opakování původní Pages publikace, automatika zůstává vypnutá.
+
+Další krok: Uživatelský poslech.
+
+Navrhované další kroky: Uložený další krok samostatného Adam SDK beze změny.
+
+Technický důkaz: Job6aaa168b1f1c46c51a6061a188040317 completed,2 commity
+do49dbd07f,108 PASS převzato/smoke5, chráněné služby beze změny. Původní
+chyba CI na CR odstraněná; všechny CSV hodnoty prokazatelně shodné a
+git diff --check původního rozsahu PASS. Automatické CI46959305445: queued; zelený výsledek zatím nepotvrzený.
+Účtenka release_csv_fix_receipt.json a corrective_ci_status.json v
+revisions/20261202_manual. Tento lokální výsledkový zápis nepovoluje další
+push ani restart.

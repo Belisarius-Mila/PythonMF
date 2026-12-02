@@ -7,6 +7,7 @@ Priorita: 1
 Stav: nasazeno, ceka na fyzickou Mac prejimku
 Pripomenout pri startu: ne
 Datum: 2026-12-02
+Posledni potvrzene vydani: 49dbd07f, navazujici oprava CSV a vysledkove zapisy; technicka prejimka hotova.
 
 ## Aktuální výsledek — 2026-12-02 20:50 CET
 
@@ -169,3 +170,22 @@ Mikrofonové audio nearchivovat. Slovník Jany ani stávající hry neměnit.
 Učitel má jen minimální prázdný kontext, žádný shell, vývoj, síťové nástroje,
 MCP, pluginy či skills; od Human–Adam i vydávací role je oddělený.
 Ateliér i fotografie v tomto kroku beze změny. Vývoj nepovoluje p+n.
+
+
+## 2026-12-02 21:07 CET — Navazující společný balíček vydaný
+
+Hotovo: Učitel zůstává nasazený se všemi novými volbami; poslední společný
+balíček49dbd07f doplnil opravu CSV Sovičky a výsledkové zápisy.
+
+Rozhodnutí: Dokončené již schválené p+n, bez další teacher/audio zkoušky
+a bez opakování původních nejistých úloh.
+
+Další krok: Fyzická Mac přejímka skutečné Terry, hlasu a změny tématu.
+
+Navrhované další kroky: Beze změny. WhatsApp zůstává oddělený.
+
+Technický důkaz: Job6aaa168b1f1c46c51a6061a188040317 completed, push/deploy
+confirmed,108 PASS převzato, smoke5/5, chráněné služby beze změny. Kód
+učitele se proti ověřenému c1b45ca7 nemění. Automatické CI46959305445:
+queued; zelený výsledek zatím nepotvrzený. Konečný důkaz ve společné soukromé revisions/20261202_manual.
+Výsledkový lokální commit není důvodem k novému p+n.
