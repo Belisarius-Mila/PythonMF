@@ -472,3 +472,35 @@ returned_to_adam=false v původní účtence se nepřepisuje a není důvodem re
 Autorita private/combined_pn_20261203/release-result.json,
 live-verification.json a completion.json. Tento výsledkový zápis patří
 lokálně do příštího balíčku; dokončené p+n se kvůli němu neopakuje.
+
+
+## 2026-12-03 10:45 CET — Provozní odblokování bez replay
+
+Hotovo: Živě ověřené p+n opravy d6dc999e; serverové HTML obsahuje nový
+recoveryPanel i omezené čekání a API pending_operations. Šedé nabídky dál
+způsoboval zachovaný původní unknown ve stejné revizi uzavřeného tématu.
+Nešlo o nové selhání nebo chybějící nasazení. Publikace záměrně nemazala
+nejistý původní požadavek ani sama neukončovala žákovské téma.
+
+Rozhodnutí: Na Mílovo hlášení přetrvávající blokace byla v reálném Safari
+použitá jediná existující místní akce Změnit téma. Žádné nové modelové
+zadání, retry původní přípravy, audio, změna kódu nebo další p+n.
+
+Technický důkaz: Aktuální lekce revize1→2, pending_operations=0. Safari
+potvrdilo aktivní menu, Připravit návrh s Terrou i Poslat Terře; stav zůstal
+odblokovaný také po Obnovit stav. V historii je původní zadání; původní
+receipt zůstal unknown beze změny. Effects stále6, zachované4 odpovědi a
+stejné souhrny (0 samostatně/2 s pomocí/2 k opravě). Soukromá autorita
+private/french_tutor_recovery_20261203/live-unblock.json. Přesná uživatelská
+zadání nebo odpovědi nepatří do Git-safe zápisu. Nová unit regrese není
+potřeba, používá se již nasazená a otestovaná akce; výsledkový checkpoint
+projde registrovanou dokumentační bránou.
+
+Další krok: Jana může v otevřené učebně zvolit další téma/domluvu. Pokud
+starší otevřené okno ještě ukazuje starý stav, použít Obnovit stav.
+Kontrola odpovědi/zvuk k úloze se aktivují až po zahájení nové lekce;
+žádná nová lekce nebyla tímto odblokováním automaticky spuštěná.
+Navrhované další kroky: nový výslovný živý test Terry jen dle domluvy;
+původní nejistou přípravu automaticky neopakovat. Závěrečný zápis je místní
+pro další balíček, není důvodem nového vydání. Fyzicky je přejaté obnovení
+ovladačů a historie; živá nová výroba obsahu/audio tím ověřená není.
