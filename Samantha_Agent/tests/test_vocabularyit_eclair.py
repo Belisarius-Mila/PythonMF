@@ -1,6 +1,7 @@
 """Italian port: real sealed media, six persons, two HTTP clients and isolation."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -27,12 +28,104 @@ from app.vocabulary_it_hosting import prepare_release, cockpit_italian_url, PUBL
 from unittest.mock import patch
 
 
+@contextmanager
+def isolated_server(command, *, stop_timeout=5):
+    """Reap only this test's child and keep the original failure diagnostic."""
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    failure = None
+    try:
+        yield process
+    except BaseException as exc:
+        failure = exc
+        raise
+    finally:
+        try:
+            for stop in (lambda: process.send_signal(signal.SIGINT), process.terminate, process.kill):
+                if process.poll() is None:
+                    try:
+                        stop()
+                    except ProcessLookupError:
+                        pass
+                try:
+                    stdout, stderr = process.communicate(timeout=stop_timeout)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+            else:
+                raise RuntimeError("Owned isolated server could not be reaped")
+        except Exception as cleanup_error:
+            if failure is None:
+                raise
+            failure.add_note(f"Owned server cleanup failed: {type(cleanup_error).__name__}")
+        else:
+            if failure is not None:
+                failure.add_note(f"Owned server exit={process.returncode}; stdout={stdout[-2000:]!r}; stderr={stderr[-2000:]!r}")
+
+
 class Clock:
     def __init__(self):
         self.now = 1_800_000_000.0
 
     def __call__(self):
         return self.now
+
+
+@unittest.skipUnless(os.name == "posix", "POSIX child signal behavior")
+class IsolatedServerCleanupTests(unittest.TestCase):
+    def command(self, ready, *, ignore_term=False):
+        script = (
+            "import signal,sys,time; from pathlib import Path; "
+            "signal.signal(signal.SIGINT,signal.SIG_IGN); "
+            + ("signal.signal(signal.SIGTERM,signal.SIG_IGN); " if ignore_term else "")
+            + "print('stdout fixture',flush=True); print('stderr fixture',file=sys.stderr,flush=True); "
+            "Path(sys.argv[1]).write_text('ready'); time.sleep(60)"
+        )
+        return [sys.executable, "-I", "-B", "-c", script, str(ready)]
+
+    def wait_ready(self, process, ready):
+        deadline = time.monotonic() + 5
+        while not ready.exists():
+            if process.poll() is not None or time.monotonic() >= deadline:
+                self.fail("Synthetic child did not become ready")
+            time.sleep(.01)
+
+    def test_ignored_sigint_is_reaped_without_failing_successful_body(self):
+        with TemporaryDirectory() as directory:
+            ready = Path(directory) / "ready"
+            with isolated_server(self.command(ready), stop_timeout=.3) as process:
+                self.wait_ready(process, ready)
+            self.assertEqual(process.returncode, -signal.SIGTERM)
+            self.assertIsNotNone(process.poll())
+            self.assertTrue(process.stdout.closed)
+            self.assertTrue(process.stderr.closed)
+
+    def test_unresponsive_child_is_killed_and_original_failure_keeps_output(self):
+        original = AssertionError("Original health readiness failure")
+        with TemporaryDirectory() as directory:
+            ready = Path(directory) / "ready"
+            with self.assertRaises(AssertionError) as caught:
+                with isolated_server(self.command(ready, ignore_term=True), stop_timeout=.3) as process:
+                    self.wait_ready(process, ready)
+                    raise original
+            self.assertIs(caught.exception, original)
+            self.assertEqual(process.returncode, -signal.SIGKILL)
+            self.assertIsNotNone(process.poll())
+            self.assertTrue(process.stdout.closed)
+            self.assertTrue(process.stderr.closed)
+            notes = "\n".join(original.__notes__)
+            self.assertIn("stdout fixture", notes)
+            self.assertIn("stderr fixture", notes)
+
+    def test_early_exit_preserves_original_failure_and_child_diagnostic(self):
+        original = AssertionError("Original health readiness failure")
+        with self.assertRaises(AssertionError) as caught:
+            with isolated_server([sys.executable, "-I", "-B", "-c",
+                                  "import sys; print('early exit fixture',file=sys.stderr); sys.exit(2)"]) as process:
+                process.wait(timeout=5)
+                raise original
+        self.assertIs(caught.exception, original)
+        self.assertIn("exit=2", "\n".join(original.__notes__))
+        self.assertIn("early exit fixture", "\n".join(original.__notes__))
 
 
 class ItalianEclairTests(unittest.TestCase):
@@ -267,10 +360,8 @@ class ItalianEclairTests(unittest.TestCase):
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0));port = probe.getsockname()[1]
         origin = "https://fixture.fixture-tail.ts.net:8444"
-        process = subprocess.Popen([sys.executable, "-I", "-B", str(output / SERVER), "--port", str(port), "--database", str(Path(self.local.name) / "isolated.sqlite3"),
-                                    "--bundle", str(output / "private/vocabulary-it-eclair"), "--public-origin", origin],
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        try:
+        with isolated_server([sys.executable, "-I", "-B", str(output / SERVER), "--port", str(port), "--database", str(Path(self.local.name) / "isolated.sqlite3"),
+                              "--bundle", str(output / "private/vocabulary-it-eclair"), "--public-origin", origin]) as process:
             deadline = time.monotonic() + 10
             while True:
                 try:
@@ -284,9 +375,6 @@ class ItalianEclairTests(unittest.TestCase):
                     time.sleep(.05)
             self.assertEqual(health["eclair"]["roundCount"], 151)
             self.assertTrue(health["eclair"]["promptAudio"])
-        finally:
-            process.send_signal(signal.SIGINT)
-            process.communicate(timeout=5)
         self.assertEqual(result, prepare_release(repo=repo, output=output, expected_head=head))
         extra = output / "unexpected.txt"
         extra.write_text("must reject")

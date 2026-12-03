@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+from socketserver import TCPServer
 import sqlite3
 import threading
 import time
@@ -882,6 +883,12 @@ class Rooms:
 
 class GameServer(ThreadingHTTPServer):
     daemon_threads = True
+
+    def server_bind(self):
+        # HTTPServer's reverse lookup can stall macOS before listen(). Origin
+        # and Host validation use the explicit origin, never a DNS-derived name.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def __init__(self, address, rooms: Rooms, public_origin: str | None = None, *, handler=None):
         self.rooms = rooms

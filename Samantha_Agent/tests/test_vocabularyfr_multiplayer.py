@@ -5,6 +5,7 @@ import http.client
 import json
 from pathlib import Path
 import random
+import socket
 import sqlite3
 import subprocess
 from tempfile import TemporaryDirectory
@@ -390,6 +391,18 @@ class RoomsTests(RoomFixture):
 
 
 class HTTPTests(RoomFixture):
+    def test_server_binds_without_reverse_dns_and_keeps_origin_and_port(self):
+        from unittest.mock import patch
+
+        with patch("socket.getfqdn", side_effect=AssertionError("Reverse DNS must not block startup")):
+            server = GameServer(("127.0.0.1", 0), self.rooms)
+        self.addCleanup(server.server_close)
+        self.assertEqual(server.server_name, "127.0.0.1")
+        self.assertEqual(server.server_port, server.socket.getsockname()[1])
+        self.assertEqual(server.origin, f"http://127.0.0.1:{server.server_port}")
+        with socket.create_connection(server.server_address, timeout=1):
+            pass
+
     def test_http_two_clients_and_isolation(self):
         server = GameServer(("127.0.0.1", 0), self.rooms)
         worker = threading.Thread(target=server.serve_forever, daemon=True)

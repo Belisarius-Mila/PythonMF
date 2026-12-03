@@ -3315,3 +3315,10 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Ověření: skutečný zvlášť povolený nový test Terry a čtecí readback stejného
   dokončeného tahu PASS; izolace/recovery v test_french_tutor. Starý ephemeral
   timeout zůstává nejistý. Důkaz private french_tutor_phase2_20261202/completion.json.
+
+### 2026-12-03 07:12 CET — HTTP server na macOS nesmí při bindu čekat na reverse DNS
+
+- Kontext: izolovaný export společného FR/IT GameServer, GitHub macos-15/setup-python 3.12.10.
+- Problém: HTTPServer.server_bind volá getfqdn po bind a před listen; potvrzený runner DNS zásek kolem35 s překročí10s readiness. Test pak může původní chybu překrýt5s communicate timeoutem a nechat vlastní dítě běžet.
+- Řešení: GameServer volá TCPServer.server_bind a uloží číselné server_name/server_port; bezpečnost dál vychází z explicitního origin a Host. Test vlastní Popen v contextmanageru: omezené INT→TERM→KILL, reap, zachování původní výjimky a omezený diagnostický výstup. Nestačí jen navýšit timeout.
+- Ověření: DNS regrese FAIL→PASS,6 cílených včetně reálných neposlušných dětí. Řízený blokující C resolver reprodukoval přesně původní řetězec, opravený export pod stejným faultem PASS. Původní remote stack chybí; nový CI zatím neproběhl. Důkaz private ci_italian_dns_fix_20261203/completion.json. Upstream https://github.com/actions/runner-images/issues/14409 .

@@ -1,3 +1,30 @@
+## 2026-12-03 07:12 CET — Lokální oprava startu herního serveru bez DNS
+
+Hotovo: Společný server FR/IT při bindu nečeká na zjištění DNS jména
+loopbacku. Opravený úklid izolovaného IT testu ukončí jen vlastní podproces,
+zachová původní chybu a připojí omezený stdout/stderr. Test nezůstane viset
+při ignorovaném SIGINT; po omezeném čekání použije TERM a poté KILL.
+
+Rozhodnutí: Míla po diagnostice schválil úzkou lokální opravu. Mění se
+pouze zděděný DNS krok při bindu a testovací úklid. Port, loopback, HTTPS
+origin a Host kontroly zůstávají zachované. Bez změny limitu startu 10 s.
+Nejde o nové oprávnění k push, p+n ani přepnutí zmrazených FR/IT služeb.
+
+Další krok: Samostatně schválený push opravy a nový CI výsledek; původní
+vydání b9f8f3ce / job 74dbe460 zůstává dokončené a neopakuje se.
+Navrhované další kroky: Fyzická přejímka jazykových her podle dosavadního
+handoffu; soukromé služby aktualizovat jen vlastním schváleným postupem.
+
+Technický důkaz: Nová DNS regrese na původním kódu FAIL, po opravě 6 cílených
+PASS včetně reálného izolovaného exportu, Host/Origin bezpečnosti a dětí
+ignorujících signály. Původní řízený blokující DNS reprodukoval oba CI
+timeouty; stejný export s opraveným produkčním kódem pod tímto faultem PASS
+bez diagnostického obejití bindu. Konečná programová brána, commit a účtenka:
+private/ci_italian_dns_fix_20261203/completion.json. GitHub CI 46979686627
+zůstává historicky failure po 2 pokusech; oprava na GitHubu zatím neověřená.
+Původní stack CI procesu není dostupný, příčina DNS je silně podložený závěr.
+Zdroj potvrzeného macOS 15 problému: https://github.com/actions/runner-images/issues/14409
+
 ## 2026-11-30 13:29 CET — Adaptivní obrázky La Frase éclair FR/IT
 
 - Jedna až dvě karty zůstávají velké; tři a více se vejdou do souvislé řady podle dostupné šířky. Přepočet také při změně okna, sólo i duo.
