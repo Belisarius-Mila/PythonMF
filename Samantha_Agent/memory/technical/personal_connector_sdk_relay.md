@@ -1,5 +1,22 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## 2026-12-03 08:58 CET — Aktivace skutečně ověřená
+
+Site v2/MCP0.2.0 ze stejného8913ba58 vydaný do původního soukromého pluginu.
+Mac spárovaný přes skutečný browser login; připojení uložené v Klíčence.
+Normální plugin ping i Cockpit cloud_connected=true, prázdná fronta a0
+skutečných fotografií/zpráv ve zkoušce. Foreground worker běží30s z mainu;
+LaunchAgent ani automatický restart nainstalovaný není.
+
+Katalog již otevřeného chatu zatím zachoval2 staré názvy; nové tool volání
+get_latest_photo/send_whatsapp potřebuje obnovený katalog/nový chat a není
+tímto pingem přejaté. Native sender pořád off bez fyzické přejímky.
+Soukromá účtenka private/personal_connector_activation_20261203/completion.json.
+Podrobnosti v aktuálním handoffu/TVBCP; žádné nové Cockpit p+n ani main mutace.
+
+## Historický vývojový kontrakt z2.12.2026
+
+
 Stav 2.12.2026: místní vývoj, ne provozní aktivace. Proud
 `project-samantha-infrastructure`; kanonický handoff a TVBCP téhož proudu.
 Míla přenechal p+n Willovi. Main ani běžící Cockpit se tímto krokem neměnily.

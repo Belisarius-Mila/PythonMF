@@ -1,5 +1,50 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-03 08:58 CET — Soukromý plugin0.2 a Mac online
+
+Hotovo: Připravený Site commit8913ba5855faddb2cd1cdc5820ff012ab5fb946e je
+pushnutý a vydaný jako Site verze2, MCP0.2.0. Stejný projekt, plugin a URL;
+custom owner-only publikum má1 povolený účet a0 externích návštěvníků.
+Nasazení appgdep_6b112008006c8191bd598f396991a106 succeeded/has_mcp=true.
+Mac dostal samostatnou identitu v macOS Klíčence a jeho původní jednorázový
+kód byl potvrzený v přihlášeném Safari. pair-status: paired=true/revoked=false.
+
+Rozhodnutí: Míla výslovně schválil vydání této verze do stejného soukromého
+pluginu i párování včetně Klíčenky. Použitý oficiální Sites source/publish
+workflow; společné Cockpit p+n se neopakovalo. Main/Git/runtime se tímto
+krokem neměnily; dokumentační checkpoint je pouze v Data.
+
+Technický důkaz: Skutečný nástroj plugin ping v tomto chatu vrací
+version0.2.0, mode=live, state=online, macConnected=true. Cockpit HTTP200:
+enabled/configured/macConnected/cloud_connected=true; whatsapp_available
+false, automatic_sending=false, manual_handoff. Fronta při kontrole prázdná,
+processed=false; nebyla čtená reálná fotografie ani poslaná zpráva. Klíčenka
+byla úspěšně znovu načtená pro autentizovaný pair-status a heartbeat.
+Tokeny, párovací kód ani Mac secret nejsou v Gitu/projektové paměti/logu.
+Soukromá autorita private/personal_connector_activation_20261203/completion.json.
+Zdroj se od ověřených17 Node/tsc/oficiálního buildu nezměnil; testy se
+bez důvodu neopakovaly. Publikační archiv má vlastní SHA-256 v účtence.
+
+Worker nyní běží v popředí z hlavního checkoutu, interval30s; není instalovaný
+LaunchAgent ani automatický start po restartu. Bez běžícího workeru nebo při
+uspání Mac po90s správně hlásí offline. Instalace služby zůstává samostatná.
+
+Další krok: V novém/obnoveném normálním ChatGPT chatu načíst aktualizovaný
+katalog get_latest_photo/send_whatsapp/operation_status. Tento již otevřený
+chat dosud nabízí jen původní dva názvy; skutečný nový tool-call není
+potvrzený, ačkoli jeho ping již volá živé MCP0.2.0. MCP servisní token
+nedodává identitu návštěvníka (přímé service-only /mcp je401); taková
+identita se nesmí předstírat. Párování proběhlo skutečným browserovým loginem.
+
+Navrhované další kroky: Fyzická přejímka native attachment preview/caption/
+Send a pak výslovně potvrzený jediný vlastní test s konkrétním syntetickým
+obrázkem/textem. Reálný kontakt Jana a iPhone přes mobilní data zvlášť.
+Sender bez acceptance.json stále off; žádná přejímka nebyla vymyšlená.
+Spool zůstává bez automatického úklidu. Automatický startup vyžaduje další
+rozhodnutí, není součástí tohoto párování. Dřívější p+n a CI se neopakovaly.
+
+
+
 ## 2026-12-02 23:00 CET — Společné p+n konektoru a Pages opravy ověřené
 
 Hotovo: Oba Datovy commity a úzká oprava pozdního Pages důkazu jsou v
