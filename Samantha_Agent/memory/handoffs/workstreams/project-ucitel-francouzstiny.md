@@ -4,10 +4,68 @@ Nazev: UcitelFrancouzstiny
 Pracovni proud: project-ucitel-francouzstiny
 Typ: Project
 Priorita: 1
-Stav: nasazeno, ceka na fyzickou Mac prejimku
+Stav: lokalni oprava blokace Terry; posledni nasazeni zachovane
 Pripomenout pri startu: ne
 Datum: 2026-12-02
 Posledni potvrzene vydani: 49dbd07f, navazujici oprava CSV a vysledkove zapisy; technicka prejimka hotova.
+
+## 2026-12-03 09:27 CET — Zaseklá příprava, místní oprava obnovy
+
+Hotovo: Diagnostikovaná skutečná blokace učebny. Poslední příprava má
+v soukromé DB stav unknown a vznikla2.12.ve20:51:59 CET; neexistuje k ní
+intent/response ani známý Codex thread/turn. Safari po otevření skutečné
+učebny potvrdilo starý pending a disabled nabídku/odeslání. Server state je
+HTTP200 a současný čistě čtecí initialize/model-list/resolve_role vybral
+Terra/medium úspěšně. Původní payload měl5295 znaků proti limitu24000.
+
+Příčina prokázané trvalé blokace: UI drží pending bez konečného čekání,
+Obnovit stav během busy hned vracelo bez dohledání a backend blokoval celý
+lesson_id i po výslovném opuštění a nové revizi. Stará chyba před založením
+modelového journalu byla sloučená do obecného unknown bez konkrétního důvodu.
+Přesný historický důvod selhání spojení/volby modelu není dochovaný; nelze
+ho vydávat za prokázaný timeout nebo za jisté neodeslání. Původní pokus se
+neopakoval a jeho záznam se nepřeznačoval podle pouhé absence souboru.
+
+Rozhodnutí: Oprava místně v existující Data větvi
+`data/french-tutor-recovery-20261203`, základ3d738839. Main a běžící Cockpit
+beze změny. Nový placený teacher/audio pokus, push, nasazení ani restart
+nebyly provedené. Stávající WhatsApp vydání/párování a jeho foreground worker
+zůstaly mimo tuto změnu; původní učební DB byla jen čtená.
+
+Lokální oprava: čekání POST má100s/GET15s mez, stejný request_id/draft se
+při timeoutu zachová. Obnovit stav umí pouze GET původní účtenky i během
+čekání a pozdní HTTP odpověď už nepřepíše obnovený stav. Server vrací
+bezpečný přehled nevyřízených operací a původní text i novému browseru;
+UI ho ukáže v rozbalitelném panelu s Obnovit stav/Změnit téma. Žádné
+periodické modelové polling nebo retry. Změna tématu zachová celý pending
+včetně textu i DB historii. Jen výslovné abandon oddělí starší revizi;
+pouhá nápověda či jiná revizní změna neopravňuje opakovat neznámou akci.
+Případný pozdní modelový výsledek se uloží jako stale do původní historie.
+Historie už nepadá při unknown bez evaluation.
+
+Driver nyní zapisuje journal před připojením, rozlišuje connect/model_list/
+role_resolution/thread_start/role_recheck/turn_start. Uchová typ chyby,
+zdrojový soubor/funkci/řádek a typ příčiny bez raw výjimky, promptu či
+credentials. Jen nový vlastní důkaz před jediným send_text dovolí terminal
+rejected/not_dispatched. Po vstupu do send_text zůstává nejistota; žádný
+nový tah ani automatický retry. Starý pokus bez důkazu zůstává unknown.
+
+Technický důkaz:54 cílených Python testů včetně20 Node frontend scénářů
+PASS. Nové regrese: preflight bez jediného dispatch, ztracené ACK není
+not_dispatched, refresh během visícího POST, časová mez, čerstvý browser,
+hint nesmí obejít unknown, explicitní abandon/nová domluva/pozdní stale.
+Safari nad oddělenou syntetickou DB/FakeTeacher PASS: původní unknown/text,
+čtecí refresh, Změnit téma odblokuje menu, jiná domluva a zahájení plánu,
+historie ukazuje původní text bez chyby a bez replay. FakeTeacher není
+placená přejímka Terry. Povinná programová brána, konečný commit a soukromý
+diagnostický důkaz: private/french_tutor_recovery_20261203/completion.json.
+
+Další krok: po samostatném schválení začlenit tento commit a předchozí
+výsledkový3d738839 do aktuálního mainu, ověřit celý kandidát a jediné
+registrované p+n. Poté obnovit učebnu a vědomě Změnit téma; původní zadání
+zůstane v historii. Živý nový test Terry jen na konkrétní pokyn, bez
+opakování původní nejisté přípravy. Riziko: oprava ještě není v běžícím
+Cockpitu a původní přípravu bez zachovaného journalu nelze zpětně doložit.
 
 ## Aktuální výsledek — 2026-12-02 20:50 CET
 

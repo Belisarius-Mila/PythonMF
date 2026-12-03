@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import re
+import traceback
 from uuid import uuid4
 from app.file_persistence import atomic_write_json
 from app.codex_appserver import final_agent_answer
@@ -85,6 +86,24 @@ def validate_answer(value, known_uids, action):
     return value
 
 
+def failure_evidence(exc, stage):
+    frames=traceback.extract_tb(exc.__traceback__)
+    last=frames[-1] if frames else None
+    result={'stage':stage,'error_type':type(exc).__name__}
+    if last:result['origin']={'file':Path(last.filename).name,'function':last.name,'line':last.lineno}
+    if exc.__cause__ is not None:result['cause_type']=type(exc.__cause__).__name__
+    return result
+
+
+class TutorNotDispatched(TutorError):
+    """The owned driver failed before its only send_text invocation."""
+    def __init__(self, stage, error_type, evidence=None):
+        super().__init__('Příprava spojení s Terrou selhala před odesláním zadání. Původní pokus se neopakuje.')
+        self.stage=stage
+        self.error_type=error_type
+        self.evidence=evidence or {'stage':stage,'error_type':error_type}
+
+
 class CodexFrenchTeacher:
     def __init__(self, *, roles_path=agent_roles.CONFIG_PATH, client_factory=None):
         self.roles_path=Path(roles_path)
@@ -96,37 +115,56 @@ class CodexFrenchTeacher:
         except agent_roles.AgentRoleError:return False
 
     def __call__(self, payload, context_root, *, on_event=None):
-        text=json.dumps(payload,ensure_ascii=False)
-        if len(text)>24000:raise TutorError('Kontext lekce je příliš dlouhý. Zúž téma.')
         home=Path(context_root);home.mkdir(parents=True,exist_ok=True,mode=0o700)
         intent=home/'intent.json'
         if intent.exists():raise TutorError('Původní tah má trvalý záznam. Lze ho jen dohledat, ne odeslat znovu.')
-        with self.client_factory() as client:
-            selected=agent_roles.resolve_role(client.list_models(include_hidden=True),path=self.roles_path,role=ROLE)
-            saved={'selection':selected,'client_id':'french-'+str(uuid4()),'thread_id':None,'turn_id':None}
+        saved={'journal_version':1,'stage':'preflight','dispatch_state':'not_dispatched',
+               'selection':None,'client_id':'french-'+str(uuid4()),'thread_id':None,'turn_id':None}
+        atomic_write_json(intent,saved)
+        try:
+            text=json.dumps(payload,ensure_ascii=False)
+            if len(text)>24000:raise TutorError('Kontext lekce je příliš dlouhý. Zúž téma.')
+            saved['stage']='connect';atomic_write_json(intent,saved)
+            with self.client_factory() as client:
+                saved['stage']='model_list';atomic_write_json(intent,saved)
+                models=client.list_models(include_hidden=True)
+                saved['stage']='role_resolution';atomic_write_json(intent,saved)
+                selected=agent_roles.resolve_role(models,path=self.roles_path,role=ROLE)
+                saved.update(selection=selected,stage='thread_start')
+                atomic_write_json(intent,saved)
+                disabled=('browser','computer_use','remote_plugin','image_generation','view_image',
+                          'code_mode','code_mode_host','sleep_tool','tool_suggest','in_app_browser','browser_use',
+                          'browser_use_external','browser_annotation_api','browser_use_full_cdp_access',
+                          'search_tool','tool_search','plugin_hooks','multi_agent_v2_dynamic_tools')
+                isolated=start_data_only_thread(client,home/'empty',selected['model'],INSTRUCTIONS,
+                    restrict_read_access=True,disabled_features=disabled,ephemeral=False)
+                saved.update(thread_id=isolated['thread_id'],permission_profile=isolated['permission_profile'])
+                atomic_write_json(intent,saved)
+                saved['stage']='role_recheck';atomic_write_json(intent,saved)
+                agent_roles.assert_current(selected,path=self.roles_path,role=ROLE)
+                if on_event:on_event('sending',isolated['thread_id'])
+                def accepted(turn):
+                    saved.update(turn_id=turn,dispatch_state='accepted');atomic_write_json(intent,saved)
+                saved.update(stage='turn_start',dispatch_state='dispatching');atomic_write_json(intent,saved)
+                receipt=client.send_text(thread_id=isolated['thread_id'],text=text,model=selected['model'],
+                    client_message_id=saved['client_id'],on_turn_accepted=accepted,
+                    effort=selected['reasoning_effort'],approval_policy='never',permission_profile=isolated['permission_profile'],
+                    service_tier_for_turn='default',output_schema=SCHEMA)
+                if not receipt.delivered:raise TutorError('Odpověď Terry není potvrzená; pokus neopakuj.')
+                from app.release_usage import normalize_usage
+                result={'answer':receipt.answer,'selection':selected,'usage':normalize_usage(receipt.thread_token_usage),
+                        'permission_profile':isolated['permission_profile']}
+                atomic_write_json(home/'response.json',result)
+                saved.update(stage='completed',dispatch_state='completed');atomic_write_json(intent,saved)
+                return result
+
+        except Exception as exc:
+            # Never persist raw provider exceptions, prompts or credentials.
+            saved['failure']=failure_evidence(exc,saved['stage'])
             atomic_write_json(intent,saved)
-            disabled=('browser','computer_use','remote_plugin','image_generation','view_image',
-                      'code_mode','code_mode_host','sleep_tool','tool_suggest','in_app_browser','browser_use',
-                      'browser_use_external','browser_annotation_api','browser_use_full_cdp_access',
-                      'search_tool','tool_search','plugin_hooks','multi_agent_v2_dynamic_tools')
-            isolated=start_data_only_thread(client,home/'empty',selected['model'],INSTRUCTIONS,
-                restrict_read_access=True,disabled_features=disabled,ephemeral=False)
-            saved.update(thread_id=isolated['thread_id'],permission_profile=isolated['permission_profile'])
-            atomic_write_json(intent,saved)
-            agent_roles.assert_current(selected,path=self.roles_path,role=ROLE)
-            if on_event:on_event('sending',isolated['thread_id'])
-            def accepted(turn):
-                saved['turn_id']=turn;atomic_write_json(intent,saved)
-            receipt=client.send_text(thread_id=isolated['thread_id'],text=text,model=selected['model'],
-                client_message_id=saved['client_id'],on_turn_accepted=accepted,
-                effort=selected['reasoning_effort'],approval_policy='never',permission_profile=isolated['permission_profile'],
-                service_tier_for_turn='default',output_schema=SCHEMA)
-            if not receipt.delivered:raise TutorError('Odpověď Terry není potvrzená; pokus neopakuj.')
-            from app.release_usage import normalize_usage
-            result={'answer':receipt.answer,'selection':selected,'usage':normalize_usage(receipt.thread_token_usage),
-                    'permission_profile':isolated['permission_profile']}
-            atomic_write_json(home/'response.json',result)
-            return result
+            if saved['dispatch_state']=='not_dispatched':
+                raise TutorNotDispatched(saved['stage'],type(exc).__name__,saved['failure']) from None
+            raise
 
     def recover(self,context_root):
         """One read of the original persisted turn. Never starts or resumes a turn."""
@@ -134,6 +172,10 @@ class CodexFrenchTeacher:
         if (home/'response.json').is_file():return json.loads((home/'response.json').read_text())
         if not (home/'intent.json').is_file():return None
         saved=json.loads((home/'intent.json').read_text())
+        if (saved.get('journal_version')==1 and saved.get('dispatch_state')=='not_dispatched'
+                and saved.get('failure') and not saved.get('turn_id')):
+            return {'dispatch_state':'not_dispatched','failure':saved['failure'],
+                    'message':'Příprava spojení s Terrou selhala před odesláním zadání. Původní pokus se neopakuje.'}
         if not saved.get('thread_id') or not saved.get('turn_id'):return None
         with self.client_factory() as client:
             raw=client.transport.request('thread/read',{'threadId':saved['thread_id'],'includeTurns':True})

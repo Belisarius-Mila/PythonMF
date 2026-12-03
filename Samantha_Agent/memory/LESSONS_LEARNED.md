@@ -3315,3 +3315,18 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Ověření: skutečný zvlášť povolený nový test Terry a čtecí readback stejného
   dokončeného tahu PASS; izolace/recovery v test_french_tutor. Starý ephemeral
   timeout zůstává nejistý. Důkaz private french_tutor_phase2_20261202/completion.json.
+
+
+### 2026-12-03 09:27 CET — Neznámá učební akce nesmí zamknout celé další téma
+
+- Problém: browser držel pending bez meze, refresh během busy nic nečetl;
+  backend blokoval lesson_id i po opuštění. Selhání před intentem ztratilo
+  příčinu a stará neznámá operace zůstala bez dohledatelného vlákna.
+- Řešení: žurnál ještě před preflightem, fáze/typ/zdroj chyby bez raw obsahu;
+  not_dispatched jen z vlastního důkazu před send_text. Ohraničit čekání,
+  dovolovat GET původní účtenky během busy, ukázat pending ze serveru a
+  původní text. Jen výslovné abandon oddělí starší revizi; hint to nesmí
+  obejít. Pozdní výsledek patří do staré historie, nikdy nový turn/start.
+- Ověření:54 Python včetně20 Node PASS, Safari syntetická unknown→refresh→
+  abandon→jiná domluva→start, původní text v historii. Bez placeného pokusu,
+  změny skutečné DB nebo nasazení; private/french_tutor_recovery_20261203/.

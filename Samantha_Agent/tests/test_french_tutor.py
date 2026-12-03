@@ -607,6 +607,69 @@ class FrenchTutorRecoveryTests(unittest.TestCase):
         self.assertEqual(receipt['operation']['status'],'done');self.assertIsNotNone(receipt['state']['proposal'])
         self.assertEqual(len(self.teacher.calls),1)
 
+    def test_driver_preflight_failure_is_durable_and_proves_no_turn_dispatch(self):
+        from app.french_tutor_teacher import TutorNotDispatched
+        calls=[]
+        def unavailable():calls.append('connect');raise ConnectionError('PRIVATE-PROVIDER-DETAIL')
+        teacher=CodexFrenchTeacher(client_factory=unavailable)
+        context=self.base/'preflight-failure'
+        with self.assertRaises(TutorNotDispatched):teacher({'action':'chat','text':'Synthetic'},context)
+        saved=json.loads((context/'intent.json').read_text())
+        self.assertEqual(saved['dispatch_state'],'not_dispatched')
+        self.assertEqual(saved['failure']['stage'],'connect');self.assertEqual(saved['failure']['error_type'],'ConnectionError')
+        self.assertEqual(saved['failure']['origin']['function'],'unavailable')
+        self.assertNotIn('PRIVATE-PROVIDER-DETAIL',(context/'intent.json').read_text())
+        self.assertEqual(teacher.recover(context)['dispatch_state'],'not_dispatched')
+        with self.assertRaises(TutorError):teacher({'action':'chat','text':'Synthetic'},context)
+        self.assertEqual(calls,['connect'])
+
+    def test_driver_failure_after_send_invocation_never_claims_not_dispatched(self):
+        from tests.test_routine_tasks import FakeClient
+        class Client(FakeClient):
+            def list_models(self,**_):return [dict(model='gpt-6.1-terra',supportedReasoningEfforts=[dict(reasoningEffort='medium')])]
+            def send_text(self,**kw):self.turns.append(kw);raise TimeoutError()
+        client=Client(answer=teacher_value())
+        roles=self.base/'test-roles.json';roles.write_text(json.dumps({'schema':1,'roles':{'french_tutor':candidate_binding()}}))
+        teacher=CodexFrenchTeacher(roles_path=roles,client_factory=lambda:client)
+        context=self.base/'uncertain-send'
+        with self.assertRaises(TimeoutError):teacher({'action':'chat','text':'Synthetic'},context)
+        saved=json.loads((context/'intent.json').read_text())
+        self.assertEqual(saved['dispatch_state'],'dispatching');self.assertEqual(saved['failure']['stage'],'turn_start')
+        self.assertIsNone(teacher.recover(context));self.assertEqual(len(client.turns),1)
+
+    def test_known_preflight_rejection_is_terminal_and_does_not_repeat_the_request(self):
+        from app.french_tutor_teacher import TutorNotDispatched
+        service=self.live()
+        self.teacher.handler=lambda p:(_ for _ in ()).throw(TutorNotDispatched('preflight','ConnectionError'))
+        body=dict(request_id=str(uuid4()),confirmed=True,lesson_id=None,revision=0,text='Synthetic lesson')
+        result=service.action('chat',body)
+        self.assertEqual(result['operation']['status'],'rejected')
+        self.assertIn('před odesláním',result['operation']['message'])
+        self.assertTrue(service.operation(body['request_id'])['recorded'])
+        self.assertEqual(result['pending_operations'],[])
+        service.action('chat',body);self.assertEqual(len(self.teacher.calls),1)
+
+    def test_unknown_text_survives_reload_and_only_explicit_topic_change_fences_it_off(self):
+        service=self.live();state=service.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='parler'))
+        self.teacher.handler=lambda p:(_ for _ in ()).throw(TimeoutError())
+        original=self.body(state,text='Synthetic original topic')
+        with self.assertRaises(RuntimeError):service.action('chat',original)
+        state=service.state();self.assertEqual(state['pending_operations'][0]['text'],original['text'])
+        state=service.action('hint',self.body(state))
+        with self.assertRaises(TutorConflict):service.action('chat',self.body(state,text='Must not repeat after a hint'))
+        self.assertEqual(len(self.teacher.calls),1)
+        state=service.action('abandon',self.body(state));self.assertEqual(state['pending_operations'],[])
+        self.teacher.handler=None
+        state=service.action('chat',self.body(state,text='Synthetic different topic'))
+        self.assertEqual(state['operation']['status'],'done');self.assertEqual(len(self.teacher.calls),2)
+        proposal=state['proposal']
+        self.teacher.recover=lambda p:{'answer':json.dumps(teacher_value())}
+        recovered=service.operation(original['request_id'])
+        self.assertEqual(recovered['operation']['status'],'stale')
+        self.assertEqual(service.state()['proposal'],proposal)
+        history=service.history_detail(original['lesson_id'])
+        self.assertTrue(any(x['text']==original['text'] for x in history['unapplied']))
+
     def test_driver_recovery_checks_exact_turn_and_client_without_start_or_resume(self):
         root=self.base/'persisted';root.mkdir()
         from app.file_persistence import atomic_write_json

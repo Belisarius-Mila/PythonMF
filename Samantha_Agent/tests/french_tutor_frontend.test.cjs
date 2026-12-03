@@ -75,6 +75,7 @@ function classroom({storageDenied = false, stateOverride = {}, immediateChat = f
       }
       return {ok:true,status:200,json:async()=>state};
     }};
+  context.setTimeout=setTimeout;context.clearTimeout=clearTimeout;
   vm.runInNewContext(fs.readFileSync('app/frontend/french_tutor/app.js','utf8'),context);
   return {elements,posts,played,release:()=>releaseChat(),settle:()=>new Promise(resolve=>setImmediate(resolve))};
 }
@@ -197,4 +198,44 @@ test('single change-topic control archives active work and reveals selection wit
   assert.equal(f.posts.length,1);assert.ok(f.posts[0].url.endsWith('/abandon'));
   assert.equal(f.elements.startForm.hidden,false);assert.equal(f.elements.changeTopicBtn.hidden,true);
   assert.match(f.elements.status.textContent,/výsledky jsou uložené/);
+});
+
+test('a hanging POST has a bounded wait, preserves its text and never resends',async()=>{
+ const values=new Map(),posts=[],notices=[];
+ const storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const state={phase:'teacher',topics:[],lesson:null};
+ const controller=createTutorController({storage,uuid:()=> 'bounded-original',render:()=>{},notify:m=>notices.push(m),requestTimeoutMs:5,
+  request:async(url,data)=>{if(data){posts.push(data);return new Promise(()=>{});}return url.includes('/operations/')?{recorded:false,unknown:true}:state;}});
+ await controller.load();controller.draft('chat','Synthetic original text');
+ assert.equal(await controller.act('chat',{text:'Synthetic original text'}),false);
+ assert.equal(controller.draft('chat'),'Synthetic original text');
+ await controller.load();await controller.act('chat',{text:'Must not resend'});
+ assert.equal(posts.length,1);assert.ok([...values.values()].some(v=>v.includes('bounded-original')));
+ assert.ok(notices.some(m=>m.includes('časový limit')));
+});
+test('refresh reads the exact receipt while its POST is still waiting and ignores a late response',async()=>{
+ const values=new Map(),calls=[];let finish;
+ const storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const original={phase:'teacher',topics:[],lesson:null};const recovered={...original,proposal:{id:'proposal',title:'Recovered'}};
+ let current=original;
+ const controller=createTutorController({storage,uuid:()=> 'waiting-original',render:()=>{},notify:()=>{},request:async(url,data)=>{
+  calls.push({url,data});if(data)return new Promise(r=>{finish=r;});
+  if(url.includes('/operations/')){current=recovered;return {recorded:true,state:recovered};}return current;
+ }});
+ await controller.load();const pending=controller.act('chat',{text:'Synthetic'});
+ await controller.load();assert.equal(controller.getState().proposal.title,'Recovered');
+ finish(original);assert.equal(await pending,false);assert.equal(controller.getState().proposal.title,'Recovered');
+ assert.equal(calls.filter(x=>x.data).length,1);assert.ok(calls.some(x=>x.url.endsWith('/operations/waiting-original')));
+});
+test('a fresh browser sees the server pending text and cannot bypass its original request',async()=>{
+ const values=new Map(),posts=[],renders=[];
+ const storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ let state={phase:'teacher',topics:[],lesson:{id:'closed',revision:1,complete:true},pending_operations:[{id:'server-original',kind:'chat',status:'unknown',lesson_id:'closed',revision:1,text:'Preserved server text'}]};
+ const controller=createTutorController({storage,uuid:()=> 'explicit-topic-change',render:(s,f)=>renders.push(f),notify:()=>{},request:async(url,data)=>{
+  if(data){posts.push({url,data});state={...state,pending_operations:[],lesson:{...state.lesson,revision:2}};}return state;
+ }});
+ await controller.load();assert.equal(renders.at(-1).recovery.data.text,'Preserved server text');
+ await controller.act('chat',{text:'Must not bypass'});assert.equal(posts.length,0);
+ await controller.abandon();assert.equal(posts.length,1);assert.ok(posts[0].url.endsWith('/abandon'));
+ assert.ok([...values.values()].some(v=>v.includes('server-original')&&v.includes('Preserved server text')));
 });
