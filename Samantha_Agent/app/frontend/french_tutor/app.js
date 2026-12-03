@@ -119,7 +119,7 @@ function createTutorController({request, storage, uuid, render, notify, requestT
 if (typeof module !== 'undefined') module.exports = {createTutorController};
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
-  let current = null, activeAudio = null, grammarOpen = false, renderedDraftKey = '', audioSerial = 0, recorder = null, voiceBlob = null, previewURL = null, recordingScope = '', recorderStatus = 'idle';
+  let current = null, activeAudio = null, grammarOpen = false, renderedChatRevision = '', renderedDraftKey = '', audioSerial = 0, recorder = null, voiceBlob = null, previewURL = null, recordingScope = '', recorderStatus = 'idle';
   function notify(message) { $('status').textContent = message; }
   function text(parent, tag, value, className = '') {
     const el = document.createElement(tag); el.textContent = value; el.className = className; parent.append(el); return el;
@@ -218,8 +218,14 @@ if (typeof document !== 'undefined') {
       $('answerMode').textContent = voice?.used ? 'Hlasová odpověď · potvrzený přepis (můžeš ho dále opravit)' : 'Psaná odpověď';
       $('answerInput').value = l && l.evaluation ? l.answer : controller.draft('answer');
       $('chatInput').value = controller.draft('chat');
-      $('messages').replaceChildren();
-      for (const message of state.chat || (l ? l.messages : [])) { const div = text($('messages'), 'div', '', 'message ' + message.role); text(div, 'span', message.role === 'user' ? 'Jana' : message.role === 'teacher' ? 'Terra' : 'Průvodce', 'who'); text(div, 'div', message.text); }
+      const messages = state.chat || (l ? l.messages : []);
+      const chatRevision = JSON.stringify(messages);
+      if (chatRevision !== renderedChatRevision) {
+        $('messages').replaceChildren();
+        for (const message of [...messages].reverse()) { const div = text($('messages'), 'div', '', 'message ' + message.role); text(div, 'span', message.role === 'user' ? 'Jana' : message.role === 'teacher' ? 'Terra' : 'Průvodce', 'who'); text(div, 'div', message.text); }
+        $('messages').scrollTop = 0;
+        renderedChatRevision = chatRevision;
+      }
       $('analysis').replaceChildren();
       if (l && l.evaluation) {
         const e = l.evaluation, div = text($('analysis'), 'div', '', 'feedback ' + e.verdict);

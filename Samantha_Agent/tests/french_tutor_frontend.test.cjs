@@ -69,7 +69,7 @@ function classroom({storageDenied = false, stateOverride = {}, immediateChat = f
     fetch:async (url,options)=>{
       if(options.body){const body=JSON.parse(options.body);posts.push({url,body});
         if(url.endsWith('/hint')){lesson={...lesson,hinted:true,revision:lesson.revision+1,grammar:{title:'Slovíčka',rule:'Pravidlo',example:'Příklad',forms:[]},exercise:{...lesson.exercise,hint:'fenêtre'}};state={...state,lesson};}
-        if(url.endsWith('/chat')) { if (!immediateChat) await new Promise(resolve=>{releaseChat=resolve;}); else state={...state,proposal:{id:'proposal1',title:'Domluvené téma',exercise_count:3}}; }
+        if(url.endsWith('/chat')) { if (!immediateChat) await new Promise(resolve=>{releaseChat=resolve;}); else state={...state,proposal:{id:'proposal1',title:'Domluvené téma',exercise_count:3},chat:[...(state.chat||lesson?.messages||[]),{role:'user',text:body.text},{role:'teacher',text:'Nová odpověď Terry'}]}; }
         if(url.endsWith('/abandon')) { lesson={...lesson,complete:true,closed:true,revision:lesson.revision+1,exercise:null}; state={...state,lesson}; }
         if(url.endsWith('/start')) { lesson={id:'new-lesson',topic:body.topic,title:body.verb||body.topic,revision:0,position:0,total:6,complete:false,grammar:{hidden:true},exercise:null,messages:[]};state={...state,lesson}; }
       }
@@ -283,4 +283,19 @@ test('a timeout after a running receipt stops claiming proven preparation',async
  }});
  await controller.load();const working=controller.act('chat',{text:'Synthetic'});await controller.load();assert.equal(renders.at(-1).working,true);
  await working;assert.equal(renders.at(-1).working,false);assert.equal(renders.at(-1).pending,true);
+});
+
+test('chat renders newest first without mutating chronology, refresh preserves reading position',async()=>{
+ const chat=[{role:'user',text:'Starý dotaz'},{role:'teacher',text:'Starší odpověď'},{role:'user',text:'Poslední dotaz'},{role:'teacher',text:'Poslední odpověď'}];
+ const f=classroom({stateOverride:{chat},immediateChat:true});await f.settle();
+ const rows=()=>f.elements.messages.children.map(row=>row.children[1].textContent);
+ assert.deepEqual(rows(),['Poslední odpověď','Poslední dotaz','Starší odpověď','Starý dotaz']);
+ assert.equal(chat[0].text,'Starý dotaz');assert.equal(f.elements.messages.scrollTop,0);
+ const originalRow=f.elements.messages.children[0];f.elements.messages.scrollTop=150;
+ await f.elements.refreshBtn.handlers.click();assert.equal(f.elements.messages.scrollTop,150);assert.equal(f.elements.messages.children[0],originalRow);
+ f.elements.chatInput.value='Další dotaz';await f.elements.chatForm.handlers.submit({preventDefault(){}});
+ assert.equal(rows()[0],'Nová odpověď Terry');assert.equal(rows()[1],'Další dotaz');assert.equal(f.elements.messages.scrollTop,0);
+ assert.equal(f.elements.chatInput.focusOptions,undefined);
+ const html=require('node:fs').readFileSync('app/frontend/french_tutor/page.html','utf8');
+ assert.ok(html.indexOf('id="chatForm"')<html.indexOf('id="messages"'));
 });

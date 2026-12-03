@@ -559,3 +559,35 @@ a prázdný odeslaný draft. Hláška za běhu byla fyzicky ověřená syntetick
 nový skutečný modelový tah nebyl zkušebně volaný. Soukromá autorita
 private/french_tutor_wait_20261203/release-result.json,
 live-verification.json a completion.json.
+
+
+## 2026-12-03 13:24 CET — Obrácený chat a rozlišení vzdálené latence
+
+Hotovo: Lokálně je dialog obrácený: nejnovější zpráva první, psaní nad
+historií. Nový obsah vrátí jen posuvník historie nahoru, nezměněný refresh
+zachová čtené místo. Pořadí v databázi ani v kontextu modelu se nemění.
+
+Rozhodnutí: Pětiminutová příprava není doložený běžný čas učitele. Původní
+tah320892ms měl přes306s před začátkem agentMessage a asi14,6s vypsání.
+Přesná vzdálená příčina není uložená; nelze tvrdit frontu, dlouhé uvažování
+ani slíbit rychlost po zkrácení promptu. Ostatní4 dohledané tahy trvaly
+6,5–21,6s; poslední7,8s. Podobně dlouhý plán3161 znaků vznikl za21,6s.
+Role Terra/medium, Standard i její bezpečnostní profil zůstávají stejné.
+
+Další krok: Dokončit místní bránu a commit; ostré p+n tohoto nového kroku
+není nově zadané. Případný jediný syntetický test Terra/low čeká na Mílův
+výslovný souhlas podle pravidla rolí v AGENTS.md. Katalog low podporuje;
+test ani aktivace neproběhly a žádné zrychlení low není naměřené.
+
+Navrhované další kroky: Schválený low test může připravit návrh změny role,
+jedna zkouška nedokládá trvalou rychlost ani celou pedagogickou kvalitu.
+Případné nasazení zůstává samostatný krok. Živou rozehranou lekci Jany
+neměnit, staré přípravy ani placené akce neopakovat.
+
+Technický důkaz:26 Node scénářů PASS včetně skutečného renderu, zachování
+čteného místa, nové odpovědi nahoře a neměnného chronologického vstupu.
+Safari fyzicky na samostatném FakeTeacher ukázalo pořadí nejnovější odpověď,
+nový dotaz, starší dialog. Testovací tab zavřený, vlastní server zastavený;
+skutečná učebna zachovaná. Soukromá autorita
+private/french_tutor_latency_20261203/original-latency.json,
+recent-latency.json, low-test-proposal.json a completion.json.

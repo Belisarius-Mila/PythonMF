@@ -3345,3 +3345,10 @@ Doplnění 2026-12-03 07:37 CET: oprava vydaná 470e4502, nový CI 47049473059 o
 - Problém: přijatý modelový tah dokončil obsah za320892ms, klient skončil90s; refresh navíc oddělil ještě čekající POST od výsledku.
 - Řešení: sladit meze učitel420s/browser450s, přesná hláška přípravy, po timeoutu jen čtení původního tahu. Nezaměnit unknown za běžící stav bez přesné identity. Neodpojit POST při nefinální obnově; po dohledaném dokončení mazat draft jen při shodě s odeslaným textem.
 - Ověření: původní skutečný plán6 obnovený bez nové generace;57 Python včetně25 Node PASS a Safari čekání na syntetických datech. Soukromý důkaz private/french_tutor_wait_20261203/completion.json.
+
+
+### 2026-12-03 13:24 CET — Rozlišit celkovou latenci a čas vypsání odpovědi
+
+- Problém: jediný tah320,9s svádí k závěru, že model musí vždy připravovat lekci5min.
+- Řešení: čtecí audit původních turnů a časů jednotlivých agentMessage, porovnání podobně velkého hotového plánu. Jednotlivý outlier ani nula vykázaných reasoning tokenů nedokládají konkrétní vzdálenou příčinu. Změnu úsilí/modelu neaktivovat bez schválené zkoušky.
+- Ověření:4 další hotové původní tahy6,5–21,6s; pomalý tah měl přes306s před textem/14,6s text. Žádné nové modelové volání; private french_tutor_latency_20261203/.
