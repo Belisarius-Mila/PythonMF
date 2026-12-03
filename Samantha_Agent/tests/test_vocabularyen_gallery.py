@@ -197,7 +197,11 @@ class VocabularyGalleryTests(unittest.TestCase):
         self.assertEqual(yard['image'],'assets/vocabulary-en/courtyard.webp')
         see=next(i for i in self.manifest['items'] if i['uid']=='ven-0533')
         self.assertEqual(see['image'],'assets/vocabulary-en/see-verb.webp')
-        self.assertEqual(self.manifest['stats']['uniqueImageFiles'],492)
+        for uid,stem in [('ven-0101','zoo'),('ven-0420','worry')]:
+            item=next(i for i in self.manifest['items'] if i['uid']==uid)
+            self.assertEqual(item['image'],f'assets/vocabulary-en/{stem}.webp')
+            self.assertEqual(item['imageSource'],'catalog')
+        self.assertEqual(self.manifest['stats']['uniqueImageFiles'],494)
 
     def test_every_sentence_and_translation_stays_with_its_source_meaning(self):
         source={(row['EN'],row['CZ']):row for row in self.rows}

@@ -5925,3 +5925,32 @@ Git návaznost. Soukromé výsledky v
 family_calendar/sms_review_completion_20261201/release_lock_readonly_audit.json,
 integration_lock_validation.json, integration_result.json a release_result.json.
 První předání p+n skončilo před vytvořením úlohy: žádný push/deploy ani model.
+
+
+## 2026-12-03 18:59 CET — Vlastní ilustrace zoo a worry
+
+Hotovo: Dvě schválené nové ilustrace jsou uložené v Pict/zoo.webp a
+Pict/worry.webp. Zoo má návštěvníky u oddělených výběhů, worry ustarané
+dítě u deštivého okna s batohem. Mapování celých významů a pevná vazba
+katalogu odstranily záměny za garden/do, oba náhledy jsou obnovené.
+
+Rozhodnutí: Míla výslovně schválil výrobu obou obrazů, mapování a p+n.
+Boots znovu vyzkoušel a fungují; žádná MP3 se nemění ani nevyrábí.
+Použitý vestavěný image_gen, jeden obraz na každé zadání, žádný placený
+fallback. UID, texty, A–D a jiné významy zachovat. Staré soubory nemažeme.
+
+Další krok: Po programové bráně a commitu provést již schválené jediné
+registrované submit_release(wait=True) pro project-vocabulary-en/Pages.
+Žádné nové teacher/audio pokusy ani opakování starých nejistých vydání.
+
+Navrhované další kroky: Veřejná kontrola obou obrázků a nových náhledů po
+publikaci. Případná přejímka na používaném zařízení; bez změn FR/IT nebo
+aktivace soukromých služeb. Nový TVBCP se nezakládá, EN dál používá
+architektura_komunikace_samantha.txt.
+
+Technický důkaz:539 jiných karet přesně zachovaných, změněná jen obrazová
+pole ven-0101/ven-0420.531 obrazových vět/1492 referencí --check PASS,
+oba audio manifesty/boots/garden/do mají původní SHA. Safari ověřilo obě
+skutečné karty na místním exportu. Prompty a rozsah v reports/
+vocabulary_en_zoo_worry_20261203.md; finální brána a vydání mají autoritu
+private/vocabulary_en_zoo_worry_20261203/completion.json.

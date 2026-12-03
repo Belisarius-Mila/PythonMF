@@ -1,6 +1,6 @@
 {
   "app": "VocabularyEN",
-  "generatedAt": "2026-11-20T15:50:18.412048+00:00",
+  "generatedAt": "2026-12-03T17:54:16.645094+00:00",
   "sourceCsv": "VocabularyEN/VocabularyEN.csv",
   "itemCount": 541,
   "wordSets": [
@@ -20,11 +20,11 @@
     "withSentence": 541,
     "withSentenceTranslation": 541,
     "imageSources": {
-      "catalog": 138,
+      "catalog": 140,
       "direct": 342,
-      "mapping": 61
+      "mapping": 59
     },
-    "uniqueImageFiles": 492
+    "uniqueImageFiles": 494
   },
   "items": [
     {
@@ -3630,10 +3630,10 @@
       "wordSets": [],
       "selected": true,
       "hardTraining": false,
-      "image": "assets/vocabulary-en/garden.jpg",
-      "imageStem": "garden",
-      "imageRequestedStem": "garden",
-      "imageSource": "mapping",
+      "image": "assets/vocabulary-en/zoo.webp",
+      "imageStem": "zoo",
+      "imageRequestedStem": "zoo",
+      "imageSource": "catalog",
       "imageMissing": false,
       "uid": "ven-0101",
       "primaryGroup": "topic-08",
@@ -3652,7 +3652,7 @@
       "active": true,
       "teachingType": "word",
       "sourceIds": [],
-      "thumbnail": "assets/vocabulary-en-thumbs/garden-eb89133a581f6f61.webp"
+      "thumbnail": "assets/vocabulary-en-thumbs/zoo-7ce45e6844afea56.webp"
     },
     {
       "id": 102,
@@ -15717,10 +15717,10 @@
       ],
       "selected": false,
       "hardTraining": false,
-      "image": "assets/vocabulary-en/do.webp",
-      "imageStem": "do",
-      "imageRequestedStem": "do",
-      "imageSource": "mapping",
+      "image": "assets/vocabulary-en/worry.webp",
+      "imageStem": "worry",
+      "imageRequestedStem": "worry",
+      "imageSource": "catalog",
       "imageMissing": false,
       "uid": "ven-0420",
       "primaryGroup": "topic-15",
@@ -15741,7 +15741,7 @@
       "sourceIds": [
         "benji"
       ],
-      "thumbnail": "assets/vocabulary-en-thumbs/do-cd01c1a9ebf73e9b.webp"
+      "thumbnail": "assets/vocabulary-en-thumbs/worry-9ea848f319ea35d9.webp"
     },
     {
       "id": 421,
@@ -20126,5 +20126,5 @@
       }
     ]
   },
-  "revision": "a6496af97f918116b3e5"
+  "revision": "d5b3b8a981fe92542c73"
 }

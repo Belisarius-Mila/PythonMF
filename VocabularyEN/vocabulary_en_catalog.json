@@ -2746,7 +2746,8 @@
       "galleryOrder": 22,
       "related": [],
       "active": true,
-      "teachingType": "word"
+      "teachingType": "word",
+      "imageStemOverride": "zoo"
     },
     {
       "id": 102,
@@ -10951,7 +10952,8 @@
       "galleryOrder": 24,
       "related": [],
       "active": true,
-      "teachingType": "word"
+      "teachingType": "word",
+      "imageStemOverride": "worry"
     },
     {
       "id": 421,
