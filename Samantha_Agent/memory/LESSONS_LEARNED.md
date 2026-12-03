@@ -3324,3 +3324,17 @@ strop. Skutečný DALTAC dokončen17,0578/20, sedm původních částí beze zm�
 - Ověření: DNS regrese FAIL→PASS,6 cílených včetně reálných neposlušných dětí. Řízený blokující C resolver reprodukoval přesně původní řetězec, opravený export pod stejným faultem PASS. Původní remote stack chybí; nový CI zatím neproběhl. Důkaz private ci_italian_dns_fix_20261203/completion.json. Upstream https://github.com/actions/runner-images/issues/14409 .
 
 Doplnění 2026-12-03 07:37 CET: oprava vydaná 470e4502, nový CI 47049473059 ověřil všech281 testů v pokusu2; původní IT export i DNS/cleanup regrese prošly v obou pokusech. Pokus1 zachytil jinou aserci nezměněného FR audio retry testu; lokální přesný test a pokus2 PASS, časování zůstává samostatný follow-up. Výsledky i první neúspěch jsou zachované v private ci_italian_dns_fix_20261203/completion.json; žádné další p+n kvůli opakování CI.
+
+### 2026-12-03 09:27 CET — Neznámá učební akce nesmí zamknout celé další téma
+
+- Problém: browser držel pending bez meze, refresh během busy nic nečetl;
+  backend blokoval lesson_id i po opuštění. Selhání před intentem ztratilo
+  příčinu a stará neznámá operace zůstala bez dohledatelného vlákna.
+- Řešení: žurnál ještě před preflightem, fáze/typ/zdroj chyby bez raw obsahu;
+  not_dispatched jen z vlastního důkazu před send_text. Ohraničit čekání,
+  dovolovat GET původní účtenky během busy, ukázat pending ze serveru a
+  původní text. Jen výslovné abandon oddělí starší revizi; hint to nesmí
+  obejít. Pozdní výsledek patří do staré historie, nikdy nový turn/start.
+- Ověření:54 Python včetně20 Node PASS, Safari syntetická unknown→refresh→
+  abandon→jiná domluva→start, původní text v historii. Bez placeného pokusu,
+  změny skutečné DB nebo nasazení; private/french_tutor_recovery_20261203/.

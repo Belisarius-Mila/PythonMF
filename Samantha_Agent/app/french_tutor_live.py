@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from app.file_persistence import exclusive_file_lock, FileLockTimeoutError
 from app.french_tutor_protocol import TutorError, TutorConflict, identifier, encode
+from app.french_tutor_teacher import TutorNotDispatched, failure_evidence
 
 
 class TutorLiveMixin:
@@ -31,12 +32,30 @@ class TutorLiveMixin:
                 'teacher_execution_digest':__import__('app.french_tutor_activation',fromlist=['execution_digest']).execution_digest(),
                 'notice':'Terra · francouzština pro Janu. Téma můžeš kdykoli změnit; výsledky zůstanou uložené.' if enabled else 'Základ učebny funguje. Živá Terra čeká na bezpečnou aktivaci své samostatné role.'}
 
+    def _blocking_effects(self, con, lesson):
+        if not self._has_table(con,'effects'):return []
+        rows=con.execute("SELECT * FROM effects WHERE lesson IS ? AND state IN ('sending','unknown') ORDER BY created",(lesson['id'] if lesson else None,)).fetchall()
+        # Only an explicit abandonment fences off older effects. A hint or
+        # another revision change is never permission to repeat an unknown call.
+        if lesson and 'status' in lesson.keys() and lesson['status']=='abandoned':
+            rows=[r for r in rows if r['revision']>=lesson['revision']]
+        return rows
+
     def _augment_state(self, con, data):
         data['chat']=[dict(role=r['role'],text=r['text']) for r in con.execute('SELECT role,text FROM (SELECT rowid,role,text FROM messages ORDER BY rowid DESC LIMIT 30) ORDER BY rowid')]
         if self._has_table(con,'skill_labels'):
             labels={r['skill']:r['label'] for r in con.execute('SELECT * FROM skill_labels')}
             for p in data['progress']:p['label']=labels.get(p['skill'],p['label'])
         data['proposal']=None
+        try:lesson=self._lesson(con)
+        except TutorError:lesson=None
+        data['pending_operations']=[]
+        for r in self._blocking_effects(con,lesson):
+            request=json.loads(r['request']);result=json.loads(r['result'] or '{}')
+            data['pending_operations'].append({'id':r['id'],'kind':r['kind'],'status':r['state'],
+                'created':r['created'],'lesson_id':r['lesson'],'revision':r['revision'],
+                'text':request.get('text') or request.get('answer') or '',
+                'message':result.get('message') or 'Terra zpracovává původní požadavek. Nic znovu neposílej.'})
         if self._has_table(con,'effects'):
             current=data.get('lesson')
             used={json.loads(r['snapshot']).get('proposal_id') for r in con.execute('SELECT snapshot FROM lessons')}
@@ -143,7 +162,7 @@ class TutorLiveMixin:
                     if row and kind!='chat' and self._closed(row):raise TutorConflict('Toto téma už je ukončené.')
                     lesson=row['id'] if row else None;position=row['position'] if row else -1
                     ex=json.loads(row['snapshot'])['exercises'][json.loads(row['queue'])[position]] if row and not self._closed(row) else None
-                    if con.execute("SELECT 1 FROM effects WHERE lesson IS ? AND state IN ('sending','unknown')",(lesson,)).fetchone():
+                    if self._blocking_effects(con,row):
                         raise TutorConflict('Původní placená akce ještě není potvrzená. Nic znovu neposílám.')
                     if kind=='answer':
                         if con.execute('SELECT 1 FROM attempts WHERE lesson=? AND position=?',(lesson,position)).fetchone():raise TutorConflict('Odpověď je už vyhodnocená.')
@@ -222,10 +241,17 @@ class TutorLiveMixin:
                         if state=='stale':result={**result,'message':'Výsledek patří dřívějšímu tématu; je zachovaný v jeho historii. Nové téma se nezměnilo.'}
                         con.execute('UPDATE effects SET state=?,result=? WHERE id=?',(state,encode(result),ident))
                         return self._effect_response(con,ident)
+                except TutorNotDispatched as exc:
+                    with self._connect(write=True) as con:
+                        result={'message':str(exc),'dispatch_state':'not_dispatched',
+                                'failure':exc.evidence}
+                        con.execute("UPDATE effects SET state='rejected',result=? WHERE id=?",(encode(result),ident))
+                        return self._effect_response(con,ident)
                 except Exception as exc:
                     with self._connect(write=True) as con:
                         row_result=con.execute('SELECT result FROM effects WHERE id=?',(ident,)).fetchone()
                         saved=json.loads(row_result['result'] or '{}')
+                        saved['failure']=failure_evidence(exc,'provider')
                         con.execute("UPDATE effects SET state='unknown',result=? WHERE id=?",(encode({**saved,'message':'Původní akce nemá potvrzený výsledek; automaticky ji neopakuji.'}),ident))
                     raise RuntimeError('Původní akce nemá potvrzený výsledek. Použij Obnovit stav.') from None
         except FileLockTimeoutError:
@@ -245,6 +271,9 @@ class TutorLiveMixin:
                 with self._connect(write=True) as con:
                     row=con.execute('SELECT * FROM effects WHERE id=?',(ident,)).fetchone()
                     if row['state'] not in {'sending','unknown'}:return
+                    if result.get('dispatch_state')=='not_dispatched':
+                        con.execute("UPDATE effects SET state='rejected',result=? WHERE id=?",(encode(result),ident))
+                        return
                     con.execute('UPDATE effects SET result=? WHERE id=?',(encode(result),ident))
                 try:
                     from app.french_tutor_teacher import validate_answer

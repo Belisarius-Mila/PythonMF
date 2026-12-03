@@ -96,7 +96,7 @@ class FrenchTutor(TutorLiveMixin):
 
     def _base(self):
         return {"learner": "Jana", **self._live_flags(), "chat": [], "proposal": None,
-                "catalog_revision": self.catalog_revision, "vocabulary_count": len(self.items),
+                "catalog_revision": self.catalog_revision, "vocabulary_count": len(self.items), "pending_operations": [],
                 "totals": {key: 0 for key in ("attempts", "independent", "helped", "misses", "checks")},
                 "topics": [{"id":k,"title":v,"planning":k not in {'vocabulary','sentences','verbs'}} for k,v in THEMES.items()],
                 "verbs": self.lesson_options.public(), "tenses":[{"id":k,"title":v} for k,v in TENSES.items()],

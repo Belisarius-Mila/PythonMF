@@ -10,6 +10,7 @@
 <form id="startForm"><label for="topic">Co dnes procvičíme?</label><select id="topic"></select>
 <div id="verbChoices"><label for="verb">Sloveso · celá slovní zásoba</label><select id="verb"></select><label for="tense">Čas nebo způsob</label><select id="tense"></select></div>
 <label for="topicNote">Jak chceš procvičovat? <span class="muted">(volitelné)</span></label><textarea id="topicNote" rows="2" maxlength="600" placeholder="Např. doplňování vět, překlady nebo otázky v rozhovoru…"></textarea><p id="selectionHelp" class="small muted"></p><button class="primary" id="startBtn" type="submit">Začít lekci</button></form>
+<section id="recoveryPanel" class="hint" hidden aria-label="Původní požadavek Terry"><h3>Příprava čeká na ověření</h3><p id="recoveryMessage"></p><details><summary>Původní zadání · zachované bez opakování</summary><pre id="recoveryText"></pre></details><p>Obnovit stav dohledá původní výsledek. Změnit téma zachová zadání i dosavadní výsledky a dovolí pokračovat jiným tématem.</p></section>
 <button id="changeTopicBtn" type="button" hidden>Změnit téma</button>
 
 <div id="messages" class="messages" aria-label="Rozhovor k lekci"></div>

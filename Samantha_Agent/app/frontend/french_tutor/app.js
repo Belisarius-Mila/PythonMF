@@ -1,13 +1,24 @@
 /* Durable request IDs; no automatic provider retry, polling or development tools. */
 'use strict';
-function createTutorController({request, storage, uuid, render, notify}) {
+function createTutorController({request, storage, uuid, render, notify, requestTimeoutMs = 100000}) {
   const prefix = 'janicka.french-tutor.foundation.v1.';
   let state = null, busy = false, serial = 0, lastResult = null;
   const read = key => JSON.parse(storage.getItem(prefix + key) || 'null');
   const save = (key, value) => storage.setItem(prefix + key, JSON.stringify(value));
   const remove = key => storage.removeItem(prefix + key);
-  const pending = () => read('pending');
-  const emit = () => render(state, {busy, pending:Boolean(pending() || read('pendingLeave')),leaving:Boolean(read('pendingLeave'))});
+  const pending = () => read('pending') || (state?.pending_operations?.length ? (() => {
+    const p=state.pending_operations[0];
+    return {action:p.kind,data:{request_id:p.id,lesson_id:p.lesson_id,revision:p.revision,text:p.text},status:p.status,message:p.message};
+  })() : null);
+  async function send(url,data) {
+    let timer;
+    try {
+      return await Promise.race([request(url,data),new Promise((_,reject) => {
+        timer=setTimeout(() => reject(new Error('Čekání překročilo časový limit. Původní zadání zůstává uložené; použij Obnovit stav nebo Změnit téma. Nic neposílám znovu.')),data === undefined ? 15000 : requestTimeoutMs);
+      })]);
+    } finally { clearTimeout(timer); }
+  }
+  const emit = () => render(state, {busy, pending:Boolean(pending() || read('pendingLeave')),leaving:Boolean(read('pendingLeave')),recovery:pending()});
   function draftKey(kind) {
     const l = state && state.lesson;
     return 'draft.' + kind + '.' + (l ? l.id + (['answer','voice'].includes(kind) ? '.' + l.position : '') : 'setup');
@@ -26,27 +37,27 @@ function createTutorController({request, storage, uuid, render, notify}) {
   }
   function detach() {
     const p = pending();
-    if (p) save('detached', [...(read('detached') || []), {id:p.data.request_id,action:p.action,lesson_id:p.data.lesson_id}].slice(-30));
+    if (p) save('detached', [...(read('detached') || []), {id:p.data.request_id,action:p.action,lesson_id:p.data.lesson_id,data:p.data}].slice(-30));
     remove('pending');
   }
   async function load() {
-    if (busy) return state;
+    if (busy) { serial++; busy=false; } // Read the original receipt even while its POST is still waiting.
     try {
       const leaving = read('pendingLeave');
       if (leaving) {
-        const receipt = await request('/api/french-tutor/operations/' + (leaving.data || leaving).request_id);
+        const receipt = await send('/api/french-tutor/operations/' + (leaving.data || leaving).request_id);
         if (receipt.recorded) { detach(); remove('pendingLeave'); serial++; notify('Téma je uložené. Můžeš vybrat nové; dosavadní výsledky zůstávají.'); }
         else notify('Ukončení tématu není potvrzené. Ověř původní operaci později; nic se neopakuje.');
       }
       const p = pending();
       if (p && !read('pendingLeave')) {
-        const receipt = await request('/api/french-tutor/operations/' + p.data.request_id);
+        const receipt = await send('/api/french-tutor/operations/' + p.data.request_id);
         if (receipt.recorded) {
           receive({...receipt,state:receipt.state}, p.action, {...p.data,_position:p.position}); remove('pending');
           notify(receipt.operation?.message || 'Původní akce je dohledaná. Nic nebylo odesláno znovu.');
-        } else notify('Původní akce zatím není potvrzená. Text zůstává zachovaný; opakované odeslání je zablokované. Obnov stav později.');
+        } else notify(receipt.operation?.message || 'Původní akce zatím není potvrzená. Zadání je zachované níže. Použij Obnovit stav nebo Změnit téma; nic neposílám znovu.');
       }
-      state = await request('/api/french-tutor/state'); emit();
+      state = await send('/api/french-tutor/state'); emit();
     } catch (error) { notify(error.message); }
     return state;
   }
@@ -56,9 +67,9 @@ function createTutorController({request, storage, uuid, render, notify}) {
     const data = Object.assign({request_id:uuid(),confirmed:true}, action === 'start' ? {} : {lesson_id:lesson?.id || null,revision:lesson?.revision || 0}, extra);
     const persisted = {...data}; delete persisted.audio_base64;
     try { save('pending',{action,data:persisted,position:lesson?.position}); } catch (_) { notify('Prohlížeč nemůže uchovat rozpracovaný požadavek. Povol místní úložiště pro tuto učebnu. Nic se neodeslalo.'); return false; }
-    busy = true; emit();
+    busy = true; notify(['chat','answer'].includes(action) ? 'Terra zpracovává původní zadání. Můžeš ověřit stav nebo změnit téma; nic se automaticky neopakuje.' : 'Zpracovávám původní akci…'); emit();
     try {
-      const result = await request('/api/french-tutor/' + action,data);
+      const result = await send('/api/french-tutor/' + action,data);
       if (token !== serial) return false;
       receive(result,action,{...data,_position:lesson?.position}); state = result;
       if (['unknown','sending'].includes(result.operation?.status)) { notify('Původní akce není potvrzená; znovu ji neposílám.'); return false; }
@@ -67,7 +78,7 @@ function createTutorController({request, storage, uuid, render, notify}) {
     } catch (error) {
       if (token !== serial) return false;
       if ([400,403,409].includes(error.status)) {
-        remove('pending'); try { state = await request('/api/french-tutor/state'); } catch (_) { /* Keep drafts. */ }
+        remove('pending'); try { state = await send('/api/french-tutor/state'); } catch (_) { /* Keep drafts. */ }
       }
       notify(error.message); return false;
     } finally { if (token === serial) { busy = false; emit(); } }
@@ -81,7 +92,7 @@ function createTutorController({request, storage, uuid, render, notify}) {
     // Detach the in-flight response from the screen, but keep its ID until leave is acknowledged.
     serial++; busy = false; emit();
     try {
-      const result = await request('/api/french-tutor/' + action,data);
+      const result = await send('/api/french-tutor/' + action,data);
       detach(); remove('pendingLeave'); state = result; lastResult = null;
       notify('Probraná část a výsledky jsou uložené. Vyber nové téma nebo se domluv s Terrou.'); emit(); return true;
     } catch (error) {
@@ -143,6 +154,13 @@ if (typeof document !== 'undefined') {
     render(state, flags) {
       if (!state) return;
       current = state; const l = state.lesson, ex = l && l.exercise;
+      $('recoveryPanel').hidden = !flags.recovery;
+      if (flags.recovery) {
+        const p=flags.recovery;
+        $('recoveryMessage').textContent = p.message || 'Původní požadavek čeká na ověření. Obnovit stav pouze dohledá výsledek; Změnit téma zachová původní zadání v historii a dovolí jinou práci.';
+        $('recoveryText').textContent = p.data.text || p.data.answer || 'Původní akce: '+p.action;
+      }
+
       $('notice').textContent = state.notice;
       fillSelect('topic', state.topics, choices.topic, row => row.title);
       fillSelect('verb', [...(state.verbs || [])].sort((a,b) => a.fr.localeCompare(b.fr,'fr')), choices.verb, row => row.fr + ' — ' + row.cz);
@@ -313,7 +331,7 @@ if (typeof document !== 'undefined') {
       const h = await request('/api/french-tutor/history/' + id), panel = $('historyDetail'); panel.replaceChildren(); panel.hidden = false;
       text(panel,'h3','Uložená probraná část');
       for (const a of h.attempts) { text(panel,'p',a.prompt); text(panel,'p','Tvoje odpověď: ' + a.answer); text(panel,'p',a.evaluation.message); text(panel,'p','Vzor: ' + a.evaluation.expected); text(panel,'p',a.evaluation.explanation); }
-      for (const a of h.unapplied) { text(panel,'p','Dřívější požadavek (' + a.status + '): ' + (a.answer || a.text || a.kind)); if (a.reply) text(panel,'p',a.reply); if (a.evaluation?.message) text(panel,'p',a.evaluation.message); text(panel,'p','Vzor: ' + a.evaluation.expected); text(panel,'p',a.evaluation.explanation); }
+      for (const a of h.unapplied) { text(panel,'p','Dřívější požadavek (' + a.status + '): ' + (a.answer || a.text || a.kind)); if (a.reply) text(panel,'p',a.reply); if (a.evaluation) { text(panel,'p',a.evaluation.message); text(panel,'p','Vzor: ' + a.evaluation.expected); text(panel,'p',a.evaluation.explanation); } }
       if (!h.attempts.length && !h.unapplied.length) text(panel,'p','Toto téma zatím nemá vyhodnocenou odpověď.');
     } catch (error) { notify(error.message); }
   }
