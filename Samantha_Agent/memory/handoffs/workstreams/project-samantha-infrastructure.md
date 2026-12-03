@@ -1,5 +1,34 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-03 07:37 CET — DNS oprava vydaná, nové CI ověřené
+
+Hotovo: Nová oprava startu společného FR/IT serveru je na GitHubu v 470e4502
+spolu se dvěma výsledkovými checkpointy. Jediné nové p+n job
+3c940ad36297e320b23c77b490ca3bbf dokončilo push i společný Cockpit: confirmed,
+281 testů z platné účtenky a smoke 5/5. Živý runtime 88904/3f7645aae785c413,
+GitHub head a chráněné Camino/autosave byly jednou ověřené. Původní účtenky
+74dbe460 i c36ce687 mají stejné bajty/mtime; Pages vydání se neopakovalo.
+
+Rozhodnutí: Míla zadal nové p+n opraveného balíčku. Použitá registrovaná
+centrální role release_executor gpt-6.1-terra/high, bez změny politiky.
+Samostatné zmrazené FR/IT služby, Site, párování ani sender se nepřepínaly.
+
+Další krok: Cíleně prověřit časování nezměněného FR audio testu při retry;
+časovací příčina nové aserce je podezření, nikoli prokázaný produkční problém.
+Navrhované další kroky: Fyzické přejímky a případné nové plány soukromých
+služeb podle doménových handoffů; publikace soukromého Site samostatně.
+
+Technický důkaz: CI 47049473059 na 470e4502 skončilo success v pokusu2,
+281 testů/126,470s, žádná chyba. Pokus1 měl jedinou aserci promptHeard
+ve FR Czech-audio retry scénáři (test_vocabularyfr_eclair.js:295); přesný
+lokální Python/Node test PASS 13,706s. Oba CI pokusy prošly původním IT
+exportem i DNS/cleanup regresí; žádný nový DNS/startup timeout. První
+neúspěch, jediné opakování pouze CI a nový úspěch jsou zachované vedle
+release-result.json/release-verification.json a completion.json pod
+private/ci_italian_dns_fix_20261203/. Tento výsledkový lokální zápis patří
+do příštího GitHub balíčku; není důvodem k dalšímu p+n.
+
+
 ## 2026-12-03 07:12 CET — Lokální oprava startu herního serveru bez DNS
 
 Hotovo: Společný server FR/IT při bindu nečeká na zjištění DNS jména

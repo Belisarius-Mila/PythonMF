@@ -1014,3 +1014,24 @@ private/ci_italian_dns_fix_20261203/completion.json. GitHub CI 46979686627
 zůstává historicky failure po 2 pokusech; oprava na GitHubu zatím neověřená.
 Původní stack CI procesu není dostupný, příčina DNS je silně podložený závěr.
 Zdroj potvrzeného macOS 15 problému: https://github.com/actions/runner-images/issues/14409
+
+## 2026-12-03 07:37 CET — Společná DNS oprava na GitHubu, CI zelené ve druhém pokusu
+
+Hotovo: Společný engine FR/IT bez reverse DNS je zveřejněný v 470e4502.
+Nové p+n 3c940ad3 confirmed pro společný Cockpit, 281 převzatých testů/smoke 5.
+GitHub CI 47049473059: 281 testů PASS v pokusu2. Původní italský startup/DNS
+timeout se nevrátil. Samostatná běžící zmrazená herní služba je beze změny.
+
+Rozhodnutí: Nové p+n Míla schválil; nepokrývá automatické přepnutí soukromé
+služby ani fyzickou přejímku. Původní vydání a účtenky se neopakují/nemění.
+
+Další krok: Prověřit časování FR audio retry testu; pokus 1 selhal pouze
+na aserci promptHeard, přesný lokální test a pokus 2 prošly. Produkční
+příčina této nové aserce nebyla prokázaná.
+Navrhované další kroky: Zachované fyzické přejímky a nové konkrétní plány
+soukromých služeb dle dosavadního handoffu.
+
+Technický důkaz: release-result/verification, ci-final (původní failure),
+ci-retry-final (success) a oba logy pod private/ci_italian_dns_fix_20261203/.
+Konečný checkpoint v completion.json. Výsledkový zápis pro další balíček,
+bez dalšího p+n.
