@@ -560,3 +560,37 @@ nový dotaz, starší dialog. Testovací tab zavřený, vlastní server zastaven
 skutečná učebna zachovaná. Soukromá autorita
 private/french_tutor_latency_20261203/original-latency.json,
 recent-latency.json, low-test-proposal.json a completion.json.
+
+
+## 2026-12-03 14:00 CET — Pouze Adamovy dva commity vydané, původní upozornění zachované
+
+Hotovo: Na Mílův pokyn p+n pouze mé práce jsou606dde52 a1f2193a1 na GitHubu.
+Běžící učebna poskytuje přesně nové HTML s obráceným dialogem, psaním nad
+historií a nejnovější zprávou nahoře. Původní serverová účtenka nasazení
+a její čtecí opětovné ověření potvrzují tentýž commit a smoke5/5.
+
+Rozhodnutí: Jen jediný submit_release(wait=True), žádná cizí práce, další
+generace, low test, změna role ani opakovaný push/restart/nasazení. Terra
+zůstává medium. Luna zůstala historicky attention: závěrečné souhrnné
+porovnání exact main nebo ochranného snímku nebylo potvrzené. Která část
+selhala, není uložená; chybí její výchozí ochranný snímek. Účtenku nelze
+zpětně přepsat na zelenou. Adam doložil GitHub, původní nasazení a živé HTML;
+aktuální chráněné služby jsou zdravé a během čtecí kontroly stabilní. To
+nenahrazuje chybějící důkaz nezměněnosti přes celé vydání.
+
+Další krok: Učebnu obnovit pro nové uspořádání a pokračovat v uložené lekci.
+Nové p+n ani restart kvůli této původní nejisté souhrnné kontrole neopakovat.
+
+Navrhované další kroky: Jediný syntetický Terra/low test stále čeká na
+výslovný souhlas; toto p+n jej nepovolilo. Výsledkový dokumentační commit
+počká na příští balíček.
+
+Technický důkaz: Jobd9f98c2b7f48581e155bb364b94a5dd9 attention/verification,
+push confirmed, deployment_state uncertain v původní účtence. Převzatá
+podepsaná brána124 PASS. Nezávislý registrovaný readback původního nasazení:
+state deployed, main1f2193a1, verification_reused=true, smoke5/5, nový PID
+36216 oproti18723, code stamp d3576050010d0785. Čerstvý GitHub audit aligned,
+přesně2 schválené commity. HTTP HTML přesně ze zdroje, reverse živý.
+Soukromá autorita private/french_tutor_reverse_release_20261203/result.json,
+original-deployment-readback.json, live-diagnostic.json, protection-current.json
+a completion.json. Původní Luna attention i její obecná chyba zůstávají.
