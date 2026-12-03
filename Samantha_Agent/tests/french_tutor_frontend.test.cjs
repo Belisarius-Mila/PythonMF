@@ -239,3 +239,48 @@ test('a fresh browser sees the server pending text and cannot bypass its origina
  await controller.abandon();assert.equal(posts.length,1);assert.ok(posts[0].url.endsWith('/abandon'));
  assert.ok([...values.values()].some(v=>v.includes('server-original')&&v.includes('Preserved server text')));
 });
+
+test('preparing is explicit while the original POST works and refresh does not detach its result',async()=>{
+ const values=new Map(),posts=[],renders=[],notices=[];let finish;
+ const storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const base={phase:'teacher',topics:[],lesson:null};
+ const controller=createTutorController({storage,uuid:()=> 'long-original',render:(s,f)=>renders.push(f),notify:m=>notices.push(m),request:async(url,data)=>{
+  if(data){posts.push(data);return new Promise(r=>{finish=r;});}
+  if(url.includes('/operations/'))return {recorded:false,pending:true,operation:{status:'sending',message:'Příprava podkladů, čekejte...'}};
+  return base;
+ }});
+ await controller.load();const working=controller.act('chat',{text:'Synthetic long lesson'});
+ assert.equal(renders.at(-1).working,true);assert.equal(notices.at(-1),'Příprava podkladů, čekejte...');
+ await controller.load();assert.equal(renders.at(-1).working,true);
+ finish({...base,proposal:{id:'long-original',title:'Original finished'},operation:{status:'done'}});
+ assert.equal(await working,true);assert.equal(controller.getState().proposal.title,'Original finished');
+ assert.equal(renders.at(-1).working,false);assert.equal(posts.length,1);
+});
+test('the actual page shows the exact preparing notice during a deferred teacher call',async()=>{
+ const f=classroom();await f.settle();
+ f.elements.chatInput.value='Synthetic';const working=f.elements.chatForm.handlers.submit({preventDefault(){}});
+ assert.equal(f.elements.recoveryTitle.textContent,'Příprava podkladů, čekejte...');
+ assert.equal(f.elements.recoveryMessage.textContent,'Příprava podkladů, čekejte...');
+ f.release();await working;await f.settle();assert.equal(f.elements.recoveryPanel.hidden,true);
+});
+
+for (const edited of [false,true]) test('recovered completed chat clears only its exact submitted draft; edited='+edited,async()=>{
+ const values=new Map();const storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const base={phase:'teacher',topics:[],lesson:{id:'original-lesson',position:0}};
+ const controller=createTutorController({storage,uuid:()=> 'recovered-draft',render:()=>{},notify:()=>{},request:async(url,data)=>{
+  if(data)throw new Error('lost response');
+  if(url.includes('/operations/'))return {recorded:true,operation:{status:'done'},state:base};return base;
+ }});
+ await controller.load();controller.draft('chat','Submitted');await controller.act('chat',{text:'Submitted'});
+ if(edited)controller.draft('chat','New unsent draft');
+ await controller.load();assert.equal(controller.draft('chat'),edited?'New unsent draft':'');
+});
+test('a timeout after a running receipt stops claiming proven preparation',async()=>{
+ const values=new Map(),renders=[];const storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ let base={phase:'teacher',topics:[],lesson:null};
+ const controller=createTutorController({storage,uuid:()=> 'uncertain-running',render:(s,f)=>renders.push(f),notify:()=>{},requestTimeoutMs:15,request:async(url,data)=>{
+  if(data)return new Promise(()=>{});if(url.includes('/operations/')){base={...base,pending_operations:[{id:'uncertain-running',kind:'chat',status:'sending'}]};return {recorded:false,pending:true,operation:{status:'sending'}};}return base;
+ }});
+ await controller.load();const working=controller.act('chat',{text:'Synthetic'});await controller.load();assert.equal(renders.at(-1).working,true);
+ await working;assert.equal(renders.at(-1).working,false);assert.equal(renders.at(-1).pending,true);
+});

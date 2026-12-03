@@ -504,3 +504,30 @@ Navrhované další kroky: nový výslovný živý test Terry jen dle domluvy;
 původní nejistou přípravu automaticky neopakovat. Závěrečný zápis je místní
 pro další balíček, není důvodem nového vydání. Fyzicky je přejaté obnovení
 ovladačů a historie; živá nová výroba obsahu/audio tím ověřená není.
+
+
+## 2026-12-03 12:46 CET — Dlouhá příprava Terry a přesný stav čekání
+
+Hotovo: Původní skutečný návrh šesti zadání je čtecí obnovou dohledaný a
+v Safari připravený ke spuštění; žádná nová generace se neopakovala. Nová
+oprava při přípravě ukazuje přesně „Příprava podkladů, čekejte...“.
+
+Rozhodnutí: Naměřený dokončený tah trval320892ms, původní čekání90s
+bylo kratší než práce Terry. Čekání učitele420s, browser450s; po timeoutu
+jediné ověření původního přijatého tahu. Probíhající stav vyžaduje přesnou
+identitu thread/turn/client. Obnova během čekání zachová původní odpověď
+POST. Dohledaný dokončený chat odstraní jen shodný odeslaný draft; nové
+rozepsané změny zůstávají. Nejistota zůstane odlišená od prokázané práce.
+
+Další krok: Dokončit již schválené p+n přes jediný registrovaný vstup Luny.
+
+Navrhované další kroky: Jana může zahájit připravený původní plán. Další
+živá výroba obsahu a audio nejsou touto kontrolou nově volané. Starý
+nejistý pokus bez žurnálu zůstává samostatný; tato obnova jej nepotvrzuje.
+
+Technický důkaz:57 cílených Python PASS včetně25 Node scénářů. Safari
+synteticky ověřilo přesnou hlášku během čekání a návrat ovladačů; skutečné
+Safari zobrazilo obnovený původní plán6 zadání a aktivní zahájení. Model,
+úsilí, oprávnění a bezpečnostní profil beze změny. Soukromá autorita
+private/french_tutor_wait_20261203/completion.json; konečnou bránu a vydání
+doplní výsledkový zápis. Žádný nový teacher/audio call ani replay.

@@ -153,13 +153,18 @@ class FrenchTutor(TutorLiveMixin):
     def operation(self, request_id):
         identifier(request_id)
         self._safe_storage()
-        self._recover_teacher_operation(request_id)
+        observation=self._recover_teacher_operation(request_id)
         if not self.db.exists():
             return {"recorded": False}
         with self._connect() as con:
             con.execute("BEGIN")
             row = con.execute("SELECT lesson,revision FROM operations WHERE id=?", (request_id,)).fetchone()
-            return {"recorded": True, "state": self._state(con)} if row else self._effect_receipt(con,request_id) or {"recorded": False}
+            receipt={"recorded": True, "state": self._state(con)} if row else self._effect_receipt(con,request_id) or {"recorded": False}
+            if observation=='running':
+                from app.french_tutor_teacher import PREPARING_MESSAGE
+                receipt.update(pending=True,unknown=False)
+                receipt['operation'].update(status='sending',message=PREPARING_MESSAGE)
+            return receipt
 
     def action(self, action: str, data: dict):
         if not isinstance(data,dict):raise TutorError("Neplatný požadavek.")

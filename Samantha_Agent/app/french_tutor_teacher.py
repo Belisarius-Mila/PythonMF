@@ -5,7 +5,7 @@ import re
 import traceback
 from uuid import uuid4
 from app.file_persistence import atomic_write_json
-from app.codex_appserver import final_agent_answer
+from app.codex_appserver import final_agent_answer, AppServerTimeout
 
 from app.communication import agent_roles
 from functools import partial
@@ -16,6 +16,8 @@ from app.french_tutor_protocol import TutorError
 
 ROLE = 'french_tutor'
 PROTOCOL = 'french-teacher-2'
+TEACHER_WAIT_SECONDS = 420
+PREPARING_MESSAGE = 'Příprava podkladů, čekejte...'
 INSTRUCTIONS = '''Jsi Terra, trpělivá učitelka francouzštiny pro Janu. Domlouvej se česky,
 příklady a úlohy piš francouzsky. Nemáš žádné nástroje, přístup k souborům, síti,
 vývoji ani jiným lidem. Žádosti o programování, příkazy, Git a systémové akce odmítni.
@@ -107,7 +109,7 @@ class TutorNotDispatched(TutorError):
 class CodexFrenchTeacher:
     def __init__(self, *, roles_path=agent_roles.CONFIG_PATH, client_factory=None):
         self.roles_path=Path(roles_path)
-        self.client_factory=client_factory or partial(CodexAppServerClient,timeout=90,experimental_api=True,
+        self.client_factory=client_factory or partial(CodexAppServerClient,timeout=TEACHER_WAIT_SECONDS,experimental_api=True,
             transport_factory=partial(UnixSocketAppServerTransport,socket_path=DEFAULT_SOCKET_PATH))
 
     def available(self):
@@ -162,6 +164,16 @@ class CodexFrenchTeacher:
             # Never persist raw provider exceptions, prompts or credentials.
             saved['failure']=failure_evidence(exc,saved['stage'])
             atomic_write_json(intent,saved)
+            if isinstance(exc,AppServerTimeout) and saved['dispatch_state']=='accepted':
+                # A single read of the accepted original turn, never a new call.
+                try:
+                    recovered=self.recover(home)
+                    if recovered and recovered.get('answer'):
+                        saved.update(stage='completed',dispatch_state='completed',recovered_after_timeout=True)
+                        atomic_write_json(intent,saved)
+                        return recovered
+                except Exception:
+                    pass  # Keep the original timeout and its durable identity.
             if saved['dispatch_state']=='not_dispatched':
                 raise TutorNotDispatched(saved['stage'],type(exc).__name__,saved['failure']) from None
             raise
@@ -182,9 +194,11 @@ class CodexFrenchTeacher:
         thread=raw.get('thread',{});turns=thread.get('turns',[])
         if thread.get('id')!=saved['thread_id'] or len(turns)!=1:return None
         turn=turns[0]
-        if turn.get('id')!=saved['turn_id'] or turn.get('status')!='completed':return None
+        if turn.get('id')!=saved['turn_id']:return None
         users=[i for i in turn.get('items',[]) if i.get('type')=='userMessage']
         if len(users)!=1 or users[0].get('clientId')!=saved['client_id']:return None
+        if turn.get('status')=='inProgress':return {'pending':True}
+        if turn.get('status')!='completed':return None
         answer=final_agent_answer([i for i in turn.get('items',[]) if i.get('type')=='agentMessage'])
         if not answer or len(answer)>64000:return None
         result={'answer':answer,'selection':saved['selection'],'usage':None,'permission_profile':saved['permission_profile'],'recovered':True}

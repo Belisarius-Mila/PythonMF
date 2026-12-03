@@ -3338,3 +3338,10 @@ Doplnění 2026-12-03 07:37 CET: oprava vydaná 470e4502, nový CI 47049473059 o
 - Ověření:54 Python včetně20 Node PASS, Safari syntetická unknown→refresh→
   abandon→jiná domluva→start, původní text v historii. Bez placeného pokusu,
   změny skutečné DB nebo nasazení; private/french_tutor_recovery_20261203/.
+
+
+### 2026-12-03 12:46 CET — Čekání musí pokrýt skutečnou délku přípravy
+
+- Problém: přijatý modelový tah dokončil obsah za320892ms, klient skončil90s; refresh navíc oddělil ještě čekající POST od výsledku.
+- Řešení: sladit meze učitel420s/browser450s, přesná hláška přípravy, po timeoutu jen čtení původního tahu. Nezaměnit unknown za běžící stav bez přesné identity. Neodpojit POST při nefinální obnově; po dohledaném dokončení mazat draft jen při shodě s odeslaným textem.
+- Ověření: původní skutečný plán6 obnovený bez nové generace;57 Python včetně25 Node PASS a Safari čekání na syntetických datech. Soukromý důkaz private/french_tutor_wait_20261203/completion.json.

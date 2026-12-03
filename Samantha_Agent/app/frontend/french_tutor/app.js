@@ -1,6 +1,6 @@
 /* Durable request IDs; no automatic provider retry, polling or development tools. */
 'use strict';
-function createTutorController({request, storage, uuid, render, notify, requestTimeoutMs = 100000}) {
+function createTutorController({request, storage, uuid, render, notify, requestTimeoutMs = 450000}) {
   const prefix = 'janicka.french-tutor.foundation.v1.';
   let state = null, busy = false, serial = 0, lastResult = null;
   const read = key => JSON.parse(storage.getItem(prefix + key) || 'null');
@@ -18,7 +18,12 @@ function createTutorController({request, storage, uuid, render, notify, requestT
       })]);
     } finally { clearTimeout(timer); }
   }
-  const emit = () => render(state, {busy, pending:Boolean(pending() || read('pendingLeave')),leaving:Boolean(read('pendingLeave')),recovery:pending()});
+  const preparingMessage = 'Příprava podkladů, čekejte...';
+  const emit = () => {
+    const p=pending();
+    const working=Boolean(p && ['chat','answer'].includes(p.action) && (busy || p.status==='sending'));
+    render(state, {busy,pending:Boolean(p || read('pendingLeave')),leaving:Boolean(read('pendingLeave')),recovery:p,working});
+  };
   function draftKey(kind) {
     const l = state && state.lesson;
     return 'draft.' + kind + '.' + (l ? l.id + (['answer','voice'].includes(kind) ? '.' + l.position : '') : 'setup');
@@ -29,6 +34,10 @@ function createTutorController({request, storage, uuid, render, notify, requestT
   }
   function receive(result, action, original) {
     lastResult = result.result || {};
+    if (action === 'chat' && result.operation?.status === 'done') {
+      const key = 'draft.chat.' + (original.lesson_id || 'setup');
+      if (read(key) === original.text) remove(key);
+    }
     if (action === 'transcribe' && lastResult.text && result.operation?.status === 'done') {
       // A recovered transcript survives the following state refresh and page reload.
       const l = result.lesson || result.state?.lesson;
@@ -41,7 +50,7 @@ function createTutorController({request, storage, uuid, render, notify, requestT
     remove('pending');
   }
   async function load() {
-    if (busy) { serial++; busy=false; } // Read the original receipt even while its POST is still waiting.
+    // A nonterminal read must not detach the original POST's eventual result.
     try {
       const leaving = read('pendingLeave');
       if (leaving) {
@@ -53,9 +62,13 @@ function createTutorController({request, storage, uuid, render, notify, requestT
       if (p && !read('pendingLeave')) {
         const receipt = await send('/api/french-tutor/operations/' + p.data.request_id);
         if (receipt.recorded) {
+          if (busy) { serial++; busy=false; }
           receive({...receipt,state:receipt.state}, p.action, {...p.data,_position:p.position}); remove('pending');
           notify(receipt.operation?.message || 'Původní akce je dohledaná. Nic nebylo odesláno znovu.');
-        } else notify(receipt.operation?.message || 'Původní akce zatím není potvrzená. Zadání je zachované níže. Použij Obnovit stav nebo Změnit téma; nic neposílám znovu.');
+        } else {
+          if (receipt.operation) save('pending',{...p,status:receipt.operation.status,message:receipt.operation.message});
+          notify(receipt.pending ? preparingMessage : receipt.operation?.message || 'Původní akce zatím není potvrzená. Zadání je zachované níže. Použij Obnovit stav nebo Změnit téma; nic neposílám znovu.');
+        }
       }
       state = await send('/api/french-tutor/state'); emit();
     } catch (error) { notify(error.message); }
@@ -67,12 +80,12 @@ function createTutorController({request, storage, uuid, render, notify, requestT
     const data = Object.assign({request_id:uuid(),confirmed:true}, action === 'start' ? {} : {lesson_id:lesson?.id || null,revision:lesson?.revision || 0}, extra);
     const persisted = {...data}; delete persisted.audio_base64;
     try { save('pending',{action,data:persisted,position:lesson?.position}); } catch (_) { notify('Prohlížeč nemůže uchovat rozpracovaný požadavek. Povol místní úložiště pro tuto učebnu. Nic se neodeslalo.'); return false; }
-    busy = true; notify(['chat','answer'].includes(action) ? 'Terra zpracovává původní zadání. Můžeš ověřit stav nebo změnit téma; nic se automaticky neopakuje.' : 'Zpracovávám původní akci…'); emit();
+    busy = true; notify(['chat','answer'].includes(action) ? preparingMessage : 'Zpracovávám původní akci…'); emit();
     try {
       const result = await send('/api/french-tutor/' + action,data);
       if (token !== serial) return false;
       receive(result,action,{...data,_position:lesson?.position}); state = result;
-      if (['unknown','sending'].includes(result.operation?.status)) { notify('Původní akce není potvrzená; znovu ji neposílám.'); return false; }
+      if (['unknown','sending'].includes(result.operation?.status)) { save('pending',{...pending(),status:result.operation.status,message:result.operation.status==='sending' ? preparingMessage : result.operation.message}); notify(result.operation.status==='sending' ? preparingMessage : 'Původní akce není potvrzená; znovu ji neposílám.'); return false; }
       remove('pending'); notify(result.operation?.message || 'Uloženo.');
       return !['rejected','stale'].includes(result.operation?.status);
     } catch (error) {
@@ -80,6 +93,7 @@ function createTutorController({request, storage, uuid, render, notify, requestT
       if ([400,403,409].includes(error.status)) {
         remove('pending'); try { state = await send('/api/french-tutor/state'); } catch (_) { /* Keep drafts. */ }
       }
+      else if (pending()) save('pending',{...pending(),status:'unknown',message:error.message});
       notify(error.message); return false;
     } finally { if (token === serial) { busy = false; emit(); } }
   }
@@ -155,9 +169,10 @@ if (typeof document !== 'undefined') {
       if (!state) return;
       current = state; const l = state.lesson, ex = l && l.exercise;
       $('recoveryPanel').hidden = !flags.recovery;
+      $('recoveryTitle').textContent = flags.working ? 'Příprava podkladů, čekejte...' : 'Příprava čeká na ověření';
       if (flags.recovery) {
         const p=flags.recovery;
-        $('recoveryMessage').textContent = p.message || 'Původní požadavek čeká na ověření. Obnovit stav pouze dohledá výsledek; Změnit téma zachová původní zadání v historii a dovolí jinou práci.';
+        $('recoveryMessage').textContent = flags.working ? 'Příprava podkladů, čekejte...' : p.message || 'Původní požadavek čeká na ověření. Obnovit stav pouze dohledá výsledek; Změnit téma zachová původní zadání v historii a dovolí jinou práci.';
         $('recoveryText').textContent = p.data.text || p.data.answer || 'Původní akce: '+p.action;
       }
 

@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from app.file_persistence import exclusive_file_lock, FileLockTimeoutError
 from app.french_tutor_protocol import TutorError, TutorConflict, identifier, encode
-from app.french_tutor_teacher import TutorNotDispatched, failure_evidence
+from app.french_tutor_teacher import TutorNotDispatched, failure_evidence, PREPARING_MESSAGE
 
 
 class TutorLiveMixin:
@@ -55,7 +55,7 @@ class TutorLiveMixin:
             data['pending_operations'].append({'id':r['id'],'kind':r['kind'],'status':r['state'],
                 'created':r['created'],'lesson_id':r['lesson'],'revision':r['revision'],
                 'text':request.get('text') or request.get('answer') or '',
-                'message':result.get('message') or 'Terra zpracovává původní požadavek. Nic znovu neposílej.'})
+                'message':PREPARING_MESSAGE if r['state']=='sending' and r['kind'] in {'chat','answer'} else result.get('message') or 'Původní požadavek čeká na ověření.'})
         if self._has_table(con,'effects'):
             current=data.get('lesson')
             used={json.loads(r['snapshot']).get('proposal_id') for r in con.execute('SELECT snapshot FROM lessons')}
@@ -89,7 +89,7 @@ class TutorLiveMixin:
         terminal=row['state'] in {'done','stale','rejected'}
         result=json.loads(row['result']) if row['result'] else {}
         return {'recorded':terminal,'pending':row['state']=='sending','unknown':row['state']=='unknown',
-                'operation':{'id':request_id,'status':row['state'],'message':result.get('message','')},
+                'operation':{'id':request_id,'status':row['state'],'message':PREPARING_MESSAGE if row['state']=='sending' and row['kind'] in {'chat','answer'} else result.get('message','')},
                 'result':{k:v for k,v in result.items() if k in {'text','language','audio_url'}},
                 'state':self._state(con) if terminal else None}
 
@@ -268,6 +268,7 @@ class TutorLiveMixin:
             with exclusive_file_lock(self.root/'provider-worker',timeout=0):
                 result=self.teacher.recover(self.root/'teacher-calls'/ident)
                 if result is None:return
+                if result.get('pending') is True:return 'running'
                 with self._connect(write=True) as con:
                     row=con.execute('SELECT * FROM effects WHERE id=?',(ident,)).fetchone()
                     if row['state'] not in {'sending','unknown'}:return

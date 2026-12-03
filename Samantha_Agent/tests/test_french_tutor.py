@@ -607,6 +607,50 @@ class FrenchTutorRecoveryTests(unittest.TestCase):
         self.assertEqual(receipt['operation']['status'],'done');self.assertIsNotNone(receipt['state']['proposal'])
         self.assertEqual(len(self.teacher.calls),1)
 
+    def test_teacher_wait_covers_observed_five_minute_lesson_and_timeout_reads_original_once(self):
+        from app.codex_appserver import AppServerTimeout
+        from tests.test_routine_tasks import FakeClient
+        self.assertEqual(CodexFrenchTeacher().client_factory.keywords['timeout'],420)
+        reads=[]
+        class Client(FakeClient):
+            def list_models(self,**_):return [dict(model='gpt-6.1-terra',supportedReasoningEfforts=[dict(reasoningEffort='medium')])]
+            def send_text(self,**kw):
+                self.turns.append(kw);kw['on_turn_accepted']('accepted-turn');raise AppServerTimeout('Synthetic original timeout')
+        client=Client(answer=teacher_value());original_read=client.transport.request
+        def read(method,args):
+            if method!='thread/read':return original_read(method,args)
+            reads.append(method)
+            return {'thread':{'id':args['threadId'],'turns':[{'id':'accepted-turn','status':'completed','items':[{'type':'userMessage','clientId':client.turns[0]['client_message_id']},{'type':'agentMessage','phase':'final_answer','text':json.dumps(teacher_value())}]}]}}
+        client.transport=SimpleNamespace(request=read)
+        roles=self.base/'wait-roles.json';roles.write_text(json.dumps({'schema':1,'roles':{'french_tutor':candidate_binding()}}))
+        context=self.base/'read-original-timeout'
+        result=CodexFrenchTeacher(roles_path=roles,client_factory=lambda:client)({'action':'chat','text':'Synthetic'},context)
+        self.assertTrue(result['recovered']);self.assertEqual(len(client.turns),1);self.assertEqual(reads,['thread/read'])
+        self.assertTrue(json.loads((context/'intent.json').read_text())['recovered_after_timeout'])
+
+    def test_readback_distinguishes_a_proven_running_turn_without_new_dispatch(self):
+        root=self.base/'running-turn';root.mkdir()
+        (root/'intent.json').write_text(json.dumps({'thread_id':'same-thread','turn_id':'same-turn','client_id':'same-client','selection':{},'permission_profile':'same-profile'}))
+        reads=[]
+        class Client:
+            def __enter__(self):self.transport=self;return self
+            def __exit__(self,*_):pass
+            def request(self,method,args):
+                reads.append(method);return {'thread':{'id':'same-thread','turns':[{'id':'same-turn','status':'inProgress','items':[{'type':'userMessage','clientId':'same-client'}]}]}}
+        self.assertEqual(CodexFrenchTeacher(client_factory=Client).recover(root),{'pending':True})
+        self.assertEqual(reads,['thread/read']);self.assertFalse((root/'response.json').exists())
+
+    def test_receipt_reports_preparing_when_original_running_is_proven(self):
+        service=self.live();state=service.action('start',dict(request_id=str(uuid4()),confirmed=True,topic='parler'))
+        self.teacher.handler=lambda p:(_ for _ in ()).throw(TimeoutError())
+        body=self.body(state,text='Synthetic original')
+        with self.assertRaises(RuntimeError):service.action('chat',body)
+        self.teacher.recover=lambda p:{'pending':True}
+        receipt=service.operation(body['request_id'])
+        self.assertTrue(receipt['pending']);self.assertFalse(receipt['unknown']);self.assertFalse(receipt['recorded'])
+        self.assertEqual(receipt['operation']['message'],'Příprava podkladů, čekejte...')
+        self.assertEqual(len(self.teacher.calls),1)
+
     def test_driver_preflight_failure_is_durable_and_proves_no_turn_dispatch(self):
         from app.french_tutor_teacher import TutorNotDispatched
         calls=[]
