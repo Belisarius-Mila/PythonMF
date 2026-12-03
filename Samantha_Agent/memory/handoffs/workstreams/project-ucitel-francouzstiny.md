@@ -337,3 +337,31 @@ Safari zobrazilo obnovený původní plán6 zadání a aktivní zahájení. Mode
 úsilí, oprávnění a bezpečnostní profil beze změny. Soukromá autorita
 private/french_tutor_wait_20261203/completion.json; konečnou bránu a vydání
 doplní výsledkový zápis. Žádný nový teacher/audio call ani replay.
+
+
+## 2026-12-03 12:53 CET — Čekání a obnova vydané a přejaté
+
+Hotovo: Běžící učebna při přípravě obsahuje přesně „Příprava podkladů,
+čekejte...“. Původní plán6 zadání zůstal po vydání i obnově Safari
+připravený s aktivním Zahájit navržené téma. Žádné původní zadání se
+neposílalo znovu;4 odpovědi a výsledky jsou zachované.
+
+Rozhodnutí: Dokončené již schválené p+n tří commitů přes registrovanou
+Lunu; další placená příprava či zvuk se tímto nekonaly. Model učitele,
+úsilí a oprávnění zůstávají stejné.
+
+Další krok: Jana může zahájit původní připravené téma; otevřená učebna
+v Safari již načetla novou verzi.
+
+Navrhované další kroky: Další živou lekci či audio přejmout při používání.
+Závěrečný dokumentační commit počká na příští balíček; nové p+n neopakovat.
+
+Technický důkaz: Job44728685d8e3e786ff4151a956992ef0 completed, push/deploy
+confirmed do1d575429, převzatá podepsaná cílená brána110 PASS s navazujícím
+pokrytím, smoke5/5, protected_services_unchanged=true. GitHub i runtime
+shodné, code stamp d3576050010d0785, HTTP HTML přesně ze zdroje, driver
+digest shodný. API pending0, návrh6; Safari po reloadu aktivní zahájení
+a prázdný odeslaný draft. Hláška za běhu byla fyzicky ověřená synteticky,
+nový skutečný modelový tah nebyl zkušebně volaný. Soukromá autorita
+private/french_tutor_wait_20261203/release-result.json,
+live-verification.json a completion.json.
