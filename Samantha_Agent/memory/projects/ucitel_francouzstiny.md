@@ -61,7 +61,7 @@ Cockpitu a původní přípravu bez zachovaného journalu nelze zpětně doloži
 ## Předchozí stav a schválený rozsah
 
 
-Projekt: `project-ucitel-francouzstiny`, aktivní. Rozšíření témat a výběru sloves je od 2. 12. nasazené; poslední společné vydání49dbd07f: živě 131 sloves/spojení, devět časů/způsobů a sedm okruhů. Fyzická Mac přejímka skutečné Terry a hlasu zůstává otevřená.
+Projekt: `project-ucitel-francouzstiny`, aktivní. Rozšíření témat a výběru sloves je od 2. 12. nasazené; poslední společné vydáníd6dc999e (3.12., oprava obnovy): živě 131 sloves/spojení, devět časů/způsobů a sedm okruhů. Fyzická Mac přejímka skutečné Terry a hlasu zůstává otevřená.
 Kanonický handoff: `../handoffs/workstreams/project-ucitel-francouzstiny.md`.
 TVBCP: `../tvbcp/workstreams/project-ucitel-francouzstiny.md`.
 Míla 2. 12. 2026 schválil grafické uspořádání z návrhu
@@ -431,3 +431,13 @@ confirmed,108 PASS převzato, smoke5/5, chráněné služby beze změny. Kód
 učitele se proti ověřenému c1b45ca7 nemění. Automatické CI46959305445:
 queued; zelený výsledek zatím nepotvrzený. Konečný důkaz ve společné soukromé revisions/20261202_manual.
 Výsledkový lokální commit není důvodem k novému p+n.
+
+## 2026-12-03 10:21 CET — Oprava obnovy nasazená
+
+Čekání má konečnou mez, čtecí obnova původní účtenky funguje i během
+visícího POST a původní zadání se uchová i novému browseru. Jen výslovné
+opuštění oddělí starší neznámou akci; pozdní výsledek patří do historie.
+P+n d6dc999e potvrzené:281 PASS v programové bráně, převzatá podepsaná
+účtenka a smoke5/5. Živé HTML a driver jsou přesné, API zachovává původní
+unknown i jeho text. Fyzická přejímka a nový živý učební pokus čekají;
+původní příprava se neopakuje. Důkaz private/combined_pn_20261203/.

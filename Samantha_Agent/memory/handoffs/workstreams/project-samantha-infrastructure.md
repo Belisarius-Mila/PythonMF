@@ -1,5 +1,38 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-03 10:21 CET — Will: společné p+n opravy obnovy učitele potvrzené
+
+Hotovo: Oprava obnovy francouzské učebny je na GitHubu a v běžícím Cockpitu
+jako d6dc999e. Starší neznámé zadání zůstává zachované a živé API ho nabízí
+pro čtecí obnovu; původní příprava se neopakovala. Převzaté jsou oba Datovy
+commity1c13ba2a/3d738839 i Willův čekající výsledkový zápis50777d1c.
+
+Rozhodnutí: Míla výslovně zadal p+n obou prací. Použitý jediný registrovaný
+submit_release pro project-ucitel-francouzstiny; čtyři commity,
+job1e66f5b0443615d8c37ecfd7f6002213, push/deploy confirmed. Soukromý Site,
+párování Macu a sender se tímto znovu nevydávaly ani neaktivovaly.
+Samostatné Adam SDK2609562 není součástí tohoto repozitáře ani vydání;
+pro jeho p+n dosud není určený remote/cíl.
+
+Další krok: V učebně obnovit stránku a vědomě Změnit téma; původní zadání
+zachovat v historii a neposílat je znovu.
+Navrhované další kroky: Fyzická Mac přejímka obnovy a případný konkrétně
+zadaný nový test Terry/hlasu; samotné p+n žádný placený učební pokus nevolá.
+
+Technický důkaz: Programová brána281 PASS/197,3s s doplněním kompatibilního
+pokrytí. P+n převzalo stejnou podepsanou účtenku; smoke5/5,
+protected_services_unchanged=true. GitHub/main přesněd6dc999e, živý code stamp
+c606567304f3b25f, učebna HTTP200 a její HTML přesně ze zdroje, driver digest
+shodný. API uchovává1 původní unknown s textem; žádný nový teacher/audio
+call. Data worktree zůstal čistý na1c13ba2a. Původní pracovní proud
+infrastructure obnovený. Nativní Adam převzal výsledek zde; portálový
+returned_to_adam=false v původní účtence se nepřepisuje a není důvodem retry.
+Autorita private/combined_pn_20261203/release-result.json,
+live-verification.json a completion.json. Tento výsledkový zápis patří
+lokálně do příštího balíčku; dokončené p+n se kvůli němu neopakuje.
+
+
+
 ## 2026-12-03 08:58 CET — Soukromý plugin0.2 a Mac online
 
 Hotovo: Připravený Site commit8913ba5855faddb2cd1cdc5820ff012ab5fb946e je
