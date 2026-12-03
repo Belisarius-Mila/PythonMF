@@ -935,3 +935,23 @@ git diff --check původního rozsahu PASS. Automatické CI46959305445: queued; z
 Účtenka release_csv_fix_receipt.json a corrective_ci_status.json v
 revisions/20261202_manual. Tento lokální výsledkový zápis nepovoluje další
 push ani restart.
+
+## 2026-12-03 — Nová soví promluva připravená k výslovně zadané produkci
+
+Hotovo: Přesně dodaný text má jeden nový CSV záznam pro 3.12.2026.
+Jediná syntéza Antonin/-10 % vytvořila owl_031226.mp3, 133776 B / 22,296 s.
+Obě webové kopie obsahují shodnou statickou MP3 a nové cache otisky JS/HTML.
+Starší CSV záznamy i nahrávky zachované; úplné dekódování FFmpeg PASS.
+
+Rozhodnutí: Míla výslovně zadal zveřejnění této nové promluvy na produkci.
+Text bez úprav; osobní obsah se do paměti nekopíruje. Automatika zůstává
+vypnutá. Samostatný TVBCP pro tento obsahový krok není dohodnutý, nevzniká.
+
+Další krok: Programová doménová brána, konkrétní commit a jediné registrované
+p+n project-colors-and-numbers. Pak ověřit původní Pages běh i veřejné soubory.
+Produkční výsledek zatím není doložený; uživatelský poslech následuje.
+
+Technický důkaz: SHA-256 c705af6ac5b16873f295246f6243d55522f8bcc2a210caab222ec4b1e353dc50.
+Soukromé podklady data/daily_3am/revisions/20261203_manual/manifest.json.
+Zdrojové CSV má LF, původní parsované řádky se nezměnily. Žádné nové
+automatické služby, zásah do Adam SDK, Francouzštiny ani Vocabulary EN.
