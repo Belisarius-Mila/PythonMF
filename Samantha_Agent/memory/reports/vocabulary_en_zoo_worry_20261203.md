@@ -32,3 +32,10 @@ Use case: illustration-story. Asset: a single square 1024x1024 educational Engli
 
 Use case: illustration-story. Asset: a single square 1024x1024 educational English vocabulary card illustration for WORRY = feel anxious / Czech delat si starosti. A fictional school-age child sits beside a window, looking out at visible rain with an unmistakably worried, concerned expression: inner eyebrows slightly raised and drawn together, tense mouth, hands nervously clasped. A packed day-trip backpack waits beside the child, showing concern that rain might spoil an outing. Three-quarter view close enough that the face and clasped hands remain clear in a small thumbnail; include enough window to understand the rainy context. Warm polished painterly children's storybook illustration, soft daylight, sensitive friendly mood, natural anatomy, simple uncluttered composition. Show worry, not cheerful baking, anger, crying, or terror. No kitchen, dough, flour, cooking, writing, letters, speech bubbles, border, watermark, or logos. No text at all.
 
+## 2026-12-03 19:14 CET — Výsledek vydání
+
+P+n completed do24d9f4c0, job5895398360395c40de8b4f11c4acc825.
+Podepsaná brána151 PASS převzatá, Pages deployment8264804093,
+workflow47170781770;8 veřejných souborů HTTP200 a bajtově přesných.
+Chráněné služby a PID Cockpitu beze změny. Výsledkový lokální zápis
+nevytváří důvod k novému p+n. Soukromá completion.json je autorita.

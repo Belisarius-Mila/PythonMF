@@ -1539,3 +1539,29 @@ oba audio manifesty/boots/garden/do mají původní SHA. Safari ověřilo obě
 skutečné karty na místním exportu. Prompty a rozsah v reports/
 vocabulary_en_zoo_worry_20261203.md; finální brána a vydání mají autoritu
 private/vocabulary_en_zoo_worry_20261203/completion.json.
+
+## 2026-12-03 19:14 CET — Zoo a worry veřejně vydané
+
+Hotovo: Obě nové ilustrace i jejich náhledy jsou dostupné v živém
+Vocabulary EN na Pages. Zdrojové Pict/zoo.webp, Pict/worry.webp, přesné
+mapping.json a katalogové vazby jsou na GitHubu. Boots a ostatní zvuky
+zůstávají stejné; žádná jiná karta se významově neměnila.
+
+Rozhodnutí: Dokončené již schválené jediné p+n přes registrovanou Lunu,
+bez opakování výroby, změn FR/IT nebo restartu Cockpitu. Balíček obsahoval
+jen opravu24d9f4c0 a předchozí Adamův výsledkový zápis65d53800.
+
+Další krok: Obnovit Vocabulary EN pro načtení nových obrázků.
+
+Navrhované další kroky: Mílova přejímka při používání. Tento výsledkový
+dokumentační commit počká na příští balíček; nové p+n kvůli němu neopakovat.
+
+Technický důkaz: Job5895398360395c40de8b4f11c4acc825 completed, push/deploy
+confirmed,151 PASS převzato. Pages deployment8264804093 / workflow47170781770,
+HTTP200 vocabulary-en/. Adam ověřil8 veřejných souborů HTTP200 a bajtově
+přesných: katalog, oba obrazy/náhledy, oba audio manifesty a boots MP3.
+GitHub přesně24d9f4c0, chráněné služby před/po shodné, PID Cockpitu stejný.
+Místní Safari přejímka obou nových karet proběhla před publikací nad týmž
+exportem; další placené obrázky či audio se nevolaly. Autorita
+private/vocabulary_en_zoo_worry_20261203/release-result.json,
+public-verification.json a completion.json.
