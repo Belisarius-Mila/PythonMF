@@ -955,3 +955,27 @@ Technický důkaz: SHA-256 c705af6ac5b16873f295246f6243d55522f8bcc2a210caab222ec
 Soukromé podklady data/daily_3am/revisions/20261203_manual/manifest.json.
 Zdrojové CSV má LF, původní parsované řádky se nezměnily. Žádné nové
 automatické služby, zásah do Adam SDK, Francouzštiny ani Vocabulary EN.
+
+## 2026-12-03 — Nová soví promluva na produkci, veřejně ověřená
+
+Hotovo: Přesně zadaná promluva je veřejná v ColorsAndNumbers. Původní Pages
+workflow 47217253235 skončilo success nad přesným 74114d178fc16c54a3db5587a0703ba57f6c93fc;
+deployment 8270795142. Veřejné HTML, JS i owl_031226.mp3 jsou bajtově shodné
+s vydanými zdroji. MP3 HTTP 200 audio/mp3, 133776 B / 22,296 s, celé
+dekódování FFmpeg PASS. Uživatelský poslech zatím nepotvrzený.
+
+Rozhodnutí: Jedno výslovně zadané vydání, jediná syntéza a jediný release
+18bb8ab1e0da11852f39dbf503d9bcbe completed/push+Pages confirmed. Balíček má
+2 Adamovy commity: nový obsah a předchozí výsledkový zápis Vocabulary EN.
+108 testů programové doménové brány PASS/převzato při vydání, 25 cílených
+sovích testů PASS. Chráněné služby před/po shodné; automatika vypnutá.
+
+Další krok: Uživatelský poslech na produkci. Závěrečný dokumentační commit
+zůstává místní pro další balíček; není důvodem opakovat publikaci.
+
+Navrhované další kroky: Žádný nový vývoj. Samostatný Adam SDK i ostatní
+rozpracované proudy zůstávají mimo tento obsahový krok.
+
+Technický důkaz: data/daily_3am/receipts/20261203_publication.json,
+revisions/20261203_manual/release_receipt.json a public/. Text se do paměti
+nekopíruje. Samostatný TVBCP není dohodnutý, nový nebyl založený.
