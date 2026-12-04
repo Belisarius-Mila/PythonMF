@@ -214,7 +214,7 @@ const fourItems=vocabulary.items.filter(i=>fourIds.includes(i.uid));
 function choices(view){return view.element('quizChoices').querySelectorAll('.practice-choice');}
 function completeImages(view){for(const image of view.element('quizChoices').querySelectorAll('img'))image.emit('load');}
 async function animateWord(view){for(let n=0;n<35;n++){view.advance(100);await sleep(0);}}
-function endSound(view){const player=[...view.players].reverse().find(p=>p.handlers.ended);assert.ok(player,'a real player must have started');player.position=1.25;player.handlers.ended();}
+function endSound(view){const player=[...view.players].reverse().find(p=>p.handlers.ended);assert.ok(player,'a real player must have started');player.position=1.25;player.ended=true;player.paused=true;player.handlers.ended();}
 function correctChoice(view){const word=view.element('practiceWord').textContent;return choices(view).find(b=>vocabulary.items.find(i=>i.uid===b.dataset.uid).it===word);}
 async function readyQuestion(view){completeImages(view);await animateWord(view);endSound(view);await sleep(0);}
 async function practiceView(options={}){const view=await app({items:fourItems,...options});view.element('quizTab').click();view.element('quizStart').click();return view;}
@@ -292,7 +292,7 @@ test('explicit overview and change-filter buttons return to gallery even when pr
 });
 
 async function writingView(options={}){const view=await app({items:fourItems,...options});view.element('quizTab').click();view.element('practiceWritingToggle').click();view.element('quizStart').click();await readyQuestion(view);correctChoice(view).click();return view;}
-async function endFeedback(view){endSound(view);await sleep(0);view.advance(250);await sleep(0);}
+async function endFeedback(view){const player=feedbackPlayer(view),czech=Object.values(audio.items).some(r=>player.url.endsWith('/'+r.cz));endSound(view);await sleep(0);if(czech){endSound(view);await sleep(0);}view.advance(250);await sleep(0);}
 async function beginWriting(view){await endFeedback(view);assert.equal(view.element('practiceWritingPanel').hidden,false);return view.element('practiceHeroWord').textContent;}
 function typeWriting(view,value,extra={}){const input=view.element('practiceWritingInput');input.value=value;input.emit('input',extra);}
 
@@ -351,7 +351,7 @@ test('feedback audio owns the large card until its real end; rapid Next and repl
  assert.equal(view.element('quizNext').disabled,true);assert.equal(view.element('quizReplay').disabled,true);
  view.element('quizNext').click();view.element('quizReplay').click();view.advance(5000);await sleep(0);
  assert.equal(view.element('quizPosition').textContent,before);assert.equal(view.players.reduce((n,p)=>n+p.playCount,0),plays);
- endSound(view);await sleep(0);view.advance(250);assert.equal(view.element('quizNext').disabled,false);
+ await endFeedback(view);assert.equal(view.element('quizNext').disabled,false);
 });
 test('practice starts a separate playback at zero even when rewinding a finished media element is asynchronous',async()=>{
  const view=await practiceView({delayedSeek:true});await readyQuestion(view);const first=view.players.find(p=>p.played);correctChoice(view).click();await sleep(0);
@@ -367,7 +367,7 @@ test('successful writing restores the card and reads it again; Next waits for th
 test('writing toggles cannot unlock Next while audio or its trailing pause owns the card',async()=>{
  const view=await practiceView();await readyQuestion(view);correctChoice(view).click();
  for(let n=0;n<4;n++)view.element('practiceWritingToggle').click();assert.equal(view.element('quizNext').disabled,true);
- endSound(view);await sleep(0);view.element('practiceWritingToggle').click();view.element('practiceWritingToggle').click();view.advance(249);assert.equal(view.element('quizNext').disabled,true);view.advance(1);assert.equal(view.element('quizNext').disabled,false);
+ endSound(view);await sleep(0);endSound(view);await sleep(0);view.element('practiceWritingToggle').click();view.element('practiceWritingToggle').click();view.advance(249);assert.equal(view.element('quizNext').disabled,true);view.advance(1);assert.equal(view.element('quizNext').disabled,false);
 });
 test('turning writing off during green confirmation still reads the completed word exactly once',async()=>{
  const view=await writingView();const word=await beginWriting(view);typeWriting(view,word);const before=view.players.reduce((n,p)=>n+p.playCount,0);view.element('practiceWritingToggle').click();view.advance(600);await sleep(0);
@@ -622,4 +622,47 @@ test('IT memory chooses twelve compatible real cards with existing Italian MP3 a
  const pool=memory.choose(vocabulary.items,realAudio,quizCatalog,()=>.5);assert.equal(pool.length,12);
  for(const item of pool)for(const file of [item.image,item.thumbnail,model.audioRecord(item,realAudio).it])assert.ok(fs.statSync(path.join(root,file)).size>0,file);
  assert.equal(memory.KEY,'vocabulary-it.memory-pairs.v1');
+});
+
+const sleepTick=()=>sleep(0);
+
+function feedbackPlayer(view){return view.players.find(p=>p.handlers.ended);}
+function feedbackWordUrl(view,item,language){return new URL('../'+audio.items[item.uid][language],view.win.location.href).href;}
+async function answeredBilingualPractice(wrong=false){
+ const view=await practiceView();await readyQuestion(view);
+ const button=correctChoice(view),item=vocabulary.items.find(i=>i.uid===button.dataset.uid);
+ if(wrong){const before=view.players.reduce((n,p)=>n+p.playCount,0);choices(view).find(b=>b!==button).click();assert.equal(view.players.reduce((n,p)=>n+p.playCount,0),before);}
+ button.click();return {view,item};
+}
+test('Czech second reading precedes Italian and Next waits for both words and the original pause',async()=>{
+ const {view,item}=await answeredBilingualPractice(),player=feedbackPlayer(view);
+ assert.equal(player.url,feedbackWordUrl(view,item,'cz'));assert.equal(view.element('quizNext').disabled,true);
+ endSound(view);await sleepTick();assert.equal(feedbackPlayer(view),player);assert.equal(player.url,feedbackWordUrl(view,item,'it'));
+ assert.equal(player.starts.at(-1),0);assert.equal(view.element('quizNext').disabled,true);
+ endSound(view);await sleepTick();view.advance(249);assert.equal(view.element('quizNext').disabled,true);
+ view.advance(1);await sleepTick();assert.equal(view.element('quizNext').disabled,false);
+});
+test('Czech second reading leaves wrong-choice behavior intact and post-answer replay uses a fresh bilingual cycle',async()=>{
+ const {view,item}=await answeredBilingualPractice(true),first=feedbackPlayer(view);
+ assert.equal(first.url,feedbackWordUrl(view,item,'cz'));await endFeedback(view);
+ view.element('quizReplay').click();const replay=feedbackPlayer(view);assert.notEqual(replay,first);
+ assert.equal(replay.url,feedbackWordUrl(view,item,'cz'));assert.equal(replay.starts.at(-1),0);
+ endSound(view);await sleepTick();assert.equal(replay.url,feedbackWordUrl(view,item,'it'));
+});
+test('Czech second reading cannot resume Italian after leaving or its existing watchdog',async()=>{
+ for(const action of ['quizBack','quizChange','timeout']){
+  const {view}=await answeredBilingualPractice(),player=feedbackPlayer(view),late=player.handlers.ended;
+  const before=view.players.reduce((n,p)=>n+p.playCount,0),saved=view.local.getItem(learners.KEY);
+  if(action==='timeout')view.advance(20000);else view.element(action).click();
+  player.ended=true;late();await sleepTick();
+  assert.equal(view.players.reduce((n,p)=>n+p.playCount,0),before);assert.equal(view.local.getItem(learners.KEY),saved);
+  if(action==='timeout'){assert.equal(view.element('quizNext').disabled,false);assert.equal(view.element('quizReplay').disabled,false);}
+ }
+});
+test('Czech second reading does not add Czech to writing replay or the final successful-writing playback',async()=>{
+ const view=await writingView(),word=await beginWriting(view);
+ const item=vocabulary.items.find(i=>i.uid===correctChoice(view).dataset.uid);
+ view.element('quizReplay').click();assert.equal(feedbackPlayer(view).url,feedbackWordUrl(view,item,'it'));
+ endSound(view);await sleepTick();typeWriting(view,word);
+ view.advance(600);await sleepTick();assert.equal(feedbackPlayer(view).url,feedbackWordUrl(view,item,'it'));
 });

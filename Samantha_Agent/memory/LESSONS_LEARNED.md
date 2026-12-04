@@ -2900,6 +2900,8 @@ Příští CLI běh opravu načte, nová ostrá záloha v tomto vývojovém krok
 
 ### 2026-11-16 14:10 CET — Dočtení karty řídí další krok i po správném psaní
 
+- Doplnění4.12.2026 (IT/FR druhý poslech): při úzkém portu CZ překladu z EN zachovat původní fáze psaní i chybných pokusů. CZ prefix jen onAnswer bez writingDone. Pro celý pokus čerstvý Audio od nuly, ale pro CZ→cizí jazyk stejný odemknutý element; Další až po obou ended a původním odstupu.153 klientských scénářů/8 cílených PASS včetně4 regresí FAIL→PASS; fyzický poslech zvlášť.
+
 - Kontext: Předčasné Další/replay přeruší správně spuštěný hlas. Obnovení karty po textu samo další poslech nespustí. Zjednodušená audio fixture s okamžitým currentTime=0 může skrýt opožděný rewind.
 - Řešení: Další i replay zamknout po celou zvukovou fázi a krátký odstup po ended, přepínače nesmí bránu obejít. Správné psaní má výslovnou další zvukovou fázi. Herní pokusy používají čerstvý Audio od nuly, příprava URL je samostatná; odchod a timeout bezpečně zruší callbacky.
 - Ověření:3 reprodukce na původním kódu FAIL při38 původních PASS; opravená verze45 PASS, včetně dlouhého audia, opožděného rewind, přepínačů a finálního error/timeout. Safari dokončilo celý tok dvou hesel; akustická a telefonní přejímka zůstává samostatná.

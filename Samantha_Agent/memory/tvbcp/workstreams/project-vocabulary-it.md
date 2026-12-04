@@ -1035,3 +1035,31 @@ Technický důkaz: release-result/verification, ci-final (původní failure),
 ci-retry-final (success) a oba logy pod private/ci_italian_dns_fix_20261203/.
 Konečný checkpoint v completion.json. Výsledkový zápis pro další balíček,
 bez dalšího p+n.
+
+## 2026-12-04 22:15 CET — Český překlad pouze při druhém čtení slova
+
+Hotovo: Vocabulary IT na velké kartě správné odpovědi přečte nejdřív český
+překlad a potom slovo italsky. Stejné pořadí platí při opakování této
+karty. Úvodní cizojazyčné zadání, chybná volba se stejnou otázkou,
+poslech během psaní a závěrečné čtení po správném napsání zůstávají stejné.
+Původní zámek Další/replay drží oba zvuky i250ms odstup; timeout a odchod
+ruší celý sled bez pozdního pokračování.
+
+Rozhodnutí: Míla požádal o stejný úzký přenos z aktuální Vocabulary EN,
+pouze přidání českého čtení při druhém poslechu. Jeden čerstvý Audio element
+pro pokus, stejný odemknutý element pro CZ→cizí jazyk; předchozí media/pravidla
+se nepřebírají z anglické hry. Existující 1116 párů MP3, žádná nová výroba,
+žádná změna katalogů, A–D, filtrů, pexesa, Éclair ani soukromých místností.
+
+Další krok: Uživatelský poslech obou klientů po samostatně schváleném vydání.
+Tato úprava je zatím místní; nové p+n ani přepnutí soukromé služby nezadané.
+
+Navrhované další kroky: Pro živé zmrazené soukromé kopie případně připravit
+konkrétní nový plán podle stávajících pravidel, bez aktivace starého plánu.
+
+Technický důkaz: Společně153 Node scénářů obou klientů PASS,8 nových cílených
+včetně4 regresí FAIL→PASS. Pořadí CZ→IT, nulový start, čekání na oba ended,
+replay, chybná volba, timeout/odchod a nezměněné psaní. Všechny 1116 páry
+existují se shodnými zdrojovými významy; katalog a oba audio manifesty mají
+původní bajty. Fyzický/akustický poslech otevřený. Programová brána, konečný
+checkpoint a důkazy: data/private/vocabulary_it_fr_czech_feedback_20261204/completion.json.

@@ -127,7 +127,7 @@ function correct(view){const word=view.element('practiceWord').textContent;retur
 async function game({writing=false,...options}={}){
  const view=await app({items:vocabulary.items.slice(0,4),...options});view.element('quizTab').click();if(writing)view.element('practiceWritingToggle').click();view.element('quizStart').click();await readyGame(view);return view;
 }
-async function feedbackEnd(view){ended(view);await flush();view.advance(250);await flush();}
+async function feedbackEnd(view){const player=active(view),czech=Object.values(audio.items).some(r=>player.url.endsWith('/'+r.cz));ended(view);await flush();if(czech){ended(view);await flush();}view.advance(250);await flush();}
 test('adult practice waits for complete FR audio, uses a fresh feedback player and blocks rapid Next or replay',async()=>{
  const view=await game({delayedSeek:true});const first=view.players.find(p=>p.playCount);correct(view).click();await flush();
  const second=active(view);assert.notEqual(first,second);assert.equal(second.starts.at(-1),0);const position=view.element('quizPosition').textContent;
@@ -483,4 +483,47 @@ test('FR memory shows the last reward before the final result, then completes th
  const v=await app({session,url:'https://example.test/PythonMF/vocabulary-fr/#game=memory-pairs'});v.element('memoryResume').click();const [a,b]=memoryPositions(g,uids[11]);await memoryHear(v,a);await memoryHear(v,b);v.advance(1000);await flush();
  assert.equal(v.element('memoryReward').open,true);assert.equal(v.element('memoryEnd').hidden,true);assert.equal(Object.keys(memorySaved(v).game.owners).length,12);
  await memoryFinishReward(v);assert.equal(v.element('memoryEnd').hidden,false);assert.match(v.element('memoryResult').textContent,/všech 12/);assert.equal(v.doc.activeElement,v.element('memoryResult'));
+});
+
+function practiceChoices(view){return view.element('quizChoices').children;}
+
+function feedbackPlayer(view){return view.players.find(p=>p.handlers.ended);}
+function feedbackWordUrl(view,item,language){return new URL('../'+audio.items[item.uid][language],view.win.location.href).href;}
+async function answeredBilingualPractice(wrong=false){
+ const view=await game();
+ const button=correct(view),item=vocabulary.items.find(i=>i.uid===button.dataset.uid);
+ if(wrong){const before=view.players.reduce((n,p)=>n+p.playCount,0);practiceChoices(view).find(b=>b!==button).click();assert.equal(view.players.reduce((n,p)=>n+p.playCount,0),before);}
+ button.click();return {view,item};
+}
+test('Czech second reading precedes French and Next waits for both words and the original pause',async()=>{
+ const {view,item}=await answeredBilingualPractice(),player=feedbackPlayer(view);
+ assert.equal(player.url,feedbackWordUrl(view,item,'cz'));assert.equal(view.element('quizNext').disabled,true);
+ ended(view);await flush();assert.equal(feedbackPlayer(view),player);assert.equal(player.url,feedbackWordUrl(view,item,'fr'));
+ assert.equal(player.starts.at(-1),0);assert.equal(view.element('quizNext').disabled,true);
+ ended(view);await flush();view.advance(249);assert.equal(view.element('quizNext').disabled,true);
+ view.advance(1);await flush();assert.equal(view.element('quizNext').disabled,false);
+});
+test('Czech second reading leaves wrong-choice behavior intact and post-answer replay uses a fresh bilingual cycle',async()=>{
+ const {view,item}=await answeredBilingualPractice(true),first=feedbackPlayer(view);
+ assert.equal(first.url,feedbackWordUrl(view,item,'cz'));await feedbackEnd(view);
+ view.element('quizReplay').click();const replay=feedbackPlayer(view);assert.notEqual(replay,first);
+ assert.equal(replay.url,feedbackWordUrl(view,item,'cz'));assert.equal(replay.starts.at(-1),0);
+ ended(view);await flush();assert.equal(replay.url,feedbackWordUrl(view,item,'fr'));
+});
+test('Czech second reading cannot resume French after leaving or its existing watchdog',async()=>{
+ for(const action of ['quizBack','quizChange','timeout']){
+  const {view}=await answeredBilingualPractice(),player=feedbackPlayer(view),late=player.handlers.ended;
+  const before=view.players.reduce((n,p)=>n+p.playCount,0),saved=view.local.getItem(learners.KEY);
+  if(action==='timeout')view.advance(20000);else view.element(action).click();
+  player.ended=true;late();await flush();
+  assert.equal(view.players.reduce((n,p)=>n+p.playCount,0),before);assert.equal(view.local.getItem(learners.KEY),saved);
+  if(action==='timeout'){assert.equal(view.element('quizNext').disabled,false);assert.equal(view.element('quizReplay').disabled,false);}
+ }
+});
+test('Czech second reading does not add Czech to writing replay or the final successful-writing playback',async()=>{
+ const view=await game({writing:true});correct(view).click();const word=view.element('practiceHeroWord').textContent;await feedbackEnd(view);
+ const item=vocabulary.items.find(i=>i.uid===correct(view).dataset.uid);
+ view.element('quizReplay').click();assert.equal(feedbackPlayer(view).url,feedbackWordUrl(view,item,'fr'));
+ ended(view);await flush();view.element('practiceWritingInput').value=word;view.element('practiceWritingInput').emit('input');
+ view.advance(600);await flush();assert.equal(feedbackPlayer(view).url,feedbackWordUrl(view,item,'fr'));
 });

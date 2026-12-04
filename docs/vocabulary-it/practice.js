@@ -140,7 +140,7 @@
         else{phase="audio-error";buttons.forEach(b=>b.disabled=true);ui.quizNext.disabled=false;ui.quizNext.textContent="Přeskočit otázku →";failed("Přehrávání se nedokončilo. Zopakuj slovo tlačítkem, nebo otázku přeskoč.");}
       },20000);
       try{
-        const completed=await play(current.target);if(ticket!==epoch||!opened||!completed)return;
+        const completed=await play(current.target,onAnswer&&!current.writingDone);if(ticket!==epoch||!opened||!completed)return;
         if(!feedback){phase="question";ui.quizReplay.disabled=false;buttons.forEach(b=>b.disabled=b.classList.contains("is-wrong"));message(current.hadError?"Zkus jiný obrázek. Slovo si můžeš znovu přehrát.":"Vyber obrázek. Můžeš použít i klávesy 1–4.");}
         else{
           if(onAnswer)current.feedbackState="settling";

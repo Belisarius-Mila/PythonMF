@@ -567,6 +567,19 @@ function playOneAudio(relativePath, token, {fresh=false,player=null,timeoutMs=0}
   });
 }
 
+async function playQuizWord(item, feedback=false) {
+  stopAudioPlayback();
+  const token=playbackToken,record=M.audioRecord(item,state.audioManifest),player=new Audio();
+  for(const language of feedback ? ["cz","it"] : ["it"]){
+    if(token!==playbackToken)return false;
+    if(!record?.[language])throw new Error("Zvuk pro toto slovíčko není připravený.");
+    // Keep this fresh, gesture-unlocked player for both languages (Safari).
+    const completed=await playOneAudio(record[language],token,{player});
+    if(!completed)return false;
+  }
+  return true;
+}
+
 async function playAudioSequence(relativePaths) {
   const paths = relativePaths.filter(Boolean);
   if (!paths.length) {
@@ -692,7 +705,7 @@ async function init(){
     getSelection:buildSelection,getContext:context,
     onOpen:()=>{stopAudioPlayback();switchView("quiz");window.scrollTo({top:0});},onClose:returnFromQuiz,
     prepare:item=>cachedAudio(M.audioRecord(item,state.audioManifest)?.it),
-    play:item=>{stopAudioPlayback();return playOneAudio(M.audioRecord(item,state.audioManifest)?.it,playbackToken,{fresh:true});},stop:stopAudioPlayback});
+    play:playQuizWord,stop:stopAudioPlayback});
   document.getElementById("quizTab").disabled=!quizUI;
   if(globalThis.VocabularyITMemory)memoryUI=globalThis.VocabularyITMemory.create({doc:document,win:window,getData:()=>state.data,getAudio:()=>state.audioManifest,getCatalog:()=>quizCatalog,
     getContext:context,sanitizeContext,

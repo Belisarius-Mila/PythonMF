@@ -1657,3 +1657,31 @@ a1050px plochu, souvislou řadu bez přetečení; dvojice zachovala252,8px obrá
 Regrese pokrývají počet, šířku, přepočet a návrat na dva velké obrázky.
 Finální programová brána/SHA/Pages/plány a provozní účtenky mají jedinou
 autoritu v private eclair_adaptive_images_20261130/completion.json.
+
+## 2026-12-04 22:15 CET — Český překlad pouze při druhém čtení slova
+
+Hotovo: Francouzština Jana na velké kartě správné odpovědi přečte nejdřív český
+překlad a potom slovo francouzsky. Stejné pořadí platí při opakování této
+karty. Úvodní cizojazyčné zadání, chybná volba se stejnou otázkou,
+poslech během psaní a závěrečné čtení po správném napsání zůstávají stejné.
+Původní zámek Další/replay drží oba zvuky i250ms odstup; timeout a odchod
+ruší celý sled bez pozdního pokračování.
+
+Rozhodnutí: Míla požádal o stejný úzký přenos z aktuální Vocabulary EN,
+pouze přidání českého čtení při druhém poslechu. Jeden čerstvý Audio element
+pro pokus, stejný odemknutý element pro CZ→cizí jazyk; předchozí media/pravidla
+se nepřebírají z anglické hry. Existující 523 párů MP3, žádná nová výroba,
+žádná změna katalogů, A–D, filtrů, pexesa, Éclair ani soukromých místností.
+
+Další krok: Uživatelský poslech obou klientů po samostatně schváleném vydání.
+Tato úprava je zatím místní; nové p+n ani přepnutí soukromé služby nezadané.
+
+Navrhované další kroky: Pro živé zmrazené soukromé kopie případně připravit
+konkrétní nový plán podle stávajících pravidel, bez aktivace starého plánu.
+
+Technický důkaz: Společně153 Node scénářů obou klientů PASS,8 nových cílených
+včetně4 regresí FAIL→PASS. Pořadí CZ→FR, nulový start, čekání na oba ended,
+replay, chybná volba, timeout/odchod a nezměněné psaní. Všechny 523 páry
+existují se shodnými zdrojovými významy; katalog a oba audio manifesty mají
+původní bajty. Fyzický/akustický poslech otevřený. Programová brána, konečný
+checkpoint a důkazy: data/private/vocabulary_it_fr_czech_feedback_20261204/completion.json.
