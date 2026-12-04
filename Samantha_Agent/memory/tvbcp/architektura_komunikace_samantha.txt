@@ -6057,3 +6057,31 @@ významů má existující párové MP3 se shodnými zdrojovými texty. Native S
 přejímka nedokončená: stav prohlížeče změnil uživatel, bez zásahu do jeho
 okna; vlastní QA server ukončený. Finální brána/head v
  data/private/vocabulary_en_quiz_cz_en_20261204/completion.json.
+
+## 2026-12-04 21:37 CET — Poslechová hra česky→anglicky na produkci
+
+Hotovo: Vocabulary EN na produkci po odpovědi a opakování přečte správný
+význam nejdřív česky a nakonec anglicky. Úvodní zadání zůstává anglické.
+Veřejné HTML, quiz.js, gallery.js, katalog, audio manifest a vzorový pár
+CZ/EN MP3 jsou HTTP200 a bajtově přesné vůči vydanému zdroji.
+
+Rozhodnutí: Míla samostatně schválil p+n. Jediné vydání
+ a48291a10091adfffd6020d85660e11e completed/push+Pages confirmed nad přesným
+825a880ecdbad8323f2dad03cb5b63f397bdcf18. Balíček má2 Adamovy commity:
+nové pořadí poslechu a předchozí výsledkový zápis obnovy obrázků.
+Žádná nová média, FR/IT změny, zásah do A–D ani restart Cockpitu.
+
+Další krok: Obnovit Vocabulary EN a poslechem ověřit správnou i chybnou
+odpověď a opakování. Fyzická přejímka na používaném zařízení je otevřená.
+
+Navrhované další kroky: Dočíst původní automatické CI bez nového spuštění.
+Výsledkový dokumentační commit počká na příští balíček; p+n neopakovat.
+
+Technický důkaz: Programová brána125 PASS převzatá podle podepsané účtenky;
+4 nové cílené scénáře PASS včetně3 regresí FAIL→PASS. Pages47419799667
+success nad přesným zdrojem/deployment8296783547,7 veřejných souborů exact.
+Chráněné služby před/po shodné. Automatické CI47419782202 bylo při auditu
+queued; zelený výsledek zatím nepotvrzený, není nahrazený Pages účtenkou.
+Autorita data/private/vocabulary_en_quiz_cz_en_20261204/release-result.json,
+public-verification.json a completion.json. Původní přehrávání se po zrušení
+neopakuje, fyzický poslech není tímto čtecím auditem potvrzený.
