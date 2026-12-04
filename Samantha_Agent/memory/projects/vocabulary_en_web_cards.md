@@ -1978,3 +1978,27 @@ Místní Safari přejímka obou nových karet proběhla před publikací nad tý
 exportem; další placené obrázky či audio se nevolaly. Autorita
 private/vocabulary_en_zoo_worry_20261203/release-result.json,
 public-verification.json a completion.json.
+
+## 2026-12-04 12:28 CET — Obnova obrázků v Nastavení Vocabulary EN
+
+Hotovo: Selhání náhledu jednou přejde na původní obrázek. Pokud selže i ten,
+Nastavení zobrazí pravdivou chybu a tlačítko Znovu načíst obrázky. Obnovují se
+pouze chybné obrázky s novou URL, bez opětovného vykreslení nebo uložení
+rozpracované slovní zásoby. Zaškrtnutí, PIN a ostatní výběry A–D se zachovají.
+Pozdní události starého obrázku, filtru nebo zavřeného editoru se ignorují.
+
+Rozhodnutí: Míla výslovně schválil opravu i následné p+n. Úzká změna
+Nastavení EN, žádná nová média, změny katalogu/MP3, FR/IT nebo mazání.
+Verzovaný odkaz načte nový learner-ui.js. Existující TVBCP se používá dál.
+
+Další krok: Programová doménová brána, konkrétní commit a jediné registrované
+p+n project-vocabulary-en/Pages. Potom ověřit přesný Pages běh i veřejné soubory.
+
+Navrhované další kroky: Mílova přejímka původního nastavení po obnovení
+stránky; rozpracovaný výběr nejdřív uložit. Produkční vydání zatím nedoložené.
+
+Technický důkaz:3 nové regrese FAIL→PASS, všech118 Node scénářů PASS.
+Safari na odděleném localhost původu: řízené503 náhledu/originálu, obnova
+originálu200 po kliknutí, zaškrtnutí i počet1 zachované. Žádné skutečné A–D
+ani PIN nebyly upravené. Testovací draft neuložený, vlastní panel/server
+ukončené. Finální brána/head/účtenka v private/vocabulary_en_image_recovery_20261204/.

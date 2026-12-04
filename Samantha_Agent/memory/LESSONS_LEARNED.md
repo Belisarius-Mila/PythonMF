@@ -608,6 +608,8 @@ klientskými, persistence/recovery a frontendovými smluvními testy bez modelu.
 
 ### LL-002 — Slovníkové aplikace: konzistence kódu, mappingu a obrázků
 
+- Doplnění4.12.2026 (EN Nastavení): veřejný soubor HTTP200 a správný mapping nevylučují jednorázové selhání img. Původní error odstranil obrázek do dalšího renderu. Ověřená obnova: jednou náhled→originál, potom ruční opakování pouze chybných URL s novým query; vlastní generace obrázku oddělená od revize draftu. Pozdní callback nesmí zasáhnout nový filtr/editor.3 regrese FAIL→PASS,118 Node a Safari fault503/obnova200 se zachovaným zaškrtnutím.
+
 - Doplnění15.11.2026 (IT revize): existence obrazu a shodný resolver neprokazují významovou správnost (mese/Měsíc, euro/dolar, lavarsi/praní). Před portem prohlédnout všechny karty s větami, výsledné vazby připnout přesným jménem/case a SHA. Kontex­tový obraz není důkaz jedinečné možnosti ve hře; obrazový audit musí umět skončit přesně ověřený, ale neúplný.
 
 - Doplnění15.11.2026: Data worktree může mít méně lokálních Pict než kanonická pracovní složka (IT761 proti745). Před portem ověřit oba skutečné inventáře; úplné zdroje zachovat v uzavřeném private snímku a přesném manifestu. Chybějící soubor ve worktree nenahrazovat odhadem ani z něj nevyvozovat chybějící produkční ilustraci. U IT ověřeno777 vstupů včetně761 obrazů proti kanonickému i zmrazenému kořeni.

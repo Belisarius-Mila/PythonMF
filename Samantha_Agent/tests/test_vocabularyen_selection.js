@@ -975,3 +975,42 @@ test('memory plays the final large English card before showing the completed gam
  assert.equal(v.element('memoryReward').open,true);assert.equal(v.element('memoryEnd').hidden,true);assert.equal(Object.keys(checkpoint(v).game.owners).length,12);
  await memoryFinishReward(v);assert.equal(v.element('memoryEnd').hidden,false);assert.match(v.element('memoryResult').textContent,/všech 12/);assert.equal(v.doc.activeElement,v.element('memoryResult'));
 });
+
+test('settings recovers a failed thumbnail from the original without changing learner choices',async()=>{
+ const item=vocabulary.items.find(i=>i.en==='love'),view=await app({items:[item]});
+ view.element('settingsTab').click();await unlock(view);chooseWord(view,item.uid);
+ const saved=view.local.getItem(learners.KEY),picture=view.element('settingsGroups').querySelector('.tile-picture');
+ const thumb=picture.querySelector('img');thumb.emit('error');
+ const original=picture.querySelector('img');assert.notEqual(original,thumb);
+ assert.equal(original.src,new URL('../'+item.image,view.win.location.href).href);
+ original.emit('load');thumb.emit('error');
+ assert.equal(picture.querySelector('img'),original);assert.equal(view.element('retryLearnerPictures').disabled,true);
+ assert.equal(view.element('settingsGroups').querySelector('.learner-word-check').checked,true);
+ assert.equal(view.local.getItem(learners.KEY),saved);
+});
+test('settings retries only failed images with fresh URLs and preserves the unsaved draft and PIN',async()=>{
+ const items=['love','trust'].map(en=>vocabulary.items.find(i=>i.en===en)),view=await app({items});
+ view.element('settingsTab').click();await unlock(view);chooseWord(view,items[0].uid);
+ const saved=view.local.getItem(learners.KEY),pictures=view.element('settingsGroups').querySelectorAll('.tile-picture');
+ const good=pictures[1].querySelector('img');good.emit('load');
+ pictures[0].querySelector('img').emit('error');const failedOriginal=pictures[0].querySelector('img');failedOriginal.emit('error');
+ assert.match(pictures[0].textContent,/nepodařilo načíst/);assert.equal(view.element('retryLearnerPictures').disabled,false);
+ view.element('retryLearnerPictures').click();
+ const fresh=pictures[0].querySelector('img');assert.ok(new URL(fresh.src).searchParams.has('vocab-image-retry'));
+ assert.equal(pictures[1].querySelector('img'),good);failedOriginal.emit('error');assert.equal(pictures[0].querySelector('img'),fresh);
+ fresh.emit('load');assert.equal(view.element('retryLearnerPictures').disabled,true);
+ assert.equal(view.local.getItem(learners.KEY),saved);
+ view.element('saveLearner').click();const profile=JSON.parse(view.local.getItem(learners.KEY)).profiles.A;
+ assert.deepEqual(profile.selected,[items[0].uid]);assert.ok(profile.pin);
+});
+test('settings stops after a single source failure and ignores callbacks from a closed or filtered editor',async()=>{
+ const item={...sample[0],thumbnail:sample[0].image},view=await app({items:[item]});
+ view.element('settingsTab').click();await unlock(view);
+ const picture=view.element('settingsGroups').querySelector('.tile-picture'),image=picture.querySelector('img');
+ image.emit('error');assert.equal(picture.querySelector('img'),null);
+ assert.equal(view.element('retryLearnerPictures').disabled,false);
+ view.element('settingsSearch').value='no such word';view.element('settingsSearch').emit('input');
+ image.emit('error');assert.equal(view.element('retryLearnerPictures').disabled,true);
+ view.element('cancelLearner').click();image.emit('error');
+ assert.equal(view.state.view,'gallery');assert.equal(view.local.getItem(learners.KEY),null);
+});

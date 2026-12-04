@@ -2,10 +2,40 @@
   "use strict";
   function create({doc,win,data,model,onOpen,onClose,onChange}){
     const L=root.VocabularyLearners;
-    const names=["settingsUser","settingsTitle","settingsMode","pinInput","pinRepeat","pinRepeatLabel","unlockButton","pinPanel","learnerEditor","settingsGroups","settingsSearch","learnerCount","saveLearner","cancelLearner","backupLearners","importLearners","learnerFile","settingsNotice","learnerNotice"];
+    const names=["settingsUser","settingsTitle","settingsMode","pinInput","pinRepeat","pinRepeatLabel","unlockButton","pinPanel","learnerEditor","settingsGroups","settingsSearch","learnerCount","retryLearnerPictures","saveLearner","cancelLearner","backupLearners","importLearners","learnerFile","settingsNotice","learnerNotice"];
     const ui=Object.fromEntries(names.map(id=>[id,doc.getElementById(id)]));
     const repository=L.store(()=>win.localStorage);
     let snapshot={raw:null,value:L.empty()},available=true,draft=null,baseline=null,id="A",hardMode=false,epoch=0,opened=false;
+    let pictureEpoch=0,retrySerial=0;
+    const failedPictures=new Set();
+    function resetPictures(){
+      pictureEpoch++;failedPictures.clear();ui.retryLearnerPictures.hidden=true;ui.retryLearnerPictures.disabled=true;
+    }
+    function pictureFor(item){
+      const picture=doc.createElement("span");picture.className="tile-picture";
+      const sources=[...new Set([item.thumbnail,item.image].filter(Boolean).map(path=>new URL(`../${path}`,win.location.href).href))];
+      if(!sources.length){picture.textContent="Bez obrázku";return picture;}
+      const generation=pictureEpoch;let attempt=0;
+      const current=ticket=>opened&&generation===pictureEpoch&&ticket===attempt;
+      function refreshRetry(){ui.retryLearnerPictures.disabled=failedPictures.size===0;}
+      function start(index=0,cacheKey=""){
+        const ticket=++attempt;failedPictures.delete(retry);refreshRetry();
+        const image=doc.createElement("img");image.alt="";image.width=384;image.height=384;image.decoding="async";
+        image.loading=index||cacheKey?"eager":"lazy";
+        image.addEventListener("load",()=>{if(current(ticket)){failedPictures.delete(retry);refreshRetry();}});
+        image.addEventListener("error",()=>{
+          if(!current(ticket))return;
+          if(index+1<sources.length){start(index+1,cacheKey);return;}
+          attempt++;picture.textContent="Obrázek se nepodařilo načíst";
+          failedPictures.add(retry);ui.retryLearnerPictures.hidden=false;refreshRetry();
+        });
+        const url=new URL(sources[index]);if(cacheKey)url.searchParams.set("vocab-image-retry",cacheKey);
+        picture.replaceChildren(image);image.src=url.href;
+      }
+      function retry(){if(opened&&generation===pictureEpoch)start(0,`${Date.now()}-${++retrySerial}`);}
+      start();return picture;
+    }
+    ui.retryLearnerPictures.addEventListener("click",()=>{for(const retry of [...failedPictures])retry();});
     function notice(message){ui.settingsNotice.textContent=message;}
     function load(){
       try{snapshot=repository.read();available=true;ui.learnerNotice.textContent="Výběry A–D se ukládají jen v tomto prohlížeči. Pro přenos použij zálohu.";}
@@ -13,7 +43,7 @@
       ui.backupLearners.disabled=!available;ui.unlockButton.disabled=!available;
     }
     function prepare(){
-      epoch++;draft=null;baseline=null;ui.pinInput.value="";ui.pinRepeat.value="";ui.settingsSearch.value="";
+      resetPictures();epoch++;draft=null;baseline=null;ui.pinInput.value="";ui.pinRepeat.value="";ui.settingsSearch.value="";
       ui.pinPanel.hidden=false;ui.learnerEditor.hidden=true;ui.settingsUser.value=id;ui.settingsUser.disabled=hardMode;
       ui.settingsTitle.textContent=hardMode?`Obtížná slova uživatele ${id}`:`Slovní zásoba ${id}`;
       ui.importLearners.disabled=hardMode;
@@ -25,7 +55,7 @@
     }
     function close(force=false){
       if(!force&&draft&&JSON.stringify(draft)!==JSON.stringify(baseline.value.profiles[id])&&!win.confirm("Odejít bez uložení výběru?"))return false;
-      epoch++;opened=false;draft=null;baseline=null;ui.pinInput.value="";ui.pinRepeat.value="";ui.settingsGroups.replaceChildren();onClose();return true;
+      resetPictures();epoch++;opened=false;draft=null;baseline=null;ui.pinInput.value="";ui.pinRepeat.value="";ui.settingsGroups.replaceChildren();onClose();return true;
     }
     function open(nextId="A",hard=false){
       if(opened&&!close())return;
@@ -51,6 +81,7 @@
       });counts();
     }
     function render(){
+      resetPictures();
       const query=model.normalize(ui.settingsSearch.value),chosen=new Set(draft.selected);
       const items=data.items.filter(item=>model.isActive(item)&&(!hardMode||chosen.has(item.uid))&&(!query||model.normalize(`${item.en} ${item.cz}`).includes(query)));
       const groups=model.buckets(items,{groupBy:"topic",sort:"recommended"},data.catalog),fragment=doc.createDocumentFragment();
@@ -66,8 +97,7 @@
           const label=doc.createElement("label");label.className="learner-tile";
           const check=doc.createElement("input");check.type="checkbox";check.className="learner-word-check";check.dataset.uid=item.uid;check.setAttribute("aria-label",`${hardMode?"Obtížné":"Do slovní zásoby"}: ${item.en}`);
           check.addEventListener("change",()=>change([item],check.checked));
-          const picture=doc.createElement("span");picture.className="tile-picture";
-          if(item.thumbnail||item.image){const image=doc.createElement("img");image.alt="";image.loading="lazy";image.width=384;image.height=384;image.src=new URL(`../${item.thumbnail||item.image}`,win.location.href).href;image.addEventListener("error",()=>{image.hidden=true;picture.textContent="Bez obrázku";},{once:true});picture.append(image);}
+          const picture=pictureFor(item);
           const en=doc.createElement("span");en.lang="en";en.textContent=item.en;
           const cz=doc.createElement("span");cz.lang="cs";cz.className="learner-translation";cz.textContent=item.cz;
           label.append(check,picture,en,cz);grid.append(label);

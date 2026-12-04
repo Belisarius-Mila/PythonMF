@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="gallery.css?v=20261130-memory-art1">
   <script src="model.js" defer></script>
   <script src="learners.js" defer></script>
-  <script src="learner-ui.js" defer></script>
+  <script src="learner-ui.js?v=20261204-image-recovery" defer></script>
   <script src="quiz.js" defer></script>
   <script src="memory.js?v=20261121-reward1" defer></script>
   <script src="gallery.js?v=20261121-reward1" defer></script>
@@ -131,7 +131,7 @@
       </div>
       <p id="settingsNotice" class="notice" role="status" aria-live="polite"></p>
       <div id="learnerEditor" hidden>
-        <div class="learner-editor-bar"><p id="learnerCount"></p><button id="saveLearner" class="primary" type="button">Uložit slovní zásobu</button><button id="importLearners" type="button">Načíst výběry ze zálohy</button></div>
+        <div class="learner-editor-bar"><p id="learnerCount"></p><button id="retryLearnerPictures" type="button" hidden disabled>Znovu načíst obrázky</button><button id="saveLearner" class="primary" type="button">Uložit slovní zásobu</button><button id="importLearners" type="button">Načíst výběry ze zálohy</button></div>
         <p>Záloha načte pouze právě otevřeného uživatele. Ostatní výběry a zdejší PIN se nezmění. Načtený návrh musíš uložit.</p>
         <input id="learnerFile" type="file" accept="application/json,.json" hidden>
         <label>Hledat při výběru<input id="settingsSearch" type="search" placeholder="Anglicky nebo česky…" autocomplete="off"></label>
