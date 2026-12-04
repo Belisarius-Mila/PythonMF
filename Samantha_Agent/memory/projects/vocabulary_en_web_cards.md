@@ -2002,3 +2002,30 @@ Safari na odděleném localhost původu: řízené503 náhledu/originálu, obnov
 originálu200 po kliknutí, zaškrtnutí i počet1 zachované. Žádné skutečné A–D
 ani PIN nebyly upravené. Testovací draft neuložený, vlastní panel/server
 ukončené. Finální brána/head/účtenka v private/vocabulary_en_image_recovery_20261204/.
+
+## 2026-12-04 12:40 CET — Obnova obrázků Vocabulary EN vydaná
+
+Hotovo: Nastavení na produkci používá opravený přechod náhled→originál
+a tlačítko Znovu načíst obrázky. Obnova zachovává neuložené zaškrtnutí,
+PIN a ostatní výběry. Veřejné HTML, nový JS, katalog, love originál a náhled
+jsou HTTP200 a bajtově přesné; katalog a média se nezměnily.
+
+Rozhodnutí: Dokončené jediné schválené p+n 977a7dac38c39ea3402044a8b0aea03ec603504d.
+Job50c8d6b9b582878b056ddb42ae9a482d completed/push+Pages confirmed.
+Balíček obsahoval opravu a předchozí závěrečný soví zápis. Žádné opakované
+vydání, nový obraz/zvuk, změna FR/IT nebo restart Cockpitu.
+
+Další krok: Míla uloží případný rozpracovaný výběr a obnoví Vocabulary EN
+pro načtení opravy. Uživatelská přejímka původního okna zůstává otevřená.
+
+Navrhované další kroky: Žádný nový vývoj. Výsledkový dokumentační commit
+počká na příští balíček; kvůli němu p+n neopakovat.
+
+Technický důkaz:3 nové regrese FAIL→PASS,118 Node a Safari fault503/obnova200
+se zachovaným zaškrtnutím. Místní programová brána166 PASS; publikace125 PASS
+podle programové politiky. Pages47326690821 success nad přesným SHA,
+deployment8284502089; CI47326674461 success. Chráněné služby před/po shodné.
+Při veřejném čtení love.jpg jeden30s timeout; jediná čtecí kontrola poté
+HTTP200/102097B/0,218s exact. Neprokazuje historickou příčinu snímku, ale
+soubor není chybějící. Autorita private/vocabulary_en_image_recovery_20261204/
+release-result.json, public-verification.json a safari-qa.json.
