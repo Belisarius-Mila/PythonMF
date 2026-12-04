@@ -1014,3 +1014,44 @@ test('settings stops after a single source failure and ignores callbacks from a 
  view.element('cancelLearner').click();image.emit('error');
  assert.equal(view.state.view,'gallery');assert.equal(view.local.getItem(learners.KEY),null);
 });
+
+async function answeredQuiz(wrong=false){
+ const view=await app({items:quizItems});view.element('quizTab').click();view.element('quizStart').click();
+ await loadQuizPictures(view);const target=quizTarget(view),prompt=activePlayer(view);
+ prompt.handlers.ended();await until(()=>quizButtons(view).every(b=>!b.disabled));
+ quizButtons(view).find(b=>(b.dataset.uid===target.uid)!==wrong).click();
+ return {view,target,prompt};
+}
+function wordUrl(view,item,language){return new URL('../'+audio.items[String(item.id)][language],view.win.location.href).href;}
+test('quiz feedback reads the correct Czech meaning then English after either answer; initial prompt is English',async()=>{
+ for(const wrong of [false,true]){
+  const {view,target,prompt}=await answeredQuiz(wrong);assert.equal(prompt.url,wordUrl(view,target,'en'));
+  const czech=activePlayer(view);assert.equal(czech.url,wordUrl(view,target,'cz'));
+  czech.handlers.ended();await until(()=>activePlayer(view));
+  const english=activePlayer(view);assert.equal(english.url,wordUrl(view,target,'en'));
+  english.handlers.ended();await new Promise(r=>setTimeout(r,0));assert.equal(activePlayer(view),undefined);
+  assert.equal(quizButtons(view).filter(b=>b.classList.contains('is-correct')).length,1);
+ }
+});
+test('quiz feedback replay restarts Czech then English and a late ended callback cannot add another word',async()=>{
+ const {view,target}=await answeredQuiz();const old=activePlayer(view),late=old.handlers.ended;
+ view.element('quizReplay').click();const restarted=activePlayer(view);assert.equal(restarted.url,wordUrl(view,target,'cz'));
+ const before=restarted.playCount;late();await new Promise(r=>setTimeout(r,0));assert.equal(activePlayer(view),restarted);assert.equal(restarted.playCount,before);
+ restarted.handlers.ended();await until(()=>activePlayer(view)?.url===wordUrl(view,target,'en'));
+ assert.equal(view.element('quizPosition').textContent,'Slovíčko 1 z 4');
+});
+test('leaving or advancing during Czech feedback prevents the final English from playing later',async()=>{
+ for(const action of ['quizBack','quizChange','quizNext']){
+  const {view}=await answeredQuiz();const czech=activePlayer(view),late=czech.handlers.ended;
+  const plays=view.players.reduce((n,p)=>n+p.playCount,0);view.element(action).click();late();await new Promise(r=>setTimeout(r,0));
+  assert.equal(view.players.reduce((n,p)=>n+p.playCount,0),plays);assert.ok(czech.paused);assert.equal(activePlayer(view),undefined);
+ }
+});
+test('failed Czech feedback leaves score and navigation usable and explicit replay repeats both languages',async()=>{
+ const {view,target}=await answeredQuiz();activePlayer(view).handlers.error();
+ await until(()=>/nepodařilo přehrát/.test(view.element('quizMessage').textContent));
+ assert.equal(view.element('quizNext').disabled,false);view.element('quizReplay').click();
+ assert.equal(activePlayer(view).url,wordUrl(view,target,'cz'));activePlayer(view).handlers.ended();
+ await until(()=>activePlayer(view)?.url===wordUrl(view,target,'en'));
+ assert.equal(quizButtons(view).filter(b=>b.classList.contains('is-correct')).length,1);
+});

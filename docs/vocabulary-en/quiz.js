@@ -103,7 +103,7 @@
       stop();
       if(!feedback){message("Poslouchej…");buttons.forEach(button=>button.disabled=true);}
       try{
-        const completed=await play(item);
+        const completed=await play(item,feedback);
         if(ticket!==epoch||!opened)return;
         if(!completed)return;
         if(!feedback&&phase==="question"){heard=true;message("Vyber obrázek, který patří ke slovu.");buttons.forEach(button=>button.disabled=false);}
@@ -156,7 +156,7 @@
         if(button.dataset.uid===current.target.uid){button.classList.add("is-correct");button.querySelector(".quiz-caption").textContent=current.target.en;button.querySelector(".quiz-mark").textContent="✓";button.setAttribute("aria-label",`Správně: ${current.target.en}`);}
         else if(button.dataset.uid===uid){button.classList.add("is-wrong");button.querySelector(".quiz-mark").textContent="×";button.setAttribute("aria-label","Nesprávný obrázek");}
       });
-      message(right?"Správně! Poslechni si slovo ještě jednou.":"Tentokrát jiný obrázek. Správný je označený zeleně. Poslechni si slovo ještě jednou.");
+      message(right?"Správně! Poslechni si správné slovo česky a potom anglicky.":"Tentokrát jiný obrázek. Správný je označený zeleně. Poslechni si správné slovo česky a potom anglicky.");
       ui.quizNext.disabled=false;void speak(true);
     }
     function start(){

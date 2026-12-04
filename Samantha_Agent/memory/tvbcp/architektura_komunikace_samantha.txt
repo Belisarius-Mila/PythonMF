@@ -6031,3 +6031,29 @@ Při veřejném čtení love.jpg jeden30s timeout; jediná čtecí kontrola pot�
 HTTP200/102097B/0,218s exact. Neprokazuje historickou příčinu snímku, ale
 soubor není chybějící. Autorita private/vocabulary_en_image_recovery_20261204/
 release-result.json, public-verification.json a safari-qa.json.
+
+## 2026-12-04 19:23 CET — Poslechová hra: odpověď česky a nakonec anglicky
+
+Hotovo: Po kliknutí na obrázek hra Poslechni a vyber obrázek přečte správný
+význam česky a potom anglicky. Pořadí platí po správné i chybné volbě a pro
+opakování po odpovědi. Úvodní zadání otázky zůstává pouze anglické.
+Další otázka, změna výběru, odchod i nové opakování zruší předchozí sled;
+pozdní dokončení češtiny již angličtinu nespustí. Chyba zvuku ponechá
+navigaci a ruční opakování dostupné, body se nepřičítají podruhé.
+
+Rozhodnutí: Míla výslovně upřesnil česky→anglicky; zmínka o francouzštině
+byla opravena. Používají se pouze existující EN/CZ MP3. Katalog, A–D,
+obrázky, pexeso a FR/IT se nemění. Pro tento nový krok p+n zatím nezadané.
+
+Další krok: Programová doménová brána, lokální commit a zarovnání čistých
+profilů. Poté přejímka pořadí poslechem; nové nasazení jen po samostatném p+n.
+
+Navrhované další kroky: Uživatelský poslech na používaném zařízení po vydání.
+
+Technický důkaz:4 cílené Node scénáře PASS, z toho3 regrese před opravou FAIL.
+Testy ověřují pořadí obou výsledků, replay, zrušení při odchodu/Next/změně
+výběru, pozdní callback a chybu češtiny bez změny skóre. Všech531 aktivních
+významů má existující párové MP3 se shodnými zdrojovými texty. Native Safari
+přejímka nedokončená: stav prohlížeče změnil uživatel, bez zásahu do jeho
+okna; vlastní QA server ukončený. Finální brána/head v
+ data/private/vocabulary_en_quiz_cz_en_20261204/completion.json.

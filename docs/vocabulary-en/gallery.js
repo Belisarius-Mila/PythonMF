@@ -570,6 +570,18 @@ function playOneAudio(relativePath, token, {player=null,timeoutMs=0}={}) {
   });
 }
 
+async function playQuizWord(item, feedback=false) {
+  stopAudioPlayback();
+  const token=playbackToken,record=M.audioRecord(item,state.audioManifest);
+  for(const language of feedback ? ["cz","en"] : ["en"]){
+    if(token!==playbackToken)return false;
+    if(!record?.[language])throw new Error("Zvuk pro toto slovíčko není připravený.");
+    const completed=await playOneAudio(record[language],token);
+    if(!completed)return false;
+  }
+  return true;
+}
+
 async function playAudioSequence(relativePaths) {
   const paths = relativePaths.filter(Boolean);
   if (!paths.length) {
@@ -693,7 +705,7 @@ async function init(){
   if(globalThis.VocabularyQuiz)quizUI=globalThis.VocabularyQuiz.create({doc:document,win:window,getData:()=>state.data,getAudio:()=>state.audioManifest,getCatalog:()=>quizCatalog,
     getPersonal:(id,hard)=>learnerUI?.filter(state.items,id,hard)||[],isAvailable:()=>Boolean(learnerUI?.available),
     onOpen:()=>{stopAudioPlayback();switchView("quiz");window.scrollTo({top:0});},onClose:returnFromQuiz,
-    play:item=>{stopAudioPlayback();return playOneAudio(M.audioRecord(item,state.audioManifest)?.en,playbackToken);},stop:stopAudioPlayback});
+    play:playQuizWord,stop:stopAudioPlayback});
   document.getElementById("quizTab").disabled=!quizUI;
   if(globalThis.VocabularyMemory)memoryUI=globalThis.VocabularyMemory.create({doc:document,win:window,getData:()=>state.data,getAudio:()=>state.audioManifest,getCatalog:()=>quizCatalog,
     getPersonal:(id,hard)=>learnerUI?.filter(state.items,id,hard)||[],isAvailable:()=>Boolean(learnerUI?.available),
