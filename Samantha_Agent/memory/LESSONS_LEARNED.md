@@ -3356,3 +3356,13 @@ Doplnění 2026-12-03 07:37 CET: oprava vydaná 470e4502, nový CI 47049473059 o
 - Problém: jediný tah320,9s svádí k závěru, že model musí vždy připravovat lekci5min.
 - Řešení: čtecí audit původních turnů a časů jednotlivých agentMessage, porovnání podobně velkého hotového plánu. Jednotlivý outlier ani nula vykázaných reasoning tokenů nedokládají konkrétní vzdálenou příčinu. Změnu úsilí/modelu neaktivovat bez schválené zkoušky.
 - Ověření:4 další hotové původní tahy6,5–21,6s; pomalý tah měl přes306s před textem/14,6s text. Žádné nové modelové volání; private french_tutor_latency_20261203/.
+
+### 2026-12-05 10:35 CET — Pexeso může zablokovat platný osobní výběr
+
+- Problém:32 greedy pokusů s konstantním RNG opakuje stejnou cestu; vrátí11,
+  i když stejná zásoba13 karet obsahuje12 kompatibilních významů.
+- Řešení: po neúspěšném rychlém výběru omezené dohledání alternativ pouze
+  v původním filtrovaném poolu. Prázdný profil vysvětlit, nikdy ho nenahradit
+  celým slovníkem. Nezaměnit tuto reprodukci za neověřené hlášení ze zařízení.
+- Ověření: starý kód11/nový12 nad stejným vstupem,28 scénářů pexesa PASS,
+  profily A–D beze změny. Skutečné Safari A275 startuje; původní případ otevřený.

@@ -24,7 +24,22 @@
       }
       if(selected.length>best.length)best=selected;
     }
-    return best;
+    // A greedy start can hide a valid personal set; search alternatives within
+    // a fixed comparison budget so a difficult pool cannot freeze the page.
+    let budget=20000;
+    function search(chosen,candidates){
+      if(chosen.length===PAIRS)return chosen;
+      if(chosen.length+candidates.length<PAIRS||budget<=0)return null;
+      for(let n=0;n<candidates.length&&chosen.length+candidates.length-n>=PAIRS&&budget>0;n++){
+        const item=candidates[n],tail=candidates.slice(n+1).filter(other=>{
+          if(--budget<0)return false;
+          return compatible(item,other,audio,meta);
+        });
+        const result=search([...chosen,item],tail);if(result)return result;
+      }
+      return null;
+    }
+    return search([],pool)||best;
   }
   function newGame(items,players,random=Math.random){
     if(items.length!==PAIRS||new Set(items.map(M.key)).size!==PAIRS||!Array.isArray(players)||players.length<1||players.length>4)throw Error(`Pexeso potřebuje ${PAIRS} různých významů a 1–4 hráče.`);
@@ -127,6 +142,7 @@
       selected=ready?choose(pool(),getAudio(),getCatalog(),()=>.5):[];
       ui.memoryStart.disabled=selected.length!==PAIRS;
       ui.memoryPoolNotice.textContent=!ready?'Připravuji obrázky a zvuk…':selected.length===PAIRS?`Ve výběru ${pool().length} karet. Připraveno ${PAIRS} různých dvojic · ${CARDS} kartiček.`:`Pro plán potřebujeme ${PAIRS} dostatečně odlišných obrázků s anglickým zvukem. Rozšiř témata nebo výběr (${pool().length} karet ve filtru).`;
+      if(ready&&filters.learner!=='all'&&isAvailable()&&!getPersonal(filters.learner,false).length)ui.memoryPoolNotice.textContent=`Uživatel ${filters.learner} nemá v tomto prohlížeči uloženou slovní zásobu. Vyber slova v Nastavení nebo načti své výběry ze zálohy.`;
       if(getAudio()===false||getCatalog()===false)ui.memoryPoolNotice.textContent='Obrázky nebo zvuk pro pexeso se nepodařilo načíst. Zkus obnovit stránku.';
       ui.memoryResume.hidden=!saved||saved.game?.deck?.length!==CARDS;
       if(saved?.game?.deck?.length&&saved.game.deck.length!==CARDS)ui.memoryPoolNotice.textContent+=' Starší partie má jiný počet kartiček. Pro nový formát spusť novou partii.';
@@ -158,7 +174,7 @@
           if(hint===index){const cz=doc.createElement('span');cz.className='memory-translation';cz.lang='cs';cz.textContent=item.cz;button.append(cz);}
         }
         button.addEventListener('click',()=>flip(index));slot.append(button);
-        if(face){const replay=doc.createElement('button');replay.type='button';replay.className='memory-replay';replay.textContent='♪';replay.setAttribute('aria-label',`Zopakovat anglicky: ${item.en}`);replay.disabled=busy;replay.addEventListener('click',()=>repeat(item));slot.append(replay);}
+        if(face){const replay=doc.createElement('button');replay.type='button';replay.className='memory-replay';replay.textContent='♪';replay.setAttribute('aria-label',`Zopakovat česky a anglicky: ${item.en}`);replay.disabled=busy;replay.addEventListener('click',()=>repeat(item));slot.append(replay);}
         ui.memoryBoard.append(slot);
       });
       ui.memoryScores.replaceChildren();

@@ -582,6 +582,18 @@ async function playQuizWord(item, feedback=false) {
   return true;
 }
 
+async function playMemoryWord(item) {
+  stopAudioPlayback();
+  const token=playbackToken,record=M.audioRecord(item,state.audioManifest),player=new Audio();
+  for(const language of ["cz","en"]){
+    if(token!==playbackToken)return false;
+    if(!record?.[language])throw new Error("Zvuk pro toto slovíčko není připravený.");
+    const completed=await playOneAudio(record[language],token,{player,timeoutMs:20000});
+    if(!completed)return false;
+  }
+  return true;
+}
+
 async function playAudioSequence(relativePaths) {
   const paths = relativePaths.filter(Boolean);
   if (!paths.length) {
@@ -710,7 +722,7 @@ async function init(){
   if(globalThis.VocabularyMemory)memoryUI=globalThis.VocabularyMemory.create({doc:document,win:window,getData:()=>state.data,getAudio:()=>state.audioManifest,getCatalog:()=>quizCatalog,
     getPersonal:(id,hard)=>learnerUI?.filter(state.items,id,hard)||[],isAvailable:()=>Boolean(learnerUI?.available),
     onOpen:()=>{stopAudioPlayback();switchView("memory");document.title="Pexeso · Vocabulary EN";window.scrollTo({top:0});},onClose:returnFromMemory,
-    play:item=>{stopAudioPlayback();return playOneAudio(M.audioRecord(item,state.audioManifest)?.en,playbackToken,{player:new Audio(),timeoutMs:20000});},stop:stopAudioPlayback});
+    play:playMemoryWord,stop:stopAudioPlayback});
   document.getElementById("memoryTab").disabled=!memoryUI;
   buildFilterControls();renderGallery();applyRoute({initial:true});
 }

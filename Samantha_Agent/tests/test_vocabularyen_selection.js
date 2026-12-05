@@ -29,7 +29,7 @@ class Element {
   getBoundingClientRect(){return {top:160,width:140,height:180};} focus(){this.doc.activeElement=this;}scrollIntoView(){this.doc.scrolled=this.id;}
 }
 function storage(map=new Map()){return {map,getItem:key=>map.get(key)||null,setItem:(key,value)=>map.set(key,String(value))};}
-async function app({items=vocabulary.items,url="https://example.test/PythonMF/vocabulary-en/",session=storage(),local=storage(),blocked=false,manifest=audio,sentenceManifest=sentenceAudio,failData=false,slowAudio=false,failQuiz=false,pictureManifest=sentencePictureManifest,pictureDeferred=null}={}){
+async function app({items=vocabulary.items,url="https://example.test/PythonMF/vocabulary-en/",session=storage(),local=storage(),blocked=false,manifest=audio,sentenceManifest=sentenceAudio,failData=false,slowAudio=false,failQuiz=false,quizManifest=quizCatalog,pictureManifest=sentencePictureManifest,pictureDeferred=null}={}){
   const doc=new Element("document");doc.doc=doc;doc.title="Vocabulary";
   doc.getElementById=id=>doc.descendants().find(node=>node.id===id)||null;
   doc.createElement=tag=>new Element(tag,doc);doc.createDocumentFragment=()=>new Element("fragment",doc);
@@ -57,7 +57,7 @@ async function app({items=vocabulary.items,url="https://example.test/PythonMF/vo
     play(){this.played=true;this.paused=false;this.ended=false;this.playCount++;return Promise.resolve();}
   }
   const data={...vocabulary,items};
-  const ctx=vm.createContext({document:doc,window:win,URL,URLSearchParams,TextEncoder,Audio:AudioFixture,console,fetch:async url=>{if(url.includes("sentence-pictures.json")){if(pictureManifest===null)throw Error("pictures unavailable");return {ok:true,json:async()=>pictureDeferred?await pictureDeferred:pictureManifest};}if(url.includes("-quiz.json")){if(failQuiz)throw Error("quiz unavailable");return {ok:true,json:async()=>quizCatalog};}if(slowAudio && url.includes("audio"))return new Promise(()=>{});if(failData && !url.includes("audio"))throw Error("offline");const selected=url.includes("sentence-audio")?sentenceManifest:manifest;if(selected===null && url.includes("audio"))throw Error("audio unavailable");return {ok:true,json:async()=>url.includes("audio")?selected:data};}});
+  const ctx=vm.createContext({document:doc,window:win,URL,URLSearchParams,TextEncoder,Audio:AudioFixture,console,fetch:async url=>{if(url.includes("sentence-pictures.json")){if(pictureManifest===null)throw Error("pictures unavailable");return {ok:true,json:async()=>pictureDeferred?await pictureDeferred:pictureManifest};}if(url.includes("-quiz.json")){if(failQuiz)throw Error("quiz unavailable");return {ok:true,json:async()=>quizManifest};}if(slowAudio && url.includes("audio"))return new Promise(()=>{});if(failData && !url.includes("audio"))throw Error("offline");const selected=url.includes("sentence-audio")?sentenceManifest:manifest;if(selected===null && url.includes("audio"))throw Error("audio unavailable");return {ok:true,json:async()=>url.includes("audio")?selected:data};}});
   vm.runInContext(fs.readFileSync(path.join(root,"vocabulary-en/model.js"),"utf8"),ctx);
   for(const name of ['learners.js','learner-ui.js','quiz.js','memory.js'])vm.runInContext(fs.readFileSync(path.join(root,'vocabulary-en',name),'utf8'),ctx);
   vm.runInContext(source.replace('void init();','globalThis.ready=init();')+'\nglobalThis.api={state,context,buildSelection,orderedSelection,openStudy,moveStudy,newRandomRound,returnToGallery,renderGallery,selectionChanged,applyRoute,speakPrompt,speakAnswer,stopAudioPlayback,setPracticeMode};',ctx);
@@ -838,9 +838,9 @@ async function memoryView(players=2,options={}){
  quizFilter(v,'memoryPlayerCount',String(players));v.element('memoryStart').click();await sleep(0);return v;
 }
 async function memoryHear(v,n){
- memoryButton(v,n).click();await until(()=>activePlayer(v));const p=activePlayer(v);p.ended=true;p.handlers.ended();v.advance(2000);await sleep(0);return p;
+ memoryButton(v,n).click();await until(()=>activePlayer(v));const p=activePlayer(v);p.ended=true;p.handlers.ended();await sleep(0);p.ended=true;p.handlers.ended();v.advance(2000);await sleep(0);return p;
 }
-async function memoryFinishReward(v){await until(()=>activePlayer(v));const p=activePlayer(v);p.ended=true;p.handlers.ended();await sleep(0);v.advance(2000);await sleep(0);}
+async function memoryFinishReward(v){await until(()=>activePlayer(v));const p=activePlayer(v);p.ended=true;p.handlers.ended();await sleep(0);p.ended=true;p.handlers.ended();await sleep(0);v.advance(2000);await sleep(0);}
 async function memoryPair(v,a,b){await memoryHear(v,a);await memoryHear(v,b);v.advance(1000);await sleep(0);if(v.element('memoryReward').open)await memoryFinishReward(v);}
 test('memory builds12 distinct meanings twice and preserves all existing data',()=>{
  const before=JSON.stringify(vocabulary),catalogBefore=JSON.stringify(quizCatalog);
@@ -877,7 +877,7 @@ test('memory waits for both real audio end and two-second Czech hint; third clic
  const v=await memoryView();memoryButton(v,0).click();await until(()=>activePlayer(v));const p=activePlayer(v),before=checkpoint(v);
  assert.ok(v.element('memoryBoard').querySelectorAll('.memory-translation').length);memoryButton(v,1).click();assert.equal(v.element('memoryBoard').querySelectorAll('.memory-face').length,1);
  v.advance(2000);await sleep(0);assert.equal(v.element('memoryBoard').querySelectorAll('.memory-translation').length,0);assert.equal(memoryButton(v,1).disabled,true);
- p.ended=true;p.handlers.ended();await sleep(0);assert.equal(memoryButton(v,1).disabled,false);assert.deepEqual(checkpoint(v),before);
+ p.ended=true;p.handlers.ended();await sleep(0);assert.equal(memoryButton(v,1).disabled,true);p.ended=true;p.handlers.ended();await sleep(0);assert.equal(memoryButton(v,1).disabled,false);assert.deepEqual(checkpoint(v),before);
  memoryButton(v,0).click();assert.equal(v.element('memoryBoard').querySelectorAll('.memory-face').length,1);
 });
 test('memory awards one pair once, leaves two grey holes and keeps the same player',async()=>{
@@ -934,14 +934,14 @@ test('memory keeps a legacy32-card checkpoint until an explicitly confirmed new2
 
 function memoryPositions(g,uid){return g.deck.flatMap((x,i)=>x===uid?[i]:[]);}
 async function memoryAward(v){const g=checkpoint(v).game,[a,b]=memoryPositions(g,g.deck[0]);await memoryHear(v,a);await memoryHear(v,b);v.advance(1000);await sleep(0);return vocabulary.items.find(i=>i.uid===g.deck[0]);}
-test('memory reward shows the large original image and English only for exactly two seconds',async()=>{
+test('memory reward shows the large original image and English label for exactly two seconds with bilingual sound',async()=>{
  const v=await memoryView(),item=await memoryAward(v),dialog=v.element('memoryReward');
  assert.equal(dialog.open,true);assert.equal(dialog.hidden,false);assert.equal(v.element('memoryRewardWord').textContent,item.en);
  assert.equal(v.element('memoryRewardImage').src,new URL('../'+item.image,v.win.location.href).toString());
- assert.equal(activePlayer(v).url,new URL('../'+model.audioRecord(item,audio).en,v.win.location.href).toString());
+ assert.equal(activePlayer(v).url,new URL('../'+model.audioRecord(item,audio).cz,v.win.location.href).toString());
  assert.equal(v.players.filter(p=>p.played).length,3);assert.equal(Object.keys(checkpoint(v).game.owners).length,1);
  let prevented=false,stopped=false;dialog.emit('cancel',{preventDefault:()=>{prevented=true;}});dialog.emit('keydown',{key:'Escape',stopPropagation:()=>{stopped=true;}});assert.equal(prevented&&stopped,true);
- const p=activePlayer(v);p.ended=true;p.handlers.ended();await sleep(0);v.advance(1999);await sleep(0);assert.equal(dialog.open,true);
+ const p=activePlayer(v);p.ended=true;p.handlers.ended();await sleep(0);p.ended=true;p.handlers.ended();await sleep(0);v.advance(1999);await sleep(0);assert.equal(dialog.open,true);
  assert.equal(v.element('memoryBoard').querySelector('button').disabled,true);v.advance(1);await sleep(0);
  assert.equal(dialog.open,false);assert.equal(dialog.hidden,true);assert.equal(checkpoint(v).game.active,0);
  assert.equal(v.element('memoryBoard').querySelector('button').disabled,false);assert.equal(v.doc.activeElement,v.element('memoryBoard').querySelector('button'));
@@ -950,7 +950,7 @@ test('memory reward closes after two seconds while a longer English recording ke
  const v=await memoryView();await memoryAward(v);v.advance(2000);await sleep(0);
  assert.equal(v.element('memoryReward').open,false);assert.equal(v.element('memoryBoard').querySelector('button').disabled,true);
  v.element('memoryBoard').querySelector('button').click();assert.equal(v.players.filter(p=>p.played).length,3);
- const p=activePlayer(v);p.ended=true;p.handlers.ended();await sleep(0);assert.equal(v.element('memoryBoard').querySelector('button').disabled,false);assert.equal(checkpoint(v).game.turns,1);
+ const p=activePlayer(v);p.ended=true;p.handlers.ended();await sleep(0);assert.equal(v.element('memoryBoard').querySelector('button').disabled,true);p.ended=true;p.handlers.ended();await sleep(0);assert.equal(v.element('memoryBoard').querySelector('button').disabled,false);assert.equal(checkpoint(v).game.turns,1);
 });
 test('memory mismatch never opens the large card or adds an extra playback',async()=>{
  const v=await memoryView(),g=checkpoint(v).game;await memoryPair(v,0,g.deck.findIndex(x=>x!==g.deck[0]));
@@ -962,11 +962,11 @@ test('memory interrupted reward closes and preserves the earned pair on reload w
  assert.equal(activePlayer(after),undefined);after.element('memoryTab').click();after.element('memoryResume').click();assert.notEqual(after.element('memoryReward').open,true);
  assert.equal(after.element('memoryBoard').querySelectorAll('.memory-empty').length,2);assert.equal(after.session.getItem(memory.KEY),raw);assert.equal(checkpoint(after).game.turns,1);
 });
-test('memory failed reward sound preserves the pair and unlocks play without borrowing Czech audio',async()=>{
+test('memory failed Czech reward sound preserves the pair and unlocks play without starting English',async()=>{
  const v=await memoryView(),item=await memoryAward(v),p=activePlayer(v);p.handlers.error();await sleep(0);v.advance(2000);await sleep(0);
  assert.equal(v.element('memoryReward').hidden,true);assert.equal(Object.keys(checkpoint(v).game.owners).length,1);assert.equal(checkpoint(v).game.active,0);
  assert.equal(v.element('memoryBoard').querySelector('button').disabled,false);assert.match(v.element('memoryStatus').textContent,/Dodatečný zvuk/);
- assert.equal(p.url,new URL('../'+model.audioRecord(item,audio).en,v.win.location.href).toString());
+ assert.equal(p.url,new URL('../'+model.audioRecord(item,audio).cz,v.win.location.href).toString());
 });
 test('memory plays the final large English card before showing the completed game',async()=>{
  const g=memory.newGame(memoryPool,['Eva']),uids=[...new Set(g.deck)];g.owners=Object.fromEntries(uids.slice(0,11).map(uid=>[uid,0]));g.turns=11;
@@ -1054,4 +1054,66 @@ test('failed Czech feedback leaves score and navigation usable and explicit repl
  assert.equal(activePlayer(view).url,wordUrl(view,target,'cz'));activePlayer(view).handlers.ended();
  await until(()=>activePlayer(view)?.url===wordUrl(view,target,'en'));
  assert.equal(quizButtons(view).filter(b=>b.classList.contains('is-correct')).length,1);
+});
+
+function memoryPersonalTrap(){
+ const targets=memoryPool.map(i=>({...i})),decoy={...targets[0],id:9999,uid:'ven-9999',en:'fixture decoy',cz:'testovací význam',image:'assets/fixture-decoy.webp',thumbnail:'assets/fixture-decoy-aaaaaaaaaaaaaaaa.webp',imageMissing:false,imageStem:'fixture-decoy',related:[]};
+ const catalog=structuredClone(quizCatalog);targets.forEach((i,n)=>catalog.entries[i.uid]={...catalog.entries[i.uid],en:i.en,cz:i.cz,conflicts:n===0?['trap-a']:n===1?['trap-b']:[]});
+ catalog.entries[decoy.uid]={en:decoy.en,cz:decoy.cz,format:'objects',conflicts:['trap-a','trap-b']};
+ const items=[...targets],first=model.shuffle(Array.from({length:13},(_,i)=>i),()=>.5)[0];items.splice(first,0,decoy);
+ const manifest=structuredClone(audio);manifest.items['9999']={sourceEn:decoy.en,sourceCz:decoy.cz,en:'assets/fixture-en.mp3',cz:'assets/fixture-cz.mp3'};
+ return {items,catalog,manifest,targets,decoy};
+}
+test('memory personal selection finds twelve valid pairs even when deterministic greedy selection gets stuck at eleven',()=>{
+ const t=memoryPersonalTrap(),selected=memory.choose(t.items,t.manifest,t.catalog,()=>.5);
+ assert.equal(selected.length,12);assert.ok(selected.every(i=>i.uid!==t.decoy.uid));
+});
+test('memory starts A-D without borrowing outside each profile and never rewrites learner data',async()=>{
+ const t=memoryPersonalTrap(),local=storage(),value=learners.empty();
+ for(const id of learners.IDS)value.profiles[id].selected=t.items.map(i=>i.uid);
+ local.setItem(learners.KEY,JSON.stringify(value));const saved=local.getItem(learners.KEY);
+ for(const id of learners.IDS){
+  const v=await app({items:t.items,manifest:t.manifest,quizManifest:t.catalog,local});v.element('memoryTab').click();quizFilter(v,'memoryLearner',id);
+  assert.equal(v.element('memoryStart').disabled,false);v.element('memoryStart').click();
+  assert.equal(v.element('memoryBoard').children.length,24);assert.equal(checkpoint(v).filters.learner,id);
+  assert.ok(checkpoint(v).game.deck.every(uid=>value.profiles[id].selected.includes(uid)));
+ }
+ assert.equal(local.getItem(learners.KEY),saved);
+});
+test('memory explains an empty local A vocabulary and does not silently replace it with all words',async()=>{
+ const v=await app();v.element('memoryTab').click();quizFilter(v,'memoryLearner','A');
+ assert.equal(v.element('memoryStart').disabled,true);assert.match(v.element('memoryPoolNotice').textContent,/A.*prohlížeči|prohlížeči.*A/);assert.match(v.element('memoryPoolNotice').textContent,/Nastavení|záloh/);
+});
+test('memory bilingual flip reads Czech then English and stays locked until both have ended',async()=>{
+ const v=await memoryView(),g=checkpoint(v).game,item=vocabulary.items.find(i=>i.uid===g.deck[0]);memoryButton(v,0).click();
+ const p=activePlayer(v);assert.equal(p.url,wordUrl(v,item,'cz'));assert.match(v.element('memoryBoard').querySelector('.memory-replay').getAttribute('aria-label'),/česky a anglicky/);v.advance(2000);p.ended=true;p.handlers.ended();await sleep(0);
+ assert.equal(activePlayer(v),p);assert.equal(p.url,wordUrl(v,item,'en'));assert.equal(memoryButton(v,1).disabled,true);
+ p.ended=true;p.handlers.ended();await sleep(0);assert.equal(memoryButton(v,1).disabled,false);assert.equal(checkpoint(v).game.turns,0);
+});
+test('memory bilingual reward reads Czech then English and never awards a pair twice',async()=>{
+ const v=await memoryView(),item=await memoryAward(v),p=activePlayer(v);assert.equal(p.url,wordUrl(v,item,'cz'));
+ assert.equal(Object.keys(checkpoint(v).game.owners).length,1);p.ended=true;p.handlers.ended();await sleep(0);
+ assert.equal(p.url,wordUrl(v,item,'en'));v.advance(2000);await sleep(0);assert.equal(v.element('memoryReward').open,false);assert.equal(v.element('memoryBoard').querySelector('button').disabled,true);
+ p.ended=true;p.handlers.ended();await sleep(0);assert.equal(Object.keys(checkpoint(v).game.owners).length,1);assert.equal(v.element('memoryBoard').querySelector('button').disabled,false);
+});
+test('memory bilingual playback cannot continue in English after leaving during Czech',async()=>{
+ const v=await memoryView();memoryButton(v,0).click();const p=activePlayer(v),late=p.handlers.ended,plays=v.players.reduce((n,x)=>n+x.playCount,0);
+ v.emit('pagehide');p.ended=true;late();v.advance(10000);await sleep(0);
+ assert.equal(v.players.reduce((n,x)=>n+x.playCount,0),plays);assert.equal(checkpoint(v).game.turns,0);
+});
+
+test('memory English audio failure offers explicit retry from Czech without counting the turn twice',async()=>{
+ const v=await memoryView(),g=checkpoint(v).game,item=vocabulary.items.find(i=>i.uid===g.deck[0]);memoryButton(v,0).click();const first=activePlayer(v);
+ first.ended=true;first.handlers.ended();await sleep(0);assert.equal(first.url,wordUrl(v,item,'en'));first.handlers.error();v.advance(2000);await sleep(0);
+ assert.equal(v.element('memoryRetry').hidden,false);v.element('memoryRetry').click();const retry=activePlayer(v);assert.notEqual(retry,first);assert.equal(retry.url,wordUrl(v,item,'cz'));
+ retry.ended=true;retry.handlers.ended();await sleep(0);retry.ended=true;retry.handlers.ended();v.advance(2000);await sleep(0);
+ assert.equal(checkpoint(v).game.turns,0);assert.equal(Object.keys(checkpoint(v).game.owners).length,0);assert.equal(memoryButton(v,1).disabled,false);
+});
+test('memory finished collection replays Czech then English without changing the completed score',async()=>{
+ const g=memory.newGame(memoryPool,['Eva']),uids=[...new Set(g.deck)];g.owners=Object.fromEntries(uids.slice(0,11).map(uid=>[uid,0]));g.turns=11;
+ const session=storage();session.setItem(memory.KEY,JSON.stringify({version:1,filters:{learner:'all',hard:false,topics:[],recentCount:0},game:g,source:memory.signature(g.deck,vocabulary.items,audio)}));
+ const v=await app({session});v.element('memoryTab').click();v.element('memoryResume').click();await memoryPair(v,...g.deck.flatMap((uid,i)=>uid===uids[11]?[i]:[]));
+ const button=v.element('memoryCollections').querySelector('button'),item=vocabulary.items.find(i=>button.textContent===`${i.en} · ${i.cz}`),saved=checkpoint(v);
+ button.click();const player=activePlayer(v);assert.equal(player.url,wordUrl(v,item,'cz'));player.ended=true;player.handlers.ended();await sleep(0);assert.equal(player.url,wordUrl(v,item,'en'));
+ player.ended=true;player.handlers.ended();await sleep(0);assert.deepEqual(checkpoint(v),saved);
 });

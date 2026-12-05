@@ -6085,3 +6085,33 @@ queued; zelený výsledek zatím nepotvrzený, není nahrazený Pages účtenkou
 Autorita data/private/vocabulary_en_quiz_cz_en_20261204/release-result.json,
 public-verification.json a completion.json. Původní přehrávání se po zrušení
 neopakuje, fyzický poslech není tímto čtecím auditem potvrzený.
+
+## 2026-12-05 10:35 CET — Pexeso: české čtení a spolehlivější osobní výběr
+
+Hotovo: Pexeso EN při otočení, odměně za dvojici i přehrání získané kartičky
+čte nejdřív český překlad a potom anglické slovo. Čerstvý Audio element pro
+každý cyklus, stejný odemknutý element pro oba jazyky; tah čeká na oba ended.
+Dvou­sekundový náhled/velká karta,24 míst, skóre a obnova partií zachované.
+Nové dohledání sestavy s omezeným počtem porovnání opravuje prokázaný případ,
+kdy greedy výběr našel11 dvojic, ačkoli ve stejných13 kartách existovalo12.
+Prázdná zásoba A–D dostane konkrétní vysvětlení a odkaz na Nastavení/zálohu;
+nikdy se tiše nerozšíří na celý slovník. Popisek replay odpovídá oběma jazykům.
+
+Rozhodnutí: Míla zadal vývoj i následné p+n. Balíček zahrnuje i předchozí
+vlastní čekající IT/FR úpravu druhého čtení a výsledkovou dokumentaci EN.
+Žádná nová MP3 ani změna katalogů, obrázků, osobních výběrů nebo soukromých
+služeb. Původní nejisté operace se neopakují, nové přepnutí IT/FR nezadané.
+
+Další krok: Programová brána, konkrétní commit a jediné registrované p+n
+project-vocabulary-en/Pages nad auditovaným balíčkem; potom veřejné ověření.
+
+Navrhované další kroky: Došetřit původní zařízení/hlášku, pokud start A dál
+selhává. Na tomto Macu Safari skutečná zásoba A275 slov otevřela24 kartiček;
+původní hlášené selhání tím není vysvětlené ani potvrzeně reprodukované.
+
+Technický důkaz:28 scénářů pexesa PASS, původní výběr11→nový12 nad stejným
+syntetickým vstupem; A–D zůstávají uvnitř svých zásob a bez zápisu do profilů.
+Safari místně: help, CZ→EN HTTP200 a odemčení po skončení, vlastní panel/server
+ukončené. Finální brána/head/účtenka v data/private/
+vocabulary_en_memory_bilingual_20261205/completion.json. Uživatelský poslech
+na původním zařízení po nasazení zůstává otevřený.
