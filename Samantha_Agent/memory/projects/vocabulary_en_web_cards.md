@@ -2113,3 +2113,36 @@ Safari místně: help, CZ→EN HTTP200 a odemčení po skončení, vlastní pane
 ukončené. Finální brána/head/účtenka v data/private/
 vocabulary_en_memory_bilingual_20261205/completion.json. Uživatelský poslech
 na původním zařízení po nasazení zůstává otevřený.
+
+## 2026-12-05 10:44 CET — Dvojjazyčné pexeso EN veřejně vydané
+
+Hotovo: Pexeso na produkci čte CZ→EN při otočení, odměně za dvojici a
+přehrání sbírky. Vydané je také dohledání12 dvojic v osobním výběru a
+vysvětlení prázdné místní zásoby. Veřejné klientské soubory jsou přesně
+shodné s vydaným a631c359f2dcd21a78aa06333a03190db0a21abd.
+
+Rozhodnutí: Dokončené schválené vydání3 vlastních commitů včetně IT/FR.
+Původní job686056532be22e37e171efb38ab42715 zůstal attention/deployment uncertain,
+push confirmed. Původní Pages47505402037 následně dokončily success nad
+přesným SHA/deployment8307255527. Registrovaný reconcile_pages_release
+přijal nový samostatný podepsaný důkaz nad původní SHA256 účtenkou; její
+bajty a mtime se nezměnily. Žádné opakované p+n ani workflow, žádná aktivace
+soukromých IT/FR služeb. Historická nejistá účtenka se zpětně nepřepisuje.
+
+Další krok: Obnovit Vocabulary EN a vyzkoušet na používaném zařízení.
+Pokud start A dál selhává, zjistit zařízení/prohlížeč a přesnou hlášku;
+na tomto Macu před opravou skutečné A275 slov otevřelo24 kartiček.
+
+Navrhované další kroky: Dočíst původní CI47505392207, které při posledním
+čtecím auditu stále běželo. Výsledkový doc commit jen do příštího balíčku;
+nové p+n ani CI kvůli tomuto zápisu nespouštět.
+
+Technický důkaz:28 scénářů pexesa a125 testů brány PASS/převzato. Původní
+výběr11→nový12 nad stejným13karetním vstupem, osobní A–D zachované.
+13 veřejných souborů HTTP200 exact včetně runtime, metadat, vzorového páru
+MP3 a3 klientských souborů každého IT/FR. Chráněné služby před/po shodné.
+Místní Safari CZ→EN a odemčení PASS; nový pokus o GUI přejímku po vydání
+přerušila změna Safari okna uživatelem. Původní hlášený případ A zatím
+nereprodukovaný. Autorita data/private/vocabulary_en_memory_bilingual_20261205/
+release-result.json, late-pages-verification.json, public-verification.json,
+ci-final.json a completion.json. Původní publikace se neopakuje.

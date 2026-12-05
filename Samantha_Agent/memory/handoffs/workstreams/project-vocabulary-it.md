@@ -1030,3 +1030,28 @@ replay, chybná volba, timeout/odchod a nezměněné psaní. Všechny 1116 páry
 existují se shodnými zdrojovými významy; katalog a oba audio manifesty mají
 původní bajty. Fyzický/akustický poslech otevřený. Programová brána, konečný
 checkpoint a důkazy: data/private/vocabulary_it_fr_czech_feedback_20261204/completion.json.
+
+## 2026-12-05 10:44 CET — Klientské druhé čtení zveřejněné společným Pages balíčkem
+
+Hotovo: Dříve připravená úprava aca045ce (český překlad pouze na kartě správné
+odpovědi, potom původní jazyk) je v Pages zdroji a631c359. Veřejné index.html,
+practice.js a gallery.js mají HTTP200 a přesné vydané bajty.
+
+Rozhodnutí: Mílovo nové výslovné p+n EN zahrnulo3 čekající vlastní commity,
+včetně tohoto připraveného IT/FR kroku. Původní Pages47505402037 success,
+deployment8307255527 a samostatný podepsaný late-pages důkaz potvrdily vydání.
+Historická attention účtenka686056532be22e37e171efb38ab42715 zachovaná, žádná
+nová publikace. Soukromá zmrazená služba se touto statickou publikací nepřepnula.
+
+Další krok: Pro případné přepnutí soukromé kopie nejdřív konkrétní nový plán
+podle dosavadních pravidel. Fyzický/akustický poslech na používané adrese otevřený.
+
+Navrhované další kroky: Původní plán ani původní p+n neopakovat. Závěrečný
+společný dokumentační commit počká na příští balíček.
+
+Technický důkaz: Předchozí vývoj304 testů brány/153 klientských scénářů PASS,
+společné nové vydání125 PASS převzato podle programové politiky; veřejná
+kontrola zahrnula všech6 IT/FR klientských souborů. Katalogy/MP3/A–D, psaní,
+pexeso, Éclair a živé místnosti beze změny. Důkaz sdílí
+ data/private/vocabulary_en_memory_bilingual_20261205/public-verification.json
+a late-pages-verification.json. CI47505392207 při auditu stále in_progress.
