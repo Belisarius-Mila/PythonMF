@@ -41,6 +41,16 @@ class PhotoHttpTests(unittest.TestCase):
         conn.request('POST' if body is not None else 'GET',path,None if body is None else json.dumps(body),headers=h)
         r=conn.getresponse(); raw=r.read(); headers=dict(r.getheaders());status=r.status;conn.close()
         return status,headers,raw
+    def test_review_entry_points_registered_and_guarded(self):
+        from app.cockpit import COCKPIT_POST_ACTIONS
+        registered={row['path'] for row in COCKPIT_POST_ACTIONS}
+        for path in ('review-start','review-decision','review-verify','review-delete-prepare'):
+            route='/api/photos/'+path
+            self.assertIn(route,registered)
+            self.assertEqual(self.call(route,{})[0],400)
+            self.assertEqual(self.call(route,{},Origin='https://other.invalid')[0],401)
+        self.assertEqual(json.loads(self.call('/api/photos/review')[2]),{'job':None,'groups':[]})
+
     def test_cockpit_access_needs_no_photo_pairing(self):
         status,_,raw=self.call('/photos/');self.assertEqual(status,200);self.assertIn('Fotografie'.encode(),raw)
         self.assertNotIn(b'pairPanel',raw);self.assertNotIn(b'pairForm',raw)

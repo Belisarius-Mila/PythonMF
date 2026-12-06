@@ -8809,6 +8809,10 @@ COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
     {"path": "/api/french-tutor/transcribe", "label": "Učitel francouzštiny: transcribe", "risk": "external_ai", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
     {"path": "/api/french-tutor/speak", "label": "Učitel francouzštiny: speak", "risk": "external_ai", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
     {"path": "/api/french-tutor/chat", "label": "Učitel francouzštiny: chat", "risk": "external_ai", "confirmation": "explicit_action", "handler_name": "french_tutor_post_route", "test_level": "direct"},
+    {'path': '/api/photos/review-start', 'label': 'Soukromé fotografie: připravit náhledy ke kontrole', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/review-decision', 'label': 'Soukromé fotografie: uložit volbu u náhledu', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/review-verify', 'label': 'Soukromé fotografie: porovnat místní soubory originálů', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/review-delete-prepare', 'label': 'Soukromé fotografie: připravit potvrzení označených originálů', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/authorize', 'label': 'Soukromé fotografie: authorize', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/search-control', 'label': 'Soukromé fotografie: ovládání hledání', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/search', 'label': 'Soukromé fotografie: search', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
@@ -10463,6 +10467,18 @@ class CockpitServer:
                     return
                 if parsed.path == "/api/french-tutor/chat":
                     french_tutor_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/review-start":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/review-decision":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/review-verify":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/review-delete-prepare":
+                    photo_post_route(parsed, self)
                     return
                 if parsed.path == "/api/photos/authorize":
                     photo_post_route(parsed, self)
