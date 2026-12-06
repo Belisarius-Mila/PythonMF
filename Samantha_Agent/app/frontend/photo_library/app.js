@@ -29,6 +29,9 @@ $('endMonth').value = String(currentMonth.getMonth()+1).padStart(2,'0'); $('endY
 
 let tab = 'results', results = [], tray = [], query = null, hasMore = false, offset = 0;
 let reviewData = null, reviewPage = 0, reviewBusy = false, reviewEpoch = 0, reviewStamp = '';
+let markedMode = false, markedPage = 0, reviewPreparing = false;
+let reviewWrites = Promise.resolve();
+const reviewBatchSize = 20;
 let ticket = null, deleteRequest = null, preparedShare = null, seenJobs = new Map(), polling = false, searchBusy = false, searchEpoch = 0, rendered = '';
 const jobLabels = {review_verify:'Porovnání souborů originálů', review:'Příprava fotografií ke kontrole',search:'Hledání a příprava náhledů', original:'Příprava originálů',authorize:'Přístup k Fotkám',delete:'Smazání z iCloudu',delete_copies:'Smazání pracovních kopií',verify_delete:'Ověření původního smazání'};
 const statusLabels = {queued:'Čeká',running:'Pracuje na Macu',done:'Hotovo',awaiting_start:'Připravený rozsah',paused:'Zastaveno',partial:'Neúplný výsledek',failed:'Nedokončeno',uncertain:'Výsledek vyžaduje ověření'};
@@ -235,10 +238,17 @@ function showReview() {
   reviewPage = Math.max(0, Math.min(reviewPage, groups.length-1));
   const group = currentGroup();
   $('reviewStart').hidden = Boolean(job && job.status !== 'failed');
-  $('reviewBrowse').hidden = !group;
+  const marked = groups.flatMap(g => g.cards).filter(c => c.decision === 'remove');
+  $('reviewModes').hidden = !job;
+  $('reviewMarkedCount').textContent = String(marked.length);
+  $('reviewGroupsMode').setAttribute('aria-pressed',String(!markedMode));
+  $('reviewMarkedMode').setAttribute('aria-pressed',String(markedMode));
+  $('markedPanel').hidden = !markedMode;
+  $('reviewBrowse').hidden = markedMode || !group;
   $('reviewProgress').textContent = job ? ((job.total === undefined ? 'Připravuji seznam snímků.' :
     'Zpracováno ' + job.processed + ' z ' + job.total + ' fotografií.' + (job.unavailable ? ' Nedostupné: ' + job.unavailable + '.' : '')) +
     (job.message ? ' ' + job.message : '')) : 'Místní porovnání náhodně vybraných dnů. První náhledy se zobrazí průběžně.';
+  if (markedMode) { showMarked(marked); return; }
   if (!group) return;
   reviewStorage.setItem('photoReviewPosition-' + job.id, group.cards[0].id);
   const verified = {same:'Shodné soubory originálu včetně dostupných úprav a pohybové části. Údaje v albech se mohou lišit.',
@@ -248,35 +258,84 @@ function showReview() {
   $('reviewPage').textContent = 'Skupina ' + (reviewPage+1) + ' z ' + groups.length;
   $('reviewPrev').disabled = reviewPage === 0;
   $('reviewNext').disabled = reviewPage === groups.length-1;
-  $('reviewDelete').disabled = !group.cards.some(c => c.decision === 'remove' && c.can_delete);
-  $('reviewCards').replaceChildren();
-  for (const c of group.cards) {
-    const wrap = document.createElement('article'); wrap.className = 'review-item';
-    const zoom = document.createElement('button'); zoom.className = 'review-image'; zoom.setAttribute('aria-label','Zvětšit fotografii');
-    const image = reviewImage(c.id,c.version); zoom.append(image);
-    zoom.onclick = () => { $('reviewLarge').src = image.src; $('reviewZoom').showModal(); };
-    const caption = document.createElement('small');
-    const tags = [new Date(c.created*1000).toLocaleString('cs-CZ')];
-    if (group.suggested === c.id) tags.push(c.favorite || c.edited ? 'Doporučeno ponechat kvůli oblíbení nebo úpravě' : 'Doporučeno ponechat podle odhadu ostrosti');
-    if (c.favorite) tags.push('Oblíbená');
-    if (c.edited) tags.push('Upravená');
-    if (c.live) tags.push('Live Photo');
-    if (c.decision === 'keep') tags.push('Ponecháno');
-    caption.textContent = tags.join(' · ');
+  const removable = group.cards.filter(c => c.decision === 'remove' && c.can_delete && !c.delete_status);
+  $('reviewDelete').disabled = !removable.length;
+  $('reviewDelete').onclick = () => guard(() => prepareReviewBatch(removable));
+  $('reviewKeep').disabled = !group.cards.some(c => !c.delete_status);
+  $('reviewCards').replaceChildren(...group.cards.map(c => reviewCard(c,group.suggested === c.id,false)));
+}
+function reviewCard(c, suggested, inMarkedList) {
+  const wrap = document.createElement('article'); wrap.className = 'review-item';
+  const zoom = document.createElement('button'); zoom.className = 'review-image'; zoom.setAttribute('aria-label','Zvětšit fotografii');
+  const image = reviewImage(c.id,c.version); zoom.append(image);
+  zoom.onclick = () => { $('reviewLarge').src = image.src; $('reviewZoom').showModal(); };
+  const caption = document.createElement('small');
+  const tags = [new Date(c.created*1000).toLocaleString('cs-CZ')];
+  if (suggested) tags.push(c.favorite || c.edited ? 'Doporučeno ponechat kvůli oblíbení nebo úpravě' : 'Doporučeno ponechat podle odhadu ostrosti');
+  if (c.favorite) tags.push('Oblíbená');
+  if (c.edited) tags.push('Upravená');
+  if (c.live) tags.push('Live Photo');
+  if (c.decision === 'keep') tags.push('Ponecháno');
+  if (c.delete_status) tags.push(c.delete_status === 'uncertain' ? 'Výsledek mazání vyžaduje ověření' : 'Čeká na výsledek mazání');
+  else if (!c.can_delete && inMarkedList) tags.push('Originál teď nelze smazat');
+  caption.textContent = tags.join(' · ');
+  wrap.append(zoom,caption);
+  if (inMarkedList) {
+    if (!c.delete_status) {
+      const keep = document.createElement('button'); keep.textContent = 'Odebrat ze seznamu';
+      keep.onclick = () => guard(() => saveReview([c],'keep'));
+      wrap.append(keep);
+    }
+  } else {
     const label = document.createElement('label'), box = document.createElement('input');
-    box.type = 'checkbox'; box.checked = c.decision === 'remove'; box.disabled = !c.can_delete;
+    box.type = 'checkbox'; box.checked = c.decision === 'remove'; box.disabled = !c.can_delete || Boolean(c.delete_status);
     box.onchange = () => guard(() => saveReview([c],box.checked ? 'remove' : 'keep'));
-    label.append(box, 'Označit ke smazání');
-    wrap.append(zoom,caption,label); $('reviewCards').append(wrap);
+    label.append(box, 'Označit ke smazání'); wrap.append(label);
   }
+  return wrap;
+}
+function showMarked(marked) {
+  const ready = marked.filter(c => c.can_delete && !c.delete_status)
+    .sort((a,b) => a.created-b.created || a.id.localeCompare(b.id));
+  const pending = marked.filter(c => c.delete_status || !c.can_delete);
+  const pages = Math.ceil(ready.length/reviewBatchSize);
+  markedPage = Math.max(0,Math.min(markedPage,pages-1));
+  const start = markedPage*reviewBatchSize, batch = ready.slice(start,start+reviewBatchSize);
+  $('markedStatus').textContent = ready.length
+    ? 'Ke smazání ze všech skupin: ' + ready.length + '. Zobrazené snímky ' + (start+1) + '–' + (start+batch.length) + '.'
+    : (pending.length ? 'Žádné další snímky k potvrzení.' : 'Zatím nemáš žádné snímky označené ke smazání.');
+  $('markedPaging').hidden = pages <= 1;
+  $('markedPrev').disabled = markedPage === 0;
+  $('markedNext').disabled = markedPage+1 >= pages;
+  $('markedCards').replaceChildren(...batch.map(c => reviewCard(c,false,true)));
+  $('markedPending').hidden = !pending.length;
+  $('markedPendingCount').textContent = 'Mimo dávku (' + pending.length + ')';
+  $('markedPendingCards').replaceChildren(...pending.map(c => reviewCard(c,false,true)));
+  $('markedDelete').hidden = !batch.length;
+  $('markedDelete').textContent = 'Smazat dávku z iCloudu (' + batch.length + ')…';
+  $('markedDelete').onclick = () => guard(() => prepareReviewBatch(batch));
+}
+async function prepareReviewBatch(cards) {
+  if (reviewBusy || reviewPreparing || ticket || !cards.length) return;
+  reviewPreparing = true;
+  try { await prepareDelete('icloud',cards); }
+  catch (error) { await loadReview(); throw error; }
+  finally { reviewPreparing = false; }
 }
 async function saveReview(cards, decision) {
-  if (reviewBusy) { showReview(); return; }
   reviewBusy = true;
-  try {
-    await api('review-decision',{ids:cards.map(c => c.id),versions:cards.map(c => c.version),decision});
-    await loadReview();
-  } finally { reviewBusy = false; showReview(); }
+  const write = reviewWrites.then(() => api('review-decision',{
+    ids:cards.map(c => c.id),versions:cards.map(c => c.version),decision
+  }));
+  const tail = write.catch(() => {});
+  reviewWrites = tail;
+  try { await write; }
+  finally {
+    if (reviewWrites === tail) {
+      try { await loadReview(); }
+      finally { if (reviewWrites === tail) { reviewBusy = false; showReview(); } }
+    }
+  }
 }
 $('reviewStart').onclick = () => guard(async () => {
   $('reviewStart').disabled = true;
@@ -291,10 +350,13 @@ $('reviewVerify').onclick = () => guard(async () => {
   try { await api('review-verify',{request_id:crypto.randomUUID(),ids:cards.map(c => c.id),versions:cards.map(c => c.version)}); }
   finally { $('reviewVerify').disabled = false; }
 });
-$('reviewKeep').onclick = () => guard(() => saveReview(currentGroup().cards,'keep'));
-$('reviewDelete').onclick = () => guard(async () => {
-  if (!reviewBusy) await prepareDelete('icloud', currentGroup().cards.filter(c => c.decision === 'remove' && c.can_delete));
+$('reviewKeep').onclick = () => guard(() => saveReview(currentGroup().cards.filter(c => !c.delete_status),'keep'));
+$('reviewGroupsMode').onclick = () => { markedMode = false; showReview(); };
+$('reviewMarkedMode').onclick = () => guard(async () => {
+  markedMode = true; markedPage = 0; showReview(); await loadReview();
 });
+$('markedPrev').onclick = () => { markedPage--; showReview(); };
+$('markedNext').onclick = () => { markedPage++; showReview(); };
 $('reviewClose').onclick = () => $('reviewZoom').close();
 function closeDelete() { ticket = null; deleteRequest = null; $('deleteDialog').close(); }
 async function guard(fn) { try { await fn(); } catch (e) { message(e.message); } }

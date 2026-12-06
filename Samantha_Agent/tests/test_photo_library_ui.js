@@ -18,6 +18,7 @@ class El {
 const elements=new Map();const $=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id);};
 const card={id:'00000000-0000-4000-8000-000000000001',ready:true,can_delete:true,created_at:'2026-11-01',original_ready:false};
 const reviewed={id:card.id,version:'a'.repeat(64),created:1700000000,can_delete:true,decision:'undecided'};
+let reviewGroups=[{kind:'other',cards:[reviewed]}];
 let calls=[],confirmResolve,latestSearch=null,stateJobs=[],jobPhotos=[card],jobStatus='done';const documentListeners={};
 const document={getElementById:$,createElement:()=>new El(),addEventListener(k,fn){documentListeners[k]=fn;},hidden:false};
 const session=new Map();const context={document,navigator:{},window:{},console,Date,Map,Set,JSON,Promise,Error,setTimeout,URL,
@@ -28,9 +29,9 @@ const session=new Map();const context={document,navigator:{},window:{},console,D
     if(path==='state')value={tray:[card],jobs:stateJobs,latest_search:latestSearch,authorization:'authorized'};
     if(path.startsWith('jobs/'))value={status:jobStatus,photos:jobPhotos,has_more:false,next_offset:jobPhotos.length};
     if(path==='delete-prepare')value={approval_id:'00000000-0000-4000-8000-000000000088',kind:body.kind,photos:[card],brake:'exact'};
-    if(path==='review')value={job:{id:'pilot',status:'done',total:1,processed:1},groups:[{kind:'other',cards:[{...reviewed}]}]};
-    if(path==='review-decision')reviewed.decision=body.decision;
-    if(path==='review-delete-prepare')value={approval_id:'review-ticket',photos:[{...card,ready:false,review_version:reviewed.version}],brake:'exact'};
+    if(path==='review')value={job:{id:'pilot',status:'done',total:1,processed:1},groups:JSON.parse(JSON.stringify(reviewGroups))};
+    if(path==='review-decision')for (const c of reviewGroups.flatMap(g=>g.cards)) if(body.ids.includes(c.id)) c.decision=body.decision;
+    if(path==='review-delete-prepare')value={approval_id:'review-ticket',photos:body.ids.map((id,i)=>({id,ready:false,review_version:body.versions[i]})),brake:'exact'};
     if(path==='delete-confirm')await new Promise(r=>{confirmResolve=r;});
     return {ok:true,status:200,json:async()=>value};
   }};
@@ -86,5 +87,37 @@ const tick=()=>new Promise(r=>setImmediate(r));
   $('cancelDelete').onclick();
   assert.equal(calls.filter(x=>x.path==='delete-confirm').length,1);
   $('reviewKeep').onclick();await tick();await tick();assert($('reviewDelete').disabled);
+  // Previously saved marks from multiple groups are one queue, including after re-opening.
+  const cards=Array.from({length:24},(_,i)=>({...reviewed,id:'marked-'+i,created:i,version:'version-'+i,decision:'remove'}));
+  cards[0].delete_status='uncertain';
+  cards[23].decision='keep';
+  reviewGroups=[{kind:'screens',cards:cards.slice(0,12)},{kind:'other',cards:cards.slice(12)}];
+  await $('reviewMarkedMode').onclick();await tick();
+  assert(!$('markedPanel').hidden);assert.equal($('reviewMarkedCount').textContent,'23');
+  assert.equal($('markedPendingCards').children.length,1);assert.equal($('markedPendingCards').children[0].children.length,2);
+  assert.equal($('markedCards').children.length,20);
+  $('markedNext').onclick();assert.equal($('markedCards').children.length,2);
+  $('markedPrev').onclick();await $('markedCards').children[0].children[2].onclick();await tick();
+  assert.equal(cards[1].decision,'keep');assert.equal($('reviewMarkedCount').textContent,'22');
+  await $('markedDelete').onclick();await tick();
+  const expected=cards.slice(2,22);
+  const lastPrepare=calls.filter(x=>x.path==='review-delete-prepare').at(-1).body;
+  assert.deepEqual(lastPrepare,{ids:expected.map(c=>c.id),versions:expected.map(c=>c.version)});
+  assert.equal($('deletePreview').children.length,20);assert($('confirmDelete').disabled);
+  $('cancelDelete').onclick();assert.equal(calls.filter(x=>x.path==='delete-confirm').length,1);
+  $('markedNext').onclick();assert.equal($('markedCards').children.length,1);
+  await $('markedDelete').onclick();await tick();
+  assert.deepEqual(calls.filter(x=>x.path==='review-delete-prepare').at(-1).body.ids,[cards[22].id]);
+  $('cancelDelete').onclick();
+  for(const c of cards) c.decision='keep';
+  $('reviewGroupsMode').onclick();await $('reviewMarkedMode').onclick();await tick();
+  assert($('markedDelete').hidden);assert($('markedPending').hidden);assert($('markedPaging').hidden);
+  assert($('markedStatus').textContent.includes('žádné snímky'));
+  $('reviewGroupsMode').onclick();
+  const quick=$('reviewCards').children.slice(2,4).map(el=>el.children[2].children[0]);
+  for(const box of quick){box.checked=true;box.onchange();}
+  await tick();await tick();await $('reviewMarkedMode').onclick();await tick();
+  assert.equal($('markedCards').children.length,2);
+  assert.deepEqual(cards.filter(c=>c.decision==='remove').map(c=>c.id),[cards[2].id,cards[3].id]);
   console.log('photo_ui_contract_passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

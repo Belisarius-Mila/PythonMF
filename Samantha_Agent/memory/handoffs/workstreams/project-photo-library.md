@@ -1,18 +1,18 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
-# Knihovna fotografií — stav pro večerní navázání
+# Knihovna fotografií — kontrola a mazání z Mintu
 
 Nazev: Knihovna fotografií
 Pracovni proud: project-photo-library
 Typ: Project
 Priorita:1
-Stav: záložka Ke kontrole připravená k vydání
+Stav: zobrazení na Mintu potvrzeno, doplněny společné dávky ze všech skupin
 Pripomenout pri startu: ano
-Datum: 2026-12-06 15:58 CET
+Datum: 2026-12-06 17:06 CET
 
 Co je hotove: místní výběr až 400 fotek, skupiny, uchování rozhodnutí a potvrzené mazání přes PhotoKit.
 Důkaz: syntetický průchod od výběru přes kontrolu verze po jediné schválené smazání ve fixture.
 Rizika: obrazová podobnost a nízká ostrost jsou návrhy. Dostupnost originálu závisí na Macu.
-Dalsi krok: schválené p+n přes registrované předání project-photo-library, poté uživatelská přejímka.
+Dalsi krok: ve Fotografiích otevřít Ke kontrole → Označené ke smazání. Doklad vydání obsahuje soukromá účtenka photo_review_batch_20261206/completion.json.
 [PRIPOMENOUT] Pozdější rodinné reference a kritéria pro popis ponechaných fotek jsou samostatná etapa.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
@@ -48,3 +48,14 @@ Navrhované další kroky: ověřit doporučení podle osobní volby Míly,
 poté rozhodnout o popisech všech ponechaných fotografií.
 Technický důkaz: regresní test uživatelského rozhraní a syntetický průchod
 včetně uchování rozhodnutí, zamítnutí změněného výběru a ověření výsledku mazání.
+
+## 2026-12-06 17:06 CET — Společný výběr fotografií ke smazání
+
+Hotovo: lze označovat v různých skupinách a projít společný seznam na Mintu.
+Ze zobrazené dávky lze jednotlivé fotky odebrat a pak potvrdit až 20 originálů.
+Rozhodnutí: jedna potvrzená dávka odpovídá jednomu požadavku na změnu knihovny na Macu.
+Další krok: otevřít vydaný přehled na Mintu a projít vlastní uložená označení.
+Navrhované další kroky: dokončit třídění před popisem ponechaných snímků.
+Technický důkaz: testy stránek s více než 20 označeními ze dvou skupin, zrušení
+potvrzení a oddělení nejistého mazání. Syntetický průchod ověřuje přesné originály
+z různých skupin v jediné nativní operaci.

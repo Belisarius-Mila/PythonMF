@@ -694,7 +694,10 @@ class LocalReviewTests(unittest.TestCase):
             svc.review.verify_originals(str(uuid4()),ids,versions)
             svc.drain()
             self.assertEqual(svc.review.view()['groups'][0]['verification'],'same')
-            ids,versions=ids[:1],versions[:1]
+            # One approval may span groups and names only its immutable selection.
+            cross_ids = [ids[0],screen['cards'][0]['id']]
+            cross_versions = [versions[0],screen['cards'][0]['version']]
+            ids,versions=cross_ids,cross_versions
             self.assertGreater(len(svc.review.picture(ids[0],versions[0])),10)
             with self.assertRaises(PhotoError):
                 svc.prepare_delete('icloud',ids,review_versions=versions)
@@ -715,7 +718,11 @@ class LocalReviewTests(unittest.TestCase):
             svc.confirm_delete(op_id,t['approval_id'],BRAKE)
             with self.assertRaises(PhotoError):
                 svc.prepare_delete('icloud',ids,review_versions=versions)
+            locked = [c for g in reopened.review.view()['groups'] for c in g['cards'] if c['id'] in ids]
+            self.assertEqual([(c['decision'],c['delete_status']) for c in locked],[('remove','queued')]*2)
+            with self.assertRaises(PhotoError):
+                reopened.review.decide(ids[:1],versions[:1],'keep')
             svc.drain()
             self.assertEqual(svc.job(op_id)['status'],'done')
-            self.assertEqual([x['asset_id'] for op,_,d in bridge.calls if op=='delete' for x in d['items']],['image-0'])
+            self.assertEqual([x['asset_id'] for op,_,d in bridge.calls if op=='delete' for x in d['items']],['image-0','image-2'])
             self.assertNotIn(ids[0],str(svc.review.view()['groups']))

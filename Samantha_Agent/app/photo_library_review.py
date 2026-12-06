@@ -252,8 +252,17 @@ class PhotoReview:
         db.execute("UPDATE review_items SET state='ready',snapshot=?,photo_id=?,feature=?,preview=? WHERE position=?",
                    (encode(snap),pid,encode(feature),preview,record['position']))
 
+    def pending_deletions(self, db):
+        pending = {}
+        for job in db.execute("SELECT status,payload FROM jobs WHERE kind='delete' AND status IN ('queued','running','uncertain')"):
+            for ident in json.loads(job['payload'])['ids']:
+                pending[ident] = job['status']
+        return pending
+
     def view(self):
         with self.lib.connect() as db:
+            db.execute('BEGIN')
+            pending = self.pending_deletions(db)
             job = db.execute("SELECT * FROM jobs WHERE kind='review' ORDER BY rowid DESC LIMIT 1").fetchone()
             cards = []
             for r in db.execute("""SELECT r.photo_id,r.snapshot,r.feature,r.decision,p.source_deleted,p.snapshot AS current, sig.version AS verified_version,sig.digest
@@ -265,7 +274,7 @@ class PhotoReview:
                                   favorite=bool(snap.get('favorite')), edited=bool(snap.get('edited')), live=bool(snap.get('live')),
                                   screenshot=bool(snap.get('screenshot')), can_delete=bool(snap.get('can_delete') and snap.get('cloud_id')),
                                   signature=r['digest'] if r['verified_version']==snap['fingerprint'] else None,
-                                  feature=json.loads(r['feature']), decision=r['decision']))
+                                  feature=json.loads(r['feature']), decision=r['decision'], delete_status=pending.get(r['photo_id'])))
         return {'job':self.lib.public_job(job) if job else None, 'groups':group_cards(cards)}
 
     def picture(self, ident, version):
@@ -277,10 +286,8 @@ class PhotoReview:
 
     def check(self, db, ids, versions, *, marked=False):
         rows = self.lib.selection(db, ids)
-        if marked:
-            for job in db.execute("SELECT payload FROM jobs WHERE kind='delete' AND status IN ('queued','running','uncertain')"):
-                if set(ids).intersection(json.loads(job['payload']).get('ids', [])):
-                    raise PhotoError('Výběr už má neuzavřené mazání. Ověř původní operaci.')
+        if marked and set(ids).intersection(self.pending_deletions(db)):
+            raise PhotoError('Výběr už má neuzavřené mazání. Ověř původní operaci.')
         if not isinstance(versions, list) or len(versions) != len(rows):
             raise PhotoError('Neplatný výběr náhledů.')
         for row, version in zip(rows, versions):
@@ -296,6 +303,8 @@ class PhotoReview:
         with self.lib.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             rows = self.check(db, ids, versions)
+            if set(ids).intersection(self.pending_deletions(db)):
+                raise PhotoError('U snímku probíhá mazání nebo ověření výsledku.')
             if decision == 'remove' and any(not self.lib.card(row)['can_delete'] for row in rows):
                 raise PhotoError('Některý originál nelze smazat.')
             db.executemany('UPDATE review_items SET decision=? WHERE photo_id=?',[(decision, i) for i in ids])

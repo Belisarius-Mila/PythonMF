@@ -9,11 +9,18 @@
 <section id="reviewPanel" hidden aria-label="Fotografie ke kontrole">
 <h2>Ke kontrole</h2><p id="reviewProgress" role="status">Načítám přehled…</p>
 <button id="reviewStart" hidden>Připravit náhledy až 400 fotografií</button>
+<div id="reviewModes" class="review-nav" hidden><button id="reviewGroupsMode" aria-pressed="true">Skupiny</button><button id="reviewMarkedMode" aria-pressed="false">Označené ke smazání (<span id="reviewMarkedCount">0</span>)</button></div>
 <div id="reviewBrowse" hidden><div class="review-nav"><button id="reviewPrev">Předchozí</button>
 <span id="reviewPage"></span><button id="reviewNext">Další</button></div>
 <h3 id="reviewTitle"></h3><div id="reviewCards" class="review-cards"></div>
 <div class="review-actions"><button id="reviewVerify" hidden>Ověřit shodu originálů na Macu</button><button id="reviewKeep">Ponechat celou skupinu</button>
-<button id="reviewDelete" class="danger" disabled>Smazat označené z iCloudu…</button></div></div></section>
+<button id="reviewDelete" class="danger" disabled>Smazat označené z této skupiny…</button></div></div>
+<div id="markedPanel" hidden><p id="markedStatus" role="status"></p>
+<div class="review-nav" id="markedPaging" hidden><button id="markedPrev">Předchozí dávka</button><button id="markedNext">Další dávka</button></div>
+<div id="markedCards" class="review-cards"></div>
+<div class="review-actions"><button id="markedDelete" class="danger" hidden>Smazat dávku z iCloudu…</button></div>
+<details id="markedPending" hidden><summary id="markedPendingCount"></summary><div id="markedPendingCards" class="review-cards"></div></details>
+</div></section>
 <p id="resultPeriod" class="hint" hidden></p><div id="grid" class="grid"></div><p id="empty">Zadej, co hledáš, nebo otevři schránku.</p><button id="moreButton" hidden>Dalších 20</button>
 <aside id="selectionBar" hidden><strong id="selectionCount"></strong><button id="trayButton">Do schránky</button><button id="copyButton">Kopírovat obrázek</button><button id="downloadButton">Stáhnout JPEG</button><button id="originalButton">Připravit originály</button><button id="downloadOriginalButton">Stáhnout originály</button><button id="shareButton">Připravit sdílení / WhatsApp</button><button id="removeButton">Smazat pracovní kopie</button><button id="deleteButton" class="danger">Smazat z iCloudu…</button></aside>
 <section id="sharePanel" hidden><h2>Sdílet vybrané soubory</h2><p id="shareInfo"></p><button id="sendShareButton">Otevřít nabídku sdílení</button><button id="shareDownload">Stáhnout pro WhatsApp</button><a href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">Otevřít WhatsApp Web</a><p>Příjemce i odeslání potvrdíš ve WhatsAppu. Samotné otevření nabídky nepotvrzuje doručení. Na Macu či Mintu můžeš stažené soubory přiložit v aplikaci nebo WhatsApp Web.</p></section>

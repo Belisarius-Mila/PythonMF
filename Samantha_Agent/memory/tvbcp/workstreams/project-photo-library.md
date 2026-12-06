@@ -3,7 +3,7 @@
 
 ID: project-photo-library
 Priorita:1
-Stav: kontrola snímků připravená k vydání, čeká uživatelská přejímka
+Stav: kontrola snímků ověřena uživatelem na Mintu, doplněn společný výběr k mazání
 Pripomenout pri startu: ano
 Kanonický handoff: memory/handoffs/workstreams/project-photo-library.md
 Projektová paměť: memory/projects/photo_library.md
@@ -80,3 +80,14 @@ Navrhované další kroky: ověřit doporučení podle osobní volby Míly,
 poté rozhodnout o popisech všech ponechaných fotografií.
 Technický důkaz: regresní test uživatelského rozhraní a syntetický průchod
 včetně uchování rozhodnutí, zamítnutí změněného výběru a ověření výsledku mazání.
+
+## 2026-12-06 17:06 CET — Společný výběr fotografií ke smazání
+
+Hotovo: lze označovat v různých skupinách a projít společný seznam na Mintu.
+Ze zobrazené dávky lze jednotlivé fotky odebrat a pak potvrdit až 20 originálů.
+Rozhodnutí: jedna potvrzená dávka odpovídá jednomu požadavku na změnu knihovny na Macu.
+Další krok: otevřít vydaný přehled na Mintu a projít vlastní uložená označení.
+Navrhované další kroky: dokončit třídění před popisem ponechaných snímků.
+Technický důkaz: testy stránek s více než 20 označeními ze dvou skupin, zrušení
+potvrzení a oddělení nejistého mazání. Syntetický průchod ověřuje přesné originály
+z různých skupin v jediné nativní operaci.

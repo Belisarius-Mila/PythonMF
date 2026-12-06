@@ -132,3 +132,12 @@ U možné kopie lze porovnat místně dostupné originální soubory včetně po
 části a úprav. Shodné soubory mohou mít odlišné informace v knihovně.
 Mazání vyžaduje označené verze a stávající jednorázové potvrzení v Cockpitu.
 Přejímka na vlastním výběru a případné popisování ponechaných snímků jsou další kroky.
+
+## Společný výběr ke smazání, 6. 12. 2026
+
+Ve Fotografiích pod Ke kontrole zobrazuje volba Označené ke smazání uložená
+označení ze všech skupin včetně dřívějších rozhodnutí. Z přehledu lze jednotlivý
+snímek odebrat nebo otevřít potvrzení právě zobrazené dávky do 20 originálů.
+Každá další dávka vyžaduje vlastní výslovný pokyn. Položky s probíhajícím nebo
+nejistým výsledkem má přehled samostatně mimo dávku. Zůstává stávající nativní
+pomocník a potvrzení systému na Macu.
