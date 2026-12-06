@@ -69,6 +69,44 @@ class PhotoHttpTests(unittest.TestCase):
             self.assertEqual(json.loads(raw)['batch'], number)
         self.assertEqual(self.call('/api/photos/review/3')[0], 400)
 
+    def test_returned_review_selection_requires_a_new_exact_confirmation(self):
+        from uuid import uuid4
+        from app.photo_library import BRAKE
+        svc=self.service
+        bridge=svc.bridge
+        ids=[str(uuid4()),str(uuid4())]
+        version='a'*64
+        pilot=svc.review.start(str(uuid4()))['id']
+        svc.update_job(pilot,status='done')
+        with svc.connect() as db:
+            for position,pid in enumerate(ids):
+                snap=json.dumps(dict(bridge.snapshot,asset_id=pid,created=1700000000+position))
+                feature=json.dumps(dict(bits=1,colors=[55]*48,sharp=20,light=100,ratio=1.5))
+                db.execute('INSERT INTO photos(id,asset_id,snapshot) VALUES(?,?,?)',(pid,pid,snap))
+                db.execute("""INSERT INTO review_items(position,snapshot,state,photo_id,feature,decision)
+                           VALUES(?,?,'ready',?,?,'remove')""",(position,snap,pid,feature))
+        def action(name,body):
+            status,_,raw=self.call('/api/photos/'+name,body)
+            self.assertEqual(status,200,raw)
+            return json.loads(raw)
+        selected={'ids':ids[:1],'versions':[version]}
+        ticket=action('review-delete-prepare',selected)
+        source=str(uuid4())
+        action('delete-confirm',dict(request_id=source,approval_id=ticket['approval_id'],confirmation=BRAKE))
+        svc.update_job(source,status='uncertain',launched=1)
+        bridge.close_unstarted_delete=lambda ident,request:ident==source
+        self.assertEqual(action('verify',{'source_request_id':source})['status'],'not_started')
+        marked=json.loads(self.call('/api/photos/review')[2])['marked']
+        self.assertEqual({card['id'] for card in marked if card['returned']},set(ids[:1]))
+        svc.drain()
+        self.assertEqual(bridge.calls,[])
+        fresh=action('review-delete-prepare',selected)
+        self.assertNotEqual(ticket['approval_id'],fresh['approval_id'])
+        self.assertEqual([card['id'] for card in fresh['photos']],ids[:1])
+        action('delete-confirm',dict(request_id=str(uuid4()),approval_id=fresh['approval_id'],confirmation=BRAKE))
+        svc.drain()
+        self.assertEqual([(op,[v['asset_id'] for v in data['items']]) for op,_,data in bridge.calls],[('delete',ids[:1])])
+
     def test_cockpit_access_needs_no_photo_pairing(self):
         status,_,raw=self.call('/photos/');self.assertEqual(status,200);self.assertIn('Fotografie'.encode(),raw)
         self.assertNotIn(b'pairPanel',raw);self.assertNotIn(b'pairForm',raw)

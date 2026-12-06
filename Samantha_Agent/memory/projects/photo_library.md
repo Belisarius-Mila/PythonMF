@@ -151,3 +151,14 @@ Po vyčerpání katalogu se tlačítko skryje. Starší sady lze otevřít volbo
 lze zobrazit i podobný záběr z jiné sady. Označené originály mají společný
 seznam a nadále vyžadují potvrzení mazání. Syntetická knihovna 805 položek
 pokryla včetně poslední kratší sady 805 různých identifikátorů.
+
+## Fronta mazání a obnova výběru, 6. 12. 2026
+
+Rozpracovaná nativní operace má přednost před dalším výběrem. Čas ve frontě
+se nezapočítává do časového limitu pro odpověď. Pomocník získá výlučný zámek,
+znovu ověří dokončení téže žádosti a před přístupem k originálům musí získat
+její jednorázový záznam zahájení. Čtecí ověření může shodnou původní žádost
+uzavřít před zahájením získáním stejného záznamu. Při důkazu o zahájení nebo
+pokusu zůstává standardní ověření skutečného výsledku ve Fotkách. Filtr vrácených
+snímků je vázaný na původní identitu a verzi.
+Po nasazení musí sestavení nativního pomocníka odpovídat zdroji Swift.

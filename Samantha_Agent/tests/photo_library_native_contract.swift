@@ -4,6 +4,28 @@ let contractItem = ["asset_id":"fixture","fingerprint":String(repeating:"a",coun
 let contractActual: [String:Any] = ["asset_id":"fixture","fingerprint":contractItem["fingerprint"]!,"cloud_id":"cloud-fixture","can_delete":true]
 let contractRequest: [String:Any] = ["schema":1,"operation":"delete","request_id":contractID,"items":[contractItem],"approval_id":contractID,"confirmation":brake]
 var mutations = 0, refusals = 0
+func testQueuedRecovery() throws {
+    let root = manager.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    try manager.createDirectory(at:root, withIntermediateDirectories:true)
+    defer { try? manager.removeItem(at:root) }
+    // A recovered request already holds the start marker. Late native delivery must stop here.
+    let marker = root.appendingPathComponent("started.json")
+    try write(["started":false,"closed_unstarted":contractID], to:marker, root:root, exclusive:true)
+    do {
+        try write(["started":true], to:marker, root:root, exclusive:true)
+        throw Failure.source
+    } catch Failure.source { throw Failure.source } catch {}
+    let waiting = DispatchSemaphore(value:0), entered = DispatchSemaphore(value:0)
+    try withBridgeLock(root) {
+        DispatchQueue.global().async {
+            waiting.signal()
+            try? withBridgeLock(root) { entered.signal() }
+        }
+        guard waiting.wait(timeout:.now()+2) == .success,
+              entered.wait(timeout:.now()+0.1) == .timedOut else { throw Failure.source }
+    }
+    guard entered.wait(timeout:.now()+2) == .success else { throw Failure.source }
+}
 func expectRefusal(_ request: [String:Any], _ authorization: String = "authorized", _ actual: [[String:Any]] = [contractActual]) throws {
     let before = mutations
     do { try guardedDelete(request, authorization:authorization, actual:actual) { mutations += 1 }; throw Failure.source }
@@ -12,6 +34,7 @@ func expectRefusal(_ request: [String:Any], _ authorization: String = "authorize
 }
 do {
     try selfTest()
+    try testQueuedRecovery()
     let catalog = completeCatalog(count:2201) { ["asset_id":String($0)] }
     guard catalog.count == 2201, catalog.last?["asset_id"] as? String == "2200" else { throw Failure.source }
     try validate(["schema":1,"request_id":contractID,"operation":"catalog","start":"2000-01-01T00:00:00+01:00","end":"2026-12-01T00:00:00+01:00"])

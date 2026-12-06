@@ -499,6 +499,14 @@ func execute(_ r: [String: Any], root: URL) throws -> [String: Any] {
     } else { throw Failure.invalid }
     return result
 }
+func withBridgeLock(_ root: URL, body: () throws -> Void) throws {
+    let path = try safe(root.appendingPathComponent("bridge.lock"), root:root)
+    let fd = open(path.path, O_CREAT | O_WRONLY | O_NOFOLLOW, 0o600)
+    guard fd >= 0 else { throw Failure.invalid }; defer { close(fd) }
+    while flock(fd, LOCK_EX) != 0 { if errno != EINTR { throw Failure.source } }
+    defer { flock(fd, LOCK_UN) }
+    try body()
+}
 func run(_ path: String) throws {
     let root = try rootURL(), input = try safe(URL(fileURLWithPath: path), root: root)
     let dir = input.deletingLastPathComponent()
@@ -508,9 +516,10 @@ func run(_ path: String) throws {
     guard r["request_id"] as? String == dir.lastPathComponent else { throw Failure.invalid }
     let output = dir.appendingPathComponent("response.json")
     if manager.fileExists(atPath: output.path) { return }
-    let fd = open(root.appendingPathComponent("bridge.lock").path, O_CREAT | O_WRONLY | O_NOFOLLOW, 0o600)
-    guard fd >= 0 else { throw Failure.invalid }; defer { close(fd) }
-    guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw Failure.replay }; defer { flock(fd, LOCK_UN) }
+    try withBridgeLock(root) { try runLocked(r, dir:dir, root:root, output:output) }
+}
+func runLocked(_ r: [String:Any], dir: URL, root: URL, output: URL) throws {
+    if manager.fileExists(atPath: output.path) { return }
     try write(["started": true], to: dir.appendingPathComponent("started.json"), root: root, exclusive: true)
     let op = r["operation"] as! String
     if op == "authorize" && auth() == "not_determined" {

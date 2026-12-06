@@ -41,6 +41,7 @@ class FakeBridge:
         else: r={'status':'authorization_finished','authorization':'authorized'}
         self.responses[ident]=r; return r
     def result(self,ident): return self.responses.get(ident)
+    def close_unstarted_delete(self,ident,request): return False
 
 
 class PhotoLibraryTests(unittest.TestCase):
@@ -110,6 +111,85 @@ class PhotoLibraryTests(unittest.TestCase):
     def test_lost_submit_does_not_relaunch(self):
         self.bridge.defer=True; ident,_=self.search(); count=len(self.bridge.calls)
         self.svc.drain(); self.assertEqual(count,len(self.bridge.calls))
+
+    def test_queue_time_does_not_use_up_native_confirmation_time(self):
+        pid=self.photo()
+        ticket=self.svc.prepare_delete('icloud',[pid])
+        source=str(uuid4())
+        self.svc.confirm_delete(source,ticket['approval_id'],BRAKE)
+        self.now+=600
+        self.bridge.defer=True
+        self.svc.drain()
+        self.assertEqual(self.svc.job(source)['status'],'running')
+        self.now+=299
+        self.svc.drain()
+        self.assertEqual(self.svc.job(source)['status'],'running')
+        self.now+=2
+        self.svc.drain()
+        self.assertEqual(self.svc.job(source)['status'],'uncertain')
+        self.assertEqual(sum(op=='delete' for op,_,_ in self.bridge.calls),1)
+
+    def test_inflight_review_is_served_before_a_queued_delete(self):
+        pilot=self.svc.review.start(str(uuid4()))['id']
+        self.bridge.defer=True
+        self.svc.drain()
+        with self.svc.connect() as db:
+            later=str(uuid4())
+            self.svc._insert_job(db,later,'delete',{})
+        self.svc.drain()
+        self.assertEqual(self.svc.job(later)['status'],'queued')
+        self.assertEqual(self.svc.job(pilot)['status'],'running')
+        self.assertEqual([op for op,_,_ in self.bridge.calls],['review_catalog'])
+
+    def test_unstarted_delete_needs_native_fence_and_fresh_confirmation(self):
+        pid=self.photo()
+        first=self.svc.prepare_delete('icloud',[pid])
+        overlapping=self.svc.prepare_delete('icloud',[pid])
+        source=str(uuid4())
+        self.svc.confirm_delete(source,first['approval_id'],BRAKE)
+        with self.assertRaises(PhotoError):
+            self.svc.confirm_delete(str(uuid4()),overlapping['approval_id'],BRAKE)
+        self.bridge.defer=True
+        self.svc.drain();self.now+=301;self.svc.drain()
+        with self.assertRaises(PhotoError):self.svc.prepare_delete('icloud',[pid])
+        native=NativePhotoBridge(self.bridge.root)
+        def submit_source(ident, request):
+            folder=native.root/'requests'/ident
+            folder.mkdir(parents=True)
+            (folder/'submission.json').write_text(json.dumps({'submitted':True}))
+            (folder/'request.json').write_text(json.dumps({'operation':'delete','schema':1,'request_id':ident,**request}))
+            return folder
+        request=next(d for op,_,d in self.bridge.calls if op=='delete')
+        directory=submit_source(source,request)
+        with self.assertRaises(NativePhotoError):
+            native.close_unstarted_delete(source,dict(request,approval_id=str(uuid4())))
+        self.bridge.close_unstarted_delete=native.close_unstarted_delete
+        self.assertEqual(self.svc.verify(source)['status'],'not_started')
+        self.assertTrue(native.close_unstarted_delete(source,request))
+        self.assertEqual(json.loads((directory/'started.json').read_text()),{'started':False,'closed_unstarted':source})
+        for marker in ('started.json','delete_attempt.json','response.json'):
+            other=str(uuid4());directory=submit_source(other,request)
+            (directory/marker).write_text(json.dumps({'started':True}))
+            self.assertFalse(native.close_unstarted_delete(other,request))
+        self.assertEqual(self.svc.job(source)['status'],'not_started')
+        self.assertEqual(self.svc.prepare_delete('icloud',[pid])['photos'][0]['source_deleted'],False)
+        self.svc.confirm_delete(source,first['approval_id'],BRAKE)
+        self.svc.drain()
+        self.assertEqual(sum(op=='delete' for op,_,_ in self.bridge.calls),1)
+
+    def test_delayed_photos_result_triggers_one_readonly_check(self):
+        pid=self.photo()
+        source=str(uuid4())
+        self.svc.confirm_delete(source,self.svc.prepare_delete('icloud',[pid])['approval_id'],BRAKE)
+        original=self.bridge.respond
+        def respond(op,ident,data):
+            if op=='delete':
+                return {'status':'delete_unknown','attempted':True}
+            return original(op,ident,data)
+        self.bridge.respond=respond
+        self.svc.drain();self.svc.drain()
+        self.assertEqual(self.svc.job(source)['status'],'done')
+        self.assertEqual([op for op,_,_ in self.bridge.calls if 'delete' in op],['delete','verify_delete'])
     def test_quota_and_disk_stop_export(self):
         self.bridge.used=QUOTA; _,r=self.search(); self.assertEqual(r['status'],'failed'); self.assertEqual(len(self.bridge.calls),1)
     def test_changed_photo_requires_fresh_copy(self):

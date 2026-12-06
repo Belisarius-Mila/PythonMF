@@ -11,7 +11,7 @@ import subprocess
 import time
 from uuid import UUID, uuid4
 
-from app.file_persistence import atomic_write_json, exclusive_file_lock
+from app.file_persistence import FilePersistenceError, atomic_create_text, atomic_write_json, exclusive_file_lock
 
 PROJECT = Path(__file__).resolve().parents[1]
 SOURCE = PROJECT/'scripts/photo_library_bridge.swift'
@@ -131,6 +131,29 @@ class NativePhotoBridge:
                 value.get('library_writes') is not (request['operation'] == 'delete')):
             raise NativePhotoError('Nativní odpověď nepatří původní žádosti.')
         return value
+
+    def close_unstarted_delete(self, ident, request):
+        """Claim the same exclusive start marker required by every native deletion."""
+        folder = self.safe(self.root/'requests'/request_id(ident))
+        submitted = self.safe(folder/'submission.json')
+        if not submitted.is_file() or json.loads(submitted.read_text()) != {'submitted':True}:
+            return False
+        expected = {'schema':1,'request_id':ident,'operation':'delete',**request}
+        if json.loads(self.safe(folder/'request.json').read_text()) != expected:
+            raise NativePhotoError('Ověření neodpovídá původní žádosti o smazání.')
+        if any(self.safe(folder/name).exists() for name in ('delete_attempt.json','response.json')):
+            return False
+        marker = self.safe(folder/'started.json')
+        closed = {'started':False,'closed_unstarted':ident}
+        try:
+            atomic_create_text(marker, json.dumps(closed))
+        except FilePersistenceError:
+            # A native process may have just won the claim or still be writing it.
+            if not marker.is_file():
+                raise
+            try: return json.loads(marker.read_text()) == closed
+            except json.JSONDecodeError: return False
+        return True
 
     def wait(self, ident, *, seconds=150):
         deadline = time.monotonic()+seconds

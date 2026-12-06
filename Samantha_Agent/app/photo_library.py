@@ -201,6 +201,8 @@ class PhotoLibrary:
             db.execute('BEGIN IMMEDIATE')
             rows = (self.review.check(db,ids,review_versions,marked=True) if review_versions is not None
                     else self.selection(db,ids))
+            if kind=='icloud' and review_versions is None and set(ids).intersection(self.review.pending_deletions(db)):
+                raise PhotoError('U části výběru už probíhá mazání nebo ověření výsledku.')
             if kind=='icloud' and any(not self.card(r)['can_delete'] for r in rows):
                 raise PhotoError('Některý originál nelze bezpečně ztotožnit nebo smazat.')
             if kind=='copies' and any(not any(r[k] for k in ('working','thumb','original')) for r in rows):
@@ -232,6 +234,8 @@ class PhotoLibrary:
                 return self._insert_job(db,ident,kind,data)
             if ticket['expires']<self.clock(): raise PhotoError('Potvrzení vypršelo. Zkontroluj výběr znovu.')
             current=self.selection(db,ids)
+            if kind=='delete' and '_review_version' not in rows[0] and set(ids).intersection(self.review.pending_deletions(db)):
+                raise PhotoError('U části výběru už probíhá mazání nebo ověření výsledku.')
             if '_review_version' in rows[0]:
                 versions = [r['_review_version'] for r in rows]
                 current = self.review.check(db,ids,versions,marked=True)
@@ -255,6 +259,12 @@ class PhotoLibrary:
                 db.executemany('UPDATE photos SET working=NULL,thumb=NULL,original=NULL,tray=0 WHERE id=?',[(x,) for x in data['ids']])
                 db.execute("UPDATE jobs SET status='done',message='' WHERE id=?",(source,))
                 return {'id':source,'kind':'delete_copies','status':'done'}
+            data=json.loads(row['payload'])
+            request={k:data[k] for k in ('items','approval_id','confirmation')}
+            if self.bridge.close_unstarted_delete(row['native_id'],request):
+                db.execute("UPDATE jobs SET status='not_started',message=? WHERE id=?",
+                           ('Původní mazání se nespustilo. Výběr je vrácený k potvrzení.',source))
+                return {'id':source,'kind':'delete','status':'not_started'}
             previous=db.execute("SELECT * FROM jobs WHERE kind='verify_delete' AND instr(payload,?)>0 ORDER BY rowid DESC",
                 ('"source_request_id":"'+source+'"',)).fetchall()
             if previous and previous[0]['status'] in {'queued','running'}: return self.public_job(previous[0])
@@ -307,7 +317,9 @@ class PhotoLibrary:
                 self.step(dict(row))
         while True:
             with self.connect() as db:
-                row=db.execute("SELECT * FROM jobs WHERE status IN ('queued','running') ORDER BY CASE WHEN kind='review' THEN 2 WHEN phase LIKE 'vision_%' THEN 1 ELSE 0 END,created LIMIT 1").fetchone()
+                row=db.execute("""SELECT * FROM jobs WHERE status IN ('queued','running') ORDER BY launched DESC,
+                               CASE WHEN kind='review' THEN 2 WHEN phase LIKE 'vision_%' THEN 1 ELSE 0 END,
+                               created,rowid LIMIT 1""").fetchone()
             if not row: return
             if not self.step(dict(row)):
                 if not self.background: return
@@ -357,11 +369,12 @@ class PhotoLibrary:
             elif op=='verify_delete': request={'source_request_id':data['source_request_id']}
             native_op='export' if op in {'working','original'} else op
             if not row['launched']:
-                self.update_job(ident,status='running',launched=1)
+                data['launched_at']=self.clock()
+                self.update_job(ident,status='running',launched=1,payload=encode(data))
                 result=self.bridge.submit(native_op,row['native_id'],request)
             else: result=self.bridge.result(row['native_id'])
             if result is None:
-                if self.clock()-row['created']>300:
+                if self.clock()-data.get('launched_at',row['created'])>300:
                     self.update_job(ident,status='uncertain',message='Výsledek zatím nelze potvrdit. Operace se neopakuje.'); return True
                 return False
             if 'authorization' in result:
@@ -371,11 +384,16 @@ class PhotoLibrary:
                 self.update_job(ident,status='failed',message='Fotky operaci nepovolily nebo nedokončily. Zkontroluj přístup a otevřenou aplikaci Fotky.'); return True
             if op in {'delete','verify_delete'}:
                 if status!='deleted_verified' or result.get('deleted_count')!=len(data['ids']):
-                    self.update_job(ident,status='uncertain',message='Smazání není potvrzené. Zkontroluj Fotky; nic se samo neopakuje.'); return True
+                    self.update_job(ident,status='uncertain',message='Smazání není potvrzené. Zkontroluj Fotky; nic se samo neopakuje.')
+                    if op=='delete' and status=='delete_unknown' and result.get('attempted') is True:
+                        self.verify(ident)
+                    return True
                 with self.connect() as db:
                     db.executemany('UPDATE photos SET source_deleted=1 WHERE id=?',[(x,) for x in data['ids']])
                     if op=='verify_delete': db.execute("UPDATE jobs SET status='done',message='' WHERE id=?",(data['source_request_id'],))
-                self.update_job(ident,status='done',result=encode({'ids':data['ids'],'deleted_count':len(data['ids'])})); return True
+                    db.execute("UPDATE jobs SET status='done',message='',result=? WHERE id=?",
+                               (encode({'ids':data['ids'],'deleted_count':len(data['ids'])}),ident))
+                return True
             if op=='search':
                 if status!='read_verified': raise PhotoError('Neočekávaný výsledek hledání.')
                 found=result.get('items',[])

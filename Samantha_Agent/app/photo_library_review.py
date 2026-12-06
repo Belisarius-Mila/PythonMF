@@ -329,9 +329,9 @@ class PhotoReview:
 
     def pending_deletions(self, db):
         pending = {}
-        for job in db.execute("SELECT status,payload FROM jobs WHERE kind='delete' AND status IN ('queued','running','uncertain')"):
+        for job in db.execute("SELECT id,status,payload FROM jobs WHERE kind='delete' AND status IN ('queued','running','uncertain') ORDER BY rowid"):
             for ident in json.loads(job['payload'])['ids']:
-                pending[ident] = job['status']
+                pending[ident] = (job['status'],job['id'])
         return pending
 
     def view(self, batch=None):
@@ -345,6 +345,10 @@ class PhotoReview:
             if type(selected) is not int or not 1 <= selected <= latest:
                 raise PhotoError('Tato sada fotografií neexistuje.')
             pending = self.pending_deletions(db)
+            returned = {tuple(row) for row in db.execute("""SELECT DISTINCT
+                        json_extract(item.value,'$.id'),json_extract(item.value,'$._review_version')
+                        FROM jobs j,json_each(j.payload,'$.rows') AS item
+                        WHERE j.kind='delete' AND j.status='not_started'""")}
             marked = []
             bounds = ((selected-1)*LIMIT, selected*LIMIT-1)
 
@@ -359,13 +363,17 @@ class PhotoReview:
                     snap = json.loads(r['snapshot'])
                     if r['source_deleted'] or json.loads(r['current'])['fingerprint'] != snap['fingerprint']:
                         continue
+                    delete_status, source = pending.get(r['photo_id'], (None,None))
                     card = dict(id=r['photo_id'], version=snap['fingerprint'], created=snap['created'],
                                 batch=r['position']//LIMIT+1, favorite=bool(snap.get('favorite')),
                                 edited=bool(snap.get('edited')), live=bool(snap.get('live')),
                                 screenshot=bool(snap.get('screenshot')), can_delete=bool(snap.get('can_delete') and snap.get('cloud_id')),
                                 signature=r['digest'] if r['verified_version']==snap['fingerprint'] else None,
-                                feature=json.loads(r['feature']), decision=r['decision'], delete_status=pending.get(r['photo_id']))
+                                feature=json.loads(r['feature']), decision=r['decision'], delete_status=delete_status)
                     if card['decision']=='remove':
+                        card['returned'] = (card['id'],card['version']) in returned
+                        if delete_status == 'uncertain':
+                            card['verify_source'] = source
                         marked.append(public_card(card))
                     yield card
 

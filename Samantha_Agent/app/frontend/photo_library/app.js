@@ -34,7 +34,7 @@ let reviewWrites = Promise.resolve(), selectedBatch = null;
 const reviewBatchSize = 20;
 let ticket = null, deleteRequest = null, preparedShare = null, seenJobs = new Map(), polling = false, searchBusy = false, searchEpoch = 0, rendered = '';
 const jobLabels = {review_verify:'Porovnání souborů originálů', review:'Příprava fotografií ke kontrole',search:'Hledání a příprava náhledů', original:'Příprava originálů',authorize:'Přístup k Fotkám',delete:'Smazání z iCloudu',delete_copies:'Smazání pracovních kopií',verify_delete:'Ověření původního smazání'};
-const statusLabels = {queued:'Čeká',running:'Pracuje na Macu',done:'Hotovo',awaiting_start:'Připravený rozsah',paused:'Zastaveno',partial:'Neúplný výsledek',failed:'Nedokončeno',uncertain:'Výsledek vyžaduje ověření'};
+const statusLabels = {queued:'Čeká',running:'Pracuje na Macu',done:'Hotovo',not_started:'Vráceno k potvrzení',awaiting_start:'Připravený rozsah',paused:'Zastaveno',partial:'Neúplný výsledek',failed:'Nedokončeno',uncertain:'Výsledek vyžaduje ověření'};
 function message(value) { $('message').textContent = value; }
 async function api(path, data) {
   const response = await fetch('/api/photos/' + path, {method:data === undefined ? 'GET':'POST',credentials:'same-origin',cache:'no-store',headers:data === undefined ? {}:{'Content-Type':'application/json'},body:data === undefined ? undefined:JSON.stringify(data)});
@@ -315,22 +315,39 @@ function reviewCard(c, suggested, inMarkedList) {
   return wrap;
 }
 function showMarked(marked) {
-  const ready = marked.filter(c => c.can_delete && !c.delete_status)
+  const returnedOnly = $('returnedOnly').checked;
+  $('returnedFilter').hidden = !returnedOnly && !marked.some(c => c.returned);
+  const selection = returnedOnly ? marked.filter(c => c.returned) : marked;
+  const ready = selection.filter(c => c.can_delete && !c.delete_status)
     .sort((a,b) => a.created-b.created || a.id.localeCompare(b.id));
-  const pending = marked.filter(c => c.delete_status || !c.can_delete);
+  const pending = selection.filter(c => c.delete_status || !c.can_delete);
   const pages = Math.ceil(ready.length/reviewBatchSize);
   markedPage = Math.max(0,Math.min(markedPage,pages-1));
   const start = markedPage*reviewBatchSize, batch = ready.slice(start,start+reviewBatchSize);
   $('markedStatus').textContent = ready.length
-    ? 'Ke smazání ze všech skupin: ' + ready.length + '. Zobrazené snímky ' + (start+1) + '–' + (start+batch.length) + '.'
-    : (pending.length ? 'Žádné další snímky k potvrzení.' : 'Zatím nemáš žádné snímky označené ke smazání.');
+    ? (returnedOnly ? 'Vrácené k potvrzení: ' : 'Ke smazání ze všech skupin: ') + ready.length + '. Zobrazené snímky ' + (start+1) + '–' + (start+batch.length) + '.'
+    : (returnedOnly || pending.length ? 'Žádné další snímky k potvrzení.' : 'Zatím nemáš žádné snímky označené ke smazání.');
   $('markedPaging').hidden = pages <= 1;
   $('markedPrev').disabled = markedPage === 0;
   $('markedNext').disabled = markedPage+1 >= pages;
   $('markedCards').replaceChildren(...batch.map(c => reviewCard(c,false,true)));
   $('markedPending').hidden = !pending.length;
   $('markedPendingCount').textContent = 'Mimo dávku (' + pending.length + ')';
-  $('markedPendingCards').replaceChildren(...pending.map(c => reviewCard(c,false,true)));
+  const offered = new Set();
+  $('markedPendingCards').replaceChildren(...pending.map(card => {
+    const element = reviewCard(card,false,true);
+    if (card.verify_source && !offered.has(card.verify_source)) {
+      offered.add(card.verify_source);
+      const verify = document.createElement('button'); verify.textContent = 'Ověřit původní dávku';
+      verify.onclick = () => guard(async () => {
+        verify.disabled = true;
+        try { await api('verify',{source_request_id:card.verify_source}); await loadReview(); }
+        finally { verify.disabled = false; }
+      });
+      element.append(verify);
+    }
+    return element;
+  }));
   $('markedDelete').hidden = !batch.length;
   $('markedDelete').textContent = 'Smazat dávku z iCloudu (' + batch.length + ')…';
   $('markedDelete').onclick = () => guard(() => prepareReviewBatch(batch));
@@ -392,6 +409,7 @@ $('reviewMarkedMode').onclick = () => guard(async () => {
   markedMode = true; markedPage = 0; showReview(); await loadReview();
 });
 $('markedPrev').onclick = () => { markedPage--; showReview(); };
+$('returnedOnly').onchange = () => { markedPage = 0; showReview(); };
 $('markedNext').onclick = () => { markedPage++; showReview(); };
 $('reviewClose').onclick = () => $('reviewZoom').close();
 function closeDelete() { ticket = null; deleteRequest = null; $('deleteDialog').close(); }

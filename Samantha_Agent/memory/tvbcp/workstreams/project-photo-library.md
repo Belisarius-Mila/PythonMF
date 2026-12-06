@@ -3,7 +3,7 @@
 
 ID: project-photo-library
 Priorita:1
-Stav: navazující sady až 400 snímků a společný výběr k mazání
+Stav: nezahájené dávky vráceny k potvrzení, oprava fronty lokálně ověřena
 Pripomenout pri startu: ano
 Kanonický handoff: memory/handoffs/workstreams/project-photo-library.md
 Projektová paměť: memory/projects/photo_library.md
@@ -105,3 +105,18 @@ Další krok: po dokončení vlastního třídění otevřít na Mintu další s
 Navrhované další kroky: doplnit rodinné reference pro popis ponechaných snímků.
 Technický důkaz: syntetické sady 400 + 400 + 5 bez opakování, souběžné
 požadavky založily jednu sadu. Po chybě šlo pokračovat ve stejné sadě.
+
+## 2026-12-06 22:19 CET — Obnova nezahájených dávek a fronta mazání
+
+Hotovo: prokazatelně nezahájenou dávku lze uzavřít a vrátit její označené
+fotografie k novému potvrzení. Ve vývoji je k dispozici filtr Jen vrácené
+k potvrzení. Pomocník počká na dokončení jiné operace a Cockpit měří prodlevu
+od skutečného odeslání. Při nejasné odpovědi po pokusu spustí čtecí ověření.
+Rozhodnutí: uzavřený původní požadavek nemůže spustit mazání. Nové potvrzení
+zůstává vázané na přesné snímky a verze v dávce do 20 originálů.
+Další krok: po souhlasu vydat opravu a čerstvé potvrzení výběru vlastníkem.
+Navrhované další kroky: ověřit výsledek po potvrzení na Macu.
+Technický důkaz: nativní zkouška o zámek, souběžné žádosti, stará fronta a
+návrat do přehledu přes HTTP. Soukromá účtenka photo_delete_recovery_20261206
+eviduje přesný rozsah živé obnovy. Při obnově se původní žádosti uzavřely
+před vstupem do PhotoKit.
