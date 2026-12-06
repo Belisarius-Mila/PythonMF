@@ -84,7 +84,17 @@ def match(a, b):
     return None
 
 
-def group_cards(cards):
+def comparison_keys(card):
+    # At most two changed hash bits leave one of these three disjoint bands intact.
+    bits = card['feature']['bits']
+    return [(0, bits & 0x3fffff), (1, (bits >> 22) & 0x1fffff), (2, bits >> 43)]
+
+
+def public_card(card):
+    return {k:v for k,v in card.items() if k not in ('feature','signature')}
+
+
+def group_cards(cards, comparisons=()):
     clusters = []
     for card in sorted(cards, key=lambda x: (x['created'], x['id'])):
         for cluster in clusters:
@@ -93,6 +103,23 @@ def group_cards(cards):
                 break
         else:
             clusters.append([card])
+    # Only add older/other batches to a group anchored by a photo in this batch.
+    candidates = defaultdict(list)
+    for i, members in enumerate(clusters):
+        first = members[0]
+        for key in comparison_keys(first):
+            candidates[key].append(i)
+        slot = int(first['created']//30)
+        for neighbor in (slot-1,slot,slot+1):
+            candidates[(3,neighbor)].append(i)
+    for card in comparisons:
+        keys = comparison_keys(card) + [(3,int(card['created']//30))]
+        possible = {i for key in keys for i in candidates.get(key, ())}
+        for i in sorted(possible):
+            members = clusters[i]
+            if len(members) < 20 and all(match(card, other) for other in members):
+                members.append(card)
+                break
     groups = []
     singles = defaultdict(list)
     for members in clusters:
@@ -115,7 +142,7 @@ def group_cards(cards):
             if all(isinstance(s, str) for s in signatures):
                 group['verification'] = ('unavailable' if not all(signatures) else
                                          'same' if len(set(signatures)) == 1 else 'different')
-        group['cards'] = [{k:v for k,v in c.items() if k not in ('feature','signature')} for c in group['cards']]
+        group['cards'] = [public_card(c) for c in group['cards']]
     return groups
 
 
@@ -128,17 +155,44 @@ class PhotoReview:
                 position INTEGER PRIMARY KEY, snapshot TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending',
                 photo_id TEXT UNIQUE, feature TEXT, preview BLOB, decision TEXT NOT NULL DEFAULT 'undecided')""")
 
-    def start(self, ident):
+    def start(self, ident, after=None):
         from app.photo_library_native import request_id
         request_id(ident)
+        if after is not None:
+            request_id(after)
+        request = {'after':after} if after is not None else {}
         with self.lib.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            existing = db.execute("SELECT * FROM jobs WHERE id=?", (ident,)).fetchone()
+            if existing:
+                if existing['kind'] != 'review' or json.loads(existing['payload']).get('_request', {}) != request:
+                    raise PhotoError('Tento požadavek patří jinému výběru.')
+                return self.lib.public_job(existing)
             prior = db.execute("SELECT * FROM jobs WHERE kind='review' ORDER BY rowid DESC LIMIT 1").fetchone()
-            if prior and (prior['id'] == ident or prior['status'] != 'failed'):
-                return self.lib.public_job(prior)
-            result = self.lib._insert_job(db, ident, 'review', {})
-            phase = 'review_preview' if db.execute('SELECT 1 FROM review_items LIMIT 1').fetchone() else 'review_catalog'
-            db.execute("UPDATE jobs SET phase=? WHERE id=?", (phase, ident))
+            previous = json.loads(prior['payload']) if prior else {}
+            number = previous.get('batch', 1)
+            phase = 'review_catalog'
+            catalog = None
+            if after is not None:
+                if prior and previous.get('_request', {}).get('after') == after:
+                    return self.lib.public_job(prior)
+                if not prior or prior['id'] != after or prior['status'] != 'done':
+                    raise PhotoError('Sada se změnila nebo ještě není dokončená. Obnov přehled.')
+                if json.loads(prior['result']).get('left') == 0:
+                    raise PhotoError('V tomto výběru už nejsou další fotografie.')
+                number += 1
+                catalog = self.lib.setting(db, 'review_catalog_id') or prior['id']
+            elif prior:
+                if prior['status'] != 'failed':
+                    return self.lib.public_job(prior)
+                if prior['phase'] == 'review_preview':
+                    phase = 'review_preview'
+            result = self.lib._insert_job(db, ident, 'review', request)
+            payload = {'_request': request, 'batch':number, 'catalog_id':catalog,
+                       'scan_id':previous.get('scan_id') or (prior['id'] if prior else ident)}
+            progress = prior['result'] if phase == 'review_preview' else '{}'
+            db.execute("UPDATE jobs SET phase=?,payload=?,result=? WHERE id=?",
+                       (phase, encode(payload), progress, ident))
         self.lib.kick()
         return result
 
@@ -146,19 +200,33 @@ class PhotoReview:
         lib = self.lib
         ident = row['id']
         phase = row['phase']
+        payload = json.loads(row['payload'])
+        first = (payload.get('batch', 1)-1)*LIMIT
+        bounds = (first,first+LIMIT-1)
         with lib.connect() as db:
-            batch = db.execute("SELECT * FROM review_items WHERE state='pending' ORDER BY position LIMIT ?", (BATCH,)).fetchall()
+            batch = db.execute("""SELECT position,snapshot FROM review_items
+                                 WHERE position BETWEEN ? AND ? AND state='pending' ORDER BY position LIMIT ?""",
+                               (*bounds,BATCH)).fetchall()
+        catalog_id = row['native_id']
+        cached = None
         if phase == 'review_catalog':
             op = phase
             params = {'start':'0001-01-01T00:00:00Z', 'end':'9999-12-31T23:59:59Z'}
+            if payload.get('catalog_id') and not row['launched']:
+                receipt = lib.bridge.result(payload['catalog_id'])
+                if receipt and receipt.get('status') == 'catalog_ready':
+                    cached = receipt
+                    catalog_id = payload['catalog_id']
         else:
             if not batch:
                 lib.update_job(ident, status='done')
                 return True
             op = 'preview'
-            params = {'scan_id':ident, 'items':[
+            params = {'scan_id':payload.get('scan_id', ident), 'items':[
                 {k:json.loads(r['snapshot'])[k] for k in ('asset_id','fingerprint','cloud_id')} for r in batch]}
-        if row['launched']:
+        if cached is not None:
+            result = cached
+        elif row['launched']:
             result = lib.bridge.result(row['native_id'])
         else:
             if op == 'preview':
@@ -166,33 +234,40 @@ class PhotoReview:
                 if budget < 2*1024**2 or lib.disk(lib.root).free < 3*1024**3:
                     raise PhotoError('Pro náhledy není dost místa.')
                 params['byte_budget'] = budget
-            lib.update_job(ident, status='running', launched=1, payload=encode({'_request':{}, 'launched_at':lib.clock()}))
+            lib.update_job(ident, status='running', launched=1, payload=encode({**payload,'launched_at':lib.clock()}))
             result = lib.bridge.submit(op, row['native_id'], params)
         if result is None:
-            if row['launched'] and lib.clock()-json.loads(row['payload']).get('launched_at',row['created']) > 360:
+            if row['launched'] and lib.clock()-payload.get('launched_at',row['created']) > 360:
                 lib.update_job(ident, status='uncertain', message='Čeká se na výsledek původního čtení z Fotek.')
                 return True
             return False
         if result.get('status') != ('catalog_ready' if op == 'review_catalog' else 'preview_ready'):
             raise PhotoError('Fotky nepřipravily náhledy. Ověř přístup na Macu.')
+        progress = json.loads(row['result'])
         with lib.connect() as db:
             if op == 'review_catalog':
-                picked = sample_days(lib.bridge.catalog(result), ident)
-                db.executemany("INSERT INTO review_items(position,snapshot) VALUES(?,?) ON CONFLICT(position) DO NOTHING",
-                               [(i, encode(s)) for i, s in enumerate(picked)])
+                catalog = lib.bridge.catalog(result)
+                seen = {r[0] for r in db.execute("SELECT json_extract(snapshot,'$.asset_id') FROM review_items")}
+                unseen = [snap for snap in catalog if snap['asset_id'] not in seen]
+                picked = sample_days(unseen, ident)
+                db.executemany("INSERT INTO review_items(position,snapshot) VALUES(?,?)",
+                               [(first+i, encode(s)) for i, s in enumerate(picked)])
+                lib.set_setting(db, 'review_catalog_id', catalog_id)
+                progress['left'] = len(unseen)-len(picked)
             else:
                 items = result['items']
                 if len(items) != len(batch):
                     raise PhotoError('Dávka náhledů není úplná.')
                 for record, item in zip(batch, items):
                     self.save_item(db, record, item)
-            pending = db.execute("SELECT min(position),count(*) FROM review_items WHERE state='pending'").fetchone()
-            total = db.execute("SELECT count(*) FROM review_items").fetchone()[0]
-            progress = {'total':total,'processed':total-pending[1], 'remaining':pending[1],
-                        'unavailable':db.execute("SELECT count(*) FROM review_items WHERE state='unavailable'").fetchone()[0]}
-            native_id = str(uuid5(UUID(ident), 'preview-' + str(pending[0])))
+            stats = db.execute("""SELECT count(*), count(*) FILTER(WHERE state='pending'),
+                              count(*) FILTER(WHERE state='unavailable'), min(position) FILTER(WHERE state='pending')
+                              FROM review_items WHERE position BETWEEN ? AND ?""", bounds).fetchone()
+            total, pending, unavailable, next_position = stats
+            progress.update(total=total, processed=total-pending, remaining=pending, unavailable=unavailable)
+            native_id = str(uuid5(UUID(ident), 'preview-' + str(next_position)))
             db.execute("UPDATE jobs SET phase='review_preview',status=?,message='',launched=0,native_id=?,result=? WHERE id=?",
-                       ('queued' if pending[1] else 'done', native_id, encode(progress), ident))
+                       ('queued' if pending else 'done', native_id, encode(progress), ident))
         return True
 
     def verify_originals(self, ident, ids, versions):
@@ -259,23 +334,44 @@ class PhotoReview:
                 pending[ident] = job['status']
         return pending
 
-    def view(self):
+    def view(self, batch=None):
         with self.lib.connect() as db:
             db.execute('BEGIN')
-            pending = self.pending_deletions(db)
             job = db.execute("SELECT * FROM jobs WHERE kind='review' ORDER BY rowid DESC LIMIT 1").fetchone()
-            cards = []
-            for r in db.execute("""SELECT r.photo_id,r.snapshot,r.feature,r.decision,p.source_deleted,p.snapshot AS current, sig.version AS verified_version,sig.digest
-                                  FROM review_items r JOIN photos p ON p.id=r.photo_id LEFT JOIN review_signatures sig ON sig.photo_id=p.id WHERE r.state='ready' ORDER BY r.position"""):
-                snap = json.loads(r['snapshot'])
-                if r['source_deleted'] or json.loads(r['current'])['fingerprint'] != snap['fingerprint']:
-                    continue
-                cards.append(dict(id=r['photo_id'], version=snap['fingerprint'], created=snap['created'],
-                                  favorite=bool(snap.get('favorite')), edited=bool(snap.get('edited')), live=bool(snap.get('live')),
-                                  screenshot=bool(snap.get('screenshot')), can_delete=bool(snap.get('can_delete') and snap.get('cloud_id')),
-                                  signature=r['digest'] if r['verified_version']==snap['fingerprint'] else None,
-                                  feature=json.loads(r['feature']), decision=r['decision'], delete_status=pending.get(r['photo_id'])))
-        return {'job':self.lib.public_job(job) if job else None, 'groups':group_cards(cards)}
+            if not job:
+                return {'job':None,'groups':[]}
+            latest = json.loads(job['payload']).get('batch', 1)
+            selected = latest if batch is None else batch
+            if type(selected) is not int or not 1 <= selected <= latest:
+                raise PhotoError('Tato sada fotografií neexistuje.')
+            pending = self.pending_deletions(db)
+            marked = []
+            bounds = ((selected-1)*LIMIT, selected*LIMIT-1)
+
+            def read_cards(outside):
+                condition = 'NOT BETWEEN' if outside else 'BETWEEN'
+                rows = db.execute(f"""SELECT r.position,r.photo_id,r.snapshot,r.feature,r.decision,p.source_deleted,
+                                   p.snapshot AS current, sig.version AS verified_version,sig.digest
+                                   FROM review_items r JOIN photos p ON p.id=r.photo_id
+                                   LEFT JOIN review_signatures sig ON sig.photo_id=p.id
+                                   WHERE r.state='ready' AND r.position {condition} ? AND ? ORDER BY r.position""", bounds)
+                for r in rows:
+                    snap = json.loads(r['snapshot'])
+                    if r['source_deleted'] or json.loads(r['current'])['fingerprint'] != snap['fingerprint']:
+                        continue
+                    card = dict(id=r['photo_id'], version=snap['fingerprint'], created=snap['created'],
+                                batch=r['position']//LIMIT+1, favorite=bool(snap.get('favorite')),
+                                edited=bool(snap.get('edited')), live=bool(snap.get('live')),
+                                screenshot=bool(snap.get('screenshot')), can_delete=bool(snap.get('can_delete') and snap.get('cloud_id')),
+                                signature=r['digest'] if r['verified_version']==snap['fingerprint'] else None,
+                                feature=json.loads(r['feature']), decision=r['decision'], delete_status=pending.get(r['photo_id']))
+                    if card['decision']=='remove':
+                        marked.append(public_card(card))
+                    yield card
+
+            groups = group_cards(read_cards(False), read_cards(True))
+            return {'job':self.lib.public_job(job), 'groups':groups, 'marked':marked, 'batch':selected,
+                    'latest_batch':latest, 'left':json.loads(job['result']).get('left')}
 
     def picture(self, ident, version):
         with self.lib.connect() as db:

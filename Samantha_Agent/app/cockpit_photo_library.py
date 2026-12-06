@@ -48,7 +48,9 @@ def photo_get_route(parsed, handler, *, service=None):
         if parsed.path=='/api/photos/state':
             send(handler,svc.state()); return True
         parts=parsed.path.split('/')
-        if len(parts)==5 and parts[3]=='jobs': send(handler,svc.job(parts[4]))
+        if len(parts)==5 and parts[3]=='review' and parts[4].isascii() and parts[4].isdigit() and len(parts[4])<=8:
+            send(handler,svc.review.view(int(parts[4])))
+        elif len(parts)==5 and parts[3]=='jobs': send(handler,svc.job(parts[4]))
         elif len(parts)==6 and parts[3]=='review-image':
             send(handler,svc.review.picture(parts[4],parts[5]),'image/jpeg')
         elif len(parts)==6 and parts[3]=='file':
@@ -79,8 +81,11 @@ def photo_post_route(parsed,handler,*,service=None):
                  'search':{'request_id','query','start','end','offset'},'original':{'request_id','ids'},'tray':{'ids'},
                  'delete-prepare':{'kind','ids'},'delete-confirm':{'request_id','approval_id','confirmation'},
                  'verify':{'source_request_id'},'archive':{'ids','variant'}}
+        if action == 'review-start' and 'after' in data:
+            allowed[action] = {'request_id','after'}
+            if not isinstance(data['after'],str): raise PhotoError('Neplatná předchozí sada.')
         if action not in allowed or set(data)!=allowed[action]: raise PhotoError('Neplatná akce nebo pole požadavku.')
-        if action=='review-start': result=svc.review.start(data['request_id'])
+        if action=='review-start': result=svc.review.start(data['request_id'],data.get('after'))
         elif action=='review-verify': result=svc.review.verify_originals(data['request_id'],data['ids'],data['versions'])
         elif action=='review-decision': result=svc.review.decide(data['ids'],data['versions'],data['decision'])
         elif action=='review-delete-prepare':

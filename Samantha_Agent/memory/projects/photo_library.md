@@ -4,7 +4,7 @@ ID: `project-photo-library`
 Typ: Project
 Priorita:1
 Režim: active (evidence projektu, nikoli běžící úloha)
-Stav: rozpracováno; čeká na večerní navázání a doplnění kreditu
+Stav: třídění fotografií po sadách. Popis ponechaných snímků čeká na rodinné reference a kritéria.
 Připomenout při startu: ano
 Založeno:30.11.2026 na výslovný pokyn Míly
 
@@ -141,3 +141,13 @@ snímek odebrat nebo otevřít potvrzení právě zobrazené dávky do 20 origin
 Každá další dávka vyžaduje vlastní výslovný pokyn. Položky s probíhajícím nebo
 nejistým výsledkem má přehled samostatně mimo dávku. Zůstává stávající nativní
 pomocník a potvrzení systému na Macu.
+
+## Navazující sady ke kontrole, 6. 12. 2026
+
+Tlačítko **Dalších 400** připraví na Macu další dosud nezařazené fotografie
+z katalogu použitého pro první sadu. Pozdější importy do tohoto výběru nevstupují.
+Po vyčerpání katalogu se tlačítko skryje. Starší sady lze otevřít volbou
+**Zobrazená sada**. Každý snímek dostane své místo jen v jedné sadě, při porovnání
+lze zobrazit i podobný záběr z jiné sady. Označené originály mají společný
+seznam a nadále vyžadují potvrzení mazání. Syntetická knihovna 805 položek
+pokryla včetně poslední kratší sady 805 různých identifikátorů.

@@ -19,6 +19,7 @@ const elements=new Map();const $=id=>{if(!elements.has(id))elements.set(id,new E
 const card={id:'00000000-0000-4000-8000-000000000001',ready:true,can_delete:true,created_at:'2026-11-01',original_ready:false};
 const reviewed={id:card.id,version:'a'.repeat(64),created:1700000000,can_delete:true,decision:'undecided'};
 let reviewGroups=[{kind:'other',cards:[reviewed]}];
+let currentSet=1, finishNext;
 let calls=[],confirmResolve,latestSearch=null,stateJobs=[],jobPhotos=[card],jobStatus='done';const documentListeners={};
 const document={getElementById:$,createElement:()=>new El(),addEventListener(k,fn){documentListeners[k]=fn;},hidden:false};
 const session=new Map();const context={document,navigator:{},window:{},console,Date,Map,Set,JSON,Promise,Error,setTimeout,URL,
@@ -29,7 +30,13 @@ const session=new Map();const context={document,navigator:{},window:{},console,D
     if(path==='state')value={tray:[card],jobs:stateJobs,latest_search:latestSearch,authorization:'authorized'};
     if(path.startsWith('jobs/'))value={status:jobStatus,photos:jobPhotos,has_more:false,next_offset:jobPhotos.length};
     if(path==='delete-prepare')value={approval_id:'00000000-0000-4000-8000-000000000088',kind:body.kind,photos:[card],brake:'exact'};
-    if(path==='review')value={job:{id:'pilot',status:'done',total:1,processed:1},groups:JSON.parse(JSON.stringify(reviewGroups))};
+    if(path==='review'||path==='review/1'){
+      const batch=path==='review/1'?1:currentSet;
+      value={job:{id:currentSet===1?'pilot':'second',status:'done',total:1,processed:1},batch,latest_batch:currentSet,
+        left:currentSet===1?null:0,groups:batch===1?JSON.parse(JSON.stringify(reviewGroups)):[{kind:'other',cards:[{...reviewed,id:'new-photo'}]}],
+        marked:reviewGroups.flatMap(g=>g.cards).filter(c=>c.decision==='remove')};
+    }
+    if(path==='review-start'){await new Promise(r=>{finishNext=r;});currentSet=2;}
     if(path==='review-decision')for (const c of reviewGroups.flatMap(g=>g.cards)) if(body.ids.includes(c.id)) c.decision=body.decision;
     if(path==='review-delete-prepare')value={approval_id:'review-ticket',photos:body.ids.map((id,i)=>({id,ready:false,review_version:body.versions[i]})),brake:'exact'};
     if(path==='delete-confirm')await new Promise(r=>{confirmResolve=r;});
@@ -119,5 +126,16 @@ const tick=()=>new Promise(r=>setImmediate(r));
   await tick();await tick();await $('reviewMarkedMode').onclick();await tick();
   assert.equal($('markedCards').children.length,2);
   assert.deepEqual(cards.filter(c=>c.decision==='remove').map(c=>c.id),[cards[2].id,cards[3].id]);
+  $('reviewGroupsMode').onclick();$('reviewNext').onclick();
+  assert(!$('reviewNextBatch').hidden);assert.equal($('reviewPage').textContent,'Skupina 2 z 2');
+  const starting=$('reviewNextBatch').onclick();await $('reviewNextBatch').onclick();
+  assert($('reviewNextBatch').disabled);
+  assert.deepEqual(calls.filter(c=>c.path==='review-start').map(c=>c.body.after),['pilot']);
+  finishNext();await starting;
+  assert.equal($('reviewSet').value,'2');assert($('reviewNextBatch').hidden);
+  assert($('reviewProgress').textContent.includes('V katalogu už nezbývají další snímky'));
+  assert.equal($('reviewMarkedCount').textContent,'2');
+  $('reviewSet').value='1';await $('reviewSet').onchange();
+  assert(calls.some(c=>c.path==='review/1'));assert.equal($('reviewPage').textContent,'Skupina 2 z 2');
   console.log('photo_ui_contract_passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

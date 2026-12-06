@@ -726,3 +726,80 @@ class LocalReviewTests(unittest.TestCase):
             self.assertEqual(svc.job(op_id)['status'],'done')
             self.assertEqual([x['asset_id'] for op,_,d in bridge.calls if op=='delete' for x in d['items']],['image-0','image-2'])
             self.assertNotIn(ids[0],str(svc.review.view()['groups']))
+
+    def test_next_sets_after_legacy_pilot_preserve_decisions_and_exhaust_catalog(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            bridge = FakeBridge(root)
+            svc = PhotoLibrary(root/'state', bridge=bridge, background=False, vision_driver=False)
+            catalog = [dict(bridge.snapshot, asset_id=f'item-{i}', created=1700000000+i*86400)
+                       for i in range(805)]
+            bridge.catalog = lambda receipt: catalog
+            bridge.inspection_file = lambda ref: root/'synthetic.jpg'
+            fail_next_preview = False
+
+            def respond(operation, ident, data):
+                nonlocal fail_next_preview
+                if operation == 'review_catalog':
+                    result = {'status':'catalog_ready'}
+                else:
+                    self.assertEqual(operation, 'preview')
+                    if fail_next_preview:
+                        fail_next_preview = False
+                        return {'status':'failed'}
+                    result = {'status':'preview_ready', 'items':[
+                        dict(item, file='fixture', sha256='fixture', unavailable=i != 0)
+                        for i, item in enumerate(data['items'])]}
+                bridge.responses[ident] = result
+                return result
+
+            bridge.respond = respond
+            feature = dict(bits=1234, colors=[100]*48, sharp=50, light=150, ratio=1.5)
+            with patch('app.photo_library_review.inspect_image', return_value=(b'fixture',feature)):
+                pilot = svc.review.start(str(uuid4()))['id']
+                svc.drain()
+                view = svc.review.view()
+                self.assertEqual((view['job']['processed'],view['left']), (400,405))
+                old = view['groups'][0]['cards'][0]
+                svc.review.decide([old['id']], [old['version']], 'remove')
+                # The deployed pilot predates batch numbers and the catalog pointer.
+                with svc.connect() as db:
+                    db.execute("UPDATE jobs SET payload='{}',result=json_remove(result,'$.left') WHERE id=?", (pilot,))
+                    db.execute("DELETE FROM settings WHERE key='review_catalog_id'")
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    jobs = list(pool.map(lambda _:svc.review.start(str(uuid4()), after=pilot)['id'], range(2)))
+                second = jobs[0]
+                self.assertEqual(second, jobs[1])
+                with self.assertRaises(PhotoError):
+                    svc.review.start(str(uuid4()), after=second)
+                svc.drain()
+                view = svc.review.view()
+                self.assertEqual((view['batch'],view['job']['processed'],view['left']), (2,400,5))
+                self.assertEqual([card['id'] for card in view['marked']], [old['id']])
+                self.assertEqual(svc.review.view(1)['marked'][0]['decision'], 'remove')
+                third = svc.review.start(str(uuid4()), after=second)['id']
+                fail_next_preview = True
+                svc.drain()
+                self.assertEqual(svc.job(third)['status'], 'failed')
+                reopened = PhotoLibrary(root/'state', bridge=bridge, background=False, vision_driver=False)
+                resumed = reopened.review.start(str(uuid4()))['id']
+                reopened.drain()
+                last = reopened.review.view()
+                self.assertEqual((last['latest_batch'],last['job']['processed'],last['left']), (3,5,0))
+                cards = last['groups'][0]['cards']
+                self.assertEqual(last['groups'][0]['kind'], 'copies')
+                self.assertIn(3, {c['batch'] for c in cards})
+                self.assertIn(1, {c['batch'] for c in cards})
+                self.assertEqual(reopened.review.start(third, after=second)['id'], third)
+                for parent in (pilot, resumed):
+                    with self.assertRaises(PhotoError):
+                        reopened.review.start(str(uuid4()), after=parent)
+                with self.assertRaises(PhotoError):
+                    reopened.review.view(4)
+                with reopened.connect() as db:
+                    counts = db.execute("SELECT COUNT(*),COUNT(DISTINCT json_extract(snapshot,'$.asset_id')) FROM review_items").fetchone()
+                self.assertEqual(tuple(counts), (805,805))
+                self.assertEqual([op for op,_,_ in bridge.calls if op != 'preview'], ['review_catalog'])
+                self.assertEqual({d['scan_id'] for op,_,d in bridge.calls if op=='preview'}, {pilot})

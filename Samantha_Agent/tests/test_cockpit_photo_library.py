@@ -51,6 +51,24 @@ class PhotoHttpTests(unittest.TestCase):
             self.assertEqual(self.call(route,{},Origin='https://other.invalid')[0],401)
         self.assertEqual(json.loads(self.call('/api/photos/review')[2]),{'job':None,'groups':[]})
 
+    def test_next_review_over_http_returns_one_set_and_keeps_pilot_accessible(self):
+        from uuid import uuid4
+        route = '/api/photos/review-start'
+        first, second = str(uuid4()), str(uuid4())
+        self.assertEqual(self.call(route, {'request_id':first})[0], 200)
+        self.service.update_job(first, status='done')
+        for invalid in (None, '', 1):
+            self.assertEqual(self.call(route, {'request_id':second,'after':invalid})[0], 400)
+        for ident in (second, str(uuid4())):
+            status, _, raw = self.call(route, {'request_id':ident,'after':first})
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(raw)['id'], second)
+        for path, number in [('review',2), ('review/1',1), ('review/2',2)]:
+            status, _, raw = self.call('/api/photos/'+path)
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(raw)['batch'], number)
+        self.assertEqual(self.call('/api/photos/review/3')[0], 400)
+
     def test_cockpit_access_needs_no_photo_pairing(self):
         status,_,raw=self.call('/photos/');self.assertEqual(status,200);self.assertIn('Fotografie'.encode(),raw)
         self.assertNotIn(b'pairPanel',raw);self.assertNotIn(b'pairForm',raw)

@@ -3,7 +3,7 @@
 
 ID: project-photo-library
 Priorita:1
-Stav: kontrola snímků ověřena uživatelem na Mintu, doplněn společný výběr k mazání
+Stav: navazující sady až 400 snímků a společný výběr k mazání
 Pripomenout pri startu: ano
 Kanonický handoff: memory/handoffs/workstreams/project-photo-library.md
 Projektová paměť: memory/projects/photo_library.md
@@ -31,6 +31,8 @@ kritérií dohodnout před velkým průchodem. Opravy jmen mají být samostatn�
 štítky; nehádat příbuzenství, totožnost ani chybějící detaily.
 
 ## Otevřené kroky
+
+Po dokončení aktuálního třídění otevřít v záložce Ke kontrole další sadu.
 
 1. [PRIPOMENOUT] Večer převzít reference a ověřit doplnění kreditu.
 2. Stanovit kritéria a přejímku osob i drobných objektů.
@@ -91,3 +93,15 @@ Navrhované další kroky: dokončit třídění před popisem ponechaných sní
 Technický důkaz: testy stránek s více než 20 označeními ze dvou skupin, zrušení
 potvrzení a oddělení nejistého mazání. Syntetický průchod ověřuje přesné originály
 z různých skupin v jediné nativní operaci.
+
+## 2026-12-06 18:24 CET — Dalších 400 fotografií
+
+Hotovo: z přehledu Ke kontrole lze otevřít další sadu, přepnout zpět
+na předchozí a projít společná označení ke smazání. U podobné fotografie
+z jiné sady se zobrazuje číslo její sady.
+Rozhodnutí: novou sadu spouští Míla tlačítkem Dalších 400. Výběr čerpá
+z dosud nezařazených položek stejného katalogu; poslední sada může být kratší.
+Další krok: po dokončení vlastního třídění otevřít na Mintu další sadu.
+Navrhované další kroky: doplnit rodinné reference pro popis ponechaných snímků.
+Technický důkaz: syntetické sady 400 + 400 + 5 bez opakování, souběžné
+požadavky založily jednu sadu. Po chybě šlo pokračovat ve stejné sadě.

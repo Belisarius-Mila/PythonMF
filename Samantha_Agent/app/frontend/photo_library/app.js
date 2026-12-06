@@ -30,7 +30,7 @@ $('endMonth').value = String(currentMonth.getMonth()+1).padStart(2,'0'); $('endY
 let tab = 'results', results = [], tray = [], query = null, hasMore = false, offset = 0;
 let reviewData = null, reviewPage = 0, reviewBusy = false, reviewEpoch = 0, reviewStamp = '';
 let markedMode = false, markedPage = 0, reviewPreparing = false;
-let reviewWrites = Promise.resolve();
+let reviewWrites = Promise.resolve(), selectedBatch = null;
 const reviewBatchSize = 20;
 let ticket = null, deleteRequest = null, preparedShare = null, seenJobs = new Map(), polling = false, searchBusy = false, searchEpoch = 0, rendered = '';
 const jobLabels = {review_verify:'Porovnání souborů originálů', review:'Příprava fotografií ke kontrole',search:'Hledání a příprava náhledů', original:'Příprava originálů',authorize:'Přístup k Fotkám',delete:'Smazání z iCloudu',delete_copies:'Smazání pracovních kopií',verify_delete:'Ověření původního smazání'};
@@ -217,17 +217,21 @@ function reviewImage(id,version) {
   return image;
 }
 function currentGroup() { return reviewData && reviewData.groups[reviewPage]; }
+function reviewPositionKey(data) {
+  return 'photoReviewGroupInSet-' + (data.batch || 1);
+}
 async function loadReview() {
   const epoch = ++reviewEpoch;
-  const data = await api('review');
+  const data = await api(selectedBatch ? 'review/' + selectedBatch : 'review');
   if (epoch !== reviewEpoch || tab !== 'review') return;
-  const previous = currentGroup();
+  const previous = reviewData && reviewData.batch === data.batch ? currentGroup() : null;
   const anchor = previous && previous.cards[0].id;
   reviewData = data;
   const position = data.groups.findIndex(g => g.cards.some(c => c.id === anchor));
   if (position >= 0) reviewPage = position;
   else if (!previous && data.job) {
-    const saved = reviewStorage.getItem('photoReviewPosition-' + data.job.id);
+    const saved = reviewStorage.getItem(reviewPositionKey(data)) ||
+      ((data.latest_batch || 1) === 1 && reviewStorage.getItem('photoReviewPosition-' + data.job.id));
     reviewPage = Math.max(0,data.groups.findIndex(g => g.cards.some(c => c.id === saved)));
   }
   showReview();
@@ -238,7 +242,21 @@ function showReview() {
   reviewPage = Math.max(0, Math.min(reviewPage, groups.length-1));
   const group = currentGroup();
   $('reviewStart').hidden = Boolean(job && job.status !== 'failed');
-  const marked = groups.flatMap(g => g.cards).filter(c => c.decision === 'remove');
+  const latest = reviewData.latest_batch || 1, visible = reviewData.batch || 1;
+  $('reviewSets').hidden = !job || (latest === 1 && (job.status !== 'done' || reviewData.left === 0));
+  $('reviewNextBatch').hidden = !job || job.status !== 'done' || reviewData.left === 0;
+  $('reviewSetLabel').hidden = latest === 1;
+  const setSelect = $('reviewSet');
+  if (setSelect.children.length !== latest) {
+    setSelect.replaceChildren();
+    for (let i=1;i<=latest;i++) {
+      const option = document.createElement('option'); option.value = String(i); option.textContent = 'Sada ' + i;
+      setSelect.append(option);
+    }
+  }
+  setSelect.value = String(visible);
+  if (job && job.status === 'failed') $('reviewStart').textContent = 'Zkusit znovu přípravu sady ' + latest;
+  const marked = reviewData.marked || groups.flatMap(g => g.cards).filter(c => c.decision === 'remove');
   $('reviewModes').hidden = !job;
   $('reviewMarkedCount').textContent = String(marked.length);
   $('reviewGroupsMode').setAttribute('aria-pressed',String(!markedMode));
@@ -246,11 +264,12 @@ function showReview() {
   $('markedPanel').hidden = !markedMode;
   $('reviewBrowse').hidden = markedMode || !group;
   $('reviewProgress').textContent = job ? ((job.total === undefined ? 'Připravuji seznam snímků.' :
-    'Zpracováno ' + job.processed + ' z ' + job.total + ' fotografií.' + (job.unavailable ? ' Nedostupné: ' + job.unavailable + '.' : '')) +
+    'Sada ' + latest + ' · zpracováno ' + job.processed + ' z ' + job.total + ' fotografií.' + (job.unavailable ? ' Nedostupné: ' + job.unavailable + '.' : '')) +
     (job.message ? ' ' + job.message : '')) : 'Místní porovnání náhodně vybraných dnů. První náhledy se zobrazí průběžně.';
+  if (job && job.status === 'done' && reviewData.left === 0) $('reviewProgress').textContent += ' V katalogu už nezbývají další snímky.';
   if (markedMode) { showMarked(marked); return; }
   if (!group) return;
-  reviewStorage.setItem('photoReviewPosition-' + job.id, group.cards[0].id);
+  reviewStorage.setItem(reviewPositionKey(reviewData), group.cards[0].id);
   const verified = {same:'Shodné soubory originálu včetně dostupných úprav a pohybové části. Údaje v albech se mohou lišit.',
     different:'Soubory originálů se liší.', unavailable:'Část originálů není místně dostupná k porovnání.'};
   $('reviewTitle').textContent = reviewLabels[group.kind] + (group.verification ? ' · ' + verified[group.verification] : '');
@@ -271,6 +290,7 @@ function reviewCard(c, suggested, inMarkedList) {
   zoom.onclick = () => { $('reviewLarge').src = image.src; $('reviewZoom').showModal(); };
   const caption = document.createElement('small');
   const tags = [new Date(c.created*1000).toLocaleString('cs-CZ')];
+  if (reviewData.latest_batch > 1 && (inMarkedList || c.batch !== reviewData.batch)) tags.push('Ze sady ' + c.batch);
   if (suggested) tags.push(c.favorite || c.edited ? 'Doporučeno ponechat kvůli oblíbení nebo úpravě' : 'Doporučeno ponechat podle odhadu ostrosti');
   if (c.favorite) tags.push('Oblíbená');
   if (c.edited) tags.push('Upravená');
@@ -337,6 +357,22 @@ async function saveReview(cards, decision) {
     }
   }
 }
+$('reviewSet').onchange = () => guard(async () => {
+  selectedBatch = Number($('reviewSet').value);
+  if (selectedBatch === reviewData.latest_batch) selectedBatch = null;
+  await loadReview();
+});
+$('reviewNextBatch').onclick = () => guard(async () => {
+  const button = $('reviewNextBatch');
+  if (button.disabled || !reviewData.job || reviewData.job.status !== 'done' || reviewData.left === 0) return;
+  button.disabled = true;
+  try {
+    try { await api('review-start',{request_id:crypto.randomUUID(),after:reviewData.job.id}); }
+    catch (error) { await loadReview(); throw error; }
+    selectedBatch = null; markedMode = false;
+    await loadReview();
+  } finally { button.disabled = false; }
+});
 $('reviewStart').onclick = () => guard(async () => {
   $('reviewStart').disabled = true;
   try { await api('review-start',{request_id:crypto.randomUUID()}); await loadReview(); }

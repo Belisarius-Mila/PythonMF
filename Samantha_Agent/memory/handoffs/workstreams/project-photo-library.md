@@ -5,14 +5,14 @@ Nazev: Knihovna fotografií
 Pracovni proud: project-photo-library
 Typ: Project
 Priorita:1
-Stav: zobrazení na Mintu potvrzeno, doplněny společné dávky ze všech skupin
+Stav: opakované sady fotografií ke kontrole z Cockpitu
 Pripomenout pri startu: ano
-Datum: 2026-12-06 17:06 CET
+Datum: 2026-12-06 18:24 CET
 
-Co je hotove: místní výběr až 400 fotek, skupiny, uchování rozhodnutí a potvrzené mazání přes PhotoKit.
-Důkaz: syntetický průchod od výběru přes kontrolu verze po jediné schválené smazání ve fixture.
+Co je hotove: další sady až 400 fotek, přepínání sad a společné označení k potvrzenému smazání přes PhotoKit.
+Důkaz: 805 různých snímků ve třech sadách, návrat do první sady a zachování označení.
 Rizika: obrazová podobnost a nízká ostrost jsou návrhy. Dostupnost originálu závisí na Macu.
-Dalsi krok: ve Fotografiích otevřít Ke kontrole → Označené ke smazání. Doklad vydání obsahuje soukromá účtenka photo_review_batch_20261206/completion.json.
+Dalsi krok: ve Fotografiích otevřít Ke kontrole → Dalších 400. Doklad vydání patří do photo_review_next_20261206/completion.json.
 [PRIPOMENOUT] Pozdější rodinné reference a kritéria pro popis ponechaných fotek jsou samostatná etapa.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
@@ -59,3 +59,15 @@ Navrhované další kroky: dokončit třídění před popisem ponechaných sní
 Technický důkaz: testy stránek s více než 20 označeními ze dvou skupin, zrušení
 potvrzení a oddělení nejistého mazání. Syntetický průchod ověřuje přesné originály
 z různých skupin v jediné nativní operaci.
+
+## 2026-12-06 18:24 CET — Dalších 400 fotografií
+
+Hotovo: z přehledu Ke kontrole lze otevřít další sadu, přepnout zpět
+na předchozí a projít společná označení ke smazání. U podobné fotografie
+z jiné sady se zobrazuje číslo její sady.
+Rozhodnutí: novou sadu spouští Míla tlačítkem Dalších 400. Výběr čerpá
+z dosud nezařazených položek stejného katalogu; poslední sada může být kratší.
+Další krok: po dokončení vlastního třídění otevřít na Mintu další sadu.
+Navrhované další kroky: doplnit rodinné reference pro popis ponechaných snímků.
+Technický důkaz: syntetické sady 400 + 400 + 5 bez opakování, souběžné
+požadavky založily jednu sadu. Po chybě šlo pokračovat ve stejné sadě.
