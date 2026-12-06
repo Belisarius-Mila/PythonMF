@@ -17,6 +17,7 @@ class El {
 }
 const elements=new Map();const $=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id);};
 const card={id:'00000000-0000-4000-8000-000000000001',ready:true,can_delete:true,created_at:'2026-11-01',original_ready:false};
+const reviewed={id:card.id,version:'a'.repeat(64),created:1700000000,can_delete:true,decision:'undecided'};
 let calls=[],confirmResolve,latestSearch=null,stateJobs=[],jobPhotos=[card],jobStatus='done';const documentListeners={};
 const document={getElementById:$,createElement:()=>new El(),addEventListener(k,fn){documentListeners[k]=fn;},hidden:false};
 const session=new Map();const context={document,navigator:{},window:{},console,Date,Map,Set,JSON,Promise,Error,setTimeout,URL,
@@ -27,6 +28,9 @@ const session=new Map();const context={document,navigator:{},window:{},console,D
     if(path==='state')value={tray:[card],jobs:stateJobs,latest_search:latestSearch,authorization:'authorized'};
     if(path.startsWith('jobs/'))value={status:jobStatus,photos:jobPhotos,has_more:false,next_offset:jobPhotos.length};
     if(path==='delete-prepare')value={approval_id:'00000000-0000-4000-8000-000000000088',kind:body.kind,photos:[card],brake:'exact'};
+    if(path==='review')value={job:{id:'pilot',status:'done',total:1,processed:1},groups:[{kind:'other',cards:[{...reviewed}]}]};
+    if(path==='review-decision')reviewed.decision=body.decision;
+    if(path==='review-delete-prepare')value={approval_id:'review-ticket',photos:[{...card,ready:false,review_version:reviewed.version}],brake:'exact'};
     if(path==='delete-confirm')await new Promise(r=>{confirmResolve=r;});
     return {ok:true,status:200,json:async()=>value};
   }};
@@ -69,5 +73,18 @@ const tick=()=>new Promise(r=>setImmediate(r));
   assert(calls.some(x=>x.path==='search-control'&&x.body.action==='resume'));
   stateJobs[0].status='done';jobStatus='done';jobPhotos=Array.from({length:55},(_,i)=>({...card,id:'image-'+i,reason:'Bílý pták.'}));
   await refreshView();assert.equal($('grid').children.length,50);assert(!$('searchButton').disabled);
+  $('reviewTab').onclick(); await tick(); await tick();
+  assert(!$('reviewPanel').hidden); assert($('reviewDelete').disabled);
+  const reviewItem=$('reviewCards').children[0];
+  reviewItem.children[0].onclick();assert($('reviewZoom').open);$('reviewClose').onclick();
+  const reviewBox=reviewItem.children[2].children[0];reviewBox.checked=true;reviewBox.onchange();await tick();await tick();
+  assert(!$('reviewDelete').disabled);
+  $('reviewDelete').onclick();await tick();await tick();
+  assert($('deleteDialog').open);assert($('confirmDelete').disabled);
+  assert($('deletePreview').children[0].src.includes('/review-image/'+card.id+'/'));
+  assert.deepEqual(calls.find(x=>x.path==='review-delete-prepare').body,{ids:[card.id],versions:[reviewed.version]});
+  $('cancelDelete').onclick();
+  assert.equal(calls.filter(x=>x.path==='delete-confirm').length,1);
+  $('reviewKeep').onclick();await tick();await tick();assert($('reviewDelete').disabled);
   console.log('photo_ui_contract_passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

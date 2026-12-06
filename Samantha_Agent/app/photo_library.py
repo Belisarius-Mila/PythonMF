@@ -54,6 +54,8 @@ class PhotoLibrary:
                 CREATE TABLE IF NOT EXISTS approvals(id TEXT PRIMARY KEY,kind TEXT NOT NULL,selection TEXT NOT NULL,expires REAL NOT NULL,used_job TEXT);
             ''')
         self.db.chmod(0o600)
+        from app.photo_library_review import PhotoReview
+        self.review = PhotoReview(self)
         from app.photo_library_vision import VisionScan
         self.vision=VisionScan(self,vision_driver) if vision_driver is not False else None
 
@@ -193,19 +195,27 @@ class PhotoLibrary:
                 stamps[key]=[stat.st_ino,stat.st_size,stat.st_mtime_ns]
         return stamps
 
-    def prepare_delete(self,kind,ids):
+    def prepare_delete(self,kind,ids, *, review_versions=None):
         if kind not in {'copies','icloud'}: raise PhotoError('Neplatný druh mazání.')
         with self.connect() as db:
-            rows=self.selection(db,ids)
+            db.execute('BEGIN IMMEDIATE')
+            rows = (self.review.check(db,ids,review_versions,marked=True) if review_versions is not None
+                    else self.selection(db,ids))
             if kind=='icloud' and any(not self.card(r)['can_delete'] for r in rows):
                 raise PhotoError('Některý originál nelze bezpečně ztotožnit nebo smazat.')
             if kind=='copies' and any(not any(r[k] for k in ('working','thumb','original')) for r in rows):
                 raise PhotoError('Některá pracovní kopie už neexistuje.')
             if kind=='copies':
                 rows=[{**r,'_files':self.file_stamps(r)} for r in rows]
+            if review_versions is not None:
+                rows = [{**r,'_review_version':v} for r,v in zip(rows,review_versions)]
             ident=str(uuid4())
             db.execute('INSERT INTO approvals VALUES(?,?,?,?,NULL)',(ident,kind,encode(rows),self.clock()+300))
-        return {'approval_id':ident,'kind':kind,'photos':[self.card(r) for r in rows],'brake':BRAKE,'expires_in':300}
+        photos = [self.card(r) for r in rows]
+        if review_versions is not None:
+            for card, version in zip(photos, review_versions):
+                card['review_version'] = version
+        return {'approval_id':ident,'kind':kind,'photos':photos,'brake':BRAKE,'expires_in':300}
 
     def confirm_delete(self,ident,approval,phrase):
         request_id(ident); request_id(approval)
@@ -222,6 +232,10 @@ class PhotoLibrary:
                 return self._insert_job(db,ident,kind,data)
             if ticket['expires']<self.clock(): raise PhotoError('Potvrzení vypršelo. Zkontroluj výběr znovu.')
             current=self.selection(db,ids)
+            if '_review_version' in rows[0]:
+                versions = [r['_review_version'] for r in rows]
+                current = self.review.check(db,ids,versions,marked=True)
+                current = [{**r,'_review_version':v} for r,v in zip(current,versions)]
             if kind=='delete_copies': current=[{**r,'_files':self.file_stamps(r)} for r in current]
             if encode(current)!=encode(rows): raise PhotoError('Výběr se změnil. Zkontroluj jej znovu.')
             result=self._insert_job(db,ident,kind,data)
@@ -289,11 +303,11 @@ class PhotoLibrary:
         for row in late:
             try: value=self.bridge.result(row['native_id'])
             except Exception: continue
-            if value and value.get('status') in {'read_verified','catalog_ready','preview_ready','export_finished','authorization_finished','deleted_verified'}:
+            if value and value.get('status') in {'read_verified','catalog_ready','preview_ready','resources_checked','export_finished','authorization_finished','deleted_verified'}:
                 self.step(dict(row))
         while True:
             with self.connect() as db:
-                row=db.execute("SELECT * FROM jobs WHERE status IN ('queued','running') ORDER BY CASE WHEN phase LIKE 'vision_%' THEN 1 ELSE 0 END,created LIMIT 1").fetchone()
+                row=db.execute("SELECT * FROM jobs WHERE status IN ('queued','running') ORDER BY CASE WHEN kind='review' THEN 2 WHEN phase LIKE 'vision_%' THEN 1 ELSE 0 END,created LIMIT 1").fetchone()
             if not row: return
             if not self.step(dict(row)):
                 if not self.background: return
@@ -307,6 +321,10 @@ class PhotoLibrary:
         data=json.loads(row['payload']); op=row['phase']; ident=row['id']
         if op.startswith('vision_'):return self.vision.step(row)
         try:
+            if op == 'review_verify':
+                return self.review.check_resources(row)
+            if op.startswith('review_'):
+                return self.review.advance(row)
             if op=='delete_copies':
                 if row['launched']:
                     self.update_job(ident,status='uncertain',message='Přerušený úklid kopií vyžaduje kontrolu; originály se neměnily.'); return True

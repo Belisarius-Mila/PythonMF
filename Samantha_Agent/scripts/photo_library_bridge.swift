@@ -61,7 +61,7 @@ func validate(_ r: [String: Any]) throws {
         let iso = ISO8601DateFormatter()
         guard a.isEmpty || iso.date(from: a) != nil, b.isEmpty || iso.date(from: b) != nil else { throw Failure.invalid }
         if let x = iso.date(from: a), let y = iso.date(from: b), y <= x { throw Failure.invalid }
-    case "catalog":
+    case "catalog", "review_catalog":
         fields.formUnion(["start", "end"])
         let iso = ISO8601DateFormatter()
         guard let a = r["start"] as? String, let b = r["end"] as? String,
@@ -70,6 +70,8 @@ func validate(_ r: [String: Any]) throws {
         fields.formUnion(["items", "scan_id", "byte_budget"])
         _ = try integer(r["byte_budget"],range:1...(500 * 1024 * 1024))
         guard try items(r).count <= 8, let id = r["scan_id"] as? String, UUID(uuidString:id) != nil else { throw Failure.invalid }
+    case "review_verify":
+        fields.insert("items"); _ = try items(r)
     case "export":
         fields.formUnion(["items", "variant", "byte_budget"]); _ = try items(r)
         guard let v = r["variant"] as? String, ["working", "original"].contains(v) else { throw Failure.invalid }
@@ -255,6 +257,39 @@ func original(_ asset: PHAsset, output: URL, budget: Int) throws -> (Int, Bool) 
     guard !failed else { throw Failure.budget }
     return (bytes, progressed)
 }
+// Compare Photos resources as a multiset including edits, RAW and the Live Photo movie.
+func resourceSignature(_ asset: PHAsset, deadline: DispatchTime) throws -> String {
+    let resources = PHAssetResource.assetResources(for: asset)
+    guard !resources.isEmpty else { throw Failure.source }
+    var parts = [String]()
+    for resource in resources {
+        guard DispatchTime.now() < deadline else { throw Failure.timeout }
+        let lock = NSLock(), done = DispatchSemaphore(value: 0)
+        var hash = SHA256(), length = 0, failed = false
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = false
+        let reader = PHAssetResourceManager.default()
+        let token = reader.requestData(for:resource, options:options, dataReceivedHandler:{ data in
+            lock.lock(); defer { lock.unlock() }
+            length += data.count
+            if length > 128*1024*1024 { failed = true }
+            if !failed { hash.update(data:data) }
+        }, completionHandler:{ error in
+            lock.lock(); failed = failed || error != nil; lock.unlock(); done.signal()
+        })
+        if done.wait(timeout:deadline) == .timedOut {
+            reader.cancelDataRequest(token); throw Failure.timeout
+        }
+        lock.lock()
+        let ok = !failed && length > 0
+        let digest = hash.finalize().map { String(format:"%02x",$0) }.joined()
+        lock.unlock()
+        guard ok else { throw Failure.source }
+        parts.append(String(resource.type.rawValue) + ":" + resource.uniformTypeIdentifier + ":" + digest)
+    }
+    let bytes = try JSONSerialization.data(withJSONObject:parts.sorted())
+    return SHA256.hash(data:bytes).map { String(format:"%02x",$0) }.joined()
+}
 func originalExtension(_ asset: PHAsset) -> String {
     let name = PHAssetResource.assetResources(for: asset).first(where: { $0.type == .photo || $0.type == .fullSizePhoto })?.originalFilename ?? "photo.bin"
     let ext = (name as NSString).pathExtension.lowercased()
@@ -293,17 +328,26 @@ func execute(_ r: [String: Any], root: URL) throws -> [String: Any] {
     var result = base(r); let op = r["operation"] as! String
     if op == "status" { result["status"] = "status"; return result }
     guard auth() == "authorized" || auth() == "limited" else { result["status"] = "authorization_required"; return result }
-    if op == "catalog" {
+    if op == "catalog" || op == "review_catalog" {
         guard auth() == "authorized" else { throw Failure.permission }
         let iso = ISO8601DateFormatter(), options = PHFetchOptions()
-        options.includeHiddenAssets = true
-    options.includeAllBurstAssets = true
-    options.includeAssetSourceTypes = [.typeUserLibrary, .typeCloudShared, .typeiTunesSynced]
+        options.includeHiddenAssets = op == "catalog"
+        options.includeAllBurstAssets = op == "catalog"
+        options.includeAssetSourceTypes = [.typeUserLibrary, .typeCloudShared, .typeiTunesSynced]
         options.predicate = NSPredicate(format:"mediaType == %d AND creationDate >= %@ AND creationDate < %@",
             PHAssetMediaType.image.rawValue, iso.date(from:r["start"] as! String)! as NSDate, iso.date(from:r["end"] as! String)! as NSDate)
         options.sortDescriptors = [NSSortDescriptor(key:"creationDate",ascending:true)]
         let found = PHAsset.fetchAssets(with:options)
-        let rows = completeCatalog(count:found.count) { snapshot(found.object(at:$0),cloud:"") }
+        let rows = completeCatalog(count:found.count) { index in
+            let asset = found.object(at:index)
+            var row = snapshot(asset,cloud:"")
+            if op == "review_catalog" {
+                row["screenshot"] = asset.mediaSubtypes.contains(.photoScreenshot)
+                row["favorite"] = asset.isFavorite
+                row["live"] = asset.mediaSubtypes.contains(.photoLive)
+            }
+            return row
+        }
         let directory = try safe(root.appendingPathComponent("exports").appendingPathComponent(r["request_id"] as! String),root:root)
         try manager.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
         let path = directory.appendingPathComponent("catalog.json")
@@ -313,6 +357,17 @@ func execute(_ r: [String: Any], root: URL) throws -> [String: Any] {
         result["catalog"] = (r["request_id"] as! String) + "/catalog.json"
         result["sha256"] = try fileHash(path); result["total"] = rows.count
         result["status"] = "catalog_ready"
+    } else if op == "review_verify" {
+        let expected = try items(r)
+        let deadline = DispatchTime.now() + 90
+        var rows = [[String:String]]()
+        for item in expected {
+            let id = item["asset_id"]!
+            guard let asset = try fetch([id]).first else { throw Failure.identity }
+            try validateSnapshots([item],actual:[snapshot(asset,cloud:cloudIDs([asset])[id] ?? "")],requireCloud:false)
+            rows.append(["asset_id":id, "signature":(try? resourceSignature(asset,deadline:deadline)) ?? ""])
+        }
+        result["items"] = rows; result["status"] = "resources_checked"
     } else if op == "preview" {
         guard auth() == "authorized" else { throw Failure.permission }
         let expected = try items(r), scan = r["scan_id"] as! String
@@ -333,6 +388,10 @@ func execute(_ r: [String: Any], root: URL) throws -> [String: Any] {
                 guard bytes.count <= budget else { throw Failure.budget }
                 try bytes.write(to:path,options:.atomic); budget -= bytes.count
                 var row = snapshot(assets[0],cloud:clouds[assets[0].localIdentifier] ?? "")
+                row["favorite"] = assets[0].isFavorite
+                row["edited"] = PHAssetResource.assetResources(for: assets[0]).contains { $0.type == .adjustmentData }
+                row["live"] = assets[0].mediaSubtypes.contains(.photoLive)
+                row["screenshot"] = assets[0].mediaSubtypes.contains(.photoScreenshot)
                 row["file"] = scan + "/" + path.lastPathComponent; row["sha256"] = try fileHash(path)
                 rows.append(row)
             } catch { rows.append(["asset_id":item["asset_id"]!,"unavailable":true]) }

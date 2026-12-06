@@ -43,10 +43,14 @@ def photo_get_route(parsed, handler, *, service=None):
         if parsed.path in {'/photos','/photos/'}:
             send(handler,load_frontend_page('photo_library').encode(),'text/html; charset=utf-8'); return True
         svc=service or library()
+        if parsed.path=='/api/photos/review':
+            send(handler,svc.review.view()); return True
         if parsed.path=='/api/photos/state':
             send(handler,svc.state()); return True
         parts=parsed.path.split('/')
         if len(parts)==5 and parts[3]=='jobs': send(handler,svc.job(parts[4]))
+        elif len(parts)==6 and parts[3]=='review-image':
+            send(handler,svc.review.picture(parts[4],parts[5]),'image/jpeg')
         elif len(parts)==6 and parts[3]=='file':
             path=svc.file(parts[4],parts[5])
             kind='image/jpeg' if path.suffix.lower() in {'.jpg','.jpeg'} else 'application/octet-stream'
@@ -70,12 +74,19 @@ def photo_post_route(parsed,handler,*,service=None):
         data=handler.read_json()
         if not isinstance(data,dict): raise PhotoError('Neplatný požadavek.')
         svc=service or library(); action=parsed.path.removeprefix('/api/photos/')
-        allowed={'search-control':{'request_id','action','quote'},'authorize':{'request_id'},
+        allowed={'review-start':{'request_id'},'review-decision':{'ids','versions','decision'},
+                 'review-verify':{'request_id','ids','versions'},'review-delete-prepare':{'ids','versions'},'search-control':{'request_id','action','quote'},'authorize':{'request_id'},
                  'search':{'request_id','query','start','end','offset'},'original':{'request_id','ids'},'tray':{'ids'},
                  'delete-prepare':{'kind','ids'},'delete-confirm':{'request_id','approval_id','confirmation'},
                  'verify':{'source_request_id'},'archive':{'ids','variant'}}
         if action not in allowed or set(data)!=allowed[action]: raise PhotoError('Neplatná akce nebo pole požadavku.')
-        if action=='search-control':
+        if action=='review-start': result=svc.review.start(data['request_id'])
+        elif action=='review-verify': result=svc.review.verify_originals(data['request_id'],data['ids'],data['versions'])
+        elif action=='review-decision': result=svc.review.decide(data['ids'],data['versions'],data['decision'])
+        elif action=='review-delete-prepare':
+            if not isinstance(data['versions'],list): raise PhotoError('Chybí verze vybraných náhledů.')
+            result=svc.prepare_delete('icloud',data['ids'],review_versions=data['versions'])
+        elif action=='search-control':
             request_id=data['request_id']
             from app.photo_library_native import request_id as validate_id
             validate_id(request_id)

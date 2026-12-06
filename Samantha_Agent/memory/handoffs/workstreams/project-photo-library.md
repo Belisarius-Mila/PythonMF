@@ -5,49 +5,15 @@ Nazev: Knihovna fotografií
 Pracovni proud: project-photo-library
 Typ: Project
 Priorita:1
-Stav: rozpracovane; přerušeno do večerního navázání a doplnění kreditu
+Stav: záložka Ke kontrole připravená k vydání
 Pripomenout pri startu: ano
-Datum: 2026-11-30 10:17 CET
+Datum: 2026-12-06 15:58 CET
 
-Co se resilo:
-- Vyčlenění fotografií z obecného Cockpitu do samostatného regulérního projektu.
-- Rychlý místní výběr nad trvalými popisy místo opakovaného čtení celé knihovny.
-
-Co je hotove:
-- Původní aplikace v Cockpitu,12 uložených popisů a místní FTS5+E5 index.
-- Místní dotaz12–16ms nad12 popisy po startu.20k syntetických záznamů/128
-  opakovaných textů:0,132s medián; neplést s přesností celé knihovny.
-- Úklid37 testovacích souborů dokončený, originály a hotové výsledky zachované.
-- Katalogový projekt a vlastní projektová paměť, handoff a TVBCP.
-
-Co neni hotove:
-- Celoknihovní popisovací běh, nové UI, klasifikace dokumentů a známé rodinné osoby.
-- Večer má Míla dodat reference v Downloads/Reference_rodina,5–8 na osobu a
-  případné starší reference; zatím je nepřebírat jako existující.
--3 pracovní commity jsou nyní ve společném main; finální vydání
-  dokládá až účtenka společného p+n.
-
-Dalsi krok:
-[PRIPOMENOUT] Večer ověřit kredit a rodinné reference, dohodnout finální kritéria.
-Míla nyní schválil společné p+n všech commitů. Placený průchod fotografií
-zůstává zastavený; generování popisů se tím nepovoluje.
-
-Navrhovane dalsi kroky:
-- Doplnit řízený jednorázový průchod a průběžné hledání v již hotové části.
-- Odděleně ověřit osoby a drobné motivy, sjednotit skutečný objekt a jeho zobrazení.
-- Integrovat pracovní větev a samostatně potvrdit nasazení.
-
-Zmenene nebo relevantni soubory:
-- memory/projects/photo_library.md; memory/technical/photo_library.md.
-- memory/tvbcp/workstreams/project-photo-library.md.
-- Větev data/photo-search-poc-20261129, HEAD4ce11623: d28bccd9/c979fd31/4ce11623.
-- Downloads/Knihovna_fotografii_stav_a_navazani_2026-11-30.txt.
-
-Bezpecnost / neukladat:
-- Žádné fotografie, reference, jména rodiny, citlivý OCR obsah nebo API klíče do Gitu.
-- Zachovat důkazy placených tahů; nejistý tah neopakovat. Originály nemazat.
-- Lokální registrace není důkaz živého nasazení. Registr se v běžícím UI
-  objeví po samostatně autorizovaném načtení nového runtime.
+Co je hotove: místní výběr až 400 fotek, skupiny, uchování rozhodnutí a potvrzené mazání přes PhotoKit.
+Důkaz: syntetický průchod od výběru přes kontrolu verze po jediné schválené smazání ve fixture.
+Rizika: obrazová podobnost a nízká ostrost jsou návrhy. Dostupnost originálu závisí na Macu.
+Dalsi krok: schválené p+n přes registrované předání project-photo-library, poté uživatelská přejímka.
+[PRIPOMENOUT] Pozdější rodinné reference a kritéria pro popis ponechaných fotek jsou samostatná etapa.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ## 2026-11-30 10:17 CET — Samostatné založení projektu
@@ -70,3 +36,15 @@ Nemění pozastavení fotografických úloh ani potřebu dohodnout kritéria/ref
 Důkaz: private human_adam_permissions_release_20261130, finální brána a účtenka.
 Rizika: místní index/popisy nemají nové živé UI a celý průchod není implementovaný.
 Další krok: společné p+n a později zvlášť dohodnuté pokračování fotografií.
+
+## 2026-12-06 15:58 CET — Kontrola fotografií před popisem
+
+Hotovo: z náhledů ve Fotografiích lze procházet série, možné kopie, screenshoty
+a snímky ke kontrole kvality. Volby se ukládají mezi návštěvami.
+Rozhodnutí: smazání označených originálů je dostupné přímo ze skupiny se
+samostatným potvrzením. K třídění se používají místní náhledy.
+Další krok: schválené vydání a otevření záložky na Macu nebo Mintu.
+Navrhované další kroky: ověřit doporučení podle osobní volby Míly,
+poté rozhodnout o popisech všech ponechaných fotografií.
+Technický důkaz: regresní test uživatelského rozhraní a syntetický průchod
+včetně uchování rozhodnutí, zamítnutí změněného výběru a ověření výsledku mazání.

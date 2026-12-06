@@ -120,3 +120,15 @@ Míla schválil publikaci všech hotových commitů; tři pracovní commity jsou
 začleněné do společného main s Human–Adam. Finální stav určuje
 private human_adam_permissions_release_20261130. Žádná fotografická úloha
 se nespouští. Nové UI a celoknihovní generování zůstávají budoucí prací.
+
+## Kontrola před popisováním, 6. 12. 2026
+
+Vstup je Knihovna → Fotografie → Ke kontrole. Pilot se spustí z této záložky.
+Vybere až 400 viditelných fotografií po dnech ze čtyř částí časové osy.
+Místní průchod používá osm opakovaně použitelných míst pro náhledy a soukromou
+SQLite pro zmenšené fotografie, příznaky obrazu a rozhodnutí. Náklady Terry
+při třídění nevznikají. Podobnost i odhad kvality podléhají osobní kontrole.
+U možné kopie lze porovnat místně dostupné originální soubory včetně pohybové
+části a úprav. Shodné soubory mohou mít odlišné informace v knihovně.
+Mazání vyžaduje označené verze a stávající jednorázové potvrzení v Cockpitu.
+Přejímka na vlastním výběru a případné popisování ponechaných snímků jsou další kroky.

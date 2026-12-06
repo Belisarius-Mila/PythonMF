@@ -645,3 +645,77 @@ class PhotoTestCleanupTests(unittest.TestCase):
         receipt={'manifest_digest':self.sha,'status':'deleting','deleted':[],'intent':str(self.files[0])}
         (self.state/'receipt.json').write_text(json.dumps(receipt));self.files[0].unlink()
         result=self.run_cleanup();self.assertEqual(result['status'],'done');self.assertEqual(result['deleted_count'],2)
+
+
+class LocalReviewTests(unittest.TestCase):
+    def test_sample_spans_periods_keeps_days_and_bounds_large_day(self):
+        from app.photo_library_review import sample_days
+        rows = [dict(created=1600000000+day*86400+i,asset_id=(day,i)) for day in range(160) for i in range(10)]
+        chosen = sample_days(rows,'pilot')
+        self.assertEqual(len(chosen),400)
+        self.assertEqual(len({r['asset_id'] for r in chosen}),400)
+        self.assertEqual(set(r['asset_id'][0]//40 for r in chosen),set(range(4)))
+        self.assertEqual(len({r['asset_id'][0] for r in chosen}),40)
+        self.assertEqual(len(sample_days([dict(created=1600000000+i) for i in range(500)],'pilot')),400)
+        self.assertEqual(sample_days([], 'pilot'),[])
+
+    def test_review_from_catalog_to_version_bound_confirmation(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder).resolve()
+            bridge=FakeBridge(root)
+            svc=PhotoLibrary(root/'state',bridge=bridge,background=False,vision_driver=False)
+            snapshots=[dict(bridge.snapshot, asset_id='image-'+str(i), created=1700000000+i, screenshot=i==2,
+                            favorite=i==0,live=i==0) for i in range(3)]
+            image=root/'fixture.jpg'
+            Image.new('RGB',(90,60),'blue').save(image)
+            digest=hashlib.sha256(image.read_bytes()).hexdigest()
+            bridge.catalog=lambda response:snapshots
+            bridge.inspection_file=lambda ref:image
+            original=bridge.respond
+            def respond(op,ident,data):
+                if op=='review_catalog': return {'status':'catalog_ready'}
+                if op=='preview':
+                    return {'status':'preview_ready','items':[dict(s,file='fixture',sha256=digest) for s in snapshots]}
+                if op=='review_verify':
+                    return {'status':'resources_checked','items':[dict(asset_id=s['asset_id'],signature='b'*64) for s in data['items']]}
+                return original(op,ident,data)
+            bridge.respond=respond
+            pilot=svc.review.start(str(uuid4()))
+            self.assertEqual(svc.review.start(str(uuid4()))['id'],pilot['id'])
+            svc.drain()
+            view=svc.review.view()
+            self.assertEqual(view['job']['processed'],3)
+            group,screen=view['groups']
+            self.assertEqual((group['kind'],screen['kind']),('copies','screens'))
+            self.assertTrue(group['cards'][0]['favorite'])
+            ids=[p['id'] for p in group['cards']]
+            versions=[p['version'] for p in group['cards']]
+            svc.review.verify_originals(str(uuid4()),ids,versions)
+            svc.drain()
+            self.assertEqual(svc.review.view()['groups'][0]['verification'],'same')
+            ids,versions=ids[:1],versions[:1]
+            self.assertGreater(len(svc.review.picture(ids[0],versions[0])),10)
+            with self.assertRaises(PhotoError):
+                svc.prepare_delete('icloud',ids,review_versions=versions)
+            svc.review.decide(ids,versions,'remove')
+            reopened=PhotoLibrary(root/'state',bridge=bridge,background=False,vision_driver=False)
+            self.assertEqual(reopened.review.view()['groups'][0]['cards'][0]['decision'],'remove')
+            with self.assertRaises(PhotoError):
+                svc.prepare_delete('icloud',ids,review_versions=['stale'])
+            t=svc.prepare_delete('icloud',ids,review_versions=versions)
+            svc.review.decide(ids,versions,'keep')
+            with self.assertRaises(PhotoError):
+                svc.confirm_delete(str(uuid4()),t['approval_id'],BRAKE)
+            svc.review.decide(ids,versions,'remove')
+            t=svc.prepare_delete('icloud',ids,review_versions=versions)
+            self.assertEqual(t['photos'][0]['review_version'],versions[0])
+            self.assertFalse(any(op=='delete' for op,_,_ in bridge.calls))
+            op_id=str(uuid4())
+            svc.confirm_delete(op_id,t['approval_id'],BRAKE)
+            with self.assertRaises(PhotoError):
+                svc.prepare_delete('icloud',ids,review_versions=versions)
+            svc.drain()
+            self.assertEqual(svc.job(op_id)['status'],'done')
+            self.assertEqual([x['asset_id'] for op,_,d in bridge.calls if op=='delete' for x in d['items']],['image-0'])
+            self.assertNotIn(ids[0],str(svc.review.view()['groups']))

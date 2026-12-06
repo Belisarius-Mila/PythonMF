@@ -98,7 +98,7 @@ class NativePhotoBridge:
 
     def submit(self, operation, ident, data):
         request_id(ident)
-        if operation not in {'status','authorize','search','catalog','preview','export','delete','verify_delete'}:
+        if operation not in {'status','authorize','search','catalog','review_catalog','review_verify','preview','export','delete','verify_delete'}:
             raise NativePhotoError('Nepovolená operace Fotek.')
         if not isinstance(data,dict) or {'schema','operation','request_id'} & set(data):
             raise NativePhotoError('Nepovolená pole žádosti.')

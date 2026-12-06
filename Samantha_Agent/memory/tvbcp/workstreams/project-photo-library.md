@@ -3,7 +3,7 @@
 
 ID: project-photo-library
 Priorita:1
-Stav: rozpracováno; přerušeno do večera
+Stav: kontrola snímků připravená k vydání, čeká uživatelská přejímka
 Pripomenout pri startu: ano
 Kanonický handoff: memory/handoffs/workstreams/project-photo-library.md
 Projektová paměť: memory/projects/photo_library.md
@@ -68,3 +68,15 @@ Nemění pozastavení fotografických úloh ani potřebu dohodnout kritéria/ref
 Důkaz: private human_adam_permissions_release_20261130, finální brána a účtenka.
 Rizika: místní index/popisy nemají nové živé UI a celý průchod není implementovaný.
 Další krok: společné p+n a později zvlášť dohodnuté pokračování fotografií.
+
+## 2026-12-06 15:58 CET — Kontrola fotografií před popisem
+
+Hotovo: z náhledů ve Fotografiích lze procházet série, možné kopie, screenshoty
+a snímky ke kontrole kvality. Volby se ukládají mezi návštěvami.
+Rozhodnutí: smazání označených originálů je dostupné přímo ze skupiny se
+samostatným potvrzením. K třídění se používají místní náhledy.
+Další krok: schválené vydání a otevření záložky na Macu nebo Mintu.
+Navrhované další kroky: ověřit doporučení podle osobní volby Míly,
+poté rozhodnout o popisech všech ponechaných fotografií.
+Technický důkaz: regresní test uživatelského rozhraní a syntetický průchod
+včetně uchování rozhodnutí, zamítnutí změněného výběru a ověření výsledku mazání.

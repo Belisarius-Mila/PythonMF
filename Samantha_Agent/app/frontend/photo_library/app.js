@@ -28,8 +28,9 @@ $('startMonth').value = '01'; $('startYear').value = '2000';
 $('endMonth').value = String(currentMonth.getMonth()+1).padStart(2,'0'); $('endYear').value = String(currentMonth.getFullYear());
 
 let tab = 'results', results = [], tray = [], query = null, hasMore = false, offset = 0;
+let reviewData = null, reviewPage = 0, reviewBusy = false, reviewEpoch = 0, reviewStamp = '';
 let ticket = null, deleteRequest = null, preparedShare = null, seenJobs = new Map(), polling = false, searchBusy = false, searchEpoch = 0, rendered = '';
-const jobLabels = {search:'Hledání a příprava náhledů', original:'Příprava originálů',authorize:'Přístup k Fotkám',delete:'Smazání z iCloudu',delete_copies:'Smazání pracovních kopií',verify_delete:'Ověření původního smazání'};
+const jobLabels = {review_verify:'Porovnání souborů originálů', review:'Příprava fotografií ke kontrole',search:'Hledání a příprava náhledů', original:'Příprava originálů',authorize:'Přístup k Fotkám',delete:'Smazání z iCloudu',delete_copies:'Smazání pracovních kopií',verify_delete:'Ověření původního smazání'};
 const statusLabels = {queued:'Čeká',running:'Pracuje na Macu',done:'Hotovo',awaiting_start:'Připravený rozsah',paused:'Zastaveno',partial:'Neúplný výsledek',failed:'Nedokončeno',uncertain:'Výsledek vyžaduje ověření'};
 function message(value) { $('message').textContent = value; }
 async function api(path, data) {
@@ -53,9 +54,14 @@ function selectionChanged() {
   if (preparedShare && preparedShare.ids.join() !== selection.snapshot().join()) { preparedShare = null; $('sharePanel').hidden = true; }
 }
 function render() {
+  const reviewing = tab === 'review';
+  $('reviewPanel').hidden = !reviewing;
+  $('searchControls').hidden = reviewing;
+  $('reviewTab').setAttribute('aria-pressed',String(reviewing));
+  for (const id of ['selectAll','clearSelection','grid']) $(id).hidden = reviewing;
   const signature = JSON.stringify([tab,list(),selection.snapshot(),hasMore,searchBusy,query && query.status]);
   if (signature === rendered) return; rendered = signature;
-  $('resultPeriod').hidden = !query;
+  $('resultPeriod').hidden = reviewing || !query;
   if (query) {
     const show = value => value ? value.split('-').reverse().join('.'):'bez omezení';
     $('resultPeriod').textContent = 'Období zobrazeného hledání: ' + show(query.data.start) + ' až ' + show(query.data.end) + ' (včetně).';
@@ -69,7 +75,7 @@ function render() {
     if (card.ready) label.append(thumb(card)); else { const p = document.createElement('div'); p.className = 'placeholder'; p.textContent = 'Kopie není připravená'; label.append(p); }
     const caption = document.createElement('span'); caption.className = 'caption'; const d = new Date(card.created_at); caption.textContent = (Number.isNaN(d.getTime()) ? 'Bez data' : d.toLocaleDateString('cs-CZ')) + (card.source_deleted ? ' · originál odebraný':'') + (card.reason ? ' · ' + card.reason:''); label.append(caption); grid.append(label);
   }
-  $('empty').hidden = list().length > 0; $('empty').textContent = tab === 'tray' ? 'Schránka je prázdná. Přidej vybrané výsledky.':(searchBusy ? 'Hledám fotografie a připravuji náhledy…':query && query.status === 'done' ? 'Pro tento dotaz a období nebyly nalezeny žádné fotografie. Zkus kratší klíčové slovo nebo rozšiř období.':query && query.status === 'awaiting_start' ? 'Rozsah je připravený. Spusť Terru v přehledu Průběh.':query && query.status === 'paused' ? 'Hledání je zastavené. Pokračovat můžeš v přehledu Průběh.':query ? 'Hledání se nedokončilo. Podrobnosti najdeš v přehledu Průběh.':'Zatím žádné výsledky. Zadej klíčová slova nebo období.');
+  $('empty').hidden = reviewing || list().length > 0; $('empty').textContent = tab === 'tray' ? 'Schránka je prázdná. Přidej vybrané výsledky.':(searchBusy ? 'Hledám fotografie a připravuji náhledy…':query && query.status === 'done' ? 'Pro tento dotaz a období nebyly nalezeny žádné fotografie. Zkus kratší klíčové slovo nebo rozšiř období.':query && query.status === 'awaiting_start' ? 'Rozsah je připravený. Spusť Terru v přehledu Průběh.':query && query.status === 'paused' ? 'Hledání je zastavené. Pokračovat můžeš v přehledu Průběh.':query ? 'Hledání se nedokončilo. Podrobnosti najdeš v přehledu Průběh.':'Zatím žádné výsledky. Zadej klíčová slova nebo období.');
   $('trayCount').textContent = tray.length; $('moreButton').hidden = tab !== 'results' || !hasMore; $('moreButton').disabled = searchBusy;
   $('resultsTab').setAttribute('aria-pressed',String(tab === 'results')); $('trayTab').setAttribute('aria-pressed',String(tab === 'tray')); selectionChanged();
 }
@@ -120,6 +126,10 @@ async function refresh() {
       }
     }
     render();
+    if (tab === 'review' && !reviewBusy && !ticket) {
+      const stamp = JSON.stringify(state.jobs.filter(j => ['review','review_verify','delete','verify_delete'].includes(j.kind)));
+      if (stamp !== reviewStamp) { await loadReview(); reviewStamp = stamp; }
+    }
   } catch (e) { message(e.message); } finally { polling = false; }
 }
 async function acceptSearch(id, epoch, append) {
@@ -181,22 +191,121 @@ async function prepareShare() {
   $('shareInfo').textContent = supported ? files.length + ' souborů připravených. V nabídce vyber WhatsApp, pokud ho systém nabízí.':'Tento prohlížeč neumí systémové sdílení souborů. Stáhni ZIP, rozbal fotografie a přilož je do WhatsAppu.';
   $('sharePanel').scrollIntoView({behavior:'smooth',block:'center'});
 }
-async function prepareDelete(kind) {
-  const ids = selection.snapshot(); if (!ids.length) return;
-  const approved = await api('delete-prepare',{kind,ids});
+async function prepareDelete(kind, reviewCards = null) {
+  const ids = reviewCards ? reviewCards.map(c => c.id) : selection.snapshot();
+  if (!ids.length) return;
+  const approved = reviewCards ? await api('review-delete-prepare',{ids,versions:reviewCards.map(c => c.version)})
+                               : await api('delete-prepare',{kind,ids});
   ticket = approved; deleteRequest = crypto.randomUUID();
   $('deleteTitle').textContent = kind === 'icloud' ? 'Smazat ' + approved.photos.length + ' originálů z iCloudu?' : 'Smazat ' + approved.photos.length + ' pracovních kopií?';
   $('deleteWarning').textContent = kind === 'icloud' ? 'Originály zmizí z knihovny Fotek a z iCloudu na všech synchronizovaných zařízeních. Apple je obvykle uchovává 30 dní v Nedávno smazaných; potom budou trvale ztracené. Pracovní kopie ve schránce zůstanou. Smazání Live Photo odstraní i jeho pohybovou část; zdejší exporty uchovávají pouze fotografii. macOS může vyžádat ještě vlastní potvrzení na Macu.':'Smažou se jen vybrané soubory připravené Samanthou: pracovní JPEG, náhledy a případně stažené originály. Zmizí také ze schránky Cockpitu. Originály v iCloudu a Fotkách zůstanou.';
-  $('deletePreview').replaceChildren(...approved.photos.filter(x => x.ready).map(thumb)); $('brakeText').textContent = approved.brake; $('confirmation').value = ''; $('confirmDelete').disabled = true;
+  $('deletePreview').replaceChildren(...approved.photos.filter(x => x.ready || x.review_version).map(x => x.review_version ? reviewImage(x.id,x.review_version) : thumb(x))); $('brakeText').textContent = approved.brake; $('confirmation').value = ''; $('confirmDelete').disabled = true;
   $('deleteDialog').showModal(); $('cancelDelete').focus();
 }
+const reviewStorage = window.localStorage || sessionStorage;
+const reviewLabels = {
+  copies:'Možné kopie · téměř shodný náhled', series:'Podobné záběry do 30 sekund',
+  quality:'Ke kontrole ostrosti nebo expozice', screens:'Snímky obrazovky', other:'Ostatní snímky pro srovnání'
+};
+function reviewImage(id,version) {
+  const image = document.createElement('img');
+  image.src = '/api/photos/review-image/' + id + '/' + version;
+  image.alt = 'Náhled fotografie'; image.loading = 'lazy';
+  return image;
+}
+function currentGroup() { return reviewData && reviewData.groups[reviewPage]; }
+async function loadReview() {
+  const epoch = ++reviewEpoch;
+  const data = await api('review');
+  if (epoch !== reviewEpoch || tab !== 'review') return;
+  const previous = currentGroup();
+  const anchor = previous && previous.cards[0].id;
+  reviewData = data;
+  const position = data.groups.findIndex(g => g.cards.some(c => c.id === anchor));
+  if (position >= 0) reviewPage = position;
+  else if (!previous && data.job) {
+    const saved = reviewStorage.getItem('photoReviewPosition-' + data.job.id);
+    reviewPage = Math.max(0,data.groups.findIndex(g => g.cards.some(c => c.id === saved)));
+  }
+  showReview();
+}
+function showReview() {
+  if (!reviewData) return;
+  const {job,groups} = reviewData;
+  reviewPage = Math.max(0, Math.min(reviewPage, groups.length-1));
+  const group = currentGroup();
+  $('reviewStart').hidden = Boolean(job && job.status !== 'failed');
+  $('reviewBrowse').hidden = !group;
+  $('reviewProgress').textContent = job ? ((job.total === undefined ? 'Připravuji seznam snímků.' :
+    'Zpracováno ' + job.processed + ' z ' + job.total + ' fotografií.' + (job.unavailable ? ' Nedostupné: ' + job.unavailable + '.' : '')) +
+    (job.message ? ' ' + job.message : '')) : 'Místní porovnání náhodně vybraných dnů. První náhledy se zobrazí průběžně.';
+  if (!group) return;
+  reviewStorage.setItem('photoReviewPosition-' + job.id, group.cards[0].id);
+  const verified = {same:'Shodné soubory originálu včetně dostupných úprav a pohybové části. Údaje v albech se mohou lišit.',
+    different:'Soubory originálů se liší.', unavailable:'Část originálů není místně dostupná k porovnání.'};
+  $('reviewTitle').textContent = reviewLabels[group.kind] + (group.verification ? ' · ' + verified[group.verification] : '');
+  $('reviewVerify').hidden = group.kind !== 'copies' || Boolean(group.verification && group.verification !== 'unavailable');
+  $('reviewPage').textContent = 'Skupina ' + (reviewPage+1) + ' z ' + groups.length;
+  $('reviewPrev').disabled = reviewPage === 0;
+  $('reviewNext').disabled = reviewPage === groups.length-1;
+  $('reviewDelete').disabled = !group.cards.some(c => c.decision === 'remove' && c.can_delete);
+  $('reviewCards').replaceChildren();
+  for (const c of group.cards) {
+    const wrap = document.createElement('article'); wrap.className = 'review-item';
+    const zoom = document.createElement('button'); zoom.className = 'review-image'; zoom.setAttribute('aria-label','Zvětšit fotografii');
+    const image = reviewImage(c.id,c.version); zoom.append(image);
+    zoom.onclick = () => { $('reviewLarge').src = image.src; $('reviewZoom').showModal(); };
+    const caption = document.createElement('small');
+    const tags = [new Date(c.created*1000).toLocaleString('cs-CZ')];
+    if (group.suggested === c.id) tags.push(c.favorite || c.edited ? 'Doporučeno ponechat kvůli oblíbení nebo úpravě' : 'Doporučeno ponechat podle odhadu ostrosti');
+    if (c.favorite) tags.push('Oblíbená');
+    if (c.edited) tags.push('Upravená');
+    if (c.live) tags.push('Live Photo');
+    if (c.decision === 'keep') tags.push('Ponecháno');
+    caption.textContent = tags.join(' · ');
+    const label = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox'; box.checked = c.decision === 'remove'; box.disabled = !c.can_delete;
+    box.onchange = () => guard(() => saveReview([c],box.checked ? 'remove' : 'keep'));
+    label.append(box, 'Označit ke smazání');
+    wrap.append(zoom,caption,label); $('reviewCards').append(wrap);
+  }
+}
+async function saveReview(cards, decision) {
+  if (reviewBusy) { showReview(); return; }
+  reviewBusy = true;
+  try {
+    await api('review-decision',{ids:cards.map(c => c.id),versions:cards.map(c => c.version),decision});
+    await loadReview();
+  } finally { reviewBusy = false; showReview(); }
+}
+$('reviewStart').onclick = () => guard(async () => {
+  $('reviewStart').disabled = true;
+  try { await api('review-start',{request_id:crypto.randomUUID()}); await loadReview(); }
+  finally { $('reviewStart').disabled = false; }
+});
+$('reviewPrev').onclick = () => { if (!reviewBusy) { reviewPage--; showReview(); } };
+$('reviewNext').onclick = () => { if (!reviewBusy) { reviewPage++; showReview(); } };
+$('reviewVerify').onclick = () => guard(async () => {
+  const cards = currentGroup().cards;
+  $('reviewVerify').disabled = true;
+  try { await api('review-verify',{request_id:crypto.randomUUID(),ids:cards.map(c => c.id),versions:cards.map(c => c.version)}); }
+  finally { $('reviewVerify').disabled = false; }
+});
+$('reviewKeep').onclick = () => guard(() => saveReview(currentGroup().cards,'keep'));
+$('reviewDelete').onclick = () => guard(async () => {
+  if (!reviewBusy) await prepareDelete('icloud', currentGroup().cards.filter(c => c.decision === 'remove' && c.can_delete));
+});
+$('reviewClose').onclick = () => $('reviewZoom').close();
 function closeDelete() { ticket = null; deleteRequest = null; $('deleteDialog').close(); }
 async function guard(fn) { try { await fn(); } catch (e) { message(e.message); } }
 $('searchForm').addEventListener('submit',e => { e.preventDefault(); guard(() => search(false)); });
 $('moreButton').onclick = () => guard(() => search(true));
 $('settingsButton').onclick = () => { $('settingsPanel').hidden = !$('settingsPanel').hidden; };
 $('authorizeButton').onclick = () => guard(async () => { await startJob('authorize',{}); message('Potvrď případný systémový dialog na Macu.'); await refresh(); });
-for (const mode of ['results','tray']) $(mode + 'Tab').onclick = () => { tab = mode; selection.reset(); render(); };
+for (const mode of ['results','tray','review']) $(mode + 'Tab').onclick = () => {
+  tab = mode; selection.reset(); render();
+  if (mode === 'review') guard(loadReview);
+};
 $('clearSelection').onclick = () => { selection.reset(); render(); };
 $('selectAll').onclick = () => { selection.reset(); list().slice(0,20).forEach(x => selection.toggle(x.id,true)); render(); };
 $('trayButton').onclick = () => guard(async () => { await api('tray',{ids:selection.snapshot()}); message('Výběr je ve schránce.'); await refresh(); });
