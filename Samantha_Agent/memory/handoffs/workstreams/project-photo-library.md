@@ -5,15 +5,15 @@ Nazev: Knihovna fotografií
 Pracovni proud: project-photo-library
 Typ: Project
 Priorita:1
-Stav: nezahájené dávky vráceny k potvrzení, oprava fronty lokálně ověřena
+Stav: rozpracováno. Probíhá třídění, pilot popisů čeká na označené rodinné reference.
 Pripomenout pri startu: ano
-Datum: 2026-12-06 22:19 CET
+Datum: 2026-12-09
 
-Co je hotove: další sady až 400 fotek, přepínání sad a společné označení k potvrzenému smazání přes PhotoKit.
-Důkaz: 805 různých snímků ve třech sadách, návrat do první sady a zachování označení.
-Rizika: obrazová podobnost a nízká ostrost jsou návrhy. Dostupnost originálu závisí na Macu.
-Dalsi krok: pro vydání vyčkat na souhlas pro tuto změnu, potom potvrdit přesný vrácený výběr.
-[PRIPOMENOUT] Pozdější rodinné reference a kritéria pro popis ponechaných fotek jsou samostatná etapa.
+Co je hotove: třídění po sadách až 400 fotek a potvrzené mazání přes PhotoKit. Nativní účtenky a stav synchronizace byly znovu porovnány 9. 12.
+Co neni hotove: rozpoznávání rodiny ani plošný popis knihovny. Do každého budoucího textového popisu patří datum pořízení, GPS a spolehlivě identifikovaná jména.
+Dalsi krok: pokračovat v třídění a po dodání označených referencí ověřit malý vzorek. Jméno se zavádí podle reference označené Mílou.
+Zmenene nebo relevantni soubory: soukromé předávací TXT Knihovna_fotografii_predani_2026-12-09.txt v Downloads.
+[PRIPOMENOUT] Převzít označené rodinné reference pro pilot popisů.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ## 2026-11-30 10:17 CET — Samostatné založení projektu
