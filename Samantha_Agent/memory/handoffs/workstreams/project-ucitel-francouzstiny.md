@@ -6,8 +6,18 @@ Typ: Project
 Priorita: 1
 Stav: nasazeno; skutecna ucebna odblokovana, zive nove uceni jeste neoverene
 Pripomenout pri startu: ne
-Datum: 2026-12-03
-Posledni potvrzene vydani: d6dc999e, oprava obnovy; push/deploy confirmed, smoke5/5.
+Datum: 2026-12-09
+Posledni dolozene vydani zmeny ucitele: 1f2193a1, obraceny chat, readback 5/5.
+
+## 2026-12-09 — Převzetí Datova checkpointu
+
+Datův dokumentační commit `da732a38` je začleněný do hlavní historie.
+Výchozí stav nadále vychází z doložených vydání `c1b45ca7` a `1f2193a1`.
+Živá učebna i její stavové API odpověděly HTTP 200. Katalog má 131 sloves
+a spojení, devět časů a způsobů a sedm okruhů. Učebna obsahuje ovladače
+pro změnu i zahájení tématu. Příznaky živého učitele, mikrofonu a
+francouzského čtení jsou zapnuté. Fyzická přejímka výuky a hlasu na Macu
+zůstává otevřená.
 
 ## 2026-12-03 10:45 CET — Skutečná učebna odblokovaná
 
@@ -98,6 +108,19 @@ registrované p+n. Poté obnovit učebnu a vědomě Změnit téma; původní zad
 zůstane v historii. Živý nový test Terry jen na konkrétní pokyn, bez
 opakování původní nejisté přípravy. Riziko: oprava ještě není v běžícím
 Cockpitu a původní přípravu bez zachovaného journalu nelze zpětně doložit.
+
+## 2026-12-02 20:30 CET — Původní vydání zastavené souběžnou prací
+
+Rozšíření bylo začleněno do `main` v `151528f6`. Původní job
+`67a831d4f0409f5843f5921257b774b4` skončil ve fázi `push_requested`
+se stavem `attention`. Brána zaznamenala 158 PASS a deset souběžně
+změněných cest Sovičky. GitHub tehdy potvrdil původní head `2dd2db72`,
+učebna nabízela čtyři okruhy a nasazení nezačalo. Po uložení Sovičky v
+samostatném commitu prošel audit širší dávky tří commitů. Vydání té dávky
+bylo následně samostatně schváleno a dokončeno, viz následující záznam.
+Původní účtenka a audit jsou v soukromé složce
+`french_tutor_topics_20261202` pod `release-result.json`,
+`release-blocked-verification.json` a `new-batch-audit.json`.
 
 ## Aktuální výsledek — 2026-12-02 20:50 CET
 

@@ -625,3 +625,26 @@ přesně2 schválené commity. HTTP HTML přesně ze zdroje, reverse živý.
 Soukromá autorita private/french_tutor_reverse_release_20261203/result.json,
 original-deployment-readback.json, live-diagnostic.json, protection-current.json
 a completion.json. Původní Luna attention i její obecná chyba zůstávají.
+
+## 2026-12-09 — Převzetí Datova checkpointu
+
+### Hotovo
+
+Převzatý dokumentační commit `da732a38` uchovává audit prvního zastaveného
+vydání rozšíření témat. Pozdější schválené vydání do `c1b45ca7` rozšíření
+zpřístupnilo v učebně. Podrobnosti obou vydání jsou v handoffu.
+
+### Rozhodnutí
+
+Míla schválil převzetí Datovy práce. Začlenění mění pouze dokumentaci,
+proto pro Učitele francouzštiny není potřeba nové vydání.
+
+### Další krok
+
+Na Macu přejmout živou výuku v uložené lekci a ověřit hlas.
+
+### Technický důkaz
+
+Živá učebna i stavové API HTTP 200. Katalog má 131 sloves a spojení, devět
+časů a způsobů a sedm okruhů. Učebna obsahuje ovladače změny a zahájení
+tématu. Příznaky učitele, mikrofonu a francouzského čtení jsou zapnuté.

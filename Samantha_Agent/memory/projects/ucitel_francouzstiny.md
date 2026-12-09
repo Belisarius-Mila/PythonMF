@@ -1,5 +1,14 @@
 # UcitelFrancouzstiny
 
+## 2026-12-09 — Převzetí Datovy dokumentace
+
+Checkpoint `da732a38` zachovává historii prvního zastaveného p+n z
+2. prosince a následného auditu širší dávky. Rozšíření témat bylo vydáno
+samostatně schválenou dávkou v `c1b45ca7`. Kontrola učebny a stavového API
+dne 9. prosince potvrdila HTTP 200, 131 sloves a spojení, devět časů
+a způsobů a sedm okruhů. Podrobnosti o původní účtence jsou v kanonickém
+handoffu. Další krok je fyzická přejímka živé výuky a hlasu na Macu.
+
 ## 2026-12-03 10:45 CET — Odblokování nasazené učebny
 
 Hotovo: Živě ověřené p+n opravy d6dc999e; serverové HTML obsahuje nový
