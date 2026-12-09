@@ -102,7 +102,7 @@ class CockpitDocumentRouteTests(unittest.TestCase):
         cases = (
             ("/documents/read?document_id=doc%2Fone", "resolve_openable_document_file", "doc/one",
              {"ok": True, "document_ref": "doc-ref", "title": "Doklad & test", "viewer_kind": "image"},
-             cockpit.document_reader_page_html("doc-ref", "Doklad & test", "image")),
+             cockpit.document_reader_page_html("doc-ref", "Doklad & test", "image", can_trash=True)),
             ("/purchases/read?purchase_id=purchase-one", "resolve_openable_purchase_pdf", "purchase-one",
              {"ok": True, "purchase_ref": "purchase-ref", "title": "Faktura & test"},
              cockpit.purchase_reader_page_html("purchase-ref", "Faktura & test")),

@@ -29,6 +29,17 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-141 — Koš dokumentů potřebuje stejnou akci ve výsledku i čtečce
+
+- Problém: hledání a ScanDocu nabízely různé cesty odstranění. Čtečka
+  z výsledku neměla koš a rozbalená karta používala starší fyzický přesun.
+- Typ: opakující se integrace
+- Řešení nalezeno: 09122026
+- Řešení: ve všech běžných vstupech použít potvrzovaný obnovitelný koš
+  vázaný na neprůhledný odkaz položky. Po změně znovu načíst původní hledání.
+- Ověření: syntetická čtečka potvrdila stejný název, odkaz a revizi. Výsledky
+  po potvrzení obnovily původní dotaz.
+
 ### LL-140 — Validační základ musí být předkem pracovní větve
 
 - Problém: po posunu main odmítla oddělená Data větev výchozí origin/main

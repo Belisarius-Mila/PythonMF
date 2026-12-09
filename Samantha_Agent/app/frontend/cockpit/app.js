@@ -3186,19 +3186,29 @@
 		      }
 		    }
 
-    const {searchDocuments} = window.SamanthaDocumentSearch.create({
+    const {searchDocuments, refreshAfterTrash} = window.SamanthaDocumentSearch.create({
       elements: {documentSearchInput, documentSearchBtn, documentSearchStatus, documentSearchResults,
         documentSearchPagination: document.getElementById("documentSearchPagination"),
         documentSearchPreviousBtn: document.getElementById("documentSearchPreviousBtn"),
         documentSearchNextBtn: document.getElementById("documentSearchNextBtn"),
-        documentSearchRange: document.getElementById("documentSearchRange")},
+        documentSearchRange: document.getElementById("documentSearchRange"),
+        documentSearchTrashLink: document.getElementById("documentSearchTrashLink")},
       fetch: (...args) => fetch(...args),
       readingStatusOptions,
       openDocumentForReading,
       openPurchaseForReading,
       printDocument,
-      moveDocumentLifecycle,
+      archiveDocument,
+      trashDocument: (reference, button) => SamanthaDocumentLifecycle.apply("document", reference, "trash", button),
       setDocumentReadingStatus,
+    });
+
+    let documentReaderWindow = null;
+    window.addEventListener("message", event => {
+      if (event.origin === window.location.origin && event.source === documentReaderWindow
+          && event.data === "samantha-document-trashed") {
+        void refreshAfterTrash();
+      }
     });
 
     async function postJson(url, payload) {
@@ -3227,6 +3237,7 @@
       try {
         const reader = window.open(url, "samanthaDocumentReader", "width=1180,height=860");
         if (reader) {
+          documentReaderWindow = reader;
           reader.focus();
           if (statusNode) statusNode.textContent = "Dokument je otevřený ve čtecím okně Cockpitu.";
         } else {
@@ -3300,23 +3311,19 @@ Odeslat na tiskárnu?`);
       documentSearchStatus.textContent = printed.message || "Tisk dokončen.";
     }
 
-    async function moveDocumentLifecycle(documentId, target) {
+    async function archiveDocument(documentId) {
       if (!documentId) return;
-      const archive = target === "archive";
-      const confirmation = archive
-        ? `Potvrzuji, archivuj dokument ${documentId}.`
-        : `Potvrzuji, přesuň dokument ${documentId} do koše.`;
-      const label = archive ? "archivu" : "koše";
-      const ok = window.confirm(`Přesunout dokument do ${label}?
+      const confirmation = `Potvrzuji, archivuj dokument ${documentId}.`;
+      const ok = window.confirm(`Přesunout dokument do archivu?
 
 ${documentId}
 
 Soubor nebude trvale smazán.`);
       if (!ok) return;
-      documentSearchStatus.textContent = archive ? "Archivuji dokument..." : "Přesouvám dokument do koše...";
+      documentSearchStatus.textContent = "Archivuji dokument...";
       const result = await postJson("/api/documents/lifecycle", {
         document_id: documentId,
-        target,
+        target: "archive",
         confirmation_text: confirmation
       });
       documentSearchStatus.textContent = result.message || "Akce dokončena.";
@@ -3388,22 +3395,14 @@ Soubor nebude trvale smazán.`);
       }
     }
 
-    createDocumentScanner(document, fetch, async (scanId, button) => {
-      const target = window.open("about:blank", "SamanthaScanDocu");
-      button.disabled = true;
-      try {
-        const response = await fetch("/api/scandocu/open", {method:"POST",
-          headers:{"Content-Type":"application/json"}, body:JSON.stringify({})});
-        const result = await response.json();
-        if (!response.ok || !result.ok) throw new Error(result.message || "ScanDocu není dostupné.");
-        const url = new URL(result.url, window.location.href);
-        url.searchParams.set("scan_ref", scanId);
-        if (target) target.location.href = url.href;
-        else window.location.href = url.href;
-      } catch (err) {
-        if (target) target.close();
-        showMessage(String(err.message));
-      } finally {button.disabled = false;}
+    createDocumentScanner(document, fetch, async scanId => {
+      const response = await fetch("/api/scandocu/open", {method:"POST",
+        headers:{"Content-Type":"application/json"}, body:JSON.stringify({})});
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.message || "ScanDocu není dostupné.");
+      const url = new URL(result.url, window.location.href);
+      url.searchParams.set("scan_ref", scanId);
+      window.location.assign(url.href);
     });
 
     function openScanDocuReview(item, button) {

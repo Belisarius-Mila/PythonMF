@@ -2,41 +2,35 @@
 
 Pracovní proud project-document-vault
 Priorita 1
-Stav opravy lokálně dokončené, čeká samostatné nasazení a přejímka iPhonu
+Stav zjednodušené skenování a jednotný koš lokálně, schválené vydání a přejímka iPhonu čekají
 Připomenout při startu ne
 
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 ## Aktuální stav
 
-- Obnoveno potvrzeným checkpointem: 2026-11-26 15:36 CET
+- Lokální krok 2026-12-09 21:31 CET.
 
 ### Hotovo
-- PDF má návrat do Dokumentů a ScanDocu umožňuje přesun skenů i uložených dokumentů do obnovitelného koše.
+- Výsledky hledání, čtečka i ScanDocu používají obnovitelný koš. Po přesunu je vidět odkaz na obnovu a hledání si podrží dotaz.
+- Skenování vede od první strany přes kontrolu, zvětšení a přefocení ke konkrétnímu uložení a zařazení do trezoru ve stejné kartě.
 
 ### Otevřeno
-- Potřeba následného nasazení tohoto checkpointu není v provozním snapshotu určená.
+- Schválené p+n společného balíčku včetně začleněné Datovy práce a fyzická přejímka iPhonu.
 
 ### Rizika
-- Žádné další doložené provozní riziko.
+- Fotoaparát a návrat z PDF na iPhonu vyžadují fyzickou přejímku.
 
 ### Další krok
-- Samostatně potvrdit vydání lokální opravy; poté fyzicky ověřit návrat z PDF a koš na iPhonu.
+- Vydat schválený balíček a ověřit živý Cockpit.
 
 ### Rozhodnutí
-- PDF se otevírá ve stejném okně s návratem do Dokumentů. Původní sken a zařazený dokument se přesouvají do koše jednotlivě po potvrzení.
+- Původní sken a dokument v trezoru se přesouvají jednotlivě po potvrzení konkrétní kopie. Hotové PDF vstupuje rovnou do kontroly.
 
 ### Navrhované další kroky
-- Po nasazení ověřit návrat z vícestránkového PDF na iPhonu v Safari i aplikaci z plochy.
-- Vyzkoušet koš a obnovu původního skenu i již zařazeného dokumentu.
-- Vyzkoušet vícestránkové PDF ze systémového skeneru iPhonu.
+- Na iPhonu vyfotit tři strany, přefotit druhou, zařadit, vyhledat, přesunout do koše a obnovit. Ověřit i vstup hotovým PDF.
 
 ### Technický stav checkpointu
-- Změna je otestovaná (67 testů).
-- Git před checkpointem: lokální `main` na `75b3d27a9172`; GitHub může být starší a čeká na denní balíček.
-- Poslední serverově potvrzené nasazení: serverová deployment receipt pro tento proud není dostupná.
-- Read-only živý stav: main=`aligned`, deployment=`unverified`, runtime=`unverified`.
-- Tento snapshot je součástí lokálního checkpointu; push na GitHub zůstává odložený do potvrzeného denního balíčku.
-- Tato sekce nahrazuje pouze předchozí aktuální souhrn; chronologické bloky níže zůstávají historickými snapshoty.
+- Regrese ověřují přesný odkaz položky, obnovení výsledků hledání, lokální náhled, výměnu strany a předání potvrzeného ID skenu. Stav vydání dokládá provozní účtenka.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ## Podklady pro navázání

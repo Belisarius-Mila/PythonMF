@@ -192,7 +192,9 @@ const disabled = {...active, state:"disabled", message:"Automatika vypnutá"};
 
     def test_document_reader_frontend_behavior(self) -> None:
         pages = {
-            "document": cockpit_document_readers.document_reader_page_html("docref-fixture", "Fixture document"),
+            "document": cockpit_document_readers.document_reader_page_html(
+                "docref-fixture", "Fixture document", can_trash=True,
+            ),
             "purchase": cockpit_document_readers.purchase_reader_page_html("purref-fixture", "Fixture purchase"),
         }
         result = subprocess.run(

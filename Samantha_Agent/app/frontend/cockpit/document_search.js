@@ -4,14 +4,14 @@
   function createDocumentSearchFrontend(dependencies) {
     const {documentSearchInput, documentSearchBtn, documentSearchStatus,
       documentSearchResults, documentSearchPagination, documentSearchPreviousBtn,
-      documentSearchNextBtn, documentSearchRange} = dependencies.elements;
+      documentSearchNextBtn, documentSearchRange, documentSearchTrashLink} = dependencies.elements;
     const {fetch, readingStatusOptions, openDocumentForReading,
-      openPurchaseForReading, printDocument, moveDocumentLifecycle,
+      openPurchaseForReading, printDocument, archiveDocument, trashDocument,
       setDocumentReadingStatus} = dependencies;
 
     const PAGE_SIZE = 8;
     let requestVersion = 0;
-    let pendingKey = "";
+    let pendingPage = null;
     let activeQuery = "";
     let pageOffset = 0;
     let nextOffset = null;
@@ -23,23 +23,23 @@
 
     function resetSearch() {
       requestVersion++;
-      pendingKey = "";
+      pendingPage = null;
       activeQuery = "";
       pageOffset = 0;
       nextOffset = null;
       documentSearchResults.innerHTML = "";
       documentSearchStatus.textContent = "";
+      documentSearchTrashLink.hidden = true;
       documentSearchRange.textContent = "";
       documentSearchPagination.classList.toggle("hidden", true);
       documentSearchBtn.disabled = false;
       updatePageButtons();
     }
 
-    async function loadSearchPage(query, offset) {
-      const key = `${query}\n${offset}`;
-      if (pendingKey === key) return;
+    async function loadSearchPage(query, offset, force = false) {
+      if (!force && pendingPage?.query === query && pendingPage.offset === offset) return;
       const version = ++requestVersion;
-      pendingKey = key;
+      pendingPage = {query, offset};
       documentSearchBtn.disabled = true;
       updatePageButtons(true);
       documentSearchStatus.textContent = "Hledám v indexu dokumentů...";
@@ -69,11 +69,12 @@
           ? `${offset + 1}–${offset + data.results.length} z ${total}`
           : `0 z ${total}`;
         documentSearchPagination.classList.toggle("hidden", total === 0 && offset === 0);
+        return data.results.length;
       } catch (err) {
         if (version === requestVersion) documentSearchStatus.textContent = `Chyba hledání: ${err}`;
       } finally {
         if (version === requestVersion) {
-          pendingKey = "";
+          pendingPage = null;
           documentSearchBtn.disabled = false;
           updatePageButtons();
         }
@@ -82,13 +83,37 @@
 
     async function searchDocuments() {
       const query = documentSearchInput.value.trim();
-      if (pendingKey === `${query}\n0`) return;
+      if (pendingPage?.query === query && pendingPage.offset === 0) return;
       resetSearch();
       if (query.length < 2) {
         documentSearchStatus.textContent = "Zadej aspoň dvě písmena nebo číslice.";
         return;
       }
       await loadSearchPage(query, 0);
+    }
+
+    async function refreshAfterTrash() {
+      documentSearchTrashLink.hidden = false;
+      if (pendingPage || activeQuery) {
+        const {query, offset} = pendingPage || {query: activeQuery, offset: pageOffset};
+        const count = await loadSearchPage(query, offset, true);
+        if (count === undefined || query !== activeQuery || pendingPage) return;
+        if (count === 0 && offset > 0) {
+          if (await loadSearchPage(query, Math.max(0, offset - PAGE_SIZE)) === undefined) return;
+        }
+      }
+      documentSearchStatus.textContent = "Dokument je v koši. Můžeš ho obnovit.";
+    }
+
+    async function trashResult(reference, button) {
+      try {
+        if (await trashDocument(reference, button)) {
+          button.disabled = true;
+          await refreshAfterTrash();
+        }
+      } catch (error) {
+        documentSearchStatus.textContent = error.message;
+      }
     }
 
     documentSearchInput.addEventListener("input", resetSearch);
@@ -183,17 +208,19 @@
         const trashBtn = document.createElement("button");
         trashBtn.className = "danger-soft";
         trashBtn.type = "button";
-        trashBtn.textContent = "Do koše";
+        trashBtn.textContent = "Přesunout do koše";
         if (!isPurchase) {
           headOpenBtn.addEventListener("click", () => openDocumentForReading(documentRef, headOpenBtn));
           openBtn.addEventListener("click", () => openDocumentForReading(documentRef, openBtn));
           printBtn.addEventListener("click", () => printDocument(documentRef));
-          archiveBtn.addEventListener("click", () => moveDocumentLifecycle(documentRef, "archive"));
-          trashBtn.addEventListener("click", () => moveDocumentLifecycle(documentRef, "trash"));
+          archiveBtn.addEventListener("click", () => archiveDocument(documentRef));
+          if (item.document_ref) {
+            trashBtn.addEventListener("click", () => trashResult(item.document_ref, trashBtn));
+            headActions.appendChild(trashBtn);
+          }
           actions.appendChild(openBtn);
           actions.appendChild(printBtn);
           actions.appendChild(archiveBtn);
-          actions.appendChild(trashBtn);
         } else {
           headOpenBtn.addEventListener("click", () => openPurchaseForReading(documentRef, headOpenBtn));
           openBtn.addEventListener("click", () => openPurchaseForReading(documentRef, openBtn));
@@ -222,7 +249,7 @@
       });
     }
 
-    return Object.freeze({searchDocuments});
+    return Object.freeze({searchDocuments, refreshAfterTrash});
   }
 
   window.SamanthaDocumentSearch = Object.freeze({create: createDocumentSearchFrontend});

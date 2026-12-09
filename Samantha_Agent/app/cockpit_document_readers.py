@@ -8,16 +8,22 @@ from __future__ import annotations
 
 import html
 import json
+from pathlib import Path
 from urllib.parse import quote
 
+_LIFECYCLE_SCRIPT = (Path(__file__).parent / "frontend/shared/document_lifecycle.js").read_text(encoding="utf-8")
 
-def document_reader_page_html(document_id: str, title: str, viewer_kind: str = "pdf", *, scan_id: str = "") -> str:
+
+def document_reader_page_html(
+    document_id: str, title: str, viewer_kind: str = "pdf", *, scan_id: str = "", can_trash: bool = False,
+) -> str:
     safe_title = html.escape(title or "Dokument")
     safe_document_id = html.escape(document_id)
     document_id_json = json.dumps(document_id, ensure_ascii=False)
     pdf_url = (f"/api/documents/scans/pdf?scan_id={quote(scan_id, safe='')}" if scan_id
                else f"/documents/pdf?document_id={quote(document_id, safe='')}")
     print_hidden = "hidden disabled" if scan_id else ""
+    trash_button = '<button type="button" class="danger" id="readerTrashBtn">Přesunout do koše</button>' if can_trash else ""
     safe_pdf_url = html.escape(pdf_url, quote=True)
     if viewer_kind == "image":
         viewer_html = (
@@ -42,13 +48,15 @@ def document_reader_page_html(document_id: str, title: str, viewer_kind: str = "
     :root {{ color-scheme: light; --blue: #2563eb; --ink: #172033; --muted: #667085; }}
     * {{ box-sizing: border-box; }}
     body {{ margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f6f8fb; color: var(--ink); }}
-    .bar {{ min-height: 58px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 10px; align-items: center; padding: 10px 14px; background: white; border-bottom: 1px solid #d7dee8; }}
+    .bar {{ min-height: 58px; display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, auto); gap: 10px; align-items: center; padding: 10px 14px; background: white; border-bottom: 1px solid #d7dee8; }}
     .title {{ min-width: 0; }}
     .title strong {{ display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
     .title span {{ color: var(--muted); font-size: 12px; }}
     button, a.button {{ border: 0; border-radius: 6px; padding: 9px 12px; font: inherit; font-weight: 700; cursor: pointer; background: #e4e9f0; color: #172033; text-decoration: none; white-space: nowrap; }}
     button.primary, a.button.primary {{ background: var(--blue); color: white; }}
+    button.danger {{ background: #fee2e2; color: #991b1b; }}
     .status {{ grid-column: 1 / -1; color: var(--muted); font-size: 13px; min-height: 18px; }}
+    [hidden] {{ display: none !important; }}
     .viewer {{ width: 100vw; height: calc(100vh - 82px); border: 0; display: block; background: white; }}
     .image-viewer {{ width: 100vw; min-height: calc(100vh - 82px); overflow: auto; display: grid; place-items: start center; padding: 16px; background: #0f172a; }}
     .document-image {{ max-width: 100%; height: auto; background: white; box-shadow: 0 18px 42px rgba(15, 23, 42, 0.28); }}
@@ -68,17 +76,23 @@ def document_reader_page_html(document_id: str, title: str, viewer_kind: str = "
       <span>{safe_document_id}</span>
     </div>
     <button type="button" class="primary" id="readerPrintBtn" {print_hidden}>Tisknout</button>
+    {trash_button}
     <button type="button" id="readerBackBtn">Zpět do Dokumentů</button>
     <button type="button" id="readerCloseBtn">Zavřít okno</button>
-    <div class="status" id="readerStatus">Dokument je otevřený ke čtení. Po kontrole ho můžeš rovnou vytisknout.</div>
+    <div class="status">
+      <span id="readerStatus" role="status">Dokument je otevřený ke čtení.</span>
+      <a id="readerTrashLink" href="/scandocu/?mode=browse&amp;trash=1" hidden>Otevřít koš</a>
+    </div>
   </div>
-  {viewer_html}
+  <div id="readerContent">{viewer_html}</div>
   <script>
+    {_LIFECYCLE_SCRIPT}
     const DOCUMENT_ID = {document_id_json};
     const readerStatus = document.getElementById("readerStatus");
     const readerPrintBtn = document.getElementById("readerPrintBtn");
     const readerBackBtn = document.getElementById("readerBackBtn");
     const readerCloseBtn = document.getElementById("readerCloseBtn");
+    const readerTrashBtn = document.getElementById("readerTrashBtn");
 
     async function postJson(url, payload) {{
       const res = await fetch(url, {{
@@ -142,7 +156,26 @@ def document_reader_page_html(document_id: str, title: str, viewer_kind: str = "
       }}
     }}
 
+    async function trashFromReader() {{
+      if (readerPrintBtn.disabled) return;
+      readerPrintBtn.disabled = true;
+      try {{
+        if (!await SamanthaDocumentLifecycle.apply("document", DOCUMENT_ID, "trash", readerTrashBtn)) return;
+        readerTrashBtn.hidden = true;
+        readerPrintBtn.hidden = true;
+        document.getElementById("readerContent").replaceChildren();
+        document.getElementById("readerTrashLink").hidden = false;
+        readerStatus.textContent = "Dokument je v koši. Můžeš ho obnovit.";
+        try {{ window.opener?.postMessage("samantha-document-trashed", window.location.origin); }} catch (_) {{}}
+      }} catch (error) {{
+        readerStatus.textContent = error.message;
+      }} finally {{
+        readerPrintBtn.disabled = false;
+      }}
+    }}
+
     readerPrintBtn.addEventListener("click", printFromReader);
+    readerTrashBtn?.addEventListener("click", trashFromReader);
     readerBackBtn.addEventListener("click", focusCockpit);
     readerCloseBtn.addEventListener("click", closeReader);
   </script>

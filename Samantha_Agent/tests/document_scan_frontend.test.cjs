@@ -8,6 +8,8 @@ class Element {
   append(...nodes) {this.children.push(...nodes);}
   replaceChildren(...nodes) {this.children = nodes;}
   removeAttribute(name) {delete this[name];}
+  setAttribute(name, value) {this[name] = value;}
+  getAttribute(name) {return this[name];}
   scrollIntoView() {}
   focus() {this.focused = true;}
   click() {this.clicked = true;}
@@ -35,8 +37,10 @@ function fixture() {
       ? {ok: true, scan: {scan_id: "a".repeat(32), pages: 2}}
       : {ok: true, items: [{scan_id: "a".repeat(32), title: "<img onerror=bad>", pages: 2}]}};
   };
+  let photoUrl = 0;
   const context = {Blob, atob, URLSearchParams, crypto: require("node:crypto").webcrypto,
-    URL: {createObjectURL: () => "blob:preview", revokeObjectURL() {}},
+    window: {confirm: () => false},
+    URL: {createObjectURL: blob => blob.type === "image/jpeg" ? `blob:page-${++photoUrl}` : "blob:preview", revokeObjectURL() {}},
     fetch: async () => {throw new Error("Photo preview must stay in browser memory");},
     Image: class {
       constructor() {this.naturalWidth = 2000; this.naturalHeight = 3000;}
@@ -53,7 +57,11 @@ test("capture several pages, reorder and save only after confirmation", async ()
   await f.el("scanFilesInput").onchange({target: {files: [{}, {}], value: ""}});
   assert.equal(f.sent.length, 0);
   assert.equal(f.scanner.state.pages.length, 2);
-  f.el("scanPages").children[1].children[2].onclick();
+  assert.equal(f.el("scanReview").hidden, true);
+  f.el("scanReviewBtn").onclick();
+  assert.equal(f.el("scanReview").hidden, false);
+  f.el("scanPages").children[1].children[2].children[1].onclick();
+  assert.equal(f.scanner.state.pages[0].url, "blob:page-2");
   f.el("scanTitle").value = "Smlouva";
   await f.el("scanSave").onclick();
   const request = f.sent.find(s => s.options);
@@ -63,10 +71,14 @@ test("capture several pages, reorder and save only after confirmation", async ()
   assert.equal(data.confirmed, true);
   assert.equal(f.scanner.state.committed, true);
   assert.equal(f.el("scanSave").disabled, true);
+  assert.equal(f.el("scanFileInVault").hidden, false);
+  await f.el("scanFileInVault").onclick();
+  assert.deepEqual(f.opened, [["a".repeat(32)]]);
 });
 test("an uncertain transfer retains pages and the same retry ID", async () => {
   const f = fixture();
   await f.el("scanCameraInput").onchange({target: {files: [{}], value: ""}});
+  f.el("scanReviewBtn").onclick();
   f.el("scanTitle").value = "Účtenka";
   const id = f.scanner.state.id;
   f.api.fail = true;
@@ -97,7 +109,7 @@ test("saved documents use text labels and open the selected opaque reference", a
   const f = fixture();
   await f.scanner.saved();
   const row = f.el("scanSaved").children[0];
-  assert.equal(row.children[0].textContent, "<img onerror=bad> · 2 stran");
+  assert.equal(row.children[0].textContent, "<img onerror=bad> · 2 strany");
   row.children[2].onclick();
   assert.equal(f.opened[0][0], "a".repeat(32));
 });
@@ -136,6 +148,31 @@ test("consecutive camera captures retain all pages in the same document", async 
     assert.equal(f.scanner.state.pages.length, count);
     assert.equal(f.scanner.state.id, id);
   }
+  assert.equal(f.el("scanCamera").textContent, "Přidat další stranu");
+  assert.equal(f.el("scanSave").hidden, true);
+});
+
+test("review zooms and replaces only the selected page without sending the draft", async () => {
+  const f = fixture();
+  await f.el("scanFilesInput").onchange({target: {files: [{}, {}, {}], value: ""}});
+  f.el("scanReviewBtn").onclick();
+  const second = f.el("scanPages").children[1];
+  second.children[0].onclick();
+  assert.equal(f.el("scanPreviewImage").src, "blob:page-2");
+  assert.equal(f.el("scanPreviewFrame").hidden, true);
+  f.el("scanPreviewBack").onclick();
+  second.children[2].children[0].onclick();
+  assert.equal(f.el("scanReplaceInput").clicked, true);
+  await f.el("scanReplaceInput").onchange({target: {files: [], value: ""}});
+  assert.equal(f.scanner.state.pages[1].url, "blob:page-2");
+  second.children[2].children[0].onclick();
+  await f.el("scanReplaceInput").onchange({target: {files: [{}], value: ""}});
+  assert.deepEqual(Array.from(f.scanner.state.pages, page => page.url),
+    ["blob:page-1", "blob:page-4", "blob:page-3"]);
+  await f.scanner.saved();
+  await f.el("scanSaved").children[0].children[2].onclick();
+  assert.deepEqual(f.opened, []);
+  assert.equal(f.sent.filter(request => request.options).length, 0);
 });
 
 test("trash cancellation has no write; uncertain retry preserves exact operation", async () => {

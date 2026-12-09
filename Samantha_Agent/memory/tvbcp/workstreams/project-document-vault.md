@@ -8,19 +8,19 @@ Dokumenty a extrahované texty patří mimo Git.
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 ## Aktuální stav
 
-- Obnoveno potvrzeným checkpointem: 2026-11-26 15:36 CET
+- Lokální krok 2026-12-09 21:31 CET. Skenování má samostatnou kontrolu stran a přímé zařazení. Koš je ve výsledcích i ve čtečce.
 
 ### Hotovo
 - PDF má návrat do Dokumentů a ScanDocu umožňuje přesun skenů i uložených dokumentů do obnovitelného koše.
 
 ### Otevřeno
-- Potřeba následného nasazení tohoto checkpointu není v provozním snapshotu určená.
+- Schválené p+n a fyzická přejímka iPhonu.
 
 ### Rizika
-- Žádné další doložené provozní riziko.
+- Fotoaparát a návrat z PDF na iPhonu vyžadují fyzickou přejímku.
 
 ### Další krok
-- Samostatně potvrdit vydání lokální opravy; poté fyzicky ověřit návrat z PDF a koš na iPhonu.
+- Vydat schválený společný balíček, následně ověřit iPhone.
 
 ### Rozhodnutí
 - PDF se otevírá ve stejném okně s návratem do Dokumentů. Původní sken a zařazený dokument se přesouvají do koše jednotlivě po potvrzení.
@@ -31,12 +31,7 @@ Dokumenty a extrahované texty patří mimo Git.
 - Vyzkoušet vícestránkové PDF ze systémového skeneru iPhonu.
 
 ### Technický stav checkpointu
-- Změna je otestovaná (67 testů).
-- Git před checkpointem: lokální `main` na `75b3d27a9172`; GitHub může být starší a čeká na denní balíček.
-- Poslední serverově potvrzené nasazení: serverová deployment receipt pro tento proud není dostupná.
-- Read-only živý stav: main=`aligned`, deployment=`unverified`, runtime=`unverified`.
-- Tento snapshot je součástí lokálního checkpointu; push na GitHub zůstává odložený do potvrzeného denního balíčku.
-- Tato sekce nahrazuje pouze předchozí aktuální souhrn; chronologické bloky níže zůstávají historickými snapshoty.
+- Syntetické scénáře pro kontrolu stran, přesný odkaz a návrat výsledků po přesunu do koše.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ## 2026-11-26 14:05 CET — Návrat z PDF a koš uložených dokumentů
@@ -100,3 +95,31 @@ Technický důkaz:
 - cílená Cockpit brána: 67 testů, 52.3 s, výsledek OK.
 - Pracovní proud: `project-document-vault`.
 - Read-only živý stav při checkpointu: main=`aligned`, deployment=`unverified`, runtime=`unverified`.
+
+## 2026-12-09 21:31 CET — Skenování a koš přímo z výsledku
+
+### Hotovo
+
+Vícestránkový sken má přidávání, zvětšení, přefocení a změnu pořadí stran.
+Uložené PDF lze z Cockpitu zařadit do trezoru ve stejné kartě. Výsledek
+hledání i otevřená čtečka vedou do obnovitelného koše a zachovají hledání.
+
+### Rozhodnutí
+
+Míla schválil zjednodušení skenu a sjednocení koše. Přesun vyžaduje potvrzení
+konkrétního původního skenu nebo dokumentu v trezoru. Míla schválil také
+společný balíček p+n včetně začleněné Datovy práce.
+
+### Další krok
+
+Vydat schválený balíček a ověřit živé ovládání.
+
+### Navrhované další kroky
+
+Na iPhonu vyfotit tři strany, přefotit prostřední, zařadit a vyhledat
+výsledný dokument. Přesunout do koše a obnovit. Ověřit i vstup hotovým PDF.
+
+### Technický důkaz
+
+Regrese pokrývají výměnu jedné strany, blokování odchodu s rozpracovaným
+skenem, přesný uložený odkaz, potvrzený koš a návrat na původní hledání.

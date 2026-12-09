@@ -31,18 +31,23 @@ class Element {
 
 function descendants(node) { return [node, ...node.children.flatMap(descendants)]; }
 
-function setup(fetch) {
+function setup(fetch, trash = () => false) {
   const context = {window: {}, document: {createElement: tag => new Element(tag)}};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,
     '../app/frontend/cockpit/document_search.js'), 'utf8'), context);
   const elements = Object.fromEntries(['documentSearchInput', 'documentSearchBtn',
     'documentSearchStatus', 'documentSearchResults', 'documentSearchPagination',
-    'documentSearchPreviousBtn', 'documentSearchNextBtn', 'documentSearchRange'].map(key => [key, new Element()]));
+    'documentSearchPreviousBtn', 'documentSearchNextBtn', 'documentSearchRange',
+    'documentSearchTrashLink'].map(key => [key, new Element()]));
   elements.documentSearchInput.value = 'fixture';
   const requests = [], actions = [];
   const handlers = Object.fromEntries(['openDocumentForReading', 'openPurchaseForReading',
-    'printDocument', 'moveDocumentLifecycle', 'setDocumentReadingStatus'].map(name =>
+    'printDocument', 'archiveDocument', 'setDocumentReadingStatus'].map(name =>
     [name, (...args) => actions.push({name, args})]));
+  handlers.trashDocument = (...args) => {
+    actions.push({name: 'trashDocument', args});
+    return trash(...args);
+  };
   const api = context.window.SamanthaDocumentSearch.create({elements,
     fetch: async (...args) => { requests.push(args); return fetch(...args); },
     readingStatusOptions: [['ok', 'OK'], ['needs_review', 'k revizi'],
@@ -82,7 +87,7 @@ test('search encodes a trimmed query, only reads, and restores loading controls'
   assert.equal(fixture.elements.documentSearchBtn.disabled, false);
   assert.equal(fixture.elements.documentSearchStatus.textContent, 'Fixture loaded');
   assert.deepEqual(fixture.actions, []);
-  assert.deepEqual(Object.keys(fixture.api), ['searchDocuments']);
+  assert.deepEqual(Object.keys(fixture.api), ['searchDocuments', 'refreshAfterTrash']);
   assert(Object.isFrozen(fixture.api));
 });
 
@@ -121,23 +126,36 @@ test('each document action delegates the exact reference only after user interac
   await fixture.api.searchDocuments();
   const nodes = descendants(fixture.elements.documentSearchResults);
   assert.deepEqual(fixture.actions, []);
-  for (const label of ['Otevřít / číst', 'Otevřít / číst PDF', 'Tisknout', 'Archivovat', 'Do koše']) {
-    nodes.find(node => node.tagName === 'button' && node.textContent === label).listeners.click();
+  for (const label of ['Otevřít / číst', 'Otevřít / číst PDF', 'Tisknout', 'Archivovat', 'Přesunout do koše']) {
+    await nodes.find(node => node.tagName === 'button' && node.textContent === label).listeners.click();
   }
   const select = nodes.find(node => node.tagName === 'select');
   select.value = 'superseded';
   select.listeners.change();
   assert.deepEqual(fixture.actions.map(action => [action.name, action.args[0]]), [
     ['openDocumentForReading', 'docref-fixture'], ['openDocumentForReading', 'docref-fixture'],
-    ['printDocument', 'docref-fixture'], ['moveDocumentLifecycle', 'docref-fixture'],
-    ['moveDocumentLifecycle', 'docref-fixture'], ['setDocumentReadingStatus', 'docref-fixture'],
+    ['printDocument', 'docref-fixture'], ['archiveDocument', 'docref-fixture'],
+    ['trashDocument', 'docref-fixture'], ['setDocumentReadingStatus', 'docref-fixture'],
   ]);
   assert.equal(fixture.actions[0].args[1].textContent, 'Otevřít / číst');
   assert.equal(fixture.actions[1].args[1].textContent, 'Otevřít / číst PDF');
-  assert.equal(fixture.actions[3].args[1], 'archive');
-  assert.equal(fixture.actions[4].args[1], 'trash');
+  assert.equal(fixture.actions[4].args[1].textContent, 'Přesunout do koše');
   assert.equal(fixture.actions[5].args[1], 'superseded');
   assert.equal(fixture.requests.length, 1, 'Delegated actions must not add module requests');
+});
+
+test('confirmed trash is reachable before expanding the result and refreshes the same query', async () => {
+  let items = [documentItem];
+  const fixture = setup(() => response(items), () => { items = []; return true; });
+  await fixture.api.searchDocuments();
+  const actions = descendants(fixture.elements.documentSearchResults)
+    .find(node => node.className === 'search-result-head-actions');
+  await actions.children.find(node => node.textContent === 'Přesunout do koše').listeners.click();
+  assert.equal(fixture.requests.length, 2);
+  assert.deepEqual(fixture.requests[0], fixture.requests[1]);
+  assert.equal(fixture.elements.documentSearchResults.children.length, 0);
+  assert.equal(fixture.elements.documentSearchTrashLink.hidden, false);
+  assert.match(fixture.elements.documentSearchStatus.textContent, /je v koši/);
 });
 
 test('purchase cards only offer purchase opening with their own reference', async () => {

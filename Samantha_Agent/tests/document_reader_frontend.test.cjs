@@ -8,17 +8,21 @@ const pages = JSON.parse(fs.readFileSync(0, 'utf8'));
 
 function setup({fetch, opener = false, confirm = true, page = "document"} = {}) {
   const elements = Object.fromEntries(['readerStatus', 'readerPrintBtn', 'readerBackBtn',
-    'readerCloseBtn'].map(id => [id, {textContent: '', disabled: false, listeners: {},
+    'readerCloseBtn', 'readerTrashBtn', 'readerTrashLink', 'readerContent'].map(id => [id, {
+    textContent: '', disabled: false, listeners: {},
+    replaceChildren() { this.cleared = true; },
     addEventListener(name, callback) { this.listeners[name] = callback; }}]));
-  const calls = {requests: [], confirmations: [], focused: 0, closed: 0, timers: []};
+  const calls = {requests: [], confirmations: [], focused: 0, closed: 0, timers: [], messages: []};
   const window = {
-    location: {href: '/documents/read?document_id=docref-fixture'},
-    opener: opener ? {closed: false, focus: () => { calls.focused++; }} : null,
+    location: {href: '/documents/read?document_id=docref-fixture', origin: 'https://fixture.invalid'},
+    opener: opener ? {closed: false, focus: () => { calls.focused++; },
+      postMessage: (...args) => { calls.messages.push(args); }} : null,
     close: () => { calls.closed++; },
     setTimeout: (callback, delay) => { calls.timers.push({callback, delay}); },
     confirm: message => { calls.confirmations.push(message); return confirm; },
   };
   const context = vm.createContext({window, document: {getElementById: id => elements[id]},
+    URLSearchParams, crypto: require('node:crypto').webcrypto,
     fetch: async (url, options) => {
       calls.requests.push({url, options: JSON.parse(JSON.stringify(options))});
       if (!fetch) throw new Error('Unexpected request');
@@ -31,7 +35,7 @@ function setup({fetch, opener = false, confirm = true, page = "document"} = {}) 
   return {elements, calls, window, context};
 }
 
-const jsonResponse = data => ({json: async () => data});
+const jsonResponse = data => ({ok: true, json: async () => data});
 const prepared = () => jsonResponse({ok: true, print_job_id: 'fixture-job'});
 
 test('opening the reader does not prepare or send a print job', () => {
@@ -41,6 +45,25 @@ test('opening the reader does not prepare or send a print job', () => {
   for (const id of ['readerPrintBtn', 'readerBackBtn', 'readerCloseBtn']) {
     assert.equal(typeof elements[id].listeners.click, 'function');
   }
+});
+
+test('reader moves exactly the confirmed document to recoverable trash and refreshes its opener', async () => {
+  const {elements, calls} = setup({opener: true, fetch: async url => url.startsWith('/api/documents/trash/preview?')
+    ? jsonResponse({ok: true, title: 'Fixture document', revision: 'fixture-revision'})
+    : jsonResponse({ok: true})});
+  await elements.readerTrashBtn.listeners.click();
+  assert.match(calls.confirmations[0], /Fixture document/);
+  assert.equal(calls.requests[0].url, '/api/documents/trash/preview?kind=document&reference=docref-fixture');
+  const action = JSON.parse(calls.requests[1].options.body);
+  assert.equal(calls.requests[1].url, '/api/documents/trash');
+  assert.equal(action.expected_revision, 'fixture-revision');
+  assert.equal(action.reference, 'docref-fixture');
+  assert.equal(action.action, 'trash');
+  assert.equal(action.confirmed, true);
+  assert.equal(elements.readerTrashBtn.hidden, true);
+  assert.equal(elements.readerContent.cleared, true);
+  assert.equal(elements.readerTrashLink.hidden, false);
+  assert.deepEqual(calls.messages, [['samantha-document-trashed', 'https://fixture.invalid']]);
 });
 
 for (const page of ['document', 'purchase']) {

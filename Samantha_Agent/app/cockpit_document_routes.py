@@ -95,6 +95,7 @@ class DocumentReadRoutes:
                 document_id=str(resolved["document_ref"]),
                 title=str(resolved["title"]),
                 viewer_kind=str(resolved.get("viewer_kind", "pdf")),
+                can_trash=True,
             )
         )
 

@@ -1795,7 +1795,7 @@ SCANDOCU_HTML = """<!doctype html>
   </header>
   <main>
     <section class="panel">
-      <div class="download-search">
+      <div id="downloadSearch" class="download-search">
         <div class="download-search-grid">
           <div>
             <label for="downloadQuery">Najít PDF v Downloads podle názvu</label>
@@ -1811,12 +1811,16 @@ SCANDOCU_HTML = """<!doctype html>
         <div id="downloadSearchResults" class="download-results"></div>
       </div>
       <div id="status" class="status">Načítám dokument...</div>
+      <a id="openTrashLink" href="?mode=browse&amp;trash=1" hidden>Otevřít koš</a>
       <div id="completionActions" class="completion-actions hidden">
         <button class="primary" id="continueBtn">Ano, další dokument</button>
         <button class="secondary" id="searchAgainBtn">Hledat jiné PDF</button>
         <button class="secondary" id="finishBtn">Ne, hotovo</button>
       </div>
       <div id="formWrap" class="hidden">
+        <div class="actions">
+          <button type="button" class="danger" id="trashBtn" hidden>Přesunout do koše</button>
+        </div>
         <div class="meta">
           <div><strong>Režim:</strong> <span id="modeInfo"></span></div>
           <div><strong>Soubor:</strong> <span id="sourceName"></span></div>
@@ -1890,7 +1894,6 @@ SCANDOCU_HTML = """<!doctype html>
         <div class="actions">
           <button type="button" class="primary" id="saveBtn">Uložit</button>
           <button type="button" class="secondary" id="skipBtn">Přeskočit</button>
-          <button type="button" class="danger" id="trashBtn" hidden>Přesunout do koše</button>
           <button type="button" class="danger" id="stopBtn">Ukončit</button>
         </div>
       </div>
@@ -1968,15 +1971,26 @@ SCANDOCU_HTML = """<!doctype html>
       : value;
     const queryParams = new URLSearchParams(window.location.search);
     let requestedScanRef = queryParams.get("scan_ref") || "";
+    const isScanIntake = Boolean(requestedScanRef);
     const appMode = queryParams.get("mode") === "review" ? "review" : "downloads";
     let requestedReviewDocumentRef = appMode === "review" ? (queryParams.get("document_ref") || "") : "";
     const isReviewMode = appMode === "review";
-    document.querySelector("h1").textContent = isReviewMode ? "ScanDocu Review" : "ScanDocu";
+    const saveLabel = isScanIntake ? "Uložit do trezoru" : "Uložit";
+    fields.saveBtn.textContent = saveLabel;
+    document.querySelector("h1").textContent = isScanIntake ? "Zařadit sken do trezoru" : isReviewMode ? "ScanDocu Review" : "ScanDocu";
     document.getElementById("nextBtn").textContent = isReviewMode ? "Další uložený dokument" : "Další PDF";
+    if (isScanIntake) {
+      for (const id of ["downloadSearch", "nextBtn", "continueBtn", "searchAgainBtn", "stopBtn"]) {
+        document.getElementById(id).classList.add("hidden");
+      }
+      document.getElementById("finishBtn").textContent = "Zpět do Dokumentů";
+      document.getElementById("cockpitBtn").textContent = "Zpět do Dokumentů";
+    }
 
     async function loadNext() {
       if (saving) return;
       fields.status.textContent = isReviewMode ? "Hledám další uložený dokument..." : "Hledám další PDF...";
+      document.getElementById("openTrashLink").hidden = true;
       fields.formWrap.classList.add("hidden");
       fields.completionActions.classList.add("hidden");
       fields.pdfFrame.removeAttribute("src");
@@ -2001,6 +2015,7 @@ SCANDOCU_HTML = """<!doctype html>
 
     function loadCandidate(data) {
       current = data;
+      document.getElementById("openTrashLink").hidden = true;
       if (!data.lifecycle_kind && data.review_document_id) {
         // Older helper processes can omit the new lifecycle fields. Resolve
         // their token on the current server instead of exposing a raw ID.
@@ -2023,7 +2038,8 @@ SCANDOCU_HTML = """<!doctype html>
             fields.pdfFrame.removeAttribute("src");
             fields.imagePreview.removeAttribute("src");
             fields.completionActions.classList.remove("hidden");
-            fields.status.textContent = "Položka je v koši. Obnovíš ji v Uložené dokumenty → Koš.";
+            document.getElementById("openTrashLink").hidden = false;
+            fields.status.textContent = "Položka je v koši. Můžeš ji obnovit.";
           }
         } catch (error) {fields.status.textContent = error.message;}
         finally {saving = false; fields.saveBtn.disabled = false; fields.skipBtn.disabled = false;}
@@ -2041,7 +2057,8 @@ SCANDOCU_HTML = """<!doctype html>
         : (previewKind === "pdf" ? "Zkontroluj PDF a metadata." : "Zkontroluj dokument a metadata. Náhled je dostupný jen pro PDF a obrázky.");
       fields.formWrap.classList.remove("hidden");
       fields.completionActions.classList.add("hidden");
-      fields.modeInfo.textContent = data.source_mode === "vault_review" ? "revize uloženého dokumentu" : "nový dokument z Downloads";
+      fields.modeInfo.textContent = data.source_mode === "vault_review"
+        ? "Dokument v trezoru" : data.lifecycle_kind === "scan" ? "Původní sken" : "PDF ve Stažených";
       fields.sourceName.textContent = data.source_name;
       fields.reviewLine.classList.toggle("hidden", data.source_mode !== "vault_review");
       fields.reviewInfo.textContent = data.review_document_id || "";
@@ -2347,7 +2364,9 @@ SCANDOCU_HTML = """<!doctype html>
         if (data.domain) {
           upsertDomainOption(data.domain, fields.domain.value === "__custom__" ? domainValue : data.domain);
         }
-        fields.status.textContent = `${data.status === "reviewed" ? "Aktualizováno" : "Uloženo"}: ${data.document_id}. Chceš pokračovat?`;
+        fields.status.textContent = isScanIntake
+          ? "Dokument je uložený v trezoru."
+          : `${data.status === "reviewed" ? "Aktualizováno" : "Uloženo"}: ${data.document_id}. Chceš pokračovat?`;
         fields.formWrap.classList.add("hidden");
         fields.completionActions.classList.remove("hidden");
         current = null;
@@ -2357,7 +2376,7 @@ SCANDOCU_HTML = """<!doctype html>
         saving = false;
         fields.saveBtn.disabled = false;
         fields.skipBtn.disabled = false;
-        fields.saveBtn.textContent = "Uložit";
+        fields.saveBtn.textContent = saveLabel;
       }
     }
 
@@ -2407,16 +2426,25 @@ SCANDOCU_HTML = """<!doctype html>
 
     async function skipCurrent() {
       if (saving || !current) return;
-      await fetch(appApiUrl("/api/skip"), {
+      const response = await fetch(appApiUrl("/api/skip"), {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({token: current.token})
       });
+      if (isScanIntake) {
+        if (response.ok) returnToCockpit();
+        else fields.status.textContent = "Přeskočení se nepodařilo. Sken je stále uložený.";
+        return;
+      }
       await loadNext();
     }
 
     function returnToCockpit() {
       const cockpitUrl = appBasePath ? window.location.origin : "http://127.0.0.1:8770";
+      if (isScanIntake) {
+        window.location.href = `${cockpitUrl}/#dokumenty`;
+        return;
+      }
       if (window.opener && !window.opener.closed) {
         try {
           window.opener.focus();
@@ -2452,6 +2480,7 @@ SCANDOCU_HTML = """<!doctype html>
       fields.downloadQuery.focus();
     });
     document.getElementById("finishBtn").addEventListener("click", () => {
+      if (isScanIntake) { returnToCockpit(); return; }
       fields.completionActions.classList.add("hidden");
       fields.formWrap.classList.add("hidden");
       fields.pdfFrame.removeAttribute("src");
@@ -2870,6 +2899,7 @@ SCANDOCU_ARCHIVE_HTML = """<!doctype html>
       <div class="list-heading">
         <h2 id="documentListTitle">Všechny dokumenty</h2>
         <div class="status" id="status" role="status">Načítám dokumenty…</div>
+        <a id="openTrashLink" href="?mode=browse&amp;trash=1" hidden>Otevřít koš</a>
       </div>
       <div class="document-list" id="documentList" aria-live="polite"></div>
     </section>
@@ -3036,6 +3066,7 @@ SCANDOCU_ARCHIVE_HTML = """<!doctype html>
 
     async function loadDocuments() {
       const currentRequest = ++requestNumber;
+      document.getElementById("openTrashLink").hidden = true;
       statusNode.textContent = "Načítám…";
       const params = new URLSearchParams();
       if (searchInput.value.trim()) params.set("q", searchInput.value.trim());
@@ -3160,6 +3191,10 @@ SCANDOCU_ARCHIVE_HTML = """<!doctype html>
         try {
           if (await SamanthaDocumentLifecycle.apply("document", data.document_ref, "trash", trashButton)) {
             selectedDocumentRef = ""; renderEmptyDetail(); await loadDocuments();
+            if (!trashMode) {
+              document.getElementById("openTrashLink").hidden = false;
+              statusNode.textContent += " · Dokument je v koši.";
+            }
           }
         } catch (error) {statusNode.textContent = error.message;}
       };

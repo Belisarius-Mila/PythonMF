@@ -689,3 +689,16 @@ data, Git historie a běžící nasazení nebyly tímto vývojem měněny.
 ## 2026-11-26 15:35 CET — Servisní dokončení checkpointu
 
 Původní checkpoint zastavil nesoulad registru nového testu mezi pracovní kopií a dlouho běžícím validátorem. Přesný otisk všech 23 změn a jejich vlastnictví byly ověřené proti původní dokončovací úloze. Servisní dokončení používá nový proces registrovaného checkpointu, který načte registr kontrolované kopie; nový test zůstává zachovaný. Doménová brána vystavila podepsaný důkaz. Checkpoint zachovává původní idempotentní identitu a zahrnuje aktualizaci kanonického handoffu a TVBCP. Jde o místní dokončení bez pushnutí a nasazení; další krok je samostatně potvrzené vydání a poté přejímka na iPhonu. Tento postup neaktualizuje validační moduly v již běžícím Cockpitu.
+
+## 2026-12-09 — Kontrola skenu a jednotný obnovitelný koš
+
+Cockpit dává vícestránkovému skenu samostatnou kontrolu s náhledem a
+přefocením jedné strany. Po uložení v Cockpitu vede Zařadit do trezoru
+ke stejnému skenu ve ScanDocu v téže kartě. Hotové PDF vstupuje rovnou do
+kontroly. Rozpracovaný sken se při pokusu otevřít jiný uložený sken zachová.
+
+Výsledky hledání i čtečka používají stejný potvrzovaný obnovitelný koš jako
+ScanDocu. Po přesunu se znovu načte stejný dotaz a zůstane dostupný odkaz do
+koše. Původní sken a zařazený dokument jsou samostatně identifikované
+položky. Pro PDF ve Stažených je v režimu zpracování zřetelný původ a
+možnost přeskočení. Fyzická přejímka na iPhonu zůstává otevřená.
