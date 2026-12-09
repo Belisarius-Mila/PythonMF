@@ -19,6 +19,8 @@ const elements=new Map();const $=id=>{if(!elements.has(id))elements.set(id,new E
 const card={id:'00000000-0000-4000-8000-000000000001',ready:true,can_delete:true,created_at:'2026-11-01',original_ready:false};
 const reviewed={id:card.id,version:'a'.repeat(64),created:1700000000,can_delete:true,decision:'undecided'};
 let reviewGroups=[{kind:'other',cards:[reviewed]}];
+let secondReviewGroups=Array.from({length:16},(_,i)=>({kind:'other',cards:[{...reviewed,id:'new-photo-'+i}]}));
+secondReviewGroups[0].cards.push({...reviewed,id:'second-photo-in-first-group'});
 let currentSet=1, finishNext;
 let calls=[],confirmResolve,latestSearch=null,stateJobs=[],jobPhotos=[card],jobStatus='done';const documentListeners={};
 const document={getElementById:$,createElement:()=>new El(),addEventListener(k,fn){documentListeners[k]=fn;},hidden:false};
@@ -33,11 +35,11 @@ const session=new Map();const context={document,navigator:{},window:{},console,D
     if(path==='review'||path==='review/1'){
       const batch=path==='review/1'?1:currentSet;
       value={job:{id:currentSet===1?'pilot':'second',status:'done',total:1,processed:1},batch,latest_batch:currentSet,
-        left:currentSet===1?null:0,groups:batch===1?JSON.parse(JSON.stringify(reviewGroups)):[{kind:'other',cards:[{...reviewed,id:'new-photo'}]}],
+        left:currentSet===1?null:0,groups:batch===1?JSON.parse(JSON.stringify(reviewGroups)):JSON.parse(JSON.stringify(secondReviewGroups)),
         marked:reviewGroups.flatMap(g=>g.cards).filter(c=>c.decision==='remove')};
     }
     if(path==='review-start'){await new Promise(r=>{finishNext=r;});currentSet=2;}
-    if(path==='review-decision')for (const c of reviewGroups.flatMap(g=>g.cards)) if(body.ids.includes(c.id)) c.decision=body.decision;
+    if(path==='review-decision')for (const c of [...reviewGroups,...secondReviewGroups].flatMap(g=>g.cards)) if(body.ids.includes(c.id)) c.decision=body.decision;
     if(path==='review-delete-prepare')value={approval_id:'review-ticket',photos:body.ids.map((id,i)=>({id,ready:false,review_version:body.versions[i]})),brake:'exact'};
     if(path==='delete-confirm')await new Promise(r=>{confirmResolve=r;});
     return {ok:true,status:200,json:async()=>value};
@@ -135,8 +137,26 @@ const tick=()=>new Promise(r=>setImmediate(r));
   assert.equal($('reviewSet').value,'2');assert($('reviewNextBatch').hidden);
   assert($('reviewProgress').textContent.includes('V katalogu už nezbývají další snímky'));
   assert.equal($('reviewMarkedCount').textContent,'2');
+  assert.equal($('reviewPage').textContent,'Skupina 1 z 16');
+
+  // After deletion the grouping is rebuilt. The surviving first card can move to the last group.
+  const secondBox=$('reviewCards').children[1].children[2].children[0];
+  secondBox.checked=true;await secondBox.onchange();
+  await $('reviewDelete').onclick();
+  $('confirmation').value='exact';$('confirmation').oninput();
+  const deleting=$('confirmDelete').onclick();await tick();
+  const firstCard=secondReviewGroups[0].cards[0];
+  secondReviewGroups=[...secondReviewGroups.slice(1),{kind:'other',cards:[firstCard]}];
+  stateJobs=[{id:'review-deletion',kind:'delete',status:'done'}];
+  confirmResolve();await deleting;
+  assert.equal($('reviewPage').textContent,'Skupina 1 z 16');
+  assert($('reviewCards').children[0].children[0].children[0].src.includes('/new-photo-1/'));
+  $('reviewNext').onclick();assert.equal($('reviewPage').textContent,'Skupina 2 z 16');
   $('reviewSet').value='1';await $('reviewSet').onchange();
   assert(calls.some(c=>c.path==='review/1'));assert.equal($('reviewPage').textContent,'Skupina 2 z 2');
+  $('reviewSet').value='2';await $('reviewSet').onchange();
+  assert.equal($('reviewPage').textContent,'Skupina 2 z 16');
+  $('reviewSet').value='1';await $('reviewSet').onchange();
   cards[2].returned=true;
   await $('reviewMarkedMode').onclick();await tick();
   assert(!$('returnedFilter').hidden);

@@ -220,20 +220,22 @@ function currentGroup() { return reviewData && reviewData.groups[reviewPage]; }
 function reviewPositionKey(data) {
   return 'photoReviewGroupInSet-' + (data.batch || 1);
 }
-async function loadReview() {
+async function loadReview({startAtBeginning = false} = {}) {
   const epoch = ++reviewEpoch;
   const data = await api(selectedBatch ? 'review/' + selectedBatch : 'review');
   if (epoch !== reviewEpoch || tab !== 'review') return;
-  const previous = reviewData && reviewData.batch === data.batch ? currentGroup() : null;
-  const anchor = previous && previous.cards[0].id;
-  reviewData = data;
-  const position = data.groups.findIndex(g => g.cards.some(c => c.id === anchor));
-  if (position >= 0) reviewPage = position;
-  else if (!previous && data.job) {
-    const saved = reviewStorage.getItem(reviewPositionKey(data)) ||
-      ((data.latest_batch || 1) === 1 && reviewStorage.getItem('photoReviewPosition-' + data.job.id));
-    reviewPage = Math.max(0,data.groups.findIndex(g => g.cards.some(c => c.id === saved)));
+  if (startAtBeginning) reviewPage = 0;
+  else if (!reviewData || reviewData.batch !== data.batch) {
+    const saved = reviewStorage.getItem(reviewPositionKey(data));
+    if (saved !== null && /^\d+$/.test(saved)) reviewPage = Number(saved);
+    else {
+      const legacyCard = saved || (data.job && (data.latest_batch || 1) === 1 &&
+        reviewStorage.getItem('photoReviewPosition-' + data.job.id));
+      reviewPage = Math.max(0, data.groups.findIndex(g => g.cards.some(c => c.id === legacyCard)));
+    }
   }
+  // Review groups are rebuilt after a deletion, so a surviving card may move to another page.
+  reviewData = data;
   showReview();
 }
 function showReview() {
@@ -269,7 +271,7 @@ function showReview() {
   if (job && job.status === 'done' && reviewData.left === 0) $('reviewProgress').textContent += ' V katalogu už nezbývají další snímky.';
   if (markedMode) { showMarked(marked); return; }
   if (!group) return;
-  reviewStorage.setItem(reviewPositionKey(reviewData), group.cards[0].id);
+  reviewStorage.setItem(reviewPositionKey(reviewData), String(reviewPage));
   const verified = {same:'Shodné soubory originálu včetně dostupných úprav a pohybové části. Údaje v albech se mohou lišit.',
     different:'Soubory originálů se liší.', unavailable:'Část originálů není místně dostupná k porovnání.'};
   $('reviewTitle').textContent = reviewLabels[group.kind] + (group.verification ? ' · ' + verified[group.verification] : '');
@@ -387,7 +389,7 @@ $('reviewNextBatch').onclick = () => guard(async () => {
     try { await api('review-start',{request_id:crypto.randomUUID(),after:reviewData.job.id}); }
     catch (error) { await loadReview(); throw error; }
     selectedBatch = null; markedMode = false;
-    await loadReview();
+    await loadReview({startAtBeginning:true});
   } finally { button.disabled = false; }
 });
 $('reviewStart').onclick = () => guard(async () => {

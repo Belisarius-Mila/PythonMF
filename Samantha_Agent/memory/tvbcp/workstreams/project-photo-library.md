@@ -120,3 +120,15 @@ Technický důkaz: nativní zkouška o zámek, souběžné žádosti, stará fro
 návrat do přehledu přes HTTP. Soukromá účtenka photo_delete_recovery_20261206
 eviduje přesný rozsah živé obnovy. Při obnově se původní žádosti uzavřely
 před vstupem do PhotoKit.
+
+## 2026-12-09 — Stabilní stránka při třídění fotografií
+
+Oprava je připravená v oddělené pracovní kopii. Skupiny se po smazání
+přeskupí a pozice zůstane podle čísla stránky v dané sadě. Nová sada se
+otevře na první stránce. Pokud původní stránka zanikne, otevře se poslední
+dostupná stránka. Dříve uloženou pozici podle snímku lze načíst při prvním
+přechodu na nový formát.
+
+Regresní zkouška reprodukuje skok z první na 16. stránku po smazání
+snímku a ověřuje zachování první stránky i návrat na uloženou stránku
+při přepínání sad. Další krok je schválené vydání a ověření v Mint.

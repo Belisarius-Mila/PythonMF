@@ -162,3 +162,15 @@ uzavřít před zahájením získáním stejného záznamu. Při důkazu o zahá
 pokusu zůstává standardní ověření skutečného výsledku ve Fotkách. Filtr vrácených
 snímků je vázaný na původní identitu a verzi.
 Po nasazení musí sestavení nativního pomocníka odpovídat zdroji Swift.
+
+## 2026-12-09 — Stabilní stránka při třídění fotografií
+
+Oprava je připravená v oddělené pracovní kopii. Skupiny se po smazání
+přeskupí a pozice zůstane podle čísla stránky v dané sadě. Nová sada se
+otevře na první stránce. Pokud původní stránka zanikne, otevře se poslední
+dostupná stránka. Dříve uloženou pozici podle snímku lze načíst při prvním
+přechodu na nový formát.
+
+Regresní zkouška reprodukuje skok z první na 16. stránku po smazání
+snímku a ověřuje zachování první stránky i návrat na uloženou stránku
+při přepínání sad. Další krok je schválené vydání a ověření v Mint.
