@@ -2288,3 +2288,15 @@ vyplněné hodnoty mají přednost. Explicitní typ Celý den zobrazuje pouze da
 Ověřeno 88 cílenými Python testy, Node scénářem a porovnáním původního a
 opraveného editoru v Edge se syntetickou zprávou. Registrované vydání vede
 projekt Cockpit.
+
+## 2026-12-11 17:16 CET — Chronologický kalendář na úvodní stránce Cockpitu
+
+Na úvodní stránce se termíny, schůzky a další události řadí v jednom
+seznamu podle začátku. Známý typ je uveden u položky. Klouzavé okno čtečky
+pokrývá příštích 30 dní i přes přelom roku. Zobrazení zahrnuje i dříve načtené
+položky čekající na Splněno. Podrobný Kalendář a úvodní seznam používají stejný
+výběr kalendářů a údaje z místní čtečky.
+
+Živý audit před opravou ukázal, že oba lednové termíny už byly v rozsahu,
+ale byly až za šesti rovnou vykreslenými položkami původní sekce. Cílené
+testy ověřily přelom roku, společné řazení i typ, obnovu a vyřízení přehledu.

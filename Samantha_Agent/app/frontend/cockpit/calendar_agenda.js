@@ -2,6 +2,7 @@
   const panel = document.getElementById("calendarAgenda");
   if (!panel) return;
   const notice = document.getElementById("calendarAgendaStatus"), refreshButton = document.getElementById("calendarAgendaRefresh");
+  const events = document.getElementById("calendarAgendaEvents");
   const date = new Intl.DateTimeFormat("cs-CZ", {timeZone:"Europe/Prague",day:"numeric",month:"short",year:"numeric"});
   const time = new Intl.DateTimeFormat("cs-CZ", {timeZone:"Europe/Prague",hour:"2-digit",minute:"2-digit"});
   let state = null, busy = false, generation = 0, pollTimer = null, polls = 0, lastStarted = 0;
@@ -25,6 +26,9 @@
   function row(item) {
     const li=element("li",undefined,"calendar-agenda-row"), text=element("div",undefined,"calendar-agenda-content");
     text.append(element("span",timing(item),"calendar-agenda-time"),element("strong",item.title||"Bez názvu"));
+    if(item.kind==="task_deadline"||item.kind==="meeting") {
+      text.append(element("small",item.kind==="task_deadline"?"Termín":"Schůzka","calendar-agenda-kind"));
+    }
     if(item.overdue) {
       li.className+=" calendar-agenda-overdue";
       text.append(element("span","Po termínu · čeká na potvrzení Splněno","calendar-agenda-pending"));
@@ -40,26 +44,21 @@
     types.append(element("small","Označení platí pro tento název a čas. Nemění událost v kalendáři."));li.append(types);
     return li;
   }
-  function list(id,items,empty) {
-    const target=document.getElementById(id), open=target.querySelector("details.calendar-agenda-more")?.open;
-    target.replaceChildren();
-    if(!items.length) {target.append(element("p",state.classification_partial&&id==="calendarAgendaDeadlines"?"Rozdělení termínů nyní není úplné.":state.fresh?empty:"Zatím nejsou k dispozici aktuální položky.","calendar-agenda-empty"));return;}
-    const first=element("ul");items.slice(0,6).forEach(item=>first.append(row(item)));target.append(first);
-    if(items.length>6) {
-      const more=element("details",undefined,"calendar-agenda-more"), rest=element("ul");more.open=Boolean(open);
-      more.append(element("summary",`Dalších ${items.length-6}`));items.slice(6).forEach(item=>rest.append(row(item)));more.append(rest);target.append(more);
-    }
-  }
   function render(value) {
     state=value;
     let message=value.selected_count===0?"Vyber kalendáře v Komunikace → Kalendář.":value.refreshing?"Načítám aktuální kalendáře…":value.fresh?"Nadcházející události na 30 dní a dříve načtené položky čekající na Splněno.":"Přehled není aktuálně ověřený. Zobrazené dřívější údaje mohou být zastaralé.";
     if(value.loaded_at)message+=" Aktualizováno "+date.format(new Date(value.loaded_at))+" v "+time.format(new Date(value.loaded_at))+".";
-    if(value.classification_partial)message+=" Část označení typů a splnění nelze načíst; položky zůstávají mezi ostatními událostmi.";
+    if(value.classification_partial)message+=" Část označení typů a splnění se nepodařilo načíst.";
     notice.textContent=message;notice.dataset.fresh=String(value.fresh);panel.setAttribute("aria-busy",String(value.refreshing));
-    list("calendarAgendaDeadlines",value.deadlines,"Žádné nevyřízené ani nadcházející termíny.");
-    list("calendarAgendaMeetings",value.meetings,"Žádné nevyřízené ani nadcházející události.");
-    document.getElementById("calendarAgendaDeadlineCount").textContent=String(value.deadlines.length);
-    document.getElementById("calendarAgendaMeetingCount").textContent=String(value.meetings.length);
+    const items = [...value.deadlines, ...value.meetings].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
+    if(items.length) {
+      const list=element("ul");
+      for(const item of items) list.append(row(item));
+      events.replaceChildren(list);
+    } else {
+      const empty=value.fresh?"Žádné nevyřízené ani nadcházející události.":"Zatím nejsou k dispozici aktuální položky.";
+      events.replaceChildren(element("p",empty,"calendar-agenda-empty"));
+    }
     if(value.refreshing)schedulePoll();
   }
   function error(err) {panel.setAttribute("aria-busy","false");if(state)state={...state,fresh:false};notice.textContent=(err.name==="AbortError"?"Načítání trvá déle. Přehled nyní není ověřený.":err.message)+ (state?.loaded_at?" Poslední načtené údaje zůstávají zobrazené.":"");notice.dataset.fresh="false";controls();}

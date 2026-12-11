@@ -3955,3 +3955,15 @@ rozpracovaného termínu ho doplní ze stejného e-mailu, případně předvypln
 ztratil fokus a opravený jej udržel při psaní názvu i času. Scénář používá
 syntetickou zprávu. P+n schválené Mílou, provozní výsledek vede účtenka
 vydání project-cockpit.
+
+## 2026-12-11 17:16 CET — Chronologická agenda s výhledem 30 dní
+
+Úvodní Cockpit zobrazuje schůzky, termíny a další události v jednom seznamu
+podle začátku. Zobrazuje všechny načtené položky z klouzavých 30 dní včetně
+přelomu měsíce a ponechává dříve načtené položky čekající na Splněno.
+
+Živé API před opravou vracelo oba termíny 4. 1. 2027 na 8. a 9. pozici
+v seznamu termínů. Oba schovávala původní hranice šesti viditelných položek.
+61 cílených testů včetně HTTP a Node ověřilo řazení, přelom roku,
+rozsah až do 10. 1. od 11. 12. a dostupnost běžných akcí.
+P+n schválené Mílou. Provozní výsledek vede účtenka vydání project-cockpit.

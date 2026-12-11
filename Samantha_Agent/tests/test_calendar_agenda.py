@@ -84,9 +84,19 @@ class CalendarAgendaTests(unittest.TestCase):
         self.assertFalse(self.agenda.snapshot()['fresh'])
 
     def test_thirty_day_window_keeps_uncompleted_finished_and_ongoing_events(self):
+        self.now=datetime(2026,12,11,16,tzinfo=timezone.utc)
         self.prepare();current=self.event(start=(self.now-timedelta(hours=1)).isoformat(),end=(self.now+timedelta(hours=1)).isoformat())
         finished=self.event(title='Hotovo',start=(self.now-timedelta(hours=2)).isoformat(),end=self.now.isoformat());far=self.event(title='Později',start=(self.now+timedelta(days=30)).isoformat(),end=(self.now+timedelta(days=31)).isoformat())
-        self.events([far,finished,current]);v=self.agenda.snapshot();self.assertEqual(len(v['meetings']),2);self.assertTrue(v['meetings'][0]['overdue']);self.assertEqual(v['meetings'][1]['title'],'Schůzka')
+        january=[self.event(title=title,start=f'2027-01-04T{hour}:00:00+00:00',end=f'2027-01-04T{hour}:01:00+00:00',
+                            start_day='2027-01-04',end_day='2027-01-04') for title,hour in [('Ranní termín','09'),('Pozdější termín','12')]]
+        for event in january:
+            self.hints[event_key(event)]='task_deadline'
+        self.events([far,finished,current,*reversed(january)])
+        view=self.agenda.snapshot()
+        self.assertEqual(view['end'],'2027-01-10T16:00:00+00:00')
+        self.assertEqual([row['title'] for row in view['meetings']],['Hotovo','Schůzka'])
+        self.assertTrue(view['meetings'][0]['overdue'])
+        self.assertEqual([row['title'] for row in view['deadlines']],['Ranní termín','Pozdější termín'])
 
     def test_known_types_and_user_override_split_lists_without_calendar_writes(self):
         self.prepare();event=self.event();self.events([event]);self.hints[event_key(event)]='task_deadline'

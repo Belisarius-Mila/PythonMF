@@ -4183,3 +4183,25 @@ Schválené p+n přes project-cockpit. Provozní důkaz je účtenka vydání.
 
 88 cílených Python testů a Node PASS. Edge se syntetickou zprávou
 reprodukoval výpadek fokusu před opravou a po opravě prošel.
+
+## 2026-12-11 17:16 CET — Jeden seznam kalendáře přes přelom měsíce
+
+**Hotovo**
+
+Události na úvodní stránce se řadí společně podle začátku. Načtené
+položky z příštích 30 dní se zobrazují rovnou, včetně obou termínů
+4. ledna. Prošlé položky čekají na Splněno.
+
+**Rozhodnutí**
+
+Míla požádal o jedno chronologické zobrazení a klouzavý výhled 30 dní.
+Termín a schůzka jsou označení u jednotlivých událostí.
+
+**Další krok**
+
+Schválené p+n přes project-cockpit. Provozní důkaz je účtenka vydání.
+
+**Technický důkaz**
+
+Živé API před opravou obsahovalo oba termíny. Původní přehled je skryl
+pod rozbalení od sedmé položky. 61 cílených testů včetně HTTP a Node PASS.
