@@ -6937,6 +6937,7 @@ ${item.context || ""}`);
     codexApprovalCopyConfirmationBtn.addEventListener("click", copyCodexApprovalConfirmation);
     codexApprovalOpenHumanAdamBtn.addEventListener("click", () => { window.location.href = "/human-adam/"; });
     codexApprovalClearBtn.addEventListener("click", clearCodexApprovalCard);
+    document.getElementById("localAdamOpenBtn").addEventListener("click", () => openDesktopApp({id: "local-adam", title: "Lokální Adam"}));
 			    webAppsBtn.addEventListener("click", openWebAppsModal);
     libraryBtn.addEventListener("click", openLibraryModal);
     document.getElementById("agentSupervisorRefreshBtn").addEventListener("click", window.SamanthaAgentSupervisor.refresh);

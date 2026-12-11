@@ -4205,3 +4205,21 @@ Schválené p+n přes project-cockpit. Provozní důkaz je účtenka vydání.
 
 Živé API před opravou obsahovalo oba termíny. Původní přehled je skryl
 pod rozbalení od sedmé položky. 61 cílených testů včetně HTTP a Node PASS.
+
+## 2026-12-11 — Lokální Adam na Macu v liště
+
+**Hotovo**
+
+Vedle Human–Adam přibylo tlačítko pro otevření osobního Adama v prohlížeči
+na Macu, kde běží Cockpit.
+
+**Rozhodnutí**
+
+Použít stávající spuštění desktopové aplikace a pevnou místní adresu Adama.
+Přístup k paměti zajišťuje osobní proces. Ochrana přímého webového přechodu
+z jiného původu zůstává součástí osobní služby.
+
+**Technický důkaz**
+
+Test ověřuje zapojení hlavní lišty a pevnou adresu příkazu pro Mac. Míla zadal p+n;
+provozní výsledek je v účtence vydání project-cockpit.

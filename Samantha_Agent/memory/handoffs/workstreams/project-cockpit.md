@@ -3967,3 +3967,15 @@ v seznamu termínů. Oba schovávala původní hranice šesti viditelných polo�
 61 cílených testů včetně HTTP a Node ověřilo řazení, přelom roku,
 rozsah až do 10. 1. od 11. 12. a dostupnost běžných akcí.
 P+n schválené Mílou. Provozní výsledek vede účtenka vydání project-cockpit.
+
+## 2026-12-11 — Přímý vstup do osobního Adama na Macu
+
+V hlavní liště vedle Human–Adam je tlačítko **Lokální Adam na Macu**. Přes
+stávající povolené desktopové spuštění otevře běžící osobní rozhraní
+v prohlížeči na hostitelském Macu. Cíl je pevná loopback adresa. Přímý
+přechod z dokumentu Cockpitu v Edge Adam správně odmítl, proto tlačítko
+používá místní otevření přes macOS. Přístup k paměti zajišťuje Adam.
+
+Test hlídá umístění, zapojení spouštěče a pevný cíl i při cizím URL
+v požadavku. Opravený test Dokumentů ověřuje stávající text tlačítka koše.
+Míla zadal p+n. Provozní výsledek vede účtenka vydání project-cockpit.

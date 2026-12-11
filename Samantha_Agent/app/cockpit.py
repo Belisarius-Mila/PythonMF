@@ -469,6 +469,13 @@ LOCAL_WEB_APPS = {
 }
 DESKTOP_APP_CATALOG: tuple[dict[str, Any], ...] = (
     {
+        "id": "local-adam",
+        "title": "Lokální Adam",
+        "description": "Osobní Adam v prohlížeči na Macu, kde běží Cockpit.",
+        "kind": "místní webové rozhraní",
+        "open_on_mac_url": "http://127.0.0.1:8873/",
+    },
+    {
         "id": "multilo",
         "title": "MultiLO",
         "description": "Desktopová výuková aplikace pro více jazyků s lokálními daty, obrázky a postupem uživatelů.",
@@ -800,41 +807,48 @@ def open_desktop_app_action(
             "status": "unknown_desktop_app",
             "message": "Tahle desktopová aplikace není v Cockpit allowlistu.",
         }
-    working_dir = Path(app["working_dir"])
-    script_path = Path(app["script"])
-    if not working_dir.exists() or not script_path.is_file():
-        return {
-            "ok": False,
-            "status": "missing_app_file",
-            "message": f"{app['title']} nejde spustit, chybí lokální soubor aplikace.",
-            "app": {key: app[key] for key in ("id", "title", "description", "kind")},
-        }
-    configured_interpreter = app.get("interpreter")
-    if configured_interpreter:
-        interpreter = Path(configured_interpreter)
-        if not interpreter.is_file() or not os.access(interpreter, os.X_OK):
+    app_info = {key: app[key] for key in ("id", "title", "description", "kind")}
+    if local_url := app.get("open_on_mac_url"):
+        command = ["/usr/bin/open", local_url]
+        launched_message = f"{app['title']} se otevírá v prohlížeči na Macu."
+    else:
+        working_dir = Path(app["working_dir"])
+        script_path = Path(app["script"])
+        if not working_dir.exists() or not script_path.is_file():
             return {
                 "ok": False,
-                "status": "missing_app_interpreter",
-                "message": f"{app['title']} nejde spustit, chybí její ověřený Python.",
-                "app": {key: app[key] for key in ("id", "title", "description", "kind")},
+                "status": "missing_app_file",
+                "message": f"{app['title']} nejde spustit, chybí lokální soubor aplikace.",
+                "app": app_info,
             }
-        interpreter_command = shell_quote_for_applescript(str(interpreter))
-    else:
-        interpreter_command = "python3"
-    shell_command = (
-        f"cd {shell_quote_for_applescript(str(working_dir))}; "
-        f"{interpreter_command} {shell_quote_for_applescript(str(script_path))}"
-    )
-    script = (
-        'tell application "Terminal"\n'
-        "  activate\n"
-        f'  do script "{shell_command}"\n'
-        "end tell\n"
-    )
+        configured_interpreter = app.get("interpreter")
+        if configured_interpreter:
+            interpreter = Path(configured_interpreter)
+            if not interpreter.is_file() or not os.access(interpreter, os.X_OK):
+                return {
+                    "ok": False,
+                    "status": "missing_app_interpreter",
+                    "message": f"{app['title']} nejde spustit, chybí její ověřený Python.",
+                    "app": app_info,
+                }
+            interpreter_command = shell_quote_for_applescript(str(interpreter))
+        else:
+            interpreter_command = "python3"
+        shell_command = (
+            f"cd {shell_quote_for_applescript(str(working_dir))}; "
+            f"{interpreter_command} {shell_quote_for_applescript(str(script_path))}"
+        )
+        script = (
+            'tell application "Terminal"\n'
+            "  activate\n"
+            f'  do script "{shell_command}"\n'
+            "end tell\n"
+        )
+        command = ["/usr/bin/osascript", "-e", script]
+        launched_message = f"{app['title']} se spouští v novém Terminal okně."
     try:
         completed = runner(
-            ["/usr/bin/osascript", "-e", script],
+            command,
             capture_output=True,
             text=True,
             timeout=8,
@@ -845,15 +859,15 @@ def open_desktop_app_action(
             "ok": False,
             "status": "launch_failed",
             "message": f"{app['title']} se nepodařilo spustit: {exc}",
-            "app": {key: app[key] for key in ("id", "title", "description", "kind")},
+            "app": app_info,
         }
     detail = completed.stderr.strip() or completed.stdout.strip()
     return {
         "ok": completed.returncode == 0,
         "status": "launched" if completed.returncode == 0 else "launch_failed",
-        "message": detail or f"{app['title']} se spouští v novém Terminal okně.",
+        "message": detail or (launched_message if completed.returncode == 0 else f"{app['title']} se nepodařilo otevřít."),
         "returncode": completed.returncode,
-        "app": {key: app[key] for key in ("id", "title", "description", "kind")},
+        "app": app_info,
     }
 
 

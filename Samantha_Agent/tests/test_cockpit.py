@@ -12,7 +12,7 @@ import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import app.cockpit as cockpit_module
 from app.cockpit import (
@@ -6553,7 +6553,7 @@ Dalsi krok:
         self.assertIn("/documents/read?document_id=", COCKPIT_HTML)
         self.assertIn("Tisknout", COCKPIT_HTML)
         self.assertIn("Archivovat", COCKPIT_HTML)
-        self.assertIn("Do koše", COCKPIT_HTML)
+        self.assertIn("Přesunout do koše", COCKPIT_HTML)
         self.assertIn("Stav čtení", COCKPIT_HTML)
         self.assertIn("/api/documents/reading-status", COCKPIT_HTML)
         self.assertIn("nahrazeno lepší kopií", COCKPIT_HTML)
@@ -6578,6 +6578,23 @@ Dalsi krok:
         header = COCKPIT_HTML.split("<header>", 1)[1].split("</header>", 1)[0]
         self.assertIn('id="webAppsBtn"', header)
         self.assertEqual(COCKPIT_HTML.count('id="webAppsBtn"'), 1)
+
+    def test_local_adam_uses_the_desktop_launcher_from_the_toolbar(self) -> None:
+        header = COCKPIT_HTML.split("<header>", 1)[1].split("</header>", 1)[0]
+        self.assertIn('id="humanAdamOpenBtn"', header)
+        self.assertRegex(
+            header,
+            r'<button\b[^>]*id="localAdamOpenBtn"[^>]*>Lokální Adam na Macu</button>',
+        )
+        self.assertIn('openDesktopApp({id: "local-adam", title: "Lokální Adam"})', COCKPIT_HTML)
+
+    def test_open_local_adam_uses_only_the_registered_loopback_destination(self) -> None:
+        runner = Mock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
+        result = open_desktop_app_action({"app_id": "local-adam", "url": "https://example.test/"}, runner=runner)
+        self.assertTrue(result["ok"])
+        self.assertIn("v prohlížeči na Macu", result["message"])
+        runner.assert_called_once_with(["/usr/bin/open", "http://127.0.0.1:8873/"],
+                                       capture_output=True, text=True, timeout=8, check=False)
 
     def test_web_apps_catalog_opens_italian_web_app_and_keeps_french_desktop_trainer(self) -> None:
         # The catalog test must not depend on a real private game running on this Mac.
