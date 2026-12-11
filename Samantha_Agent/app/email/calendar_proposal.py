@@ -110,11 +110,16 @@ EXPLICIT_TIME = re.compile(
 )
 
 
-def seed_meeting(fields, evidence, source, tomorrow):
-    """Fill a manually opened meeting from literal evidence and local defaults."""
-    if fields['kind'] not in {'meeting', 'not_applicable'}:
+def seed_calendar_fields(fields, evidence, source, tomorrow):
+    """Fill a manually opened draft from literal evidence and local defaults."""
+    kind = fields['kind']
+    if kind not in {'meeting', 'task_deadline', 'not_applicable'}:
         return fields, evidence
-    fields = {**fields, 'kind': 'meeting', 'all_day': fields['kind'] == 'meeting' and fields['all_day']}
+    fields = dict(fields)
+    if kind == 'not_applicable':
+        fields.update(kind='meeting', all_day=False)
+    elif kind == 'task_deadline' and not fields['start_time']:
+        fields['all_day'] = False
     evidence = dict(evidence)
 
     def set_field(name, value, part='calculation', quote=''):
@@ -126,7 +131,7 @@ def seed_meeting(fields, evidence, source, tomorrow):
         if subject:
             set_field('title', subject, 'subject', subject)
         else:
-            set_field('title', 'Schůzka')
+            set_field('title', 'Termín' if kind == 'task_deadline' else 'Schůzka')
 
     for name, pattern, default in [('date', EXPLICIT_DATE, tomorrow.isoformat()), ('start_time', EXPLICIT_TIME, '09:00')]:
         if fields[name] or (name == 'start_time' and fields['all_day']):

@@ -3942,3 +3942,16 @@ začátku, obnovu staršího návrhu a návrat k již potvrzenému či nejistém
 Zápis nadále využívá stávající kontrolu kolizí a výslovné potvrzení uživatele.
 Formální pozvánky a opakování používají dosavadní ruční postup.
 Míla schválil p+n. Provozní důkaz je registrovaná účtenka vydání.
+
+## 2026-12-11 12:36 CET — Oprava vyplňování termínu z e-mailu
+
+V kartě Do kalendáře lze souvisle psát název a čas. Úpravy zůstávají v otevřené
+kartě do kliknutí na Zapsat do kalendáře. Před zápisem se znovu prověří kolize
+pro upravenou revizi. Čas se navrhuje také u typu Termín. Při otevření
+rozpracovaného termínu ho doplní ze stejného e-mailu, případně předvyplní
+09:00 a zachová ruční hodnoty.
+
+88 cílených Python testů a Node PASS. V Edge původní editor po prodlevě
+ztratil fokus a opravený jej udržel při psaní názvu i času. Scénář používá
+syntetickou zprávu. P+n schválené Mílou, provozní výsledek vede účtenka
+vydání project-cockpit.

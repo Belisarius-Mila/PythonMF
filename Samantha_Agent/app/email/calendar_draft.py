@@ -23,7 +23,7 @@ from .continuous_agent import ContinuousEmailAgent
 from .continuous_source import IMAPAgentSource
 from .calendar_assessment import source_context
 from .calendar_proposal import (Candidate, Claim, FIELD_NAMES, INSTRUCTIONS,
-    derive_fields, simple_defaults, edit_simple, evidence_issues, materialize, seed_meeting, strict_schema, validate_fields, validate_reminders)
+    derive_fields, simple_defaults, edit_simple, evidence_issues, materialize, seed_calendar_fields, strict_schema, validate_fields, validate_reminders)
 from .calendar_review import CalendarReview
 from .calendar_write import CalendarWrite
 from app.calendar_writer import CalendarWriter
@@ -103,23 +103,29 @@ class CalendarDraftService:
         return self.repository.transact(update)
 
     @staticmethod
-    def _needs_meeting_defaults(entry):
-        if not entry or entry.get('write') or not (draft := entry.get('draft')) or draft['revision'] != 0:
+    def _needs_schedule_defaults(entry):
+        if not entry or entry.get('write') or not (draft := entry.get('draft')):
             return False
         fields = draft['fields']
-        return fields['kind'] == 'not_applicable' or (fields['kind'] == 'meeting' and
-            (not fields['title'].strip() or not fields['date'] or not fields['all_day'] and not fields['start_time']))
+        kind = fields['kind']
+        if kind in {'meeting', 'task_deadline'} and not fields['start_time']:
+            if kind == 'task_deadline' or not fields['all_day']:
+                return True
+        return draft['revision'] == 0 and (kind == 'not_applicable' or
+            kind in {'meeting', 'task_deadline'} and (not fields['title'].strip() or not fields['date']))
 
-    def _fill_existing_meeting(self, item_id, source_digest):
+    def _fill_existing_schedule(self, item_id, source_digest):
         def fill(document):
             entry = document['items'][item_id]
-            if entry['content_digest'] != source_digest or not self._needs_meeting_defaults(entry):
+            if entry['content_digest'] != source_digest or not self._needs_schedule_defaults(entry):
                 return
             previous = entry['draft']
             draft, fields, evidence, _ = self._assemble_draft(item_id, entry,
                 previous['fields'], previous['evidence'], entry['warnings'])
-            draft.update(revision=previous['revision'] + 1, reminders=previous.get('reminders', [1440,60]))
-            entry.update(draft=draft, original_fields=fields, original_evidence=evidence)
+            draft.update(revision=previous['revision'] + 1, reminders=previous.get('reminders', [1440, 60]), updated_at=now())
+            entry['draft'] = draft
+            if previous['revision'] == 0:
+                entry.update(original_fields=fields, original_evidence=evidence)
             entry.pop('review', None)
             entry.pop('confirmation', None)
         self._mutate(fill)
@@ -143,7 +149,7 @@ class CalendarDraftService:
             writer_built = False
         return {'ok':True,'source':{'id':item_id,'subject':card['header']['subject'],'date':card['header']['date']},
             'model':entry['job'].get('selection',{}).get('model','') if entry else agent_roles.load_role(role=agent_roles.EMAIL_ROLE)['preferred_model'],
-            'job':job,'draft':draft,'needs_meeting_defaults':self._needs_meeting_defaults(entry),**self.review.status(entry),
+            'job':job,'draft':draft,'needs_meeting_defaults':self._needs_schedule_defaults(entry),**self.review.status(entry),
             'write':copy.deepcopy(entry.get('write')) if entry else None,
             'writer_built':writer_built,
             'calendar_writes':bool(entry and entry.get('write',{}).get('state')=='verified')}
@@ -157,8 +163,8 @@ class CalendarDraftService:
         with exclusive_file_lock(self.root/('prepare-'+item_id),timeout=0):
             entry = self.repository.read()['items'].get(item_id)
             if entry:
-                if self._needs_meeting_defaults(entry):
-                    self._fill_existing_meeting(item_id, card['content_digest'])
+                if self._needs_schedule_defaults(entry):
+                    self._fill_existing_schedule(item_id, card['content_digest'])
                 return self.status(item_id)  # No repeated model attempt for this source.
             suggestion = card.get('calendar_suggestion', {})
             if suggestion.get('status') == 'ready':
@@ -246,7 +252,7 @@ class CalendarDraftService:
 
     def _assemble_draft(self, item_id, entry, fields, evidence, warnings):
         tomorrow = self.clock().astimezone(ZoneInfo('Europe/Prague')).date() + timedelta(days=1)
-        fields,evidence=seed_meeting(fields,evidence,entry['job']['input'],tomorrow)
+        fields,evidence=seed_calendar_fields(fields,evidence,entry['job']['input'],tomorrow)
         fields,calculated=simple_defaults(fields)
         for name in calculated:
             evidence[name]={'source':'calculation','quote':'','origin':'calculated'}

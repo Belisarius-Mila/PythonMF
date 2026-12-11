@@ -1,7 +1,7 @@
 (() => {
   const endpoint = "/api/email-agent/calendar-draft";
   let dialog, ui = {}, item, draft, review, write, generation = 0, busy = false, dirty = false;
-  let timer, pollTimer, polls = 0, stopped = false;
+  let pollTimer, polls = 0, stopped = false;
   const el = (tag, text) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node; };
   function button(text, action, secondary = false) {
     const b = el("button", text); b.type = "button"; if (secondary) b.className = "secondary";
@@ -108,14 +108,12 @@
       } catch (error) { if (token === generation) fail(error); }
     }, 1000);
   }
-  function clearTimers() { clearTimeout(timer); clearTimeout(pollTimer); timer = pollTimer = null; }
+  function clearPoll() { clearTimeout(pollTimer); pollTimer = null; }
   function changed(event) {
     if (busy) return;
     dirty = true; review = null;
-    if (event.target === ui.kind && ui.kind.value === "meeting" && !ui.time.value) ui.time.value = "09:00";
-    ui.summary.textContent = ""; ui.conflicts.textContent = ""; clearTimeout(timer);
-    const editingTime = event.type === "input" && [ui.date, ui.time].includes(event.target);
-    if (!editingTime && ui.date.value && (ui.kind.value !== "meeting" || ui.time.value)) timer = setTimeout(() => save(), 600);
+    if (event.target === ui.kind && ui.kind.value !== "all_day" && !ui.time.value) ui.time.value = "09:00";
+    ui.summary.textContent = ""; ui.conflicts.textContent = "";
     controls();
   }
   async function saveValues() {
@@ -123,16 +121,10 @@
     const data = await request({action:"save_simple",id:item.id,expected_revision:draft.revision,values:values()});
     dirty = false; render(data, true);
   }
-  async function save() {
-    if (busy || !dirty) return;
-    busy = true; controls(); const token = generation;
-    try { await saveValues(); if (token === generation) await check(token); }
-    catch (error) { if (token === generation) fail(error); }
-    finally { if (token === generation) { busy = false; controls(); } }
-  }
   async function submit() {
     if (busy || !draft || stopped || write?.state === "verified") return;
-    clearTimeout(timer); busy = true; controls(); const token = generation;
+    busy = true; controls(); const token = generation;
+    let writeRequested = false;
     try {
       await saveValues();
       // A newly edited card is checked automatically before accepting collision consent.
@@ -141,9 +133,10 @@
         if (review?.conflicts?.length) { ui.status.textContent = "Termín koliduje. Můžeš jej upravit nebo zapsat i přes kolizi."; return; }
       }
       ui.status.textContent = "Ověřuji a zapisuji…";
+      writeRequested = true;
       const data = await request({action:"write",id:item.id,expected_revision:draft.revision,review_fingerprint:review?.fingerprint || "",confirmed:true});
       if (token === generation) render(data, true);
-    } catch (error) { if (token === generation) { fail(error); stopped = true; } }
+    } catch (error) { if (token === generation) { fail(error); stopped = writeRequested; } }
     finally { if (token === generation) { busy = false; controls(); } }
   }
   async function authorize() {
@@ -160,10 +153,10 @@
   }
   function close() {
     if (busy) return;
-    clearTimers(); generation++; dialog.close(); draft = review = write = null; dirty = false;
+    clearPoll(); generation++; dialog.close(); draft = review = write = null; dirty = false;
   }
   async function open(selected) {
-    if (busy) return; if (!dialog) create(); clearTimers(); generation++; const token = generation;
+    if (busy) return; if (!dialog) create(); clearPoll(); generation++; const token = generation;
     item = selected; draft = review = write = null; dirty = stopped = false; busy = true; polls = 0;
     ui.subject.textContent = selected.header?.subject || ""; ui.fields.hidden = true; ui.link.hidden = true;
     ui.summary.textContent = ui.conflicts.textContent = ""; ui.permission.hidden = ui.refresh.hidden = true;

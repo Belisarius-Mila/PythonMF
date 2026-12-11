@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import tempfile
@@ -153,15 +153,17 @@ class CalendarAssessmentTests(unittest.TestCase):
             self.assertEqual(result['candidate']['kind'], 'manual_required')
             self.assertTrue(result['input']['manual_reason'])
 
-    def test_ambiguous_deadline_preserves_missing_date_and_cannot_pass_review(self):
+    def test_deadline_without_resolved_date_uses_editable_local_defaults(self):
         self.mail = message('Pošlete podklady do pátku.'); self.source = FakeSource([self.mail])
+        self.service.clock = lambda: datetime(2026, 12, 11, 23, 30, tzinfo=timezone.utc)
         raw = Candidate(kind='task_deadline', all_day=True, date=Claim(value='', source='body', quote='do pátku')).model_dump()
         self.assess(raw)
         view = self.service.execute({**self.payload, 'id': self.mail.item_id, 'expected_content_digest': self.mail.content_digest})
-        self.assertTrue(view['draft']['issues'])
-        self.assertIsNone(view['draft']['normalized'])
-        with self.assertRaises(ValueError):
-            self.service.execute({'action': 'review', 'id': self.mail.item_id, 'expected_revision': 0, 'confirmed': True})
+        draft = view['draft']
+        self.assertEqual((draft['fields']['date'], draft['fields']['start_time']), ('2026-12-13', '09:00'))
+        for field in ('date', 'start_time'):
+            self.assertEqual(draft['evidence'][field]['origin'], 'calculated')
+        self.assertFalse(view['calendar_writes'])
 
     def test_restart_scan_and_reopening_never_repeat_assessment(self):
         calls = Mock(return_value=EmailAssessment(proposal(), calendar_suggestion(self.mail, candidate(), model='synthetic')))

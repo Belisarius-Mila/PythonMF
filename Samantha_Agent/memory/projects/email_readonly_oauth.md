@@ -2275,3 +2275,16 @@ začátku, obnovu staršího návrhu a návrat k již potvrzenému či nejistém
 Zápis nadále využívá stávající kontrolu kolizí a výslovné potvrzení uživatele.
 Formální pozvánky a opakování používají dosavadní ruční postup.
 Míla schválil p+n. Provozní důkaz je registrovaná účtenka vydání.
+
+## 2026-12-11 12:36 CET — Editace schůzky a termínu bez přerušení
+
+Do kalendáře odešle rozpracované hodnoty při kliknutí na Zapsat do kalendáře.
+Po uložení nové revize proběhne kontrola kolizí. Viditelný stav již potvrzeného
+nebo nejistého zápisu si zachovává vlastní cestu. Pro typ Termín i běžnou schůzku
+se chybějící čas doplní z jednoznačného údaje nebo výchozí hodnotou 09:00.
+Při otevření starého konceptu se pro doplnění použije původní zdroj a ručně
+vyplněné hodnoty mají přednost. Explicitní typ Celý den zobrazuje pouze datum.
+
+Ověřeno 88 cílenými Python testy, Node scénářem a porovnáním původního a
+opraveného editoru v Edge se syntetickou zprávou. Registrované vydání vede
+projekt Cockpit.

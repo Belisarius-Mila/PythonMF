@@ -4162,3 +4162,24 @@ začátku, obnovu staršího návrhu a návrat k již potvrzenému či nejistém
 Zápis nadále využívá stávající kontrolu kolizí a výslovné potvrzení uživatele.
 Formální pozvánky a opakování používají dosavadní ruční postup.
 Míla schválil p+n. Provozní důkaz je registrovaná účtenka vydání.
+
+## 2026-12-11 12:36 CET — Oprava vyplňování termínu z e-mailu
+
+**Hotovo**
+
+Při psaní název i čas drží fokus. Také dříve upravený Termín dostane při
+otevření návrh chybějícího času, včetně výchozí hodnoty 09:00.
+
+**Rozhodnutí**
+
+Úpravy se odešlou při kliknutí na Zapsat do kalendáře. Při nově nalezené
+kolizi se před zápisem vyžádá další výslovný souhlas.
+
+**Další krok**
+
+Schválené p+n přes project-cockpit. Provozní důkaz je účtenka vydání.
+
+**Technický důkaz**
+
+88 cílených Python testů a Node PASS. Edge se syntetickou zprávou
+reprodukoval výpadek fokusu před opravou a po opravě prošel.

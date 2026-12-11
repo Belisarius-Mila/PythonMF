@@ -1779,6 +1779,11 @@ Doplnění 12112026 — obnova Data po restartu ve druhém okně VS Code:
 - Řešení nalezeno: 24102026
 - Řešení: lokální změna a úspěšné potvrzení save zvýší generaci čtecích požadavků. Odpověď s původní generací se nesmí aplikovat ani skrýt rozpracovaný formulář. Ověřit oba souběhy s řízenými odpověďmi, nejen běžné uložení/reload. Nový DOM scénář FAIL před opravou → PASS po ní; žádná migrace uložených dat.
 
+- Doplnění 11122026 — Zakázání rozpracovaného pole při autosave samo odebere
+  fokus i bez přepsání opožděným GET. Je-li ve formuláři jediná potvrzovací
+  akce, ulož rozepsané hodnoty při ní. Ověř v prohlížeči fokus i hodnotu
+  po prodlevě delší než původní autosave.
+
 ### LL-083 — Po uzavřeném kroku dlouhého vlákna doporuč nový chat s bodem navázání
 
 - Problém: dlouhý rozhovor zatěžuje pracovní kontext; přechod bez uloženého stavu ztěžuje navázání a záměna `/new` za obnovu může odvést od existujícího návrhu.

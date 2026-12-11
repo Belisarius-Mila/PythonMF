@@ -132,6 +132,30 @@ class EmailCalendarDraftTests(unittest.TestCase):
         self.assertEqual(self.prepare()['draft'],view['draft'])
         self.assertEqual((self.source_reads,self.driver.calls),(1,1))
 
+    def test_existing_edited_deadline_gets_source_time_and_keeps_user_fields(self):
+        self.select_source(message('Podklady potřebuji v 14.30.'),'legacy-deadline')
+        self.driver.result=Candidate(kind='task_deadline', all_day=True).model_dump()
+        self.complete()
+        # Older simple editors saved deadlines without a time.
+        edited=self.service.execute({'action':'save_simple','id':self.observed.item_id,'expected_revision':0,
+            'values':{'title':'Vlastní termín','start':'2027-01-04','kind':'task_deadline','location':'Brno'}})
+        self.assertEqual(edited['draft']['fields']['start_time'],'')
+        self.assertTrue(edited['needs_meeting_defaults'])
+
+        view=self.prepare()
+        draft=view['draft']; fields=draft['fields']
+        self.assertEqual(draft['revision'],2)
+        self.assertEqual((fields['title'],fields['date'],fields['start_time'],fields['location']),
+                         ('Vlastní termín','2027-01-04','14:30','Brno'))
+        self.assertEqual(fields['kind'],'task_deadline')
+        self.assertFalse(fields['all_day'])
+        self.assertEqual(draft['evidence']['title']['origin'],'user')
+        self.assertEqual(draft['evidence']['start_time']['origin'],'email_quote')
+        self.assertEqual(draft['normalized'],{'deadline':'2027-01-04T13:30:00+00:00'})
+        self.assertFalse(view['calendar_writes'])
+        self.assertEqual(self.prepare()['draft'],draft)
+        self.assertEqual((self.source_reads,self.driver.calls),(1,1))
+
     def test_different_request_ids_double_click_and_restart_never_repeat_model(self):
         self.prepare();self.service.execute({**self.payload,'request_id':'a-different-id'})
         self.assertEqual(len(self.callbacks),1);self.callbacks.pop(0)()
@@ -201,7 +225,7 @@ class EmailCalendarDraftTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.prepare()
         self.assertEqual(self.source_reads,0)
 
-    def test_deadline_proposal_preserves_missing_time_and_requires_date_review(self):
+    def test_deadline_proposal_seeds_time_and_requires_unverified_date_review(self):
         self.observed=message('Pošlete podklady do pátku.')
         self.worker=ContinuousEmailAgent(Path(self.temp.name)/'deadline')
         self.worker.cycle(FakeSource([self.observed]),lambda _:proposal())
@@ -210,7 +234,9 @@ class EmailCalendarDraftTests(unittest.TestCase):
         self.driver.result=Candidate(kind='task_deadline',date=Claim(value='2026-11-13',source='body',quote='do pátku'),all_day=True).model_dump()
         draft=self.complete()['draft']
         self.assertEqual(draft['fields']['kind'],'task_deadline')
-        self.assertEqual(draft['fields']['start_time'],'');self.assertEqual(draft['fields']['duration_minutes'],'')
+        self.assertEqual(draft['fields']['start_time'],'09:00')
+        self.assertEqual(draft['evidence']['start_time']['origin'],'calculated')
+        self.assertEqual(draft['fields']['duration_minutes'],'')
         self.assertTrue(any('interpretace' in issue for issue in draft['issues']))
         self.assertIsNone(draft['normalized'])
 

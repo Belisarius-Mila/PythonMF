@@ -1,8 +1,12 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const nodes={};
+let activeElement;
 class Element {
  constructor(tag){this.tag=tag;this.children=[];this.listeners={};this.dataset={};this.value='';this.disabled=false;this.hidden=false;this.open=false;this.textContent='';}
  set id(v){this._id=v;nodes[v]=this;}get id(){return this._id;}
+ set disabled(value){this._disabled=value;if(value&&activeElement===this)activeElement=null;}
+ get disabled(){return this._disabled;}
+ focus(){assert(!this.disabled);activeElement=this;}
  append(...children){this.children.push(...children);}replaceChildren(...children){this.children=children;}
  setAttribute(key,value){this[key]=value;}addEventListener(event,fn){this.listeners[event]=fn;}
  showModal(){this.open=true;}close(){this.open=false;}
@@ -34,19 +38,36 @@ function input(key,value,type='input'){const n=nodes['calendarDraft_'+key];n.val
  assert.equal(nodes.calendarDraft_time.value,'10:00');assert.equal(nodes.calendarDraft_time.type,'time');
  assert(!nodes.calendarDraft_time.disabled);assert.equal(nodes.calendarDraft_title.value,'Schůzka');
  assert(all(body).some(n=>n.textContent.includes('Konec 12:30')));assert(!button('Zapsat do kalendáře').disabled);
- // Autosave sends exactly four editable values and the loaded revision, followed by automatic collision check.
- input('title','Moje schůzka');input('location','');
+ // Pauses during typing keep the active input, and only Submit saves and checks the edited revision.
+ const callsBeforeTyping=requests.length;
+ const title=nodes.calendarDraft_title;
+ title.focus();
+ for(const value of ['M','Moje','Moje schůzka']) {
+  input('title',value);
+  if ([...timers.values()].some(t=>t.ms===600)) await timer(600);
+  assert.equal(activeElement,title);
+  assert.equal(title.value,value);
+  assert.equal(requests.length,callsBeforeTyping);
+ }
+ input('location','');
  input('date','2026-11-12');
- assert(![...timers.values()].some(t=>t.ms===600));
- input('time','11:20','change');
+ const time=nodes.calendarDraft_time;
+ time.focus();
+ for(const type of ['input','change']) {
+  input('time','11:20',type);
+  if ([...timers.values()].some(t=>t.ms===600)) await timer(600);
+  assert.equal(activeElement,time);
+  assert.equal(requests.length,callsBeforeTyping);
+ }
  const edited={...complete,draft:{...complete.draft,revision:1,fields:{...fields,title:'Moje schůzka',location:'',date:'2026-11-12',start_time:'11:20'}}};
  const editedReview={...edited,review:{...reviewed.review,fingerprint:'fingerprint-2'}};
- queue.push(edited,editedReview);await timer(600);
+ let resolveWrite;
+ queue.push(edited,editedReview,new Promise(resolve=>resolveWrite=resolve));
+ const writing=button('Zapsat do kalendáře').listeners.click();await tick();
  const save=requests.find(r=>r.payload?.action==='save_simple').payload;
- assert.deepEqual(Object.keys(save.values).sort(),['kind','location','start','title']);assert.equal(save.expected_revision,0);assert.equal(save.values.location,'');assert.equal(save.values.start,'2026-11-12T11:20');
- assert.equal(requests.at(-1).payload.action,'review');
- // No extra checkbox/confirmation; the primary button creates the exact reviewed event once.
- let resolveWrite;queue.push(new Promise(resolve=>resolveWrite=resolve));const writing=button('Zapsat do kalendáře').listeners.click();await tick();
+ assert.deepEqual(save.values,{kind:'meeting',location:'',start:'2026-11-12T11:20',title:'Moje schůzka'});assert.equal(save.expected_revision,0);
+ assert.deepEqual(requests.slice(callsBeforeTyping).map(r=>r.payload.action),['save_simple','review','write']);
+ assert.equal(requests.at(-2).payload.expected_revision,1);
  assert(button('Zrušit').disabled);button('Zrušit').listeners.click();assert(api.isOpen());assert(nodes.calendarDraft_title.disabled);
  const written={...editedReview,write:{state:'verified',message:'Zapsáno.',event:{operation_id:'synthetic'}}};resolveWrite(written);await writing;
  assert.equal(requests.at(-1).payload.action,'write');assert.equal(requests.at(-1).payload.review_fingerprint,'fingerprint-2');
@@ -57,10 +78,12 @@ function input(key,value,type='input'){const n=nodes['calendarDraft_'+key];n.val
  queue.push(legacy,complete,reviewed);await api.open(item);
  assert.equal(requests.at(-2).payload.action,'prepare');assert.equal(nodes.calendarDraft_time.value,'10:00');
  button('Zrušit').listeners.click();
- // A date-only deadline leaves the separate time input available.
- const dateOnly={...complete,draft:{...complete.draft,fields:{...fields,kind:'task_deadline',all_day:true,start_time:''}}};
- queue.push(dateOnly,dateOnly);await api.open(item);
- assert.equal(nodes.calendarDraft_time.value,'');assert(!nodes.calendarDraft_time.disabled);
+ // A previously edited date-only deadline opens with a proposed, editable time.
+ const deadline={...complete,draft:{...complete.draft,revision:8,fields:{...fields,kind:'task_deadline',start_time:'09:00'}}};
+ const dateOnly={...deadline,needs_meeting_defaults:true,draft:{...deadline.draft,revision:7,fields:{...deadline.draft.fields,all_day:true,start_time:''}}};
+ queue.push(dateOnly,deadline,deadline);await api.open(item);
+ assert.equal(requests.at(-2).payload.action,'prepare');
+ assert.equal(nodes.calendarDraft_time.value,'09:00');assert(!nodes.calendarDraft_time.disabled);
  assert(!all(body).find(n=>n.children.includes(nodes.calendarDraft_time)).hidden);
  button('Zrušit').listeners.click();
  // Reopening a saved event never calls model or writes again.
@@ -70,6 +93,14 @@ function input(key,value,type='input'){const n=nodes['calendarDraft_'+key];n.val
  const collision={...reviewed,review:{...reviewed.review,conflicts:[{title:'Jiná schůzka'}]}};
  queue.push(complete,collision);await api.open(item);assert(button('Zapsat i přes kolizi'));assert(all(body).some(n=>n.textContent==='Kolize: Jiná schůzka.'));
  queue.push(written);await button('Zapsat i přes kolizi').listeners.click();button('Zavřít').listeners.click();
+ // A collision discovered on the first submit after edits requires a separate click.
+ queue.push(complete,reviewed);await api.open(item);input('title','Moje schůzka');
+ queue.push(edited,{...editedReview,review:{...editedReview.review,conflicts:[{title:'Jiná schůzka'}]}});
+ const beforeCollision=requests.length;
+ await button('Zapsat do kalendáře').listeners.click();
+ assert.deepEqual(requests.slice(beforeCollision).map(r=>r.payload.action),['save_simple','review']);
+ assert(button('Zapsat i přes kolizi'));assert.equal(title.value,'Moje schůzka');
+ button('Zrušit').listeners.click();
  // A failed model POST cannot be retried by status refresh or reopen.
  queue.push(initial,new Error('Lost model response'));await api.open(item);
  const prepares=requests.filter(r=>r.payload?.action==='prepare').length;
@@ -88,9 +119,13 @@ function input(key,value,type='input'){const n=nodes['calendarDraft_'+key];n.val
   queue.push(written);await button('Ověřit původní zápis').listeners.click();
   assert.equal(requests.at(-1).payload.action,'write');button('Zavřít').listeners.click();
  }
- // CAS failure preserves edits, and closing cancels any pending autosave.
- queue.push(complete,reviewed);await api.open(item);input('title','Neztratit');queue.push({ok:false,message:'Revision conflict'});await timer(600);
+ // CAS failure preserves edits, and cancelling leaves unsent changes local.
+ queue.push(complete,reviewed);await api.open(item);input('title','Neztratit');
+ queue.push({ok:false,message:'Revision conflict'});await button('Zapsat do kalendáře').listeners.click();
+ assert.equal(requests.at(-1).payload.action,'save_simple');
  assert.equal(nodes.calendarDraft_title.value,'Neztratit');assert(all(body).some(n=>n.textContent==='Revision conflict'));
- input('location','Pending');button('Zrušit').listeners.click();assert(!api.isOpen());assert(![...timers.values()].some(t=>t.ms===600||t.ms===1000));
+ const beforeCancel=requests.length;
+ input('location','Pending');button('Zrušit').listeners.click();
+ assert(!api.isOpen());assert.equal(requests.length,beforeCancel);assert.equal(timers.size,0);
  assert.equal(queue.length,0);console.log('Simple calendar frontend: PASS');
 })().catch(error=>{console.error(error);process.exitCode=1;});
