@@ -21,24 +21,29 @@ const complete={...initial,job:{status:'completed'},draft:{revision:0,fields,rem
 const reviewed={...complete,review:{fingerprint:'fingerprint-1',valid:true,conflicts:[],target:{title:'Osobní'}}};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function timer(ms){const pair=[...timers].find(([,t])=>t.ms===ms);assert(pair,'Missing timer '+ms);timers.delete(pair[0]);await pair[1].fn();}
-function input(key,value){const n=nodes['calendarDraft_'+key];n.value=value;n.listeners.input({target:n});}
+function input(key,value,type='input'){const n=nodes['calendarDraft_'+key];n.value=value;n.listeners[type]({type,target:n});}
 (async()=>{
  // One source click prepares automatically; polling is GET-only, and no repeated model attempt.
  queue.push(initial,{...initial,job:{status:'queued'}});await api.open(item);
  assert(api.isOpen());assert.equal(requests.length,2);assert.equal(requests[1].payload.action,'prepare');assert.equal(requests[1].payload.expected_content_digest,item.content_digest);
- assert.equal(all(body).filter(n=>n.tag==='input'||n.tag==='select').length,4);
+ assert.equal(all(body).filter(n=>n.tag==='input'||n.tag==='select').length,5);
  assert(!all(body).some(n=>n.tag==='blockquote'||n.tag==='img'||n.tag==='script'||n.type==='checkbox'));
  for(const old of ['Připravit návrh modelem','Uložit návrh','Potvrdit návrh'])assert(!button(old));
  queue.push(complete,reviewed);await timer(1000);
- assert.equal(nodes.calendarDraft_start.value,'2026-11-11T10:00');assert.equal(nodes.calendarDraft_title.value,'Schůzka');
+ assert.equal(nodes.calendarDraft_date.value,'2026-11-11');assert.equal(nodes.calendarDraft_date.type,'date');
+ assert.equal(nodes.calendarDraft_time.value,'10:00');assert.equal(nodes.calendarDraft_time.type,'time');
+ assert(!nodes.calendarDraft_time.disabled);assert.equal(nodes.calendarDraft_title.value,'Schůzka');
  assert(all(body).some(n=>n.textContent.includes('Konec 12:30')));assert(!button('Zapsat do kalendáře').disabled);
  // Autosave sends exactly four editable values and the loaded revision, followed by automatic collision check.
  input('title','Moje schůzka');input('location','');
- const edited={...complete,draft:{...complete.draft,revision:1,fields:{...fields,title:'Moje schůzka',location:''}}};
+ input('date','2026-11-12');
+ assert(![...timers.values()].some(t=>t.ms===600));
+ input('time','11:20','change');
+ const edited={...complete,draft:{...complete.draft,revision:1,fields:{...fields,title:'Moje schůzka',location:'',date:'2026-11-12',start_time:'11:20'}}};
  const editedReview={...edited,review:{...reviewed.review,fingerprint:'fingerprint-2'}};
  queue.push(edited,editedReview);await timer(600);
  const save=requests.find(r=>r.payload?.action==='save_simple').payload;
- assert.deepEqual(Object.keys(save.values).sort(),['kind','location','start','title']);assert.equal(save.expected_revision,0);assert.equal(save.values.location,'');
+ assert.deepEqual(Object.keys(save.values).sort(),['kind','location','start','title']);assert.equal(save.expected_revision,0);assert.equal(save.values.location,'');assert.equal(save.values.start,'2026-11-12T11:20');
  assert.equal(requests.at(-1).payload.action,'review');
  // No extra checkbox/confirmation; the primary button creates the exact reviewed event once.
  let resolveWrite;queue.push(new Promise(resolve=>resolveWrite=resolve));const writing=button('Zapsat do kalendáře').listeners.click();await tick();
@@ -47,6 +52,17 @@ function input(key,value){const n=nodes['calendarDraft_'+key];n.value=value;n.li
  assert.equal(requests.at(-1).payload.action,'write');assert.equal(requests.at(-1).payload.review_fingerprint,'fingerprint-2');
  const link=all(body).find(n=>n.tag==='a');assert(!link.hidden);assert.equal(link.href,'/calendar/?email='+item.id);assert(button('Zapsat do kalendáře').hidden);
  button('Zavřít').listeners.click();
+ // Reopening an untouched legacy card fills defaults through the same source-bound prepare action.
+ const legacy={...complete,needs_meeting_defaults:true,draft:{...complete.draft,fields:{...fields,date:'',start_time:''}}};
+ queue.push(legacy,complete,reviewed);await api.open(item);
+ assert.equal(requests.at(-2).payload.action,'prepare');assert.equal(nodes.calendarDraft_time.value,'10:00');
+ button('Zrušit').listeners.click();
+ // A date-only deadline leaves the separate time input available.
+ const dateOnly={...complete,draft:{...complete.draft,fields:{...fields,kind:'task_deadline',all_day:true,start_time:''}}};
+ queue.push(dateOnly,dateOnly);await api.open(item);
+ assert.equal(nodes.calendarDraft_time.value,'');assert(!nodes.calendarDraft_time.disabled);
+ assert(!all(body).find(n=>n.children.includes(nodes.calendarDraft_time)).hidden);
+ button('Zrušit').listeners.click();
  // Reopening a saved event never calls model or writes again.
  const oldCount=requests.filter(r=>r.payload?.action==='prepare').length;
  queue.push(written);await api.open(item);assert.equal(requests.filter(r=>r.payload?.action==='prepare').length,oldCount);button('Zavřít').listeners.click();

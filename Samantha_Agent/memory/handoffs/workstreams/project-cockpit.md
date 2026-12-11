@@ -3927,3 +3927,18 @@ Technický důkaz: manifest636b8f7f1f73…, stav úklidu private
 photos_test_cleanup_20261130/receipt.json; konečná brána a lokální commit
 v completion.json téhož adresáře. Mazání adresářů/originálů ani nové placené
 volání nejsou součástí programu. Hotové popisy a účtenky zůstávají.
+
+## 2026-12-11 — Editovatelná schůzka z e-mailu
+
+V kartě Do kalendáře mají téma, datum a hodina vlastní editovatelná pole.
+Předvyplnění zachovává údaje návrhu. Když model vynechá jednoznačné výslovné
+datum nebo čas, lze ho doplnit z textu zprávy. Chybějící téma přebírá předmět,
+případně se použije Schůzka, termín má jako výchozí hodnotu zítřek v Praze
+a 09:00. Již upravené koncepty mají přednost. Starší neupravený koncept
+lze doplnit při otevření ze stejného zdroje bez opakovaného modelového tahu.
+
+Zkouška přes editor a službu pokrývá vynechaný údaj, ruční změny obou částí
+začátku, obnovu staršího návrhu a návrat k již potvrzenému či nejistému zápisu.
+Zápis nadále využívá stávající kontrolu kolizí a výslovné potvrzení uživatele.
+Formální pozvánky a opakování používají dosavadní ruční postup.
+Míla schválil p+n. Provozní důkaz je registrovaná účtenka vydání.

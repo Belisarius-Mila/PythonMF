@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import replace
+from datetime import datetime, timezone
 from email.message import EmailMessage
 from pathlib import Path
 import json
@@ -18,9 +19,9 @@ from tests.test_continuous_email_agent import FakeSource,proposal
 BODY='Schůzka dne 11.11.2026 od 10:00 do 11:00. Pásmo Europe/Prague. Místo Praha. https://meet.example.test/room'
 
 
-def message(body=BODY, *, formal=False):
+def message(body=BODY, *, formal=False, subject='Schůzka'):
     mail=EmailMessage();mail['From']='sender@example.test';mail['To']='recipient@example.test'
-    mail['Subject']='Schůzka';mail['Date']='Sat, 07 Nov 2026 08:00:00 +0100'
+    mail['Subject']=subject;mail['Date']='Sat, 07 Nov 2026 08:00:00 +0100'
     mail.set_content(body)
     if formal:mail.add_attachment('BEGIN:VCALENDAR\nMETHOD:REQUEST\nEND:VCALENDAR',subtype='calendar',filename='invite.ics')
     raw=mail.as_bytes()
@@ -47,13 +48,17 @@ class Driver:
 class EmailCalendarDraftTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
-        self.worker=ContinuousEmailAgent(Path(self.temp.name)/'private')
-        self.observed=message();self.worker.cycle(FakeSource([self.observed]),lambda _:proposal())
         self.driver=Driver();self.source_reads=0;self.callbacks=[]
         class Source:
             def read_item(inner,item):
                 self.source_reads+=1;return self.observed
         self.factory=lambda *_:Source()
+        self.select_source(message(),'private')
+
+    def select_source(self, observed, name):
+        self.observed=observed
+        self.worker=ContinuousEmailAgent(Path(self.temp.name)/name)
+        self.worker.cycle(FakeSource([self.observed]),lambda _:proposal())
         self.service=CalendarDraftService(self.worker,source_factory=self.factory,driver=self.driver,launcher=self.callbacks.append)
         self.payload={'action':'prepare','id':self.observed.item_id,'expected_content_digest':self.observed.content_digest,
                       'request_id':'synthetic-calendar-request-1','confirmed':True}
@@ -76,6 +81,56 @@ class EmailCalendarDraftTests(unittest.TestCase):
         self.assertEqual(view['draft']['normalized']['start'],'2026-11-11T09:00:00+00:00')
         self.assertEqual(view['draft']['source_digest'],self.observed.content_digest)
         self.assertEqual(self.worker.status(),before)
+
+    def test_meeting_without_source_details_has_editable_defaults(self):
+        self.select_source(message('Děkuji za zprávu.',subject=''),'no-details')
+        self.service.clock=lambda: datetime(2026,12,11,23,30,tzinfo=timezone.utc)
+        self.driver.result=Candidate(kind='not_applicable').model_dump()
+        fields=self.complete()['draft']['fields']
+        self.assertEqual((fields['title'],fields['date'],fields['start_time']),('Schůzka','2026-12-13','09:00'))
+        result=self.service.execute({
+            'action':'save_simple','id':self.observed.item_id,'expected_revision':0,
+            'values':{'title':'Porada','start':'2026-12-15T13:15','kind':'meeting','location':''},
+        })
+        edited=result['draft']['fields']
+        self.assertEqual((edited['title'],edited['date'],edited['start_time'],edited['end_time']),
+                         ('Porada','2026-12-15','13:15','14:15'))
+        self.assertFalse(result['calendar_writes'])
+
+    def test_selected_mail_recovers_explicit_date_when_model_omits_it(self):
+        self.select_source(message('S pracemi se může začít od 4.1.2027, je to pondělí.'),'literal-date')
+        self.driver.result=Candidate(kind='not_applicable').model_dump()
+        view=self.complete()
+        draft=view['draft']
+        fields=draft['fields']
+        self.assertEqual((fields['kind'],fields['title'],fields['date'],fields['start_time']),
+                         ('meeting','Schůzka','2027-01-04','09:00'))
+        self.assertEqual(draft['evidence']['date'],{'origin':'email_quote','source':'body','quote':'4.1.2027'})
+        self.assertEqual(draft['evidence']['start_time']['origin'],'calculated')
+        self.assertFalse(view['calendar_writes'])
+
+    def test_untouched_legacy_draft_gets_defaults_on_click_without_repeating_attempt(self):
+        self.select_source(message('Navrhuji schůzku v 14.30.'),'legacy')
+        self.service.clock=lambda: datetime(2026,12,11,23,30,tzinfo=timezone.utc)
+        self.driver.result=Candidate(kind='not_applicable').model_dump()
+        self.complete()
+        old_fields, old_evidence, _=materialize(self.driver.result,source_context(self.observed))
+        def restore_old(document):
+            draft=document['items'][self.observed.item_id]['draft']
+            draft.update(fields=old_fields,evidence=old_evidence)
+        self.service._mutate(restore_old)
+        before=self.service.repository.read()
+        self.assertTrue(self.service.status(self.observed.item_id)['needs_meeting_defaults'])
+        self.assertEqual(self.service.repository.read(),before)
+        view=self.prepare()
+        self.assertFalse(view['needs_meeting_defaults'])
+        self.assertEqual(view['draft']['revision'],1)
+        fields=view['draft']['fields']
+        self.assertEqual((fields['date'],fields['start_time'],fields['end_time']),('2026-12-13','14:30','15:30'))
+        self.assertEqual(view['draft']['evidence']['date']['origin'],'calculated')
+        self.assertEqual(view['draft']['evidence']['start_time']['origin'],'email_quote')
+        self.assertEqual(self.prepare()['draft'],view['draft'])
+        self.assertEqual((self.source_reads,self.driver.calls),(1,1))
 
     def test_different_request_ids_double_click_and_restart_never_repeat_model(self):
         self.prepare();self.service.execute({**self.payload,'request_id':'a-different-id'})

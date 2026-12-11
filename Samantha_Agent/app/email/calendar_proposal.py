@@ -20,7 +20,9 @@ Rozliš meeting (schůzka), task_deadline (např. pošlete podklady do pátku), 
 Pro každý údaj uveď navrženou value, přesnou krátkou quote a její source subject/date/body/html.
 Citace musí být doslovný podřetězec dané části. Nevymýšlej jméno, datum, rok, místo, odkaz,
 délku ani časové pásmo. Neznámé hodnoty jsou prázdné, source=none, quote prázdná.
-Název lze stručně navrhnout z předmětu. Normalizace: date/end_date YYYY-MM-DD,
+Téma navrhni z předmětu a obsahu. Uveď i jednotlivé výslovně uvedené údaje, když
+chybí zbytek termínu nebo jde o obecný návrh dostupnosti. Kvůli chybějícímu času
+nevynechávej jasné datum. Normalizace: date/end_date YYYY-MM-DD,
 start_time/end_time HH:MM, duration_minutes celé minuty jako řetězec, time_zone IANA.
 Relativní datum posuzuj vůči datu původní zprávy; když referenční datum chybí nebo je
 nejednoznačné, datum nedoplňuj. Nejasnosti a variantní termíny výslovně uveď v uncertainties.
@@ -97,6 +99,62 @@ def materialize(candidate, source):
         evidence[name] = {'source': claim.source, 'quote': claim.quote,
                           'origin': 'email_quote' if claim.value and claim.quote else 'inferred' if claim.value else 'missing'}
     return fields, evidence, candidate.uncertainties
+
+
+
+EXPLICIT_DATE = re.compile(r'(?<![\d.])(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\s*\d{1,2}\.\s*\d{4})(?!\d)')
+EXPLICIT_TIME = re.compile(
+    r'(?<![\d:])(?:(?:[01]?\d|2[0-3]):[0-5]\d|'
+    r'\b(?:v|od)\s+(?:[01]?\d|2[0-3])(?:\.[0-5]\d(?!\d|\.\s*\d)|\s+hod(?:in)?\b|\s+h\b))(?![\d:])',
+    re.I,
+)
+
+
+def seed_meeting(fields, evidence, source, tomorrow):
+    """Fill a manually opened meeting from literal evidence and local defaults."""
+    if fields['kind'] not in {'meeting', 'not_applicable'}:
+        return fields, evidence
+    fields = {**fields, 'kind': 'meeting', 'all_day': fields['kind'] == 'meeting' and fields['all_day']}
+    evidence = dict(evidence)
+
+    def set_field(name, value, part='calculation', quote=''):
+        fields[name] = value
+        evidence[name] = {'source': part, 'quote': quote, 'origin': 'email_quote' if quote else 'calculated'}
+
+    if not fields['title'].strip():
+        subject = source.get('subject', '').strip()[:1000]
+        if subject:
+            set_field('title', subject, 'subject', subject)
+        else:
+            set_field('title', 'Schůzka')
+
+    for name, pattern, default in [('date', EXPLICIT_DATE, tomorrow.isoformat()), ('start_time', EXPLICIT_TIME, '09:00')]:
+        if fields[name] or (name == 'start_time' and fields['all_day']):
+            continue
+        found = {}
+        # body is the provider's plain-text view, including HTML-only messages.
+        for part in ('subject', 'body'):
+            for match in pattern.finditer(source.get(part, '')):
+                quote = match.group()
+                try:
+                    if name == 'date':
+                        if '-' in quote:
+                            value = date.fromisoformat(quote).isoformat()
+                        else:
+                            day, month, year = (int(piece) for piece in quote.split('.'))
+                            value = date(year, month, day).isoformat()
+                    else:
+                        hour, *minutes = re.findall(r'\d+', quote)
+                        value = f"{int(hour):02d}:{int(minutes[0]) if minutes else 0:02d}"
+                except ValueError:
+                    continue
+                found.setdefault(value, (part, quote))
+        if len(found) == 1:
+            value, (part, quote) = next(iter(found.items()))
+            set_field(name, value, part, quote)
+        else:
+            set_field(name, default)
+    return fields, evidence
 
 
 def check_shape(fields):

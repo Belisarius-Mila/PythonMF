@@ -2260,3 +2260,18 @@ Další krok: Obnovit Cockpit a u další reklamy využít novou odesílatelskou
 Navrhované další kroky: Fyzická přejímka na iPhonu. Již uložená úzká pravidla dál nešířit hromadně; nové kliknutí vytvoří odesílatelské pravidlo.
 
 Technický důkaz:638testová brána PASS a Terra d1c99c88509a4e6af99af5b53386d8c4 potvrdila2 commity/Cockpit5/5, přesné živé HTML. Cleanup183/6, pracovní soubor −365370 B; všechny původní identity/145 pravidel/6 ručních záležitostí/zdroje a doklady SMTP/archivu zachované. Instalovaná0109311e377/377 hashově přesná, readiness ready, owned/loaded/enabled, první původní check a633473ad7bc4f6daaab92683c9079c8 completed/8 bez chyby;8 nových položek448 celkem. Role a nastavení byteově beze změny; UID epochy stejné, kurzory pouze postoupily. Finální p+n a podrobné redigované účtenky: private email_visibility_sender_scope_20261129/completion.json, preservation-verification.json, first-check-result.json. Fyzický telefon neověřený.
+
+## 2026-12-11 — Editovatelná schůzka z e-mailu
+
+V kartě Do kalendáře mají téma, datum a hodina vlastní editovatelná pole.
+Předvyplnění zachovává údaje návrhu. Když model vynechá jednoznačné výslovné
+datum nebo čas, lze ho doplnit z textu zprávy. Chybějící téma přebírá předmět,
+případně se použije Schůzka, termín má jako výchozí hodnotu zítřek v Praze
+a 09:00. Již upravené koncepty mají přednost. Starší neupravený koncept
+lze doplnit při otevření ze stejného zdroje bez opakovaného modelového tahu.
+
+Zkouška přes editor a službu pokrývá vynechaný údaj, ruční změny obou částí
+začátku, obnovu staršího návrhu a návrat k již potvrzenému či nejistému zápisu.
+Zápis nadále využívá stávající kontrolu kolizí a výslovné potvrzení uživatele.
+Formální pozvánky a opakování používají dosavadní ruční postup.
+Míla schválil p+n. Provozní důkaz je registrovaná účtenka vydání.

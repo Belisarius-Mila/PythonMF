@@ -4147,3 +4147,18 @@ neúspěch, jediné opakování pouze CI a nový úspěch jsou zachované vedle
 release-result.json/release-verification.json a completion.json pod
 private/ci_italian_dns_fix_20261203/. Tento výsledkový lokální zápis patří
 do příštího GitHub balíčku; není důvodem k dalšímu p+n.
+
+## 2026-12-11 — Editovatelná schůzka z e-mailu
+
+V kartě Do kalendáře mají téma, datum a hodina vlastní editovatelná pole.
+Předvyplnění zachovává údaje návrhu. Když model vynechá jednoznačné výslovné
+datum nebo čas, lze ho doplnit z textu zprávy. Chybějící téma přebírá předmět,
+případně se použije Schůzka, termín má jako výchozí hodnotu zítřek v Praze
+a 09:00. Již upravené koncepty mají přednost. Starší neupravený koncept
+lze doplnit při otevření ze stejného zdroje bez opakovaného modelového tahu.
+
+Zkouška přes editor a službu pokrývá vynechaný údaj, ruční změny obou částí
+začátku, obnovu staršího návrhu a návrat k již potvrzenému či nejistému zápisu.
+Zápis nadále využívá stávající kontrolu kolizí a výslovné potvrzení uživatele.
+Formální pozvánky a opakování používají dosavadní ruční postup.
+Míla schválil p+n. Provozní důkaz je registrovaná účtenka vydání.

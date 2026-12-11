@@ -22,7 +22,10 @@
     form.append(el("h2", "Do kalendáře")); ui.subject = el("p"); ui.status = el("p");
     ui.status.setAttribute("role", "status"); ui.status.setAttribute("aria-live", "polite");
     form.append(ui.subject, ui.status);
-    ui.fields = el("section"); ui.fields.append(field("title", "Název"), field("start", "Začátek", "datetime-local"), field("kind", "Typ"), field("location", "Místo (nepovinné)"));
+    ui.fields = el("section");
+    const title = field("title", "Téma"), day = field("date", "Datum", "date");
+    ui.timeLabel = field("time", "Čas", "time"); ui.time.step = "60";
+    ui.fields.append(title, day, ui.timeLabel, field("kind", "Typ"), field("location", "Místo (nepovinné)"));
     form.append(ui.fields); ui.summary = el("p"); ui.conflicts = el("p"); form.append(ui.summary, ui.conflicts);
     ui.link = el("a", "Otevřít událost"); ui.link.hidden = true; form.append(ui.link);
     ui.savedActions=el("div");form.append(ui.savedActions);
@@ -33,9 +36,14 @@
     dialog.append(form); dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
     document.body.append(dialog);
   }
-  const values = () => ({title:ui.title.value, start:ui.start.value, kind:ui.kind.value, location:ui.location.value});
+  function values() {
+    const time = ui.kind.value === "all_day" ? "" : ui.time.value;
+    const start = ui.date.value + (time ? "T" + time : "");
+    return {title:ui.title.value, start, kind:ui.kind.value, location:ui.location.value};
+  }
   function controls() {
-    for (const key of ["title","start","kind","location"]) ui[key].disabled = busy || !draft || Boolean(write && write.state !== "blocked");
+    ui.timeLabel.hidden = ui.kind.value === "all_day";
+    for (const key of ["title","date","time","kind","location"]) ui[key].disabled = busy || !draft || Boolean(write && write.state !== "blocked");
     ui.write.disabled = busy || !draft || stopped || write?.state === "verified";
     ui.write.hidden = write?.state === "verified";
     ui.write.textContent = write && ["pending","unknown"].includes(write.state) ? "Ověřit původní zápis" : review?.conflicts?.length ? "Zapsat i přes kolizi" : "Zapsat do kalendáře";
@@ -48,8 +56,8 @@
       draft = data.draft; const f = draft.fields;
       ui.title.value = f.title; ui.location.value = f.location;
       ui.kind.value = f.kind === "task_deadline" ? "task_deadline" : f.all_day ? "all_day" : "meeting";
-      ui.start.type = f.all_day ? "date" : "datetime-local";
-      ui.start.value = f.date + (f.start_time && !f.all_day ? "T" + f.start_time : "");
+      ui.date.value = f.date;
+      ui.time.value = f.start_time;
     }
     review = data.review; write = data.write;
     ui.permission.hidden = Boolean(data.writer_built && write?.state !== "blocked" && !write?.needs_authorization);
@@ -104,13 +112,11 @@
   function changed(event) {
     if (busy) return;
     dirty = true; review = null;
-    const day = ui.start.value.slice(0,10);
-    const allDay = ui.kind.value === "all_day" || ui.kind.value === "task_deadline" && ui.start.type === "date";
-    ui.start.type = allDay ? "date" : "datetime-local";
-    if (allDay) ui.start.value = day;
-    else if (ui.start.value.length === 10) ui.start.value = day + "T09:00";
-    ui.summary.textContent = "Ukládám úpravy…"; ui.conflicts.textContent = ""; clearTimeout(timer);
-    timer = setTimeout(() => save(), 600); controls();
+    if (event.target === ui.kind && ui.kind.value === "meeting" && !ui.time.value) ui.time.value = "09:00";
+    ui.summary.textContent = ""; ui.conflicts.textContent = ""; clearTimeout(timer);
+    const editingTime = event.type === "input" && [ui.date, ui.time].includes(event.target);
+    if (!editingTime && ui.date.value && (ui.kind.value !== "meeting" || ui.time.value)) timer = setTimeout(() => save(), 600);
+    controls();
   }
   async function saveValues() {
     if (!dirty) return;
@@ -165,9 +171,9 @@
     if (!dialog.open) dialog.showModal(); controls();
     try {
       let data = await request(); if (token !== generation) return;
-      if (!data.job) data = await request({action:"prepare",id:item.id,request_id:crypto.randomUUID(),expected_content_digest:item.content_digest,confirmed:true});
+      if (!data.job || data.needs_meeting_defaults) data = await request({action:"prepare",id:item.id,request_id:crypto.randomUUID(),expected_content_digest:item.content_digest,confirmed:true});
       if (token === generation) { render(data,true); if (data.draft) await check(token); }
-    } catch (error) { if (token === generation) { fail(error); stopped = true; } }
+    } catch (error) { if (token === generation) { fail(error); stopped = !draft; } }
     finally { if (token === generation) { busy = false; controls(); } }
   }
   window.SamanthaCalendarDraft = {open, isOpen:() => Boolean(dialog?.open)};
