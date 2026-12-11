@@ -75,7 +75,6 @@
       });
       el("scanCamera").textContent = state.pages.length ? "Přidat další stranu" : "Vyfotit první stranu";
       el("scanCaptureActions").hidden = state.committed || Boolean(state.pdf);
-      el("scanPdf").hidden = state.pages.length > 0;
       el("scanReviewBtn").hidden = !state.pages.length || state.reviewing;
       el("scanReview").hidden = !state.reviewing || state.committed;
       el("scanReset").hidden = !hasDraft() && !state.committed;
@@ -84,6 +83,8 @@
       ["scanCamera", "scanFiles", "scanPdf", "scanReset", "scanTitle", "scanReviewBtn", "scanFileInVault"].forEach(id => {
         el(id).disabled = state.busy;
       });
+      save.textContent = state.pdf ? "Uložit PDF" : "Uložit sken";
+      el("scanReviewTitle").textContent = state.pdf ? "Zkontrolovat PDF" : "Zkontrolovat sken";
       save.hidden = !state.reviewing || state.committed;
       save.disabled = save.hidden || state.busy || !hasDraft();
       el("scanPdfPreview").hidden = !state.pdf;
@@ -205,12 +206,25 @@
         el("scanSaved").append(row);
       });
     }
-    el("documentScanBtn").onclick = () => {
+    function openScanner() {
       el("documentScanner").open = true;
       el("documentScanner").scrollIntoView({block: "start", behavior: "smooth"});
+    }
+    function canPickPdf() {
+      if (state.busy) return false;
+      if (!hasDraft()) return true;
+      status.textContent = "Před načtením dalšího PDF ulož rozpracovaný dokument nebo zvol Začít znovu.";
+      return false;
+    }
+    el("documentScanBtn").onclick = () => {
+      openScanner();
       saved().catch(err => {status.textContent = err.message;});
     };
-    [["scanCamera", "scanCameraInput"], ["scanFiles", "scanFilesInput"], ["scanPdf", "scanPdfInput"]].forEach(([button, input]) => {
+    el("scanPdf").onclick = () => {
+      openScanner();
+      if (canPickPdf()) el("scanPdfInput").click();
+    };
+    [["scanCamera", "scanCameraInput"], ["scanFiles", "scanFilesInput"]].forEach(([button, input]) => {
       el(button).onclick = () => el(input).click();
     });
     ["scanCameraInput", "scanFilesInput"].forEach(id => {
@@ -226,15 +240,32 @@
       review();
       showPageCount();
     };
-    el("scanPdfInput").onchange = event => {
+    el("scanPdfInput").onchange = async event => {
       const file = event.target.files[0]; event.target.value = "";
-      if (!file || state.busy || state.committed) return;
-      if (state.pages.length || state.pdf) {status.textContent = "Nejdřív vyber Nový sken."; return;}
+      if (!file || !canPickPdf()) return;
       if (file.size > 24 * 1024 * 1024) {status.textContent = "PDF musí mít nejvýše 24 MB."; return;}
-      state.pdf = file; state.pdfUrl = URL.createObjectURL(file);
-      if (!el("scanTitle").value) el("scanTitle").value = file.name.replace(/\.pdf$/i, "").slice(0, 160);
-      status.textContent = "Zkontroluj všechny stránky PDF.";
-      review();
+      state.busy = true;
+      render();
+      status.textContent = "Načítám náhled PDF…";
+      try {
+        if (await file.slice(0, 5).text() !== "%PDF-") {
+          status.textContent = "Vybraný soubor není čitelné PDF.";
+          return;
+        }
+        // File providers may supply no MIME type. Keep the original file for saving.
+        const previewFile = file.type === "application/pdf" ? file : file.slice(0, file.size, "application/pdf");
+        const pdfUrl = URL.createObjectURL(previewFile);
+        if (state.committed) reset();
+        state.pdf = file; state.pdfUrl = pdfUrl;
+        if (!el("scanTitle").value) el("scanTitle").value = file.name.replace(/\.pdf$/i, "").trim().slice(0, 160) || "Dokument PDF";
+        status.textContent = "Zkontroluj náhled a název PDF.";
+        review();
+      } catch (_) {
+        status.textContent = "PDF se nepodařilo načíst ze zařízení. Zkus soubor vybrat znovu.";
+      } finally {
+        state.busy = false;
+        render();
+      }
     };
     save.onclick = async () => {
       if (save.disabled) return;
@@ -256,7 +287,7 @@
         if (!response.ok || !data.ok) throw new Error(data.message || "Uložení není potvrzené.");
         committedId = data.scan.scan_id;
         state.committed = true;
-        status.textContent = `Sken je uložený · ${pageCount(data.scan.pages)}. Teď ho můžeš zařadit do trezoru.`;
+        status.textContent = `${state.pdf ? "PDF" : "Sken"} je uložený · ${pageCount(data.scan.pages)}. Teď ho můžeš zařadit do trezoru.`;
         void saved().catch(() => { /* The individual save is already confirmed. */ });
       } catch (err) {
         status.textContent = `${err.message} Zkus uložit znovu se stejným názvem. Ověřený přenos nevytvoří další kopii.`;

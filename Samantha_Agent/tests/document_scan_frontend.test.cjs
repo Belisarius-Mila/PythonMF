@@ -38,9 +38,13 @@ function fixture() {
       : {ok: true, items: [{scan_id: "a".repeat(32), title: "<img onerror=bad>", pages: 2}]}};
   };
   let photoUrl = 0;
+  const previewTypes = [];
   const context = {Blob, atob, URLSearchParams, crypto: require("node:crypto").webcrypto,
     window: {confirm: () => false},
-    URL: {createObjectURL: blob => blob.type === "image/jpeg" ? `blob:page-${++photoUrl}` : "blob:preview", revokeObjectURL() {}},
+    URL: {createObjectURL: blob => {
+      previewTypes.push(blob.type);
+      return blob.type === "image/jpeg" ? `blob:page-${++photoUrl}` : "blob:preview";
+    }, revokeObjectURL() {}},
     fetch: async () => {throw new Error("Photo preview must stay in browser memory");},
     Image: class {
       constructor() {this.naturalWidth = 2000; this.naturalHeight = 3000;}
@@ -49,7 +53,7 @@ function fixture() {
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../app/frontend/cockpit/document_scan.js"), "utf8"), context);
   const scanner = context.createDocumentScanner(doc, fetcher, (...args) => opened.push(args));
-  return {api, scanner, sent, opened, el: id => doc.getElementById(id)};
+  return {api, scanner, sent, opened, previewTypes, el: id => doc.getElementById(id)};
 }
 test("capture several pages, reorder and save only after confirmation", async () => {
   const f = fixture();
@@ -91,19 +95,56 @@ test("an uncertain transfer retains pages and the same retry ID", async () => {
   const attempts = f.sent.filter(s => s.options).map(s => JSON.parse(s.options.body));
   assert.equal(attempts[0].scan_id, attempts[1].scan_id);
 });
-test("PDF selection previews locally, preserves the title and sends one confirmed PDF", async () => {
+test("the Documents button picks a local PDF with an unspecified MIME type and confirms only on save", async () => {
   const f = fixture();
-  const file = new Blob(["%PDF-fixture"], {type: "application/pdf"});
-  file.name = "Pojištění.pdf";
-  f.el("scanPdfInput").onchange({target: {files: [file], value: ""}});
+  f.el("scanPdf").onclick();
+  assert.equal(f.el("documentScanner").open, true);
+  assert.equal(f.el("scanPdfInput").clicked, true);
+  assert.equal(f.sent.length, 0);
+
+  const file = new Blob(["%PDF-fixture"]);
+  file.name = "Pojištění.PDF";
+  await f.el("scanPdfInput").onchange({target: {files: [file], value: "placeholder"}});
   assert.equal(f.sent.length, 0);
   assert.equal(f.el("scanTitle").value, "Pojištění");
   assert.equal(f.el("scanPdfPreview").hidden, false);
+  assert.deepEqual(f.previewTypes, ["application/pdf"]);
+  const firstId = f.scanner.state.id;
   await f.el("scanSave").onclick();
   const request = f.sent.find(s => s.options);
   assert.ok(request.url.startsWith("/api/documents/scans/pdf?"));
   assert.equal(request.options.body, file);
   assert.equal(request.options.headers["X-Confirm-Save"], "yes");
+  await f.el("scanFileInVault").onclick();
+  assert.deepEqual(f.opened, [["a".repeat(32)]]);
+
+  f.el("scanPdf").onclick();
+  await f.el("scanPdfInput").onchange({target: {files: [], value: ""}});
+  assert.equal(f.scanner.state.id, firstId);
+  assert.equal(f.scanner.state.committed, true);
+  const next = new Blob(["%PDF-next"]);
+  next.name = "Druhý.pdf";
+  await f.el("scanPdfInput").onchange({target: {files: [next], value: ""}});
+  assert.notEqual(f.scanner.state.id, firstId);
+  assert.equal(f.scanner.state.committed, false);
+  assert.equal(f.el("scanTitle").value, "Druhý");
+  assert.equal(f.sent.filter(row => row.options).length, 1);
+});
+
+test("a non-PDF is rejected locally and the picker preserves an unfinished photo scan", async () => {
+  const f = fixture();
+  const file = new Blob(["not a PDF"], {type:"application/pdf"});
+  file.name = "wrong.pdf";
+  await f.el("scanPdfInput").onchange({target: {files: [file], value: ""}});
+  assert.equal(f.scanner.state.pdf, null);
+  assert.match(f.el("scanStatus").textContent, /není čitelné PDF/);
+  assert.equal(f.sent.length, 0);
+
+  await f.el("scanFilesInput").onchange({target: {files: [{}], value: ""}});
+  f.el("scanPdf").onclick();
+  assert.equal(f.el("scanPdfInput").clicked, undefined);
+  assert.equal(f.scanner.state.pages.length, 1);
+  assert.match(f.el("scanStatus").textContent, /rozpracovaný dokument/);
 });
 test("saved documents use text labels and open the selected opaque reference", async () => {
   const f = fixture();
@@ -134,7 +175,7 @@ test("saved PDF and draft preview stay inside Cockpit and return without losing 
   f.scanner.reset();
   const file = new Blob(["%PDF-test"], {type: "application/pdf"});
   file.name = "Preview.pdf";
-  f.el("scanPdfInput").onchange({target: {files: [file], value: ""}});
+  await f.el("scanPdfInput").onchange({target: {files: [file], value: ""}});
   f.el("scanPdfFullPreview").onclick({preventDefault() {}});
   assert.equal(f.el("scanPreviewFrame").src, "blob:preview");
   f.el("scanPreviewBack").onclick();

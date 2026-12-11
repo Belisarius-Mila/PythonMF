@@ -702,3 +702,17 @@ ScanDocu. Po přesunu se znovu načte stejný dotaz a zůstane dostupný odkaz d
 koše. Původní sken a zařazený dokument jsou samostatně identifikované
 položky. Pro PDF ve Stažených je v režimu zpracování zřetelný původ a
 možnost přeskočení. Fyzická přejímka na iPhonu zůstává otevřená.
+
+## 2026-12-11 — Načtení PDF ze zařízení
+
+V hlavní nabídce Dokumenty je tlačítko Načíst PDF ze souborů. Systémový
+výběr otevře přímo a vybraný soubor ukáže v soukromém místním náhledu.
+Typ PDF pro náhled se doplní i u poskytovatele souborů bez údaje MIME.
+Uložení potvrzuje uživatel a zařazení do trezoru použije konkrétní uložený
+soubor. Vedle rozpracovaného skenu je nejprve potřeba ho uložit nebo ukončit.
+
+Zkouška ověřuje přímé otevření výběru, PDF bez typu MIME, zachování
+rozpracovaných stran a opakovaný import. Skutečná místní HTTP zkouška
+ověřuje bezeztrátový přenos PDF, potvrzení a stejný výsledek po opakování.
+Rozsah převzetí je jeden soubor do 24 MiB a 30 stran. Míla zadal p+n.
+Provozní výsledek eviduje registrovaná účtenka vydání.
