@@ -44,12 +44,31 @@ class PhotoHttpTests(unittest.TestCase):
     def test_review_entry_points_registered_and_guarded(self):
         from app.cockpit import COCKPIT_POST_ACTIONS
         registered={row['path'] for row in COCKPIT_POST_ACTIONS}
-        for path in ('review-start','review-decision','review-verify','review-delete-prepare'):
+        for path in ('review-start','review-retry','review-decision','review-verify','review-delete-prepare'):
             route='/api/photos/'+path
             self.assertIn(route,registered)
             self.assertEqual(self.call(route,{})[0],400)
             self.assertEqual(self.call(route,{},Origin='https://other.invalid')[0],401)
         self.assertEqual(json.loads(self.call('/api/photos/review')[2]),{'job':None,'groups':[]})
+
+    def test_review_retry_over_http_accepts_only_an_existing_set_with_missing_previews(self):
+        from uuid import uuid4
+        route='/api/photos/review-retry'
+        ident=str(uuid4())
+        self.assertEqual(self.call(route,{'request_id':ident,'batch':1})[0],400)
+        first=self.service.review.start(str(uuid4()))['id']
+        self.service.update_job(first,status='done')
+        with self.service.connect() as db:
+            db.execute("INSERT INTO review_items(position,snapshot,state) VALUES(0,'{}','unavailable')")
+        for value in (True, '1', 0, 2):
+            self.assertEqual(self.call(route,{'request_id':ident,'batch':value})[0],400)
+        status, _, raw=self.call(route,{'request_id':ident,'batch':1})
+        self.assertEqual(status,200)
+        self.assertEqual(json.loads(raw)['total'],1)
+        view=json.loads(self.call('/api/photos/review/1')[2])
+        self.assertEqual(view['job']['id'],first)
+        self.assertEqual(view['retry_job']['id'],ident)
+        self.assertEqual(view['batch_progress']['unavailable'],1)
 
     def test_next_review_over_http_returns_one_set_and_keeps_pilot_accessible(self):
         from uuid import uuid4

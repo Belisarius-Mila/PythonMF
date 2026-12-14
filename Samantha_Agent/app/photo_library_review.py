@@ -169,6 +169,8 @@ class PhotoReview:
                     raise PhotoError('Tento požadavek patří jinému výběru.')
                 return self.lib.public_job(existing)
             prior = db.execute("SELECT * FROM jobs WHERE kind='review' ORDER BY rowid DESC LIMIT 1").fetchone()
+            if db.execute("SELECT 1 FROM jobs WHERE kind='review_retry' AND status IN ('queued','running')").fetchone():
+                raise PhotoError('Nejdřív nech doběhnout opakované načítání náhledů.')
             previous = json.loads(prior['payload']) if prior else {}
             number = previous.get('batch', 1)
             phase = 'review_catalog'
@@ -196,6 +198,38 @@ class PhotoReview:
         self.lib.kick()
         return result
 
+    def retry(self, ident, batch):
+        from app.photo_library_native import request_id
+        request_id(ident)
+        if type(batch) is not int or not 1 <= batch < 100_000_000:
+            raise PhotoError('Vyber platnou sadu fotografií.')
+        request = {'batch':batch}
+        first = (batch-1)*LIMIT
+        with self.lib.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            existing = db.execute('SELECT * FROM jobs WHERE id=?', (ident,)).fetchone()
+            if existing:
+                return self.lib._insert_job(db, ident, 'review_retry', request)
+            prior = db.execute("SELECT payload,status FROM jobs WHERE kind='review' ORDER BY rowid DESC LIMIT 1").fetchone()
+            if not prior or batch > json.loads(prior['payload']).get('batch', 1):
+                raise PhotoError('Tato sada fotografií neexistuje.')
+            if prior['status'] != 'done' or db.execute(
+                    "SELECT 1 FROM jobs WHERE kind='review_retry' AND status IN ('queued','running')").fetchone():
+                raise PhotoError('Nejdřív nech doběhnout načítání náhledů.')
+            total = db.execute("""SELECT count(*) FROM review_items
+                                  WHERE position BETWEEN ? AND ? AND state='unavailable'""",
+                               (first,first+LIMIT-1)).fetchone()[0]
+            if total == 0:
+                raise PhotoError('V této sadě už nejsou nedostupné náhledy.')
+            db.execute("""UPDATE jobs SET status='failed',message='Původní pokus byl nahrazen novým načítáním.'
+                          WHERE kind='review_retry' AND status='uncertain' AND json_extract(payload,'$.batch')=?""", (batch,))
+            self.lib._insert_job(db, ident, 'review_retry', request)
+            progress = {'total':total,'processed':0,'remaining':total,'unavailable':0}
+            db.execute("UPDATE jobs SET phase='review_catalog', result=? WHERE id=?", (encode(progress),ident))
+            result = self.lib.public_job(db.execute('SELECT * FROM jobs WHERE id=?', (ident,)).fetchone())
+        self.lib.kick()
+        return result
+
     def advance(self, row):
         lib = self.lib
         ident = row['id']
@@ -203,16 +237,19 @@ class PhotoReview:
         payload = json.loads(row['payload'])
         first = (payload.get('batch', 1)-1)*LIMIT
         bounds = (first,first+LIMIT-1)
+        retry = row['kind'] == 'review_retry'
+        state = 'unavailable' if retry else 'pending'
+        cursor = payload.get('cursor', first-1)
         with lib.connect() as db:
             batch = db.execute("""SELECT position,snapshot FROM review_items
-                                 WHERE position BETWEEN ? AND ? AND state='pending' ORDER BY position LIMIT ?""",
-                               (*bounds,BATCH)).fetchall()
+                                 WHERE position BETWEEN ? AND ? AND state=? AND position>? ORDER BY position LIMIT ?""",
+                               (*bounds,state,cursor,BATCH)).fetchall()
         catalog_id = row['native_id']
         cached = None
         if phase == 'review_catalog':
             op = phase
             params = {'start':'0001-01-01T00:00:00Z', 'end':'9999-12-31T23:59:59Z'}
-            if payload.get('catalog_id') and not row['launched']:
+            if not retry and payload.get('catalog_id') and not row['launched']:
                 receipt = lib.bridge.result(payload['catalog_id'])
                 if receipt and receipt.get('status') == 'catalog_ready':
                     cached = receipt
@@ -245,21 +282,47 @@ class PhotoReview:
             raise PhotoError('Fotky nepřipravily náhledy. Ověř přístup na Macu.')
         progress = json.loads(row['result'])
         with lib.connect() as db:
+            if retry:
+                db.execute('BEGIN IMMEDIATE')
+                current = db.execute('SELECT status,native_id FROM jobs WHERE id=?', (ident,)).fetchone()
+                if current['native_id'] != row['native_id'] or current['status'] not in {'queued','running','uncertain'}:
+                    return True
             if op == 'review_catalog':
                 catalog = lib.bridge.catalog(result)
-                seen = {r[0] for r in db.execute("SELECT json_extract(snapshot,'$.asset_id') FROM review_items")}
-                unseen = [snap for snap in catalog if snap['asset_id'] not in seen]
-                picked = sample_days(unseen, ident)
-                db.executemany("INSERT INTO review_items(position,snapshot) VALUES(?,?)",
-                               [(first+i, encode(s)) for i, s in enumerate(picked)])
-                lib.set_setting(db, 'review_catalog_id', catalog_id)
-                progress['left'] = len(unseen)-len(picked)
+                if retry:
+                    fresh = {snap['asset_id']:snap for snap in catalog}
+                    missing = db.execute("""SELECT position,snapshot FROM review_items
+                                            WHERE position BETWEEN ? AND ? AND state='unavailable'""", bounds)
+                    for record in missing.fetchall():
+                        old = json.loads(record['snapshot'])
+                        current = fresh.get(old['asset_id'])
+                        if current and current['fingerprint'] != old['fingerprint']:
+                            db.execute('UPDATE review_items SET snapshot=? WHERE position=?',
+                                       (encode(current),record['position']))
+                else:
+                    seen = {r[0] for r in db.execute("SELECT json_extract(snapshot,'$.asset_id') FROM review_items")}
+                    unseen = [snap for snap in catalog if snap['asset_id'] not in seen]
+                    picked = sample_days(unseen, ident)
+                    db.executemany("INSERT INTO review_items(position,snapshot) VALUES(?,?)",
+                                   [(first+i, encode(s)) for i, s in enumerate(picked)])
+                    lib.set_setting(db, 'review_catalog_id', catalog_id)
+                    progress['left'] = len(unseen)-len(picked)
             else:
                 items = result['items']
                 if len(items) != len(batch):
                     raise PhotoError('Dávka náhledů není úplná.')
                 for record, item in zip(batch, items):
                     self.save_item(db, record, item)
+                if retry:
+                    payload['cursor'] = batch[-1]['position']
+                    progress['processed'] += len(batch)
+                    progress['remaining'] -= len(batch)
+                    progress['unavailable'] += sum(bool(item.get('unavailable')) for item in items)
+            if retry:
+                native_id = str(uuid5(UUID(ident), 'preview-' + str(payload.get('cursor', first-1))))
+                db.execute("UPDATE jobs SET phase='review_preview',status=?,message='',launched=0,native_id=?,result=?,payload=? WHERE id=?",
+                           ('queued' if progress['remaining'] else 'done',native_id,encode(progress),encode(payload),ident))
+                return True
             stats = db.execute("""SELECT count(*), count(*) FILTER(WHERE state='pending'),
                               count(*) FILTER(WHERE state='unavailable'), min(position) FILTER(WHERE state='pending')
                               FROM review_items WHERE position BETWEEN ? AND ?""", bounds).fetchone()
@@ -351,6 +414,12 @@ class PhotoReview:
                         WHERE j.kind='delete' AND j.status='not_started'""")}
             marked = []
             bounds = ((selected-1)*LIMIT, selected*LIMIT-1)
+            total, pending_count, unavailable = db.execute("""SELECT count(*), count(*) FILTER(WHERE state='pending'),
+                count(*) FILTER(WHERE state='unavailable') FROM review_items WHERE position BETWEEN ? AND ?""", bounds).fetchone()
+            retry = db.execute("""SELECT * FROM jobs WHERE kind='review_retry' AND json_extract(payload,'$.batch')=?
+                                  ORDER BY rowid DESC LIMIT 1""", (selected,)).fetchone()
+            retry_active = bool(db.execute("""SELECT 1 FROM jobs WHERE kind='review_retry'
+                                              AND status IN ('queued','running')""").fetchone())
 
             def read_cards(outside):
                 condition = 'NOT BETWEEN' if outside else 'BETWEEN'
@@ -379,6 +448,8 @@ class PhotoReview:
 
             groups = group_cards(read_cards(False), read_cards(True))
             return {'job':self.lib.public_job(job), 'groups':groups, 'marked':marked, 'batch':selected,
+                    'batch_progress':{'total':total,'processed':total-pending_count,'unavailable':unavailable},
+                    'retry_job':self.lib.public_job(retry) if retry else None, 'retry_active':retry_active,
                     'latest_batch':latest, 'left':json.loads(job['result']).get('left')}
 
     def picture(self, ident, version):

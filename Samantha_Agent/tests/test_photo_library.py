@@ -728,6 +728,81 @@ class PhotoTestCleanupTests(unittest.TestCase):
 
 
 class LocalReviewTests(unittest.TestCase):
+    def test_retry_older_set_preserves_ready_rows_and_visits_each_missing_preview_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            bridge = FakeBridge(root)
+            svc = PhotoLibrary(root/'state',bridge=bridge,background=False,vision_driver=False)
+            missing = [dict(bridge.snapshot, asset_id=f'missing-{i}', created=1700000000+i) for i in range(3)]
+            current = [missing[0],{**missing[1],'fingerprint':'b'*64},missing[2]]
+            bridge.catalog = lambda receipt: current
+            bridge.inspection_file = lambda ref: root/'fixture.jpg'
+            chosen = str(uuid4())
+            original = dict(bridge.snapshot, created=1700000000)
+            feature = dict(bits=1234,colors=[100]*48,sharp=50,light=150,ratio=1.5)
+            with svc.connect() as db:
+                for number in (1,2):
+                    ident = str(uuid4())
+                    svc._insert_job(db,ident,'review',{'batch':number})
+                    db.execute("UPDATE jobs SET status='done',result=? WHERE id=?", (json.dumps({'left':400}),ident))
+                latest_id = ident
+                db.execute('INSERT INTO photos(id,asset_id,snapshot) VALUES(?,?,?)',
+                           (chosen,original['asset_id'],json.dumps(original)))
+                db.execute("""INSERT INTO review_items(position,snapshot,state,photo_id,feature,preview,decision)
+                              VALUES(0,?,'ready',?,?,?,'keep')""",
+                           (json.dumps(original),chosen,json.dumps(feature),b'already-loaded'))
+                db.executemany("INSERT INTO review_items(position,snapshot,state) VALUES(?,?,'unavailable')",
+                               [(i,json.dumps(snapshot)) for i,snapshot in enumerate(missing,1)])
+                db.execute("INSERT INTO review_items(position,snapshot,state) VALUES(400,?,'unavailable')",
+                           (json.dumps({**original, 'asset_id':'other-set'}),))
+                svc.set_setting(db,'review_catalog_id','original-selection')
+
+            unavailable = True
+            def respond(operation, ident, data):
+                result = {'status':'catalog_ready'} if operation == 'review_catalog' else {
+                    'status':'preview_ready','items':[
+                        dict(item, file='fixture', sha256='fixture', unavailable=unavailable and item['asset_id']=='missing-0')
+                        for item in data['items']]}
+                bridge.responses[ident] = result
+                return result
+            bridge.respond = respond
+            request_id = str(uuid4())
+            retry = svc.review.retry(request_id,1)
+            self.assertEqual(retry['total'],3)
+            self.assertEqual(svc.review.retry(request_id,1)['id'],request_id)
+            with self.assertRaises(PhotoError):
+                svc.review.retry(request_id,2)
+            with self.assertRaises(PhotoError):
+                svc.review.retry(str(uuid4()),2)
+            self.assertTrue(svc.review.view(1)['retry_active'])
+            bridge.defer = True
+            svc.drain()
+            self.assertEqual(svc.job(request_id)['status'],'running')
+            svc = PhotoLibrary(root/'state',bridge=bridge,background=False,vision_driver=False)
+            svc.drain()
+            self.assertEqual([op for op,_,_ in bridge.calls],['review_catalog'])
+            bridge.respond(*bridge.calls[0])
+            bridge.defer = False
+            with patch('app.photo_library_review.BATCH',2), patch('app.photo_library_review.inspect_image',return_value=(b'new-preview',feature)):
+                svc.drain()
+                view = svc.review.view(1)
+                self.assertEqual(view['retry_job']['status'],'done')
+                self.assertEqual((view['retry_job']['processed'],view['batch_progress']['unavailable']),(3,1))
+                self.assertEqual(svc.review.view()['batch_progress']['unavailable'],1)
+                self.assertEqual(view['job']['id'],latest_id)
+                attempted = [item for op,_,data in bridge.calls if op=='preview' for item in data['items']]
+                self.assertEqual([(item['asset_id'],item['fingerprint']) for item in attempted],
+                                 [(snap['asset_id'],snap['fingerprint']) for snap in current])
+                with svc.connect() as db:
+                    row=db.execute('SELECT photo_id,preview,decision FROM review_items WHERE position=0').fetchone()
+                    self.assertEqual(tuple(row),(chosen,b'already-loaded','keep'))
+                    self.assertEqual(svc.setting(db,'review_catalog_id'),'original-selection')
+                unavailable = False
+                self.assertEqual(svc.review.retry(str(uuid4()),1)['total'],1)
+                svc.drain()
+                self.assertEqual(svc.review.view(1)['batch_progress']['unavailable'],0)
+            self.assertTrue(all(op in {'review_catalog','preview'} for op,_,_ in bridge.calls))
+
     def test_sample_spans_periods_keeps_days_and_bounds_large_day(self):
         from app.photo_library_review import sample_days
         rows = [dict(created=1600000000+day*86400+i,asset_id=(day,i)) for day in range(160) for i in range(10)]

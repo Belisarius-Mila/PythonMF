@@ -21,7 +21,7 @@ const reviewed={id:card.id,version:'a'.repeat(64),created:1700000000,can_delete:
 let reviewGroups=[{kind:'other',cards:[reviewed]}];
 let secondReviewGroups=Array.from({length:16},(_,i)=>({kind:'other',cards:[{...reviewed,id:'new-photo-'+i}]}));
 secondReviewGroups[0].cards.push({...reviewed,id:'second-photo-in-first-group'});
-let currentSet=1, finishNext;
+let currentSet=1, finishNext, firstUnavailable=0, retryJob=null;
 let calls=[],confirmResolve,latestSearch=null,stateJobs=[],jobPhotos=[card],jobStatus='done';const documentListeners={};
 const document={getElementById:$,createElement:()=>new El(),addEventListener(k,fn){documentListeners[k]=fn;},hidden:false};
 const session=new Map();const context={document,navigator:{},window:{},console,Date,Map,Set,JSON,Promise,Error,setTimeout,URL,
@@ -35,10 +35,16 @@ const session=new Map();const context={document,navigator:{},window:{},console,D
     if(path==='review'||path==='review/1'){
       const batch=path==='review/1'?1:currentSet;
       value={job:{id:currentSet===1?'pilot':'second',status:'done',total:1,processed:1},batch,latest_batch:currentSet,
+        batch_progress:{total:400,processed:400,unavailable:batch===1?firstUnavailable:0},
+        retry_job:batch===1?retryJob:null,retry_active:retryJob?.status==='running',
         left:currentSet===1?null:0,groups:batch===1?JSON.parse(JSON.stringify(reviewGroups)):JSON.parse(JSON.stringify(secondReviewGroups)),
         marked:reviewGroups.flatMap(g=>g.cards).filter(c=>c.decision==='remove')};
     }
     if(path==='review-start'){await new Promise(r=>{finishNext=r;});currentSet=2;}
+    if(path==='review-retry'){
+      retryJob={id:body.request_id,kind:'review_retry',status:'running',total:2,processed:0,unavailable:0};
+      stateJobs=[retryJob];value=retryJob;
+    }
     if(path==='review-decision')for (const c of [...reviewGroups,...secondReviewGroups].flatMap(g=>g.cards)) if(body.ids.includes(c.id)) c.decision=body.decision;
     if(path==='review-delete-prepare')value={approval_id:'review-ticket',photos:body.ids.map((id,i)=>({id,ready:false,review_version:body.versions[i]})),brake:'exact'};
     if(path==='delete-confirm')await new Promise(r=>{confirmResolve=r;});
@@ -167,5 +173,22 @@ const tick=()=>new Promise(r=>setImmediate(r));
   $('cancelDelete').onclick();
   cards[2].decision='keep';await $('reviewMarkedMode').onclick();await tick();
   assert($('markedDelete').hidden);assert.equal($('markedCards').children.length,0);
+  firstUnavailable=2;
+  $('reviewGroupsMode').onclick();
+  await $('reviewSet').onchange();
+  assert(!$('reviewRetry').hidden);
+  assert($('reviewProgress').textContent.includes('Sada 1'));
+  await $('reviewRetry').onclick();
+  await $('reviewRetry').onclick();
+  assert.equal(calls.filter(x=>x.path==='review-retry').length,1);
+  assert.equal(calls.find(x=>x.path==='review-retry').body.batch,1);
+  assert($('reviewRetry').disabled);
+  assert($('reviewProgress').textContent.includes('Načítám znovu 0 z 2'));
+  firstUnavailable=0;
+  retryJob={...retryJob,status:'done',processed:2};stateJobs=[retryJob];
+  await documentListeners.visibilitychange();
+  assert($('reviewRetry').hidden);
+  assert.equal($('reviewSet').value,'1');
+  assert($('reviewProgress').textContent.includes('Doplněné náhledy: 2'));
   console.log('photo_ui_contract_passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

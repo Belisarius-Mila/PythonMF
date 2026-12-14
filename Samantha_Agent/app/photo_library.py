@@ -318,7 +318,7 @@ class PhotoLibrary:
         while True:
             with self.connect() as db:
                 row=db.execute("""SELECT * FROM jobs WHERE status IN ('queued','running') ORDER BY launched DESC,
-                               CASE WHEN kind='review' THEN 2 WHEN phase LIKE 'vision_%' THEN 1 ELSE 0 END,
+                               CASE WHEN kind IN ('review','review_retry') THEN 2 WHEN phase LIKE 'vision_%' THEN 1 ELSE 0 END,
                                created,rowid LIMIT 1""").fetchone()
             if not row: return
             if not self.step(dict(row)):

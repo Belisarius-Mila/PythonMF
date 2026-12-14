@@ -76,7 +76,7 @@ def photo_post_route(parsed,handler,*,service=None):
         data=handler.read_json()
         if not isinstance(data,dict): raise PhotoError('Neplatný požadavek.')
         svc=service or library(); action=parsed.path.removeprefix('/api/photos/')
-        allowed={'review-start':{'request_id'},'review-decision':{'ids','versions','decision'},
+        allowed={'review-start':{'request_id'},'review-retry':{'request_id','batch'},'review-decision':{'ids','versions','decision'},
                  'review-verify':{'request_id','ids','versions'},'review-delete-prepare':{'ids','versions'},'search-control':{'request_id','action','quote'},'authorize':{'request_id'},
                  'search':{'request_id','query','start','end','offset'},'original':{'request_id','ids'},'tray':{'ids'},
                  'delete-prepare':{'kind','ids'},'delete-confirm':{'request_id','approval_id','confirmation'},
@@ -86,6 +86,7 @@ def photo_post_route(parsed,handler,*,service=None):
             if not isinstance(data['after'],str): raise PhotoError('Neplatná předchozí sada.')
         if action not in allowed or set(data)!=allowed[action]: raise PhotoError('Neplatná akce nebo pole požadavku.')
         if action=='review-start': result=svc.review.start(data['request_id'],data.get('after'))
+        elif action=='review-retry': result=svc.review.retry(data['request_id'],data['batch'])
         elif action=='review-verify': result=svc.review.verify_originals(data['request_id'],data['ids'],data['versions'])
         elif action=='review-decision': result=svc.review.decide(data['ids'],data['versions'],data['decision'])
         elif action=='review-delete-prepare':

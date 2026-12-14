@@ -132,3 +132,24 @@ přechodu na nový formát.
 Regresní zkouška reprodukuje skok z první na 16. stránku po smazání
 snímku a ověřuje zachování první stránky i návrat na uloženou stránku
 při přepínání sad. Další krok je schválené vydání a ověření v Mint.
+
+## 2026-12-14 10:26 CET — Opakované načtení náhledů po výpadku
+
+**Hotovo**
+
+Pod Ke kontrole lze doplnit chybějící náhledy přímo ve zvolené sadě.
+
+**Rozhodnutí**
+
+Po výslovném kliknutí se obnoví jen nedostupné náhledy. Aktualizuje se
+evidence snímku z Fotek a zachovává se hotové třídění a původní pozice.
+
+**Další krok**
+
+Schválené p+n a ověření obnovy u dotčených sad.
+
+**Technický důkaz**
+
+Živý čtecí audit našel všech 390 dříve nedostupných fotografií. Prošlo
+17 cílených testů a Node, včetně verzí, kolize požadavků, přerušeného
+běhu a zachování ručních rozhodnutí.

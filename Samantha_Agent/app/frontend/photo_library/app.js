@@ -29,11 +29,11 @@ $('endMonth').value = String(currentMonth.getMonth()+1).padStart(2,'0'); $('endY
 
 let tab = 'results', results = [], tray = [], query = null, hasMore = false, offset = 0;
 let reviewData = null, reviewPage = 0, reviewBusy = false, reviewEpoch = 0, reviewStamp = '';
-let markedMode = false, markedPage = 0, reviewPreparing = false;
+let markedMode = false, markedPage = 0, reviewPreparing = false, retrySubmitting = false;
 let reviewWrites = Promise.resolve(), selectedBatch = null;
 const reviewBatchSize = 20;
 let ticket = null, deleteRequest = null, preparedShare = null, seenJobs = new Map(), polling = false, searchBusy = false, searchEpoch = 0, rendered = '';
-const jobLabels = {review_verify:'Porovnání souborů originálů', review:'Příprava fotografií ke kontrole',search:'Hledání a příprava náhledů', original:'Příprava originálů',authorize:'Přístup k Fotkám',delete:'Smazání z iCloudu',delete_copies:'Smazání pracovních kopií',verify_delete:'Ověření původního smazání'};
+const jobLabels = {review_verify:'Porovnání souborů originálů', review:'Příprava fotografií ke kontrole',review_retry:'Opakované načtení náhledů',search:'Hledání a příprava náhledů', original:'Příprava originálů',authorize:'Přístup k Fotkám',delete:'Smazání z iCloudu',delete_copies:'Smazání pracovních kopií',verify_delete:'Ověření původního smazání'};
 const statusLabels = {queued:'Čeká',running:'Pracuje na Macu',done:'Hotovo',not_started:'Vráceno k potvrzení',awaiting_start:'Připravený rozsah',paused:'Zastaveno',partial:'Neúplný výsledek',failed:'Nedokončeno',uncertain:'Výsledek vyžaduje ověření'};
 function message(value) { $('message').textContent = value; }
 async function api(path, data) {
@@ -130,7 +130,7 @@ async function refresh() {
     }
     render();
     if (tab === 'review' && !reviewBusy && !ticket) {
-      const stamp = JSON.stringify(state.jobs.filter(j => ['review','review_verify','delete','verify_delete'].includes(j.kind)));
+      const stamp = JSON.stringify(state.jobs.filter(j => ['review','review_retry','review_verify','delete','verify_delete'].includes(j.kind)));
       if (stamp !== reviewStamp) { await loadReview(); reviewStamp = stamp; }
     }
   } catch (e) { message(e.message); } finally { polling = false; }
@@ -245,8 +245,13 @@ function showReview() {
   const group = currentGroup();
   $('reviewStart').hidden = Boolean(job && job.status !== 'failed');
   const latest = reviewData.latest_batch || 1, visible = reviewData.batch || 1;
-  $('reviewSets').hidden = !job || (latest === 1 && (job.status !== 'done' || reviewData.left === 0));
+  const progress = reviewData.batch_progress || job, retry = reviewData.retry_job;
+  const retryBusy = retrySubmitting || Boolean(reviewData.retry_active);
+  $('reviewRetry').hidden = !job || job.status !== 'done' || !progress?.unavailable;
+  $('reviewRetry').disabled = retryBusy;
+  $('reviewSets').hidden = !job || (latest === 1 && (job.status !== 'done' || reviewData.left === 0) && $('reviewRetry').hidden);
   $('reviewNextBatch').hidden = !job || job.status !== 'done' || reviewData.left === 0;
+  $('reviewNextBatch').disabled = retryBusy;
   $('reviewSetLabel').hidden = latest === 1;
   const setSelect = $('reviewSet');
   if (setSelect.children.length !== latest) {
@@ -265,9 +270,16 @@ function showReview() {
   $('reviewMarkedMode').setAttribute('aria-pressed',String(markedMode));
   $('markedPanel').hidden = !markedMode;
   $('reviewBrowse').hidden = markedMode || !group;
-  $('reviewProgress').textContent = job ? ((job.total === undefined ? 'Připravuji seznam snímků.' :
-    'Sada ' + latest + ' · zpracováno ' + job.processed + ' z ' + job.total + ' fotografií.' + (job.unavailable ? ' Nedostupné: ' + job.unavailable + '.' : '')) +
-    (job.message ? ' ' + job.message : '')) : 'Místní porovnání náhodně vybraných dnů. První náhledy se zobrazí průběžně.';
+  $('reviewProgress').textContent = job ? ((!progress.total && job.status !== 'done' ? 'Připravuji seznam snímků.' :
+    'Sada ' + visible + ' · zpracováno ' + progress.processed + ' z ' + progress.total + ' fotografií.' + (progress.unavailable ? ' Nedostupné: ' + progress.unavailable + '.' : '')) +
+    (visible === latest && job.message ? ' ' + job.message : '')) : 'Místní porovnání náhodně vybraných dnů. První náhledy se zobrazí průběžně.';
+  if (retry && ['queued','running'].includes(retry.status)) {
+    $('reviewProgress').textContent += ' Načítám znovu ' + retry.processed + ' z ' + retry.total + '.';
+  } else if (retry?.status === 'done') {
+    $('reviewProgress').textContent += ' Doplněné náhledy: ' + (retry.processed - retry.unavailable) + '.';
+  } else if (retry?.message) {
+    $('reviewProgress').textContent += ' ' + retry.message;
+  }
   if (job && job.status === 'done' && reviewData.left === 0) $('reviewProgress').textContent += ' V katalogu už nezbývají další snímky.';
   if (markedMode) { showMarked(marked); return; }
   if (!group) return;
@@ -396,6 +408,18 @@ $('reviewStart').onclick = () => guard(async () => {
   $('reviewStart').disabled = true;
   try { await api('review-start',{request_id:crypto.randomUUID()}); await loadReview(); }
   finally { $('reviewStart').disabled = false; }
+});
+$('reviewRetry').onclick = () => guard(async () => {
+  const button = $('reviewRetry');
+  if (button.hidden || button.disabled) return;
+  retrySubmitting = true;
+  button.disabled = true;
+  try { await api('review-retry',{request_id:crypto.randomUUID(),batch:reviewData.batch}); }
+  finally {
+    retrySubmitting = false;
+    button.disabled = Boolean(reviewData.retry_active);
+    await loadReview();
+  }
 });
 $('reviewPrev').onclick = () => { if (!reviewBusy) { reviewPage--; showReview(); } };
 $('reviewNext').onclick = () => { if (!reviewBusy) { reviewPage++; showReview(); } };

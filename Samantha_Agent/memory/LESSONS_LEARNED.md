@@ -3382,3 +3382,13 @@ Doplnění 2026-12-03 07:37 CET: oprava vydaná 470e4502, nový CI 47049473059 o
   celým slovníkem. Nezaměnit tuto reprodukci za neověřené hlášení ze zařízení.
 - Ověření: starý kód11/nový12 nad stejným vstupem,28 scénářů pexesa PASS,
   profily A–D beze změny. Skutečné Safari A275 startuje; původní případ otevřený.
+
+### 2026-12-14 — Nedostupný náhled má zůstat opakovatelný ve stejné sadě
+
+- Problém: výpadek při čtení náhledu ponechal identitu snímku v dokončené
+  sadě. Nové sady již přiřazený snímek znovu nevybírají.
+- Řešení: nejdřív porovnat nedostupné pozice s čerstvým soupisem Fotek.
+  Znovu načíst jen tyto pozice s aktuální verzí a vlastními účtenkami.
+  Ověřit zachování existujících voleb a pokračování po restartu.
+- Důkaz: živý soupis všech 390 snímků, čtyři ověřené vzorové náhledy
+  a cílené regrese opakovaného načtení ve vybrané sadě.

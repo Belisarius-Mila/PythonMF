@@ -174,3 +174,15 @@ přechodu na nový formát.
 Regresní zkouška reprodukuje skok z první na 16. stránku po smazání
 snímku a ověřuje zachování první stránky i návrat na uloženou stránku
 při přepínání sad. Další krok je schválené vydání a ověření v Mint.
+
+## 2026-12-14 10:26 CET — Obnova náhledů v původních sadách
+
+Nedostupný náhled zůstává evidován se stejnou pozicí. Vlastní opakované
+načtení má samostatnou úlohu pro zvolenou sadu. Čte aktuální soupis Fotek
+kvůli změněným verzím a postupuje po původních pozicích jen mezi
+nedostupnými. Hotové řádky v sadě a ukazatel poslední sady se zachovávají.
+Po restartu se dočte účtenka stejného nativního požadavku. Další pokus přejde
+jen dosud nedostupné položky.
+
+Ověřený živý rozsah před obnovou je 390 snímků v sadách 13, 15, 18 a 19.
+P+n vede registrovaná účtenka pracovního proudu project-photo-library.

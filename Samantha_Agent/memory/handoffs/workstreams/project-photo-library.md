@@ -98,3 +98,15 @@ přechodu na nový formát.
 Regresní zkouška reprodukuje skok z první na 16. stránku po smazání
 snímku a ověřuje zachování první stránky i návrat na uloženou stránku
 při přepínání sad. Další krok je schválené vydání a ověření v Mint.
+
+## 2026-12-14 10:26 CET — Obnova nedostupných náhledů ve stávající sadě
+
+Sada má volbu **Znovu načíst nedostupné náhledy**. Ukazuje stav zvolené sady
+a průběh obnovy. Mac znovu načte jen chybějící náhledy. Hotové náhledy,
+pozice i uložené volby se použijí dál. Neúspěšný náhled zůstává k dalšímu
+ručnímu pokusu.
+
+Apple Fotky při živém auditu potvrdily přítomnost všech 390 dříve
+nedostupných snímků, včetně 233 ze sady 18 a 154 ze sady 19. Regrese
+pokrývají starší sadu, novou verzi snímku, opakovaný požadavek a restart.
+Míla zadal vývoj a p+n. Provozní výsledek vede účtenka project-photo-library.
