@@ -1,5 +1,22 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## První čtení z iCloudu (2026-12-14)
+
+Při výběru nové fotografie může mít soubor na macOS příznak `SF_DATALESS`.
+Konektor ověří položku z výpisu proti otevřenému souboru včetně obou časů,
+čte nejvýše 25 MiB pro výpočet SHA-256 a vyžaduje zmizení příznaku.
+Zařízení, inode a velikost musí zůstat stejné a délka musí odpovídat.
+Jen při tomto přechodu může nastat změna ctime a posun mtime pod 1 µs
+(na Macu zaznamenáno 100 ns). Větší odchylka způsobí `FILE_CHANGED`.
+Nedostupná data při stažení vedou k `CLOUD_UNAVAILABLE` bez přechodu
+na starší snímek. Změna mtime se promítne do řazení kandidátů.
+
+Obvyklá kontrola po stažení otevře položku znovu přes adresářový deskriptor
+bez následování symlinků. Ověří formát, úplné dekódování, přesnou identitu
+před a po čtení, vazbu na jméno ve složce i shodu SHA-256 se stažením.
+Odkaz se vydá až poté. Platný odkaz se při změně souboru nikdy neobnovuje.
+Worker dál použije uloženou účtenku původní operace.
+
 ## Identita povolené složky (2026-12-14)
 
 Po místním `configure` na macOS konektor čte UUID svazku přes `fgetattrlist`

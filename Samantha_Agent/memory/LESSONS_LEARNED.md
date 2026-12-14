@@ -29,6 +29,18 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-143 — Nejprve stažení z iCloudu, potom kontrola stabilního souboru
+
+- Problém: první čtení souboru s příznakem `SF_DATALESS` změnilo na Macu
+  oba časy a kontrola po čtení vrátila `FILE_CHANGED`.
+- Typ: opakující se
+- Řešení nalezeno: 14122026
+- Řešení: pouze při novém výběru ověřit přechod na místní soubor, zařízení,
+  inode, velikost, malou odchylku mtime a shodu SHA-256 se stabilním čtením.
+  Stávající odkazy a běžné soubory dál vyžadují přesnou identitu.
+- Ověření: reprodukce na Macu, samostatné úspěšné načtení z iCloudu a
+  odmítnutí změněné identity, obsahu i nedokončeného stažení v testech.
+
 ### LL-142 — Oprávnění k adresáři na macOS drží UUID svazku a inode
 
 - Problém: skutečný požadavek z iPhonu selhal před čtením souboru. Povolený

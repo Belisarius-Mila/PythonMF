@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import hashlib
+import heapq
 import json
 import os
 from pathlib import Path
@@ -27,6 +28,11 @@ MAX_PIXELS = 40_000_000
 MAX_ENTRIES = 10_000
 MAX_CANDIDATES = 256
 REFERENCE_TTL = 300
+# Darwin sys/stat.h. Some Python builds omit stat.SF_DATALESS.
+SF_DATALESS = getattr(stat, 'SF_DATALESS', 0x40000000) if sys.platform == 'darwin' else 0
+# Only a confirmed dataless -> local transition can round mtime (100 ns
+# observed). Fail closed on a shift of a microsecond or more.
+MATERIALIZATION_MTIME_LIMIT_NS = 1000
 DIRECTORY_CHANGED_MESSAGE = 'Identita povolené složky se změnila. Na Macu znovu potvrď povolenou složku a povol čtení.'
 
 
@@ -38,6 +44,24 @@ class ConnectorError(ValueError):
 
 def identity(info):
     return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+
+
+def _dataless(info):
+    return bool(getattr(info, 'st_flags', 0) & SF_DATALESS)
+
+
+def _hash_source(source, *, include_bytes=False):
+    digest = hashlib.sha256()
+    total = 0
+    chunks = [] if include_bytes else None
+    while chunk := source.read(1024 * 1024):
+        total += len(chunk)
+        if total > MAX_BYTES:
+            raise ConnectorError('RESOURCE_LIMIT', 'Fotografie přesahuje mez 25 MiB.')
+        digest.update(chunk)
+        if chunks is not None:
+            chunks.append(chunk)
+    return total, digest.hexdigest(), b''.join(chunks) if include_bytes else None
 
 
 def _volume_uuid(directory_fd):
@@ -179,7 +203,8 @@ class PersonalConnector:
             os.close(fd)
 
     @staticmethod
-    def _read(root_fd, name, *, include_bytes=False):
+    @contextmanager
+    def _photo_source(root_fd, name):
         if Path(name).name != name or name.startswith('.') or Path(name).suffix.lower() not in FORMATS:
             raise ConnectorError('FORBIDDEN', 'Nepovolený soubor.')
         try:
@@ -192,6 +217,33 @@ class PersonalConnector:
                 raise ConnectorError('FORBIDDEN', 'Povoleny jsou jen běžné soubory.')
             if before.st_size > MAX_BYTES:
                 raise ConnectorError('RESOURCE_LIMIT', 'Fotografie přesahuje mez 25 MiB.')
+            yield source, before
+
+    @staticmethod
+    def _materialize(root_fd, name, observed):
+        """Only for a new selection. Never refresh an existing reference."""
+        with PersonalConnector._photo_source(root_fd, name) as (source, before):
+            if not _dataless(before) or identity(before) != identity(observed):
+                raise ConnectorError('FILE_CHANGED', 'Fotografie se před stažením změnila.')
+            try:
+                total, digest, _ = _hash_source(source)
+            except OSError:
+                raise ConnectorError('CLOUD_UNAVAILABLE', 'Fotografii se nepodařilo stáhnout z cloudu.') from None
+            after = os.fstat(source.fileno())
+            # First access can change both timestamps. Bind the downloaded bytes
+            # to this inode and require a second, fully stable read of the file.
+            if (identity(before)[:3] != identity(after)[:3] or total != after.st_size or
+                    abs(before.st_mtime_ns - after.st_mtime_ns) >= MATERIALIZATION_MTIME_LIMIT_NS):
+                raise ConnectorError('FILE_CHANGED', 'Fotografie se při stahování změnila.')
+            if _dataless(after):
+                raise ConnectorError('CLOUD_UNAVAILABLE', 'Fotografie stále není stažená na Macu.')
+            return after, digest
+
+    @staticmethod
+    def _read(root_fd, name, *, include_bytes=False):
+        with PersonalConnector._photo_source(root_fd, name) as (source, before):
+            if _dataless(before):
+                raise ConnectorError('FILE_CHANGED', 'Fotografie už není dostupná v původním stavu.')
             try:
                 with warnings.catch_warnings():
                     warnings.simplefilter('error', Image.DecompressionBombWarning)
@@ -205,16 +257,7 @@ class PersonalConnector:
                     decoded = Image.open(source)
                     decoded.load()
                 source.seek(0)
-                digest = hashlib.sha256()
-                total = 0
-                chunks = [] if include_bytes else None
-                while chunk := source.read(1024 * 1024):
-                    total += len(chunk)
-                    if total > MAX_BYTES:
-                        raise ConnectorError('RESOURCE_LIMIT', 'Fotografie přesahuje mez 25 MiB.')
-                    digest.update(chunk)
-                    if chunks is not None:
-                        chunks.append(chunk)
+                total, digest, payload = _hash_source(source, include_bytes=include_bytes)
             except ConnectorError:
                 raise
             except (Image.DecompressionBombError, Image.DecompressionBombWarning):
@@ -222,11 +265,17 @@ class PersonalConnector:
             except (OSError, SyntaxError, ValueError):
                 raise ConnectorError('INVALID_PHOTO', 'Soubor není platná podporovaná fotografie.') from None
             after = os.fstat(source.fileno())
-            if identity(before) != identity(after) or total != after.st_size:
+            if _dataless(after) or identity(before) != identity(after) or total != after.st_size:
                 raise ConnectorError('FILE_CHANGED', 'Fotografie se při čtení změnila.')
-            record = {'name': name, 'identity': identity(after), 'sha256': digest.hexdigest()}
+            try:
+                current = os.stat(name, dir_fd=root_fd, follow_symlinks=False)
+            except OSError:
+                raise ConnectorError('FILE_CHANGED', 'Fotografie už není ve složce dostupná.') from None
+            if _dataless(current) or identity(current) != identity(after):
+                raise ConnectorError('FILE_CHANGED', 'Položka ve složce se při čtení změnila.')
+            record = {'name': name, 'identity': identity(after), 'sha256': digest}
             if include_bytes:
-                record['_bytes'] = b''.join(chunks)
+                record['_bytes'] = payload
             return record
 
     def list_latest_photos(self, directory_id='documents', limit=3):
@@ -246,13 +295,20 @@ class PersonalConnector:
                         if not entry.name.startswith('.') and Path(entry.name).suffix.lower() in FORMATS:
                             if entry.is_file(follow_symlinks=False):
                                 info = entry.stat(follow_symlinks=False)
-                                candidates.append((-info.st_mtime_ns, entry.name, identity(info)))
-                files, rejected = [], 0
-                for index, (_, name, observed) in enumerate(sorted(candidates)):
-                    if len(files) >= limit:
-                        break
-                    if index >= MAX_CANDIDATES:
-                        raise ConnectorError('RESOURCE_LIMIT', 'Příliš mnoho kandidátů k ověření.')
+                                candidates.append((-info.st_mtime_ns, entry.name, info, None))
+                heapq.heapify(candidates)
+                files, rejected, checked = [], 0, 0
+                while candidates and len(files) < limit:
+                    _, name, observed, downloaded_hash = heapq.heappop(candidates)
+                    if downloaded_hash is None:
+                        checked += 1
+                        if checked > MAX_CANDIDATES:
+                            raise ConnectorError('RESOURCE_LIMIT', 'Příliš mnoho kandidátů k ověření.')
+                        if _dataless(observed):
+                            local, digest = self._materialize(fd, name, observed)
+                            # The final mtime can change the order of the selection.
+                            heapq.heappush(candidates, (-local.st_mtime_ns, name, local, digest))
+                            continue
                     try:
                         record = self._read(fd, name)
                     except ConnectorError as exc:
@@ -260,7 +316,8 @@ class PersonalConnector:
                             raise
                         rejected += 1
                         continue
-                    if record['identity'] != observed:
+                    if (record['identity'] != identity(observed) or
+                            (downloaded_hash is not None and record['sha256'] != downloaded_hash)):
                         raise ConnectorError('FILE_CHANGED', 'Složka se při výběru změnila; výsledek nebyl potvrzen.')
                     token = secrets.token_urlsafe(32)
                     expires = self.clock() + REFERENCE_TTL

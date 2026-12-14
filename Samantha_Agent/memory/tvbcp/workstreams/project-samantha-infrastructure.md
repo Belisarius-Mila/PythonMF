@@ -3022,3 +3022,30 @@ Skutečný systémový dotaz na UUID APFS a syntetická regrese změny zařízen
 nesprávného svazku, starého oprávnění a neopakování požadavku. Přímá sada
 konektoru 75 PASS. Zkouška `get_latest_photo` dokládá cestu iPhone–Mac,
 nikoli přejímku čtení fotografie či ukázkového `search_whatsapp`.
+
+## 2026-12-14 21:20 CET — První čtení fotografie z iCloudu
+
+**Hotovo**
+Místní oprava odděluje stažení fotografie od ověření. Dokumenty už mají
+platné oprávnění a Mac je online. Vydaná verze zatím obsahuje jen dřívější
+opravu oprávnění k adresáři. Žádná nová operace na iPhonu ani odeslání.
+
+**Rozhodnutí**
+Při novém výběru se jen u skutečně staženého zástupného souboru porovnají
+obsah při stažení a druhé stabilní čtení. Existující odkaz se nikdy nepřeváže.
+Neúspěšná operace se neopakuje.
+
+**Další krok**
+Po výslovném p+n vydat opravu a ověřit, že ji používá také samostatný worker.
+
+**Navrhované další kroky**
+Ověřit nový požadavek na iPhonu. WhatsApp dál vyžaduje ruční předání,
+přejímka místního odesílání je samostatná.
+
+**Technický důkaz**
+Třetí žádost byla výběr bez náhledu. Účtenka obsahovala jen kód chyby.
+Při reprodukci na Macu změnil přechod z iCloudu na disk mtime i ctime,
+zatímco zařízení, inode a velikost zůstaly stejné. Na druhém souboru
+se mtime posunul o 100 ns a stažení s kontrolou odkazu prošlo za 1,24 s.
+Izolované čtení poslední fotografie prošlo také. Přímá sada konektoru
+zahrnula 85 úspěšných testů. Produkční odkazy ani žádosti testy nevytvořily.

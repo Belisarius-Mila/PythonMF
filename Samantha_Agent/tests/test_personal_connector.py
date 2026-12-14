@@ -1,7 +1,9 @@
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -180,6 +182,128 @@ class PersonalConnectorTests(unittest.TestCase):
             return original(fd, name)
         with patch.object(self.service, '_read', side_effect=changed):
             self.assertCode('FILE_CHANGED', self.service.list_latest_photos)
+
+    def cloud_photo(self, path, *, new_mtime=200, keep_dataless=False, after_changes=None):
+        """Simulate Darwin's first-read transition on one inode, without iCloud."""
+        target = path.stat()
+        original_fstat = os.fstat
+        original_scandir = os.scandir
+        calls = []
+
+        def metadata(s, dataless):
+            return SimpleNamespace(st_mode=s.st_mode, st_dev=s.st_dev, st_ino=s.st_ino,
+                                   st_size=s.st_size, st_mtime_ns=s.st_mtime_ns,
+                                   st_ctime_ns=s.st_ctime_ns, st_flags=0x40000000 if dataless else 0)
+
+        def fstat(fd):
+            s = original_fstat(fd)
+            if s.st_ino != target.st_ino:
+                return s
+            calls.append(fd)
+            if len(calls) == 2:
+                os.utime(path, ns=(new_mtime, new_mtime))
+                s = original_fstat(fd)
+            info = metadata(s, len(calls) == 1 or keep_dataless)
+            if len(calls) == 2 and after_changes:
+                vars(info).update(after_changes)
+            return info
+
+        @contextmanager
+        def scandir(fd):
+            with original_scandir(fd) as entries:
+                yield (SimpleNamespace(name=e.name, is_file=e.is_file,
+                                       stat=lambda **kw: metadata(target, True))
+                       if e.name == path.name else e for e in entries)
+
+        self.enterContext(patch('app.personal_connector.os.scandir', scandir))
+        self.enterContext(patch('app.personal_connector.os.fstat', fstat))
+        self.enterContext(patch('app.personal_connector.SF_DATALESS', 0x40000000))
+        return calls
+
+    def test_cloud_download_then_stable_read_and_reference(self):
+        path = self.photo('cloud.png')
+        self.configure()
+        calls = self.cloud_photo(path)
+        item = self.service.list_latest_photos(limit=1)['files'][0]
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(item['modified_at'], path.stat().st_mtime_ns / 1e9)
+        self.assertTrue(self.service.verify_file(item['file_id'])['verified'])
+        os.utime(path, ns=(999, 999))
+        self.assertCode('FILE_CHANGED', lambda: self.service.verify_file(item['file_id']))
+
+    def test_cloud_download_reorders_by_final_time_without_duplicate(self):
+        path = self.photo('cloud.png', modified=300)
+        self.photo('local.jpg', modified=250)
+        self.configure()
+        self.cloud_photo(path)
+        result = self.service.list_latest_photos(limit=2)
+        self.assertEqual([item['name'] for item in result['files']], ['local.jpg', 'cloud.png'])
+
+    def test_cloud_download_changed_inode_fails_without_issuing_reference(self):
+        path = self.photo()
+        self.configure()
+        self.cloud_photo(path, after_changes={'st_ino': path.stat().st_ino + 1})
+        self.assertCode('FILE_CHANGED', self.service.list_latest_photos)
+        with self.service._db() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM refs').fetchone()[0], 0)
+
+    def test_cloud_download_rejects_size_change(self):
+        path = self.photo()
+        self.configure()
+        self.cloud_photo(path, after_changes={'st_size': path.stat().st_size + 1})
+        self.assertCode('FILE_CHANGED', self.service.list_latest_photos)
+
+    def test_cloud_download_rejects_mtime_change_beyond_rounding(self):
+        path = self.photo()
+        self.configure()
+        self.cloud_photo(path, new_mtime=1100)
+        self.assertCode('FILE_CHANGED', self.service.list_latest_photos)
+
+    def test_cloud_download_requires_matching_second_digest(self):
+        path = self.photo()
+        self.configure()
+        self.cloud_photo(path)
+        original = self.service._read
+        def changed(fd, name):
+            return dict(original(fd, name), sha256='0' * 64)
+        with patch.object(self.service, '_read', side_effect=changed):
+            self.assertCode('FILE_CHANGED', self.service.list_latest_photos)
+
+    def test_cloud_download_incomplete_does_not_substitute_older_photo(self):
+        path = self.photo()
+        self.photo('older.jpg', modified=10)
+        self.configure()
+        calls = self.cloud_photo(path, keep_dataless=True)
+        self.assertCode('CLOUD_UNAVAILABLE', self.service.list_latest_photos)
+        self.assertEqual(len(calls), 2)
+
+    def test_cloud_download_error_stops_before_read_or_retry(self):
+        path = self.photo()
+        self.configure()
+        self.cloud_photo(path)
+        with patch('app.personal_connector._hash_source', side_effect=OSError('private')) as read:
+            self.assertCode('CLOUD_UNAVAILABLE', self.service.list_latest_photos)
+            read.assert_called_once()
+
+    def test_local_file_time_change_during_read_is_still_refused(self):
+        path = self.photo()
+        self.configure()
+        from app.personal_connector import _hash_source
+        def changed(source, **kwargs):
+            result = _hash_source(source, **kwargs)
+            os.utime(path, ns=(200, 200))
+            return result
+        with patch('app.personal_connector._hash_source', side_effect=changed):
+            self.assertCode('FILE_CHANGED', self.service.list_latest_photos)
+
+    def test_existing_reference_never_materializes_or_rebinds(self):
+        path = self.photo()
+        self.configure()
+        token = self.service.list_latest_photos()['files'][0]['file_id']
+        self.cloud_photo(path)
+        with patch.object(self.service, '_materialize') as materialize:
+            self.assertCode('FILE_CHANGED', lambda: self.service.verify_file(token))
+            materialize.assert_not_called()
 
     def test_replaced_leaf_symlink_is_refused(self):
         path = self.photo()
