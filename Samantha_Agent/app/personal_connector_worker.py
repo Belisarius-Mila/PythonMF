@@ -11,7 +11,7 @@ import re
 import secrets
 import subprocess
 import time
-from app.personal_connector import PersonalConnector, ConnectorError
+from app.personal_connector import DIRECTORY_CHANGED_MESSAGE, PersonalConnector, ConnectorError
 from app.personal_connector_actions import PersonalConnectorActions
 from app.personal_connector_send import PersonalWhatsAppSender
 from app.file_persistence import exclusive_file_lock, FileLockTimeoutError
@@ -83,7 +83,10 @@ class ConnectorWorker:
                 return json.loads(row['result']) if row['result'] else {'state':'unknown','error':'UNKNOWN_OPERATION_STATE'}
             con.execute('INSERT INTO pc_worker_receipts VALUES (?,?,?,?,?,?)',(job['id'],digest,'executing',None,None,job['expires_at']))
         try:result=self.actions.execute(job['kind'],job['args'])
-        except ConnectorError as exc:result={'state':'failed','error':exc.code}
+        except ConnectorError as exc:
+            result = {'state': 'failed', 'error': exc.code}
+            if exc.code == 'DIRECTORY_CHANGED':
+                result['message'] = DIRECTORY_CHANGED_MESSAGE
         except Exception:result={'state':'unknown','error':'UNKNOWN_OPERATION_STATE'}
         with self.connector._db(write=True) as con:
             con.execute('UPDATE pc_worker_receipts SET state=?,result=?,draft=? WHERE job=?',(result['state'],json.dumps(result,ensure_ascii=False),result.get('draft_id'),job['id']))

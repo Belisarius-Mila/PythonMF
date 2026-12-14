@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from PIL import Image
@@ -381,6 +381,26 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         worker.once();self.assertEqual(results[0]['state'],'awaiting_confirmation');self.assertFalse(results[0]['sent'])
         self.connector.control({'action':'disable','confirmed':True})
         self.assertCode('FORBIDDEN',worker.once)
+
+    def test_worker_reports_changed_directory_without_reading_photos_or_replaying(self):
+        from app.personal_connector_worker import ConnectorWorker
+        self.enabled()
+        self.photos.rename(self.photos.with_name('previous-photos'))
+        self.photos.mkdir()
+        job = {'id': request_id(), 'kind': 'get_latest_photo', 'args': {'include_preview': True},
+               'expires_at': self.now + 300, 'lease': request_id()}
+        relay = Mock()
+        relay.call.side_effect = lambda method, _: {'job': job} if method == 'claim' else {}
+        worker = ConnectorWorker(relay, self.connector)
+        with patch.object(self.connector, '_read') as read:
+            self.assertEqual(worker.once()['state'], 'failed')
+            reported = relay.call.call_args.args[1]['result']
+            self.assertEqual(reported, {'state': 'failed', 'error': 'DIRECTORY_CHANGED',
+                                       'message': 'Identita povolené složky se změnila. Na Macu znovu potvrď povolenou složku a povol čtení.'})
+            with patch.object(worker.actions, 'execute', side_effect=AssertionError('replayed request')):
+                self.assertEqual(worker.once()['state'], 'failed')
+                self.assertEqual(relay.call.call_args.args[1]['result'], reported)
+            read.assert_not_called()
 
     def test_worker_reports_late_original_receipt_after_expiry_without_sending(self):
         from app.personal_connector_worker import ConnectorWorker

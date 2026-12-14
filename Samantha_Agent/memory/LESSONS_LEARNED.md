@@ -29,6 +29,18 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-142 — Oprávnění k adresáři na macOS drží UUID svazku a inode
+
+- Problém: skutečný požadavek z iPhonu selhal před čtením souboru. Povolený
+  adresář měl stejné inode a změněné `st_dev`.
+- Typ: opakující se
+- Řešení nalezeno: 14122026
+- Řešení: při místním potvrzení přečíst UUID svazku z otevřeného adresáře.
+  Dále ověřovat UUID a inode. Starou vazbu bez UUID ověřovat podle původních
+  údajů a při nesouladu vyžádat nové potvrzení. Chybu složky hlásit samostatně.
+- Ověření: čtecí diagnostika na Macu a syntetické případy stejného a jiného
+  svazku, odmítnutí starého oprávnění a neopakování neúspěšné operace.
+
 ### LL-141 — Koš dokumentů potřebuje stejnou akci ve výsledku i čtečce
 
 - Problém: hledání a ScanDocu nabízely různé cesty odstranění. Čtečka

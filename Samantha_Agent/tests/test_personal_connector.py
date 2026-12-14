@@ -135,7 +135,41 @@ class PersonalConnectorTests(unittest.TestCase):
         self.configure()
         self.photos.rename(self.base / 'old')
         self.photos.mkdir()
-        self.assertCode('FILE_CHANGED', self.service.list_latest_photos)
+        self.assertCode('DIRECTORY_CHANGED', self.service.list_latest_photos)
+
+    def test_volume_uuid_keeps_the_same_root_authorized_after_device_renumbering(self):
+        self.photo()
+        with patch('app.personal_connector._volume_uuid', return_value='a' * 32):
+            self.configure()
+            with self.service._db(write=True) as db:
+                config = self.service._config(db)
+                self.assertEqual(config['root_volume_uuid'], 'a' * 32)
+                config['root_identity'][0] += 1
+                db.execute('UPDATE config SET body=?', (json.dumps(config),))
+            self.assertEqual(self.service.list_latest_photos()['count'], 1)
+
+    def test_legacy_mapping_refuses_device_renumbering_until_explicit_reconfirmation(self):
+        with patch('app.personal_connector._volume_uuid', return_value=None):
+            self.configure()
+        with self.service._db(write=True) as db:
+            config = self.service._config(db)
+            del config['root_volume_uuid']
+            db.execute('UPDATE config SET body=?', (json.dumps(config),))
+        self.assertEqual(self.service.list_latest_photos()['count'], 0)
+        with self.service._db(write=True) as db:
+            config['root_identity'][0] += 1
+            db.execute('UPDATE config SET body=?', (json.dumps(config),))
+        with patch('app.personal_connector._volume_uuid', return_value='a' * 32):
+            self.assertCode('DIRECTORY_CHANGED', self.service.list_latest_photos)
+            self.configure()
+            self.assertEqual(self.service.list_latest_photos()['count'], 0)
+
+    def test_pinned_volume_uuid_must_match_even_if_device_and_inode_match(self):
+        with patch('app.personal_connector._volume_uuid', return_value='a' * 32):
+            self.configure()
+        for volume in ('b' * 32, None):
+            with self.subTest(volume=volume), patch('app.personal_connector._volume_uuid', return_value=volume):
+                self.assertCode('DIRECTORY_CHANGED', self.service.list_latest_photos)
 
     def test_file_race_between_enumeration_and_read_is_refused(self):
         path = self.photo()

@@ -1,5 +1,17 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Identita povolené složky (2026-12-14)
+
+Po místním `configure` na macOS konektor čte UUID svazku přes `fgetattrlist`
+přímo z otevřeného deskriptoru složky. Pro další čtení ověří UUID a inode.
+Staré nebo nepodporované mapování bez UUID dál vyžaduje původní `st_dev`
+a inode. Pokud staré mapování selže, obnova probíhá přes stávající místní
+potvrzení složky a povolení čtení. Databáze se při odmítnutí sama nepřevazuje.
+
+Relay pro `DIRECTORY_CHANGED` předá pevný pokyn bez cesty či souboru. Kód
+`FILE_CHANGED` zůstává pro skutečnou nestabilitu položky nebo kontrolu jejího
+odkazu. Původní neúspěšný požadavek si ponechá svou účtenku a nerestartuje se.
+
 ## 2026-12-03 08:58 CET — Aktivace skutečně ověřená
 
 Site v2/MCP0.2.0 ze stejného8913ba58 vydaný do původního soukromého pluginu.

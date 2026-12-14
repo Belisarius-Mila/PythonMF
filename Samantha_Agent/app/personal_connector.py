@@ -13,6 +13,7 @@ from pathlib import Path
 import secrets
 import sqlite3
 import stat
+import sys
 import time
 import warnings
 
@@ -26,6 +27,7 @@ MAX_PIXELS = 40_000_000
 MAX_ENTRIES = 10_000
 MAX_CANDIDATES = 256
 REFERENCE_TTL = 300
+DIRECTORY_CHANGED_MESSAGE = 'Identita povolené složky se změnila. Na Macu znovu potvrď povolenou složku a povol čtení.'
 
 
 class ConnectorError(ValueError):
@@ -36,6 +38,30 @@ class ConnectorError(ValueError):
 
 def identity(info):
     return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+
+
+def _volume_uuid(directory_fd):
+    """Fetch the macOS filesystem UUID from the opened directory itself."""
+    if sys.platform != 'darwin':
+        return None
+    import ctypes
+    import struct
+
+    try:
+        fgetattrlist = ctypes.CDLL(None).fgetattrlist
+    except AttributeError:
+        return None
+    fgetattrlist.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_ulong]
+    fgetattrlist.restype = ctypes.c_int
+    # Darwin attrlist with ATTR_VOL_INFO | ATTR_VOL_UUID. The reply is its byte
+    # length followed by a 16-byte UUID. Reject absent or unsupported values.
+    attributes = ctypes.create_string_buffer(struct.pack('=HHIIIII', 5, 0, 0, 0x80040000, 0, 0, 0))
+    reply = ctypes.create_string_buffer(20)
+    if fgetattrlist(directory_fd, attributes, reply, len(reply), 0) != 0:
+        return None
+    length = struct.unpack_from('=I', reply)[0]
+    uuid = reply.raw[4:]
+    return uuid.hex() if length == len(reply) and any(uuid) else None
 
 
 class PersonalConnector:
@@ -115,7 +141,8 @@ class PersonalConnector:
                 fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
                 try:
                     info = os.fstat(fd)
-                    mapping = {'root': str(root), 'root_identity': [info.st_dev, info.st_ino]}
+                    mapping = {'root': str(root), 'root_identity': [info.st_dev, info.st_ino],
+                               'root_volume_uuid': _volume_uuid(fd)}
                 finally:
                     os.close(fd)
             except OSError:
@@ -140,8 +167,13 @@ class PersonalConnector:
             raise ConnectorError('FORBIDDEN', 'Povolená složka není dostupná.') from None
         try:
             info = os.fstat(fd)
-            if [info.st_dev, info.st_ino] != config['root_identity']:
-                raise ConnectorError('FILE_CHANGED', 'Povolená složka se změnila; vyber ji znovu.')
+            device, inode = config['root_identity']
+            uuid = config.get('root_volume_uuid')
+            # Old mappings remain bound to the saved device and inode. Only a
+            # human-confirmed mapping may exchange the device number for a UUID.
+            same_volume = _volume_uuid(fd) == uuid if uuid else info.st_dev == device
+            if info.st_ino != inode or not same_volume:
+                raise ConnectorError('DIRECTORY_CHANGED', DIRECTORY_CHANGED_MESSAGE)
             yield fd
         finally:
             os.close(fd)

@@ -2994,3 +2994,31 @@ returned_to_adam=false v původní účtence se nepřepisuje a není důvodem re
 Autorita private/combined_pn_20261203/release-result.json,
 live-verification.json a completion.json. Tento výsledkový zápis patří
 lokálně do příštího balíčku; dokončené p+n se kvůli němu neopakuje.
+
+
+## 2026-12-14 19:59 CET — iPhone předal požadavek a Mac rozpoznal změnu složky
+
+Hotovo: První skutečný `get_latest_photo` z iPhonu dorazil k Mac workeru.
+Místní účtenka měla `state=failed`, `error=FILE_CHANGED` a žádná data fotografie.
+Otevřená složka Dokumenty měla stejné inode a jiné zařízení (`st_dev`) proti
+uloženému oprávnění. Selhala kontrola složky ještě před výběrem souboru.
+
+Rozhodnutí: Staré oprávnění bez UUID zůstává svázané s přesným zařízením a
+inode. Po výslovném místním potvrzení ukládá oprava na macOS UUID svazku z
+otevřeného deskriptoru. Stejná složka pak přežije změnu čísla zařízení.
+Nesoulad UUID nebo inode zastaví čtení s `DIRECTORY_CHANGED` a stručným
+pokynem. Živý worker ani oprávnění se při diagnostice nepřepisovaly.
+
+Další krok: Po samostatném nasazení opravy znovu potvrdit Dokumenty v
+místním Cockpitu a povolit čtení. Teprve nový výslovný požadavek může ověřit
+skutečný náhled z iPhonu. Původní neúspěšná operace se neopakuje.
+
+Navrhované další kroky: Podle výsledku nového požadavku ověřit případné
+stažení jedné fotografie z iCloudu. Při diagnostice mělo 17 z 17 fotografií
+příznak `SF_DATALESS`. Fotografie nebyly otevřeny a obsah nebyl stažen.
+
+Technický důkaz: Čtecí SQLite účtenka a metadata složky na živém Macu.
+Skutečný systémový dotaz na UUID APFS a syntetická regrese změny zařízení,
+nesprávného svazku, starého oprávnění a neopakování požadavku. Přímá sada
+konektoru 75 PASS. Zkouška `get_latest_photo` dokládá cestu iPhone–Mac,
+nikoli přejímku čtení fotografie či ukázkového `search_whatsapp`.
