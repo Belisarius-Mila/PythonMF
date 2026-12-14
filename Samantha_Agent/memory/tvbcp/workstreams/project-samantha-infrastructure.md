@@ -3049,3 +3049,29 @@ zatímco zařízení, inode a velikost zůstaly stejné. Na druhém souboru
 se mtime posunul o 100 ns a stažení s kontrolou odkazu prošlo za 1,24 s.
 Izolované čtení poslední fotografie prošlo také. Přímá sada konektoru
 zahrnula 85 úspěšných testů. Produkční odkazy ani žádosti testy nevytvořily.
+
+## 2026-12-14 21:57 CET — Stažené soubory v osobním konektoru
+
+**Hotovo**
+Místní verze přidává volbu Stažené soubory vedle výchozích Dokumentů.
+V Cockpitu je samostatné místní povolení, odebrání a výpis tří fotografií.
+Živé vydání a303da54 s opravou iCloudu prošlo kontrolou 5/5, worker byl
+obnoven. Rozšíření o druhou složku zatím není nasazené.
+
+**Rozhodnutí**
+Nový parametr `directory` má dvě povolené hodnoty. Bez parametru zůstanou
+Dokumenty. Stažené soubory vyžadují souhlas na Macu. Žádné automatické
+přepnutí složky ani opakování požadavku. Odesílání zůstává ruční.
+
+**Další krok**
+Po schválení p+n vydat změnu Macu a obnovit samostatný worker.
+
+**Navrhované další kroky**
+Po samostatném schválení aktualizovat stejný soukromý Site a ověřit katalog
+pluginu. Po místním udělení přístupu ověřit výběr na iPhonu bez odesílání.
+
+**Technický důkaz**
+91 testů konektoru, 21 testů Site, TypeScript a sestavení prošly. Místní Site
+`feaaf3f` (0.2.2) vychází z vydaného `2162675` (0.2.1). Zkouška s různým
+obsahem pod stejným názvem prošla od MCP po ověření bajtů v simulovaném
+WhatsAppu. Skutečné Stažené soubory nebyly otevřeny. Žádná skutečná zpráva.

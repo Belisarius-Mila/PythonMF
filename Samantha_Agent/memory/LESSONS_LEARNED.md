@@ -29,6 +29,17 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-144 — Volitelná složka nesmí změnit původní žádost o fotografii
+
+- Problém: přidání volby složky může změnit otisk starého požadavku nebo
+  při pozdější kontrole zaměnit soubory se stejným názvem.
+- Typ: opakující se
+- Řešení nalezeno: 14122026
+- Řešení: pro výchozí složku zachovat původní tvar žádosti. Druhou složku
+  vázat na otisk, odkaz a vlastní oprávnění. Při chybě výběr neměnit.
+- Ověření: testy potvrzují shodu původního ID, konflikt při změně složky,
+  výběr správných bajtů a zneplatnění odkazu po odebrání přístupu.
+
 ### LL-143 — Nejprve stažení z iCloudu, potom kontrola stabilního souboru
 
 - Problém: první čtení souboru s příznakem `SF_DATALESS` změnilo na Macu

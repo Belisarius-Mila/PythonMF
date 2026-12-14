@@ -89,6 +89,24 @@ class WhatsAppDraftTests(unittest.TestCase):
         self.assertEqual(len(self.whatsapp.state()['contacts']),1)
         self.assertCode('CONFLICT',lambda:self.pair(phone='+12025550124',rid=rid))
 
+    def test_downloads_draft_is_revoked_without_revoking_document_draft(self):
+        contact,_,original=self.prepared()
+        folder=self.base/'Downloads'
+        folder.mkdir()
+        Image.new('RGB',(16,16),'blue').save(folder/'sample.jpg')
+        with patch.object(Path,'home',return_value=self.base):
+            self.connector.control({'action':'enable_downloads','confirmed':True})
+            selected=self.connector.list_latest_photos('downloads')['files'][0]
+            draft=self.whatsapp.prepare(contact['contact_id'],'test',[selected['file_id']],request_id())
+            preview=self.whatsapp.preview(draft['draft_id'])
+            self.assertEqual(preview['attachments'][0]['directory'],'downloads')
+            self.assertNotIn('downloads_generation',preview)
+            for action in ('disable_downloads','enable_downloads'):
+                self.connector.control({'action':action,'confirmed':True})
+                self.assertCode('FORBIDDEN',lambda:self.whatsapp.preview(draft['draft_id']))
+                self.assertEqual(self.whatsapp.preview(original['draft_id'])['state'],'prepared')
+                self.assertEqual([d['draft_id'] for d in self.whatsapp.pending_drafts()], [original['draft_id']])
+
     def test_complete_local_preview_preserves_text_and_attachments(self):
         contact,ids,draft=self.prepared()
         preview=self.whatsapp.preview(draft['draft_id'])

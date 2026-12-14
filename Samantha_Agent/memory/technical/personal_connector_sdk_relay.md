@@ -1,5 +1,27 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Volba složky v get_latest_photo (místní verze 0.2.2)
+
+MCP přijímá `request_id`, boolean `include_preview` a nepovinnou volbu
+`directory`. Při vynechání nebo hodnotě `documents` zůstávají tvar
+úlohy a otisk původního požadavku stejné. Hodnota `downloads` je v otisku
+i ve frontě. Použití téhož ID s jinou složkou vrátí `CONFLICT`.
+SDK i Mac ověřují výběr znovu. Libovolné cesty jsou odmítnuté.
+
+Pouze místní ovládání s ověřeným původem požadavku přidává pevný adresář
+Downloads přihlášeného uživatele. Ukládá stejnou vazbu na svazek a inode
+jako u Dokumentů. Staré odkazy bez volby patří k Dokumentům. Stažené
+soubory mají vlastní generaci oprávnění. Odebrání přístupu zneplatní
+jejich odkazy a celé návrhy s těmito přílohami, i po opětovném povolení.
+Změna hlavní složky nebo vypnutí konektoru vedlejší souhlas odstraní.
+Čte se jen první úroveň, se stejnou kontrolou typu, velikosti a SHA-256.
+
+Na Macu nejprve nasadit nový kód a obnovit původní proces relay.
+Samostatný místní zdroj Site je ve větvi `local/photo-downloads-20261214`,
+commit `feaaf3f69bd8b8cf1297fbce9c10071e5391baba`.
+Vydání Site vyžaduje samostatný pokyn. Stávající soukromá identita, párování,
+omezení WhatsAppu i databázové schéma zůstávají stejné.
+
 ## První čtení z iCloudu (2026-12-14)
 
 Při výběru nové fotografie může mít soubor na macOS příznak `SF_DATALESS`.

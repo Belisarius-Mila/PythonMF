@@ -88,7 +88,15 @@ class PersonalWhatsApp:
         with self.connector._db() as con:
             if not con.execute("SELECT 1 FROM sqlite_master WHERE name='wa_drafts'").fetchone():return []
             config=self.connector._config(con)
-            return [self._summary(row,config) for row in con.execute("SELECT * FROM wa_drafts WHERE state='prepared' AND expires>? ORDER BY created DESC LIMIT 20",(self.clock(),))]
+            rows = con.execute("SELECT * FROM wa_drafts WHERE state='prepared' AND expires>? ORDER BY created DESC", (self.clock(),))
+            pending = []
+            for row in rows:
+                item = self._summary(row, config)
+                if item['state'] == 'prepared':
+                    pending.append(item)
+                    if len(pending) == 20:
+                        break
+            return pending
 
     @staticmethod
     def _contact_view(contact_id, body):
@@ -175,13 +183,16 @@ class PersonalWhatsApp:
             expires = self.clock() + REFERENCE_TTL
             for file_id in file_ids:
                 actual, validity, _ = self.connector._verified_reference(connection, config, file_id)
-                attachments.append({'file_id': file_id, 'name': actual['name'], 'size_bytes': actual['identity'][2], 'sha256': actual['sha256']})
+                attachments.append({'file_id': file_id, 'name': actual['name'], 'directory': actual['directory'],
+                                    'size_bytes': actual['identity'][2], 'sha256': actual['sha256']})
                 expires = min(expires, validity)
             if sum(item['size_bytes'] for item in attachments) > MAX_TOTAL_BYTES:
                 raise ConnectorError('RESOURCE_LIMIT', 'Přílohy dohromady přesahují 50 MiB.')
             if self.clock() >= expires:
                 raise ConnectorError('EXPIRED', 'Výběr fotografií vypršel; připrav nový.')
             body = {'recipient': {'contact_id': contact['id'], 'revision': contact['revision'], **json.loads(contact['body'])}, 'text': text, 'attachments': attachments}
+            if any(item['directory'] == 'downloads' for item in attachments):
+                body['downloads_generation'] = config['downloads']['generation']
             draft_id = secrets.token_urlsafe(24)
             connection.execute('INSERT INTO wa_drafts VALUES (?,?,?,?,?,?,?)', (draft_id,encoded(body),fingerprint(body),config['generation'],expires,self.clock(),'prepared'))
             self._record(connection, request_id, 'prepare', value, draft_id)
@@ -200,6 +211,9 @@ class PersonalWhatsApp:
         if row['expires'] <= self.clock():state = 'expired'
         elif not config['enabled'] or row['generation'] != config['generation']:state = 'revoked'
         body = json.loads(row['body'])
+        if ('downloads_generation' in body and state in {'prepared', 'manual_handoff'}
+                and body['downloads_generation'] != config.get('downloads', {}).get('generation')):
+            state = 'revoked'
         visible = state in {'prepared', 'manual_handoff'}
         return {'draft_id': row['id'], 'digest': row['digest'], 'state': state,
                 'expires_at': row['expires'], 'automatic_sending': False, 'sent': None, 'sent_by_connector': False, 'delivery_state': 'not_observed',
@@ -219,7 +233,7 @@ class PersonalWhatsApp:
             raise ConnectorError('CONTACT_CHANGED', 'Kontakt se změnil; připrav nový návrh.')
         for item in body['attachments']:
             actual, _, _ = self.connector._verified_reference(connection, config, item['file_id'])
-            if actual['sha256'] != item['sha256']:
+            if actual['sha256'] != item['sha256'] or actual['directory'] != item.get('directory', 'documents'):
                 raise ConnectorError('FILE_CHANGED', 'Příloha se změnila; připrav nový návrh.')
         if self.clock() >= row['expires']:
             raise ConnectorError('EXPIRED', 'Platnost návrhu právě skončila.')

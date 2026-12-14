@@ -24,14 +24,14 @@ class PersonalConnectorActions:
         self.connector = connector or PersonalConnector()
         self.whatsapp = PersonalWhatsApp(self.connector)
 
-    def get_latest_photo(self, include_preview=True):
+    def get_latest_photo(self, include_preview=True, directory='documents'):
         if type(include_preview) is not bool:
             raise ConnectorError('INVALID_ARGUMENTS', 'include_preview musí být boolean.')
-        listing = self.connector.list_latest_photos(directory_id='documents', limit=1)
+        listing = self.connector.list_latest_photos(directory_id=directory, limit=1)
         if not listing['files']:
-            return {'state':'empty','photo':None,'mode':'live','macConnected':True}
+            return {'state':'empty','photo':None,'directory':directory,'mode':'live','macConnected':True}
         photo = listing['files'][0]
-        result = {'state':'done','photo':photo,'mode':'live','macConnected':True}
+        result = {'state':'done','photo':photo,'directory':directory,'mode':'live','macConnected':True}
         if include_preview:
             # The bytes and hash come from one revalidated, no-symlink FD read.
             with self.connector._db() as con:
@@ -62,7 +62,9 @@ class PersonalConnectorActions:
     def execute(self, kind, arguments):
         if not isinstance(arguments,dict):
             raise ConnectorError('INVALID_ARGUMENTS','Neplatné argumenty.')
-        fields={'get_latest_photo':{'include_preview'},
+        if kind == 'get_latest_photo':
+            arguments = {'directory': 'documents', **arguments}
+        fields={'get_latest_photo':{'include_preview','directory'},
                 'send_whatsapp':{'contact_alias','text','photo_ids','request_id'}}
         if kind not in fields or set(arguments)!=fields[kind]:
             raise ConnectorError('INVALID_ARGUMENTS','Neznámý nástroj nebo pole.')

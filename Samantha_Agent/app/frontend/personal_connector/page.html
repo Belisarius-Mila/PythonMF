@@ -4,10 +4,20 @@
 <main><a href="/">← Cockpit</a><h1>Osobní konektor</h1>
 <p>Fotografie a příprava WhatsApp zpráv na tomto Macu. Propojení s ChatGPT vyžaduje samostatné spárování Macu a spuštěný relay worker.</p>
 <p id="status" role="status" aria-live="polite">Načítám stav…</p>
-<section><h2>Povolená složka</h2><p><strong id="folder">—</strong>. Čte se pouze její první úroveň.</p>
+<section><h2>Fotografie</h2><p>Čtou se jen fotografie přímo ve vybrané složce. Podsložky zůstávají soukromé.</p>
+<h3>Výchozí složka · <span id="folder">—</span></h3>
+<details id="folderSettings"><summary>Nastavit výchozí složku</summary>
 <label for="root">Absolutní cesta složky na tomto Macu</label><input id="root" autocomplete="off" placeholder="Vyber jednu složku s fotografiemi">
 <button id="configure">Potvrdit složku (konektor se vypne)</button>
-<div class="actions"><button id="enable">Povolit čtení</button><button id="disable">Vypnout konektor</button><button id="refresh">Obnovit stav</button><button id="photos">Vypsat poslední 3 fotografie</button></div>
+</details>
+<div class="actions"><button id="enable">Povolit čtení</button><button id="disable">Vypnout konektor</button><button id="refresh">Obnovit stav</button></div>
+<h3>Stažené soubory · Downloads</h3>
+<p id="downloadsStatus">Ověřuji oprávnění…</p>
+<p>Po povolení může ChatGPT požádat o poslední fotografii a její náhled také ze Stažených souborů. Vypnutím konektoru tento souhlas zrušíš.</p>
+<button id="enable_downloads" disabled>Povolit čtení ze Stažených souborů</button>
+<button id="disable_downloads" disabled hidden>Odebrat přístup ke Staženým souborům</button>
+<h3>Poslední 3 fotografie</h3>
+<div class="actions"><button id="photos" disabled>Z výchozí složky</button><button id="downloadPhotos" disabled>Ze Stažených souborů</button></div>
 <ul id="results"></ul></section>
 <section><h2>WhatsApp · návrhy a potvrzované odeslání</h2><p id="waStatus">Načítám…</p>
 <p>Z pluginu nebo SDK přijde návrh. Zkontroluj příjemce, celý text a fotografii. Místní odeslání je dostupné až po přejímce adaptéru; ruční podklady zůstávají jako druhá možnost.</p>

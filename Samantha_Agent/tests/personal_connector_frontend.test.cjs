@@ -2,6 +2,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
 function fixture({native=true,loseSend=false,losePreview=false}={}){
  const all=[];
+ let downloads=false;
  class Element{
   constructor(tag='button'){this.tag=tag;this.children=[];this.handlers={};this.value='';this.checked=false;this.disabled=false;all.push(this);}
   append(...items){this.children.push(...items);}
@@ -17,11 +18,13 @@ function fixture({native=true,loseSend=false,losePreview=false}={}){
   fetch:async(url,options)=>{
    if(options.method==='POST'){
     const body=JSON.parse(options.body);if (!url.endsWith('/preview-photo')) posts.push({url,body});
+    if(url.endsWith('/control'))downloads=body.action==='enable_downloads';
     if(url.endsWith('/preview-photo')&&losePreview)throw new Error('Synthetic preview unavailable');
     if(url.endsWith('/send')&&loseSend)throw new Error('Synthetic lost reply');
    }else gets.push(url);
    let result={};
-   if(url.endsWith('/status'))result={enabled:true,configured:true,folder:'Synthetic'};
+   if(url.endsWith('/status'))result={enabled:true,configured:true,folder:'Synthetic',downloads_enabled:downloads};
+   if(url.endsWith('/photos'))result={files:[{name:'fixture.jpg',file_id:'fixture'}],count:1,rejected_non_photos:0};
    if(url.endsWith('/whatsapp/state'))result={prepare_available:true,native_sender_ready:native,contacts:[]};
    if(url.endsWith('/whatsapp/pending'))result={drafts:[draft]};
    if(url.includes('/whatsapp/drafts/'))result=draft;
@@ -33,6 +36,20 @@ function fixture({native=true,loseSend=false,losePreview=false}={}){
  vm.runInNewContext(fs.readFileSync('app/frontend/personal_connector/app.js','utf8'),context);
  return {ids,posts,gets,storage,settle:()=>new Promise(r=>setImmediate(r)),async show(){await ids.pendingDrafts.children[0].handlers.click();await this.settle();ids.waReviewed.checked=true;ids.waReviewed.handlers.change();}};
 }
+test('Downloads needs an explicit click, then lists only its own files and revokes separately',async()=>{
+ const f=fixture();await f.settle();
+ assert.equal(f.posts.length,0);assert.equal(f.ids.downloadPhotos.disabled,true);
+ await f.ids.enable_downloads.handlers.click();
+ assert.deepEqual(f.posts[0].body,{action:'enable_downloads',confirmed:true});
+ assert.equal(f.posts.length,1);assert.equal(f.ids.downloadPhotos.disabled,false);
+ await f.ids.downloadPhotos.handlers.click();
+ assert.deepEqual(f.posts[1].body,{directory_id:'downloads',limit:3});
+ assert.equal(f.ids.results.children.length,1);
+ await f.ids.disable_downloads.handlers.click();
+ assert.equal(f.ids.results.children.length,0);assert.equal(f.ids.downloadPhotos.disabled,true);
+ assert.equal(f.ids.photos.disabled,false);
+ await f.ids.photos.handlers.click();assert.equal(f.posts[3].body.directory_id,'documents');
+});
 test('native send remains disabled until physical acceptance and human review',async()=>{
  const f=fixture({native:false});await f.settle();await f.show();assert.equal(f.ids.sendWa.disabled,true);assert.equal(f.posts.length,0);
  const ready=fixture();await ready.settle();await ready.show();assert.equal(ready.ids.sendWa.disabled,false);

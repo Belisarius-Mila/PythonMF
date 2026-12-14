@@ -1,6 +1,7 @@
 'use strict';
 const el = id => document.getElementById(id);
 let nativeReady = false, previewsReady = false;
+let downloadsEnabled = false;
 let busy = false, connectorEnabled = false, connectorConfigured = false, draft = null, handoff = null;
 let lastOperation = null;
 try { lastOperation = JSON.parse(sessionStorage.getItem('connector-last-operation') || 'null'); } catch { /* No private text or phone is stored in browser storage. */ }
@@ -26,11 +27,26 @@ function controls() {
   el('cancelWa').disabled = busy || !draft;
   el('recoverWa').disabled = busy || !lastOperation;
   el('photos').disabled = busy || !connectorEnabled;
+  el('downloadPhotos').disabled = busy || !connectorEnabled || !downloadsEnabled;
+  el('enable_downloads').disabled = busy || !connectorEnabled || downloadsEnabled;
+  el('disable_downloads').disabled = busy || !downloadsEnabled;
+  el('enable_downloads').hidden = downloadsEnabled;
+  el('disable_downloads').hidden = !downloadsEnabled;
 }
 function clearHandoff() { handoff = null; el('waHandoff').hidden = true; el('openWa').removeAttribute('href'); el('waDownloads').replaceChildren(); }
 async function refresh() {
   const state = await request('status');
   connectorEnabled = state.enabled; connectorConfigured = state.configured;
+  if (!connectorConfigured) el('folderSettings').open = true;
+  if (downloadsEnabled && !state.downloads_enabled) {
+    el('results').replaceChildren();
+    if (draft?.attachments.some(item => item.directory === 'downloads')) {
+      draft = null; clearHandoff(); el('waPreview').hidden = true; el('waAttachments').replaceChildren();
+    }
+  }
+  downloadsEnabled = state.downloads_enabled === true;
+  el('downloadsStatus').textContent = downloadsEnabled ? 'Čtení je povolené.' :
+    (connectorEnabled ? 'Čtení je vypnuté.' : 'Nejprve nastav výchozí složku a povol čtení.');
   el('status').textContent = state.enabled ? 'Čtení na Macu je povolené. ' + (state.cloud_connected ? 'Spojení s pluginem je čerstvě ověřené.' : 'Spojení s pluginem není aktivní nebo vypršelo.') : 'Konektor je vypnutý. Cloud není propojený.';
   el('folder').textContent = state.folder || 'Žádná';
   el('enable').disabled = busy || !state.configured || state.enabled;
@@ -63,26 +79,34 @@ async function run(action) {
     controls();
   }
 }
-for (const action of ['configure','enable','disable']) {
+for (const action of ['configure','enable','disable','enable_downloads','disable_downloads']) {
   el(action).addEventListener('click', () => run(async () => {
     await request('control',{action,confirmed:true,...(action === 'configure' ? {root:el('root').value} : {})});
-    clearHandoff(); draft = null; el('waPreview').hidden = true; el('results').replaceChildren();
+    clearHandoff(); draft = null; el('waPreview').hidden = true; el('waAttachments').replaceChildren(); el('results').replaceChildren();
     if (action === 'configure') el('root').value = '';
+    if (action === 'enable_downloads') return 'Přístup ke Staženým souborům je povolený.';
+    if (action === 'disable_downloads') return 'Přístup ke Staženým souborům byl odebrán.';
   }));
 }
 el('refresh').addEventListener('click', () => run(async () => {}));
 el('contact').addEventListener('change', controls);
 el('waReviewed').addEventListener('change', controls);
-el('photos').addEventListener('click', () => run(async () => {
-  const result = await request('photos',{directory_id:'documents',limit:3});
-  el('results').replaceChildren();
-  for (const file of result.files) {
-    const li = document.createElement('li'), label = document.createElement('label'), box = document.createElement('input'), text = document.createElement('span');
-    box.type = 'checkbox'; box.className = 'photoChoice'; box.value = file.file_id;
-    text.textContent = file.name; label.className = 'photoLabel'; label.append(box,text); li.append(label); el('results').append(li);
-  }
-  return `${result.count} fotografií; ${result.rejected_non_photos} neplatných kandidátů odmítnuto. Vyber případné přílohy.`;
-}));
+function listPhotos(directory_id) {
+  return run(async () => {
+    el('results').replaceChildren();
+    const result = await request('photos',{directory_id,limit:3});
+    const folder = directory_id === 'downloads' ? 'Stažené soubory' : 'Výchozí složka';
+    for (const file of result.files) {
+      const li = document.createElement('li'), label = document.createElement('label'), box = document.createElement('input'), text = document.createElement('span');
+      box.type = 'checkbox'; box.className = 'photoChoice'; box.value = file.file_id;
+      text.textContent = folder + ' · ' + file.name;
+      label.className = 'photoLabel'; label.append(box,text); li.append(label); el('results').append(li);
+    }
+    return `${folder} · Počet fotografií ${result.count}. Počet odmítnutých souborů ${result.rejected_non_photos}.`;
+  });
+}
+el('photos').addEventListener('click', () => listPhotos('documents'));
+el('downloadPhotos').addEventListener('click', () => listPhotos('downloads'));
 el('pairContact').addEventListener('click', () => run(async () => {
   if (!el('contactVerified').checked) throw new Error('Nejprve ověř číslo přímo ve WhatsAppu a zaškrtni potvrzení.');
   const request_id = crypto.randomUUID(); remember('pair',request_id);
@@ -105,7 +129,7 @@ async function showDraft(draft_id) {
   el('waExpiry').textContent = `Platnost do ${new Date(draft.expires_at * 1000).toLocaleTimeString()}. ${draft.attachment_count} příloh.`;
   el('waAttachments').replaceChildren();
   for (const [index,file] of draft.attachments.entries()) {
-    const li = document.createElement('li'); li.textContent = `${file.name} (${file.size_bytes} B)`;
+    const li = document.createElement('li'); li.textContent = `${file.directory === 'downloads' ? 'Stažené soubory' : 'Výchozí složka'} · ${file.name} (${file.size_bytes} B)`;
     el('waAttachments').append(li);
     const preview=await request('whatsapp/preview-photo',{draft_id:draft.draft_id,digest:draft.digest,index});
     if (preview.mime_type !== 'image/jpeg' || typeof preview.data !== 'string' || preview.data.length > 88000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(preview.data)) throw new Error('Náhled fotografie není ověřený; odeslání je zablokované.');

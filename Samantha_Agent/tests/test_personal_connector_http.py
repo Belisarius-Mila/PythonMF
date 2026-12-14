@@ -74,6 +74,25 @@ class PersonalConnectorHttpTests(unittest.TestCase):
         self.assertEqual(code, 400)
         self.assertEqual(json.loads(raw)['error'], 'FORBIDDEN')
 
+    def test_downloads_require_same_origin_local_grant(self):
+        self.enable_connector()
+        folder = self.base / 'Downloads'
+        folder.mkdir()
+        Image.new('RGB',(12,12)).save(folder/'fixture.png')
+        control = '/api/personal-connector/control'
+        grant = {'action':'enable_downloads','confirmed':True}
+        with patch.object(Path,'home',return_value=self.base):
+            for kwargs in ({'origin':None},{'origin':'https://example.test'},{'extra_headers':{'X-Forwarded-For':'127.0.0.1'}}):
+                self.assertEqual(self.call(control,grant,**kwargs)[0],403)
+            self.assertFalse(self.connector.status()['downloads_enabled'])
+            code,_,raw = self.call(control,grant)
+            self.assertEqual(code,200,raw)
+            self.assertTrue(json.loads(raw)['downloads_enabled'])
+            self.assertNotIn(str(folder).encode(),raw)
+            code,_,raw = self.call('/api/personal-connector/photos',{'directory_id':'downloads','limit':1})
+            self.assertEqual(code,200,raw)
+            self.assertEqual(json.loads(raw)['files'][0]['name'],'fixture.png')
+
     def test_missing_and_foreign_origin_never_grants_permissions(self):
         for origin in (None, 'https://evil.example'):
             code, _, raw = self.call('/api/personal-connector/control', {'action': 'configure', 'confirmed': True, 'root': str(self.photos)}, origin)

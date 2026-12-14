@@ -34,6 +34,9 @@ SF_DATALESS = getattr(stat, 'SF_DATALESS', 0x40000000) if sys.platform == 'darwi
 # observed). Fail closed on a shift of a microsecond or more.
 MATERIALIZATION_MTIME_LIMIT_NS = 1000
 DIRECTORY_CHANGED_MESSAGE = 'Identita povolené složky se změnila. Na Macu znovu potvrď povolenou složku a povol čtení.'
+DOWNLOADS_CHANGED_MESSAGE = 'Složka Stažené soubory se změnila. Na Macu odeber a znovu povol přístup ke Staženým souborům.'
+DOWNLOADS_DISABLED_MESSAGE = 'Na Macu v Osobním konektoru nejdřív povol čtení ze Stažených souborů.'
+PHOTO_DIRECTORIES = ('documents', 'downloads')
 
 
 class ConnectorError(ValueError):
@@ -88,6 +91,27 @@ def _volume_uuid(directory_fd):
     return uuid.hex() if length == len(reply) and any(uuid) else None
 
 
+def _directory_mapping(root):
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        return {'root': str(root), 'root_identity': [info.st_dev, info.st_ino],
+                'root_volume_uuid': _volume_uuid(fd)}
+    finally:
+        os.close(fd)
+
+
+def _photo_mapping(config, directory):
+    if directory == 'documents':
+        return config
+    if directory != 'downloads':
+        raise ConnectorError('INVALID_ARGUMENTS', 'Neznámá složka fotografií.')
+    grant = config.get('downloads')
+    if not config['enabled'] or not grant or grant.get('root') != str(Path.home() / 'Downloads'):
+        raise ConnectorError('DOWNLOADS_DISABLED', DOWNLOADS_DISABLED_MESSAGE)
+    return {**grant, 'enabled': True, 'directory': 'downloads'}
+
+
 class PersonalConnector:
     def __init__(self, private_root=None, *, clock=time.time):
         self.private_root = Path(private_root or Path(__file__).resolve().parents[1] / 'data/private/personal_connector')
@@ -137,6 +161,7 @@ class PersonalConnector:
         sender_ready=NativeWhatsAppTransport(self.private_root).available()
         return {'mode': 'local-readonly', 'enabled': config['enabled'],
                 'directory_id': 'documents', 'folder': Path(config['root']).name if config['root'] else None,
+                'downloads_enabled': bool(config['enabled'] and config.get('downloads')),
                 'configured': bool(config['root']), 'macConnected': connected,
                 'cloud_connected': connected, 'relay_last_seen':relay.get('last_success'), 'whatsapp_available': bool(config['enabled'] and sender_ready),
                 'whatsapp_drafts_available': bool(config['enabled']), 'whatsapp_mode': 'confirmed_native' if sender_ready else 'manual_handoff',
@@ -147,8 +172,10 @@ class PersonalConnector:
         if not isinstance(payload, dict) or set(payload) - {'action', 'root', 'confirmed'} or payload.get('confirmed') is not True:
             raise ConnectorError('CONFIRMATION_REQUIRED', 'Změnu potvrď v místním ovládání konektoru.')
         action = payload.get('action')
-        if action not in {'configure', 'enable', 'disable'} or ('root' in payload and action != 'configure'):
+        if action not in ('configure', 'enable', 'disable', 'enable_downloads', 'disable_downloads') or ('root' in payload and action != 'configure'):
             raise ConnectorError('INVALID_ARGUMENTS', 'Neplatná místní akce.')
+        if action in ('enable_downloads', 'disable_downloads'):
+            return self._control_downloads(action == 'enable_downloads')
         if action in {'enable', 'disable'} and not self.database.exists():
             if action == 'enable':
                 raise ConnectorError('FORBIDDEN', 'Nejprve vyber povolenou složku.')
@@ -162,13 +189,9 @@ class PersonalConnector:
                 root = Path(raw).resolve(strict=True)
                 if root in {Path('/'), Path.home()} or any(part.startswith('.') for part in root.parts):
                     raise ConnectorError('FORBIDDEN', 'Kořen disku, domov a skryté složky nejsou povolené.')
-                fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-                try:
-                    info = os.fstat(fd)
-                    mapping = {'root': str(root), 'root_identity': [info.st_dev, info.st_ino],
-                               'root_volume_uuid': _volume_uuid(fd)}
-                finally:
-                    os.close(fd)
+                if root.parent == Path.home() and root.name.casefold() == 'downloads':
+                    raise ConnectorError('FORBIDDEN', 'Pro Stažené soubory použij samostatné místní povolení.')
+                mapping = _directory_mapping(root)
             except OSError:
                 raise ConnectorError('FORBIDDEN', 'Složku nelze bezpečně otevřít.') from None
         with self._db(write=True) as connection:
@@ -177,8 +200,32 @@ class PersonalConnector:
                 raise ConnectorError('FORBIDDEN', 'Nejprve vyber povolenou složku.')
             if mapping:
                 config.update(mapping)
+            if action != 'enable':
+                config.pop('downloads', None)
             config.update(enabled=action == 'enable', generation=secrets.token_urlsafe(32))
             connection.execute('INSERT OR REPLACE INTO config VALUES (1, ?)', (json.dumps(config),))
+        return self.status()
+
+    def _control_downloads(self, allow):
+        # A local button grants exactly ~/Downloads. No caller-supplied path,
+        # no symlink resolution, and no access to this directory before consent.
+        if not self.database.exists():
+            raise ConnectorError('FORBIDDEN', 'Nejprve zapni konektor.')
+        with self._db(write=True) as connection:
+            config = self._config(connection)
+            if allow:
+                if not config['enabled']:
+                    raise ConnectorError('FORBIDDEN', 'Nejprve zapni konektor.')
+                try:
+                    grant = _directory_mapping(Path.home() / 'Downloads')
+                except OSError:
+                    raise ConnectorError('FORBIDDEN', 'Stažené soubory nelze bezpečně otevřít. Ověř přístup na Macu.') from None
+                if grant['root_identity'] == config['root_identity']:
+                    raise ConnectorError('FORBIDDEN', 'Stažené soubory jsou už nastavené jako hlavní složka.')
+                config['downloads'] = {**grant, 'generation': secrets.token_urlsafe(32)}
+            else:
+                config.pop('downloads', None)
+            connection.execute('UPDATE config SET body=? WHERE singleton=1', (json.dumps(config),))
         return self.status()
 
     @contextmanager
@@ -197,7 +244,8 @@ class PersonalConnector:
             # human-confirmed mapping may exchange the device number for a UUID.
             same_volume = _volume_uuid(fd) == uuid if uuid else info.st_dev == device
             if info.st_ino != inode or not same_volume:
-                raise ConnectorError('DIRECTORY_CHANGED', DIRECTORY_CHANGED_MESSAGE)
+                message = DOWNLOADS_CHANGED_MESSAGE if config.get('directory') == 'downloads' else DIRECTORY_CHANGED_MESSAGE
+                raise ConnectorError('DIRECTORY_CHANGED', message)
             yield fd
         finally:
             os.close(fd)
@@ -279,13 +327,13 @@ class PersonalConnector:
             return record
 
     def list_latest_photos(self, directory_id='documents', limit=3):
-        if directory_id != 'documents' or type(limit) is not int or not 1 <= limit <= 20:
-            raise ConnectorError('INVALID_ARGUMENTS', 'Povoleno je documents a limit 1 až 20.')
+        if directory_id not in PHOTO_DIRECTORIES or type(limit) is not int or not 1 <= limit <= 20:
+            raise ConnectorError('INVALID_ARGUMENTS', 'Povoleny jsou documents, downloads a limit 1 až 20.')
         if not self.database.exists():
             raise ConnectorError('FORBIDDEN', 'Konektor je vypnutý.')
         # Serializes listings against kill-switch/config changes, including across processes.
         with self._db(write=True) as connection:
-            config = self._config(connection)
+            config = _photo_mapping(self._config(connection), directory_id)
             with self._root(config) as fd:
                 candidates = []
                 with os.scandir(fd) as entries:
@@ -324,6 +372,7 @@ class PersonalConnector:
                     connection.execute('DELETE FROM refs WHERE expires <= ?', (self.clock(),))
                     if connection.execute('SELECT count(*) FROM refs').fetchone()[0] >= 1000:
                         raise ConnectorError('RESOURCE_LIMIT', 'Příliš mnoho platných odkazů; počkej na jejich vypršení.')
+                    record['directory'] = directory_id
                     connection.execute('INSERT INTO refs VALUES (?, ?, ?, ?)', (token, expires, config['generation'], json.dumps(record)))
                     files.append({'file_id': token, 'name': name, 'size_bytes': record['identity'][2],
                                   'modified_at': record['identity'][3] / 1e9, 'expires_at': expires})
@@ -335,18 +384,24 @@ class PersonalConnector:
         if not isinstance(file_id, str) or not 40 <= len(file_id) <= 64:
             raise ConnectorError('FORBIDDEN', 'Neznámý odkaz na fotografii.')
         row = connection.execute('SELECT * FROM refs WHERE id=?', (file_id,)).fetchone()
-        if not row or row['generation'] != config['generation']:
+        if not row:
+            raise ConnectorError('FORBIDDEN', 'Odkaz už není povolený.')
+        expected = json.loads(row['body'])
+        # References issued before folder selection always belong to Documents.
+        directory = expected.pop('directory', 'documents')
+        mapping = _photo_mapping(config, directory)
+        if row['generation'] != mapping['generation']:
             raise ConnectorError('FORBIDDEN', 'Odkaz už není povolený.')
         if row['expires'] <= self.clock():
             raise ConnectorError('EXPIRED', 'Odkaz na fotografii vypršel.')
-        expected = json.loads(row['body'])
-        with self._root(config) as fd:
+        with self._root(mapping) as fd:
             actual = self._read(fd, expected['name'], include_bytes=True) if include_bytes else self._read(fd, expected['name'])
         payload = actual.pop('_bytes', None)
         if actual != expected:
             raise ConnectorError('FILE_CHANGED', 'Fotografie se změnila; připrav nový výběr.')
         if row['expires'] <= self.clock():
             raise ConnectorError('EXPIRED', 'Odkaz na fotografii vypršel během čtení.')
+        actual['directory'] = directory
         return actual, row['expires'], payload
 
     def verify_file(self, file_id):

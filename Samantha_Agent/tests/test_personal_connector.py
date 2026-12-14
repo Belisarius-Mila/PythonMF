@@ -109,6 +109,82 @@ class PersonalConnectorTests(unittest.TestCase):
         self.service.control({'action': 'disable', 'confirmed': True})
         self.assertFalse(self.service.private_root.exists())
 
+    def downloads(self):
+        self.configure()
+        self.enterContext(patch.object(Path, 'home', return_value=self.base))
+        folder = self.base / 'Downloads'
+        folder.mkdir()
+        return folder
+
+    def test_downloads_need_local_permission_and_never_fall_back(self):
+        from app.personal_connector_actions import PersonalConnectorActions
+        self.photo()
+        folder = self.downloads()
+        actions = PersonalConnectorActions(self.service)
+        request = {'directory':'downloads', 'include_preview':False}
+        self.assertFalse(self.service.status()['downloads_enabled'])
+        self.assertCode('DOWNLOADS_DISABLED', lambda: actions.execute('get_latest_photo', request))
+        self.assertCode('CONFIRMATION_REQUIRED', lambda: self.service.control({'action':'enable_downloads'}))
+        self.assertCode('INVALID_ARGUMENTS', lambda: self.service.control(
+            {'action':'enable_downloads', 'confirmed':True, 'root':str(folder)}))
+        self.assertCode('FORBIDDEN', lambda: self.service.control(
+            {'action':'configure', 'confirmed':True, 'root':str(folder)}))
+        self.service.control({'action':'enable_downloads', 'confirmed':True})
+        (folder / 'nested').mkdir()
+        Image.new('RGB',(6,6)).save(folder / 'nested' / 'nested.jpg')
+        (folder / 'link.jpg').symlink_to(self.photos / 'test.jpg')
+        self.assertEqual(actions.execute('get_latest_photo', request)['state'], 'empty')
+        self.assertEqual(actions.execute('get_latest_photo', {'include_preview':False})['directory'], 'documents')
+        for value in (None, '', ['downloads'], 'Downloads', '../downloads', '/tmp', 'downloads/a'):
+            self.assertCode('INVALID_ARGUMENTS', lambda: actions.execute('get_latest_photo', dict(request, directory=value)))
+        self.assertCode('INVALID_ARGUMENTS', lambda: actions.execute('get_latest_photo', dict(request, root='/tmp')))
+
+    def test_download_refs_bound_to_folder_even_after_revocation_and_regrant(self):
+        import hashlib
+        from app.personal_connector_actions import PersonalConnectorActions
+        doc = self.photo()
+        folder = self.downloads()
+        file = folder / doc.name
+        Image.new('RGB',(12,12),'blue').save(file)
+        original = self.service.list_latest_photos()['files'][0]['file_id']
+        self.service.control({'action':'enable_downloads','confirmed':True})
+        result = PersonalConnectorActions(self.service).get_latest_photo(True, 'downloads')
+        self.assertEqual(result['directory'], 'downloads')
+        self.assertIn('preview', result)
+        self.assertNotIn(str(folder), json.dumps(result))
+        token = result['photo']['file_id']
+        self.assertEqual(self.service.verify_file(token)['sha256'], hashlib.sha256(file.read_bytes()).hexdigest())
+        self.service.control({'action':'disable_downloads','confirmed':True})
+        self.assertCode('DOWNLOADS_DISABLED', lambda: self.service.verify_file(token))
+        self.service.control({'action':'enable_downloads','confirmed':True})
+        self.assertCode('FORBIDDEN', lambda: self.service.verify_file(token))
+        self.assertEqual(self.service.verify_file(original)['sha256'], hashlib.sha256(doc.read_bytes()).hexdigest())
+        for action in ('disable', 'enable'):
+            self.service.control({'action':action, 'confirmed':True})
+        self.assertFalse(self.service.status()['downloads_enabled'])
+
+    def test_downloads_refuse_symlink_and_replaced_directory(self):
+        folder = self.downloads()
+        grant = {'action':'enable_downloads','confirmed':True}
+        self.service.control(grant)
+        folder.rename(self.base / 'previous')
+        folder.mkdir()
+        self.assertCode('DIRECTORY_CHANGED', lambda: self.service.list_latest_photos('downloads'))
+        folder.rename(self.base / 'replacement')
+        folder.symlink_to(self.base / 'previous', target_is_directory=True)
+        self.assertCode('FORBIDDEN', lambda: self.service.control(grant))
+        self.assertCode('FORBIDDEN', lambda: self.service.list_latest_photos('downloads'))
+
+    def test_legacy_references_without_directory_are_documents(self):
+        self.photo()
+        self.configure()
+        token = self.service.list_latest_photos()['files'][0]['file_id']
+        with self.service._db(write=True) as db:
+            record = json.loads(db.execute('SELECT body FROM refs WHERE id=?',(token,)).fetchone()[0])
+            record.pop('directory')
+            db.execute('UPDATE refs SET body=? WHERE id=?',(json.dumps(record),token))
+        self.assertTrue(self.service.verify_file(token)['verified'])
+
     def test_expiry_survives_reopen(self):
         self.photo()
         self.configure()
