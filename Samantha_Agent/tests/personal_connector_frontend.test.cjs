@@ -2,7 +2,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
 function fixture({native=true,loseSend=false,losePreview=false,contacts=[]}={}){
  const all=[];
- let downloads=false, search=[];
+ let downloads=false, search=[], groups=[];
  class Element{
   constructor(tag='button'){this.tag=tag;this.children=[];this.handlers={};this.value='';this.checked=false;this.disabled=false;all.push(this);}
   append(...items){this.children.push(...items);}
@@ -19,14 +19,17 @@ function fixture({native=true,loseSend=false,losePreview=false,contacts=[]}={}){
    if(options.method==='POST'){
     const body=JSON.parse(options.body);if (!url.endsWith('/preview-photo')) posts.push({url,body});
     if(url.endsWith('/control')&&body.action.endsWith('_downloads'))downloads=body.action==='enable_downloads';
-    if(url.endsWith('/control')&&body.action.endsWith('_search'))search=body.action==='enable_search'?[body.contact_id]:[];
+    if(body.action==='list_search_groups')return {ok:true,json:async()=>({groups:[{title:'',members:3,preview:'Test, Example',selection:'synthetic_choice'}]})};
+    if(body.action==='enable_group_search')groups=[{group_id:'group_fixture',alias:body.alias}];
+    if(body.action==='disable_group_search')groups=[];
+    if(url.endsWith('/control')&&['enable_search','disable_search'].includes(body.action))search=body.action==='enable_search'?[body.contact_id]:[];
     if(url.endsWith('/preview-photo')&&losePreview)throw new Error('Synthetic preview unavailable');
     if(url.endsWith('/send')&&loseSend)throw new Error('Synthetic lost reply');
    }else gets.push(url);
    let result={};
    if(url.endsWith('/status'))result={enabled:true,configured:true,folder:'Synthetic',downloads_enabled:downloads};
    if(url.endsWith('/photos'))result={files:[{name:'fixture.jpg',file_id:'fixture'}],count:1,rejected_non_photos:0};
-   if(url.endsWith('/whatsapp/state'))result={prepare_available:true,native_sender_ready:native,contacts,search_contacts:search};
+   if(url.endsWith('/whatsapp/state'))result={prepare_available:true,native_sender_ready:native,contacts,search_contacts:search,search_groups:groups};
    if(url.endsWith('/whatsapp/pending'))result={drafts:[draft]};
    if(url.includes('/whatsapp/drafts/'))result=draft;
    if(url.includes('/whatsapp/sends/'))result={recorded:true,state:'unknown',sent:null};
@@ -82,4 +85,23 @@ test('a missing photo preview blocks sending even with human review checked',asy
  const f=fixture({losePreview:true});await f.settle();await f.show();
  assert.equal(f.ids.sendWa.disabled,true);assert.equal(f.posts.length,0);
  assert.match(f.ids.message.textContent,/preview unavailable/);
+});
+test('unnamed group requires explicit local selection and alias and never becomes a recipient',async()=>{
+ const f=fixture();await f.settle();
+ assert.equal(f.posts.length,0);
+ await f.ids.loadGroups.handlers.click();
+ assert.deepEqual(f.posts[0].body,{action:'list_search_groups'});
+ assert.match(f.ids.groupChoice.children[1].textContent,/Bez názvu.*Test, Example/);
+ f.ids.groupChoice.value='synthetic_choice';f.ids.groupChoice.handlers.change();
+ assert.equal(f.ids.allowGroup.disabled,true);
+ f.ids.groupAlias.value='Example';f.ids.groupAlias.handlers.input();
+ assert.equal(f.ids.allowGroup.disabled,false);
+ await f.ids.allowGroup.handlers.click();
+ assert.deepEqual(f.posts[1].body,{action:'enable_group_search',selection:'synthetic_choice',alias:'Example',confirmed:true});
+ assert.equal(f.ids.groupPicker.hidden,true);
+ assert.equal(f.ids.contact.children.length,1);
+ assert.match(f.ids.searchGroups.children[0].textContent,/Example/);
+ await f.ids.searchGroups.children[0].children[0].handlers.click();
+ assert.deepEqual(f.posts[2].body,{action:'disable_group_search',group_id:'group_fixture',confirmed:true});
+ assert.equal(f.ids.searchGroups.children.length,0);
 });

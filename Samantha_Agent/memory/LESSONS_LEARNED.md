@@ -68,6 +68,12 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - Ověření: místní kontrola jedné schválené relace a izolované regrese více
   chatů, skrytého chatu, záměny úložiště a odebrání přístupu během čtení.
 
+- Doplnění 15122026 pro skupiny. Aktuální členové mohou mít adresy @lid
+  a starší zprávy členy s telefonní adresou. Vybírej autora podle odkazu
+  na člena stejného chatu i mezi neaktivními záznamy. Vazbu přes ContactsV2
+  používej pouze při jednoznačné shodě. Ověřeno na metadatech dvou skupin
+  a izolovanou integrací se starými i novými adresami.
+
 ### LL-144 — Volitelná složka nesmí změnit původní žádost o fotografii
 
 - Problém: přidání volby složky může změnit otisk starého požadavku nebo

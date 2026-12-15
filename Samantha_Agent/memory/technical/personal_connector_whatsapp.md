@@ -1,5 +1,35 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
+## Skupiny a společný dotaz v MCP 0.4.0
+
+Pro jednotlivý chat použij přesný contact_alias. Pouze při výslovném hledání
+napříč povolenými chaty pošli all_allowed=true a contact_alias vynech.
+Právě jeden z těchto rozsahů je povinný. Nepovinný author porovnává přesný
+alias nebo jméno bez ohledu na velikost písmen. Já vybírá vlastní zprávy.
+Platí dosavadní keywords, request_id, from_date, to_date a společný limit.
+Každý úryvek obsahuje chat_alias, chat_type, sender, from_me a sent_at.
+chats_checked je počet skutečně ověřených chatů. unknown_senders počítá
+texty bez použitelného jména před filtrem autora. Shoda jmen sama o sobě
+nemusí rozlišit různé osoby.
+
+V místním ovládání načti skupiny až na žádost. Člověk vybere skupinu podle
+názvu a členů a zadá místní alias. Otisk výběru váže úložiště, relaci, adresu,
+název a aktivní členy. Opakované čtení po povolení ověřuje UUID úložiště,
+klíč relace, přesnou skupinovou adresu, vazbu na aktivní ZWAGROUPINFO a
+viditelnost relace. Změna názvu ani složení členů nezmění totožnost skupiny.
+Přístup tedy zahrnuje i nové zprávy dalších členů této skupiny. Před předáním
+výsledku zkontroluj znovu všechna využitá povolení a jejich náhodné hodnoty.
+Při neověřené relaci nevracej ani částečný výsledek. Žádné automatické
+rozšíření na jiné skupiny nebo přímé chaty členů.
+
+Autor příchozí zprávy se přiřazuje přes ZGROUPMEMBER pouze mezi členy dané
+relace včetně historických. ContactsV2.sqlite se otevírá jen pro čtení.
+Jednoznačné číslo dovolí použít již povolený alias. Při chybě adresáře
+zbývá ověřitelné místní jméno nebo Neznámý člen. Technická ID a čísla
+se do polí výsledku pro autora nepřenášejí. Skupiny nejsou ve wa_contacts,
+nesmějí se stát cílem návrhů ani odesílání. Odvolání je samostatné pro
+každou skupinu. Vypnutí konektoru zruší všechna oprávnění.
+
 ## Čtení historie na pozadí · místní kandidát 0.3.0
 
 Pro skutečné vyhledávání používá Mac personal_connector_search.py. Swift

@@ -64,8 +64,11 @@ class PersonalConnectorActions:
             raise ConnectorError('INVALID_ARGUMENTS','Neplatné argumenty.')
         if kind == 'search_whatsapp':
             from app.personal_connector_search import search_whatsapp
-            required = {'contact_alias','keywords'}
-            if not required <= arguments.keys() <= required | {'from_date','to_date','limit'}:
+            allowed = {'contact_alias','all_allowed','keywords','from_date','to_date','limit','author'}
+            if ('keywords' not in arguments or not arguments.keys() <= allowed
+                    or ('contact_alias' in arguments) == ('all_allowed' in arguments)
+                    or ('all_allowed' in arguments and arguments['all_allowed'] is not True)
+                    or any(value is None for value in arguments.values())):
                 raise ConnectorError('INVALID_ARGUMENTS','Neplatné parametry hledání.')
             return search_whatsapp(self.connector, **arguments)
         if kind == 'get_latest_photo':

@@ -33,6 +33,8 @@
 
 - 2026-12-03 09:27 CET — UcitelFrancouzstiny: skutečný starý pending2.12.20:51 unknown bez modelového journalu; přesný historický důvod není uložený. Lokálně opravené meze čekání, GET recovery během busy, původní zadání i čerstvému browseru, explicitní abandon fence a preflight journal.54 Python včetně20 Node PASS; Safari synteticky až do nové lekce/historie bez replay. Main/runtime beze změny, bez nového modelu/p+n. Handoff/TVBCP project-ucitel-francouzstiny, projects/ucitel_francouzstiny.md; autorita private/french_tutor_recovery_20261203/completion.json.
 
+- 2026-12-15 15:52 CET — Osobní konektor 0.4.0, jednotlivé skupiny, společný dotaz a autor. Ověření vydání a oprávnění podle `projects/personal_connector.md`, `technical/personal_connector_whatsapp.md`, handoff a TVBCP project-samantha-infrastructure.
+
 - 2026-12-15 15:28 CET — Osobní konektor 0.3.0, vyhledávání a automatické spuštění po přihlášení k Macu. Stav ověř přes personal_connector_service_status. Projekty `projects/personal_connector.md`, `technical/personal_connector_sdk_relay.md`, handoff a TVBCP project-samantha-infrastructure.
 
 - 2026-12-03 08:58 CET — Osobní konektor: Site verze2/MCP0.2.0 vydaný z8913ba58 do stejného soukromého pluginu, Mac skutečně spárovaný a Klíčenka uložená. Normální plugin ping online/macConnected=true, Cockpit cloud_connected=true; foreground worker30s, bez LaunchAgentu/autostartu.0 reálných fotek/zpráv, native off do přejímky. Starý chat katalog zatím2 názvy; nové tool volání v novém chatu zůstává k ověření. Handoff/TVBCP project-samantha-infrastructure, projects/personal_connector.md; autorita private/personal_connector_activation_20261203/completion.json.

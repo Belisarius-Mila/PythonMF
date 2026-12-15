@@ -70,19 +70,21 @@ class PersonalWhatsApp:
 
     def state(self):
         status = self.connector.status()
-        contacts, searchable = [], []
+        contacts, searchable, groups = [], [], []
         if self.connector.database.exists() and status['enabled']:
             with self.connector._db() as connection:
                 exists = connection.execute("SELECT 1 FROM sqlite_master WHERE name='wa_contacts'").fetchone()
+                grants = self.connector._config(connection).get("wa_search", {})
+                groups = [{"group_id": gid, "alias": g["alias"]} for gid, g in grants.items()
+                          if g.get("kind") == "group"]
                 if exists:
-                    grants = self.connector._config(connection).get("wa_search", {})
                     for row in connection.execute('SELECT * FROM wa_contacts WHERE active=1 ORDER BY alias_key,id'):
                         value = json.loads(row['body'])
                         contacts.append(self._contact_view(row['id'], value))
                         if grants.get(row['id'], {}).get('revision') == row['revision']:
                             searchable.append(row['id'])
         return {'mode': status['whatsapp_mode'], 'prepare_available': status['enabled'],
-                'search_contacts': searchable,
+                'search_contacts': searchable, 'search_groups': groups,
                 'automatic_sending': False, 'delivery_verified': False, 'cloud_connected': status['cloud_connected'],
                 'app_installed': (Path('/Applications/WhatsApp.app').is_dir() or (Path.home() / 'Applications/WhatsApp.app').is_dir()),
                 'login_status': 'not_checked', 'contacts': contacts}
@@ -124,7 +126,10 @@ class PersonalWhatsApp:
         body = {'alias': name(payload['alias']), 'display_name': name(payload['display_name']), 'phone': payload['phone']}
         if not isinstance(body['phone'], str) or not PHONE.fullmatch(body['phone']):
             raise ConnectorError('INVALID_ARGUMENTS', 'Zadej číslo s mezinárodní předvolbou, například +420…; bez mezer.')
-        with self._transaction() as (connection, _):
+        with self._transaction() as (connection, config):
+            if any(g.get("kind") == "group" and g["alias"].casefold() == body["alias"].casefold()
+                   for g in config.get("wa_search", {}).values()):
+                raise ConnectorError("INVALID_ARGUMENTS", "Název už používá povolená skupina.")
             previous = self._operation(connection, payload['request_id'], 'pair', body)
             if previous:
                 row = connection.execute('SELECT * FROM wa_contacts WHERE id=?', (previous['target'],)).fetchone()

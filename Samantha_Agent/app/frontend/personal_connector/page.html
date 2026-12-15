@@ -6,9 +6,21 @@
 <p id="status" role="status" aria-live="polite">Načítám stav…</p>
 <section id="whatsapp-search"><h2>WhatsApp · vyhledávání z ChatGPT</h2>
 <p>Povol konkrétní chat jednou. Pak se můžeš ptát rovnou v ChatGPT bez dalšího potvrzování na Macu.</p>
-<p>Mac hledá jen v dostupných textových zprávách. Do ChatGPT přes soukromý konektor předá až 20 úryvků s datem a autorem. Ve WhatsAppu nic neodesílá ani nemění.</p>
+<p>Mac hledá jen v dostupných textových zprávách. Do ChatGPT přes soukromý konektor předá až 20 úryvků s datem, autorem a názvem chatu. Můžeš vybrat jeden chat nebo všechny povolené a upřesnit autora i období. Ve WhatsAppu nic neodesílá ani nemění.</p>
 <p>Výsledek je v konektoru dostupný až dvě minuty od zadání. Vypnutím konektoru zrušíš přístup pro další hledání. Už předané úryvky zůstávají v konverzaci v ChatGPT.</p>
+<h3>Přímé chaty</h3>
 <div id="searchContacts" aria-live="polite">Ověřuji povolené chaty…</div>
+<h3>Skupiny</h3>
+<p>Každou skupinu povol zvlášť. Vyhledávání zahrne zprávy všech jejích členů. Oprávnění platí do odvolání nebo vypnutí konektoru.</p>
+<div id="searchGroups" aria-live="polite"></div>
+<button type="button" id="loadGroups">Vybrat skupinu na Macu</button>
+<div id="groupPicker" hidden>
+<label>Skupina ve WhatsAppu<select id="groupChoice"></select></label>
+<label>Název pro ChatGPT<input id="groupAlias" maxlength="100" autocomplete="off"></label>
+<p>Název ve WhatsAppu se nezmění. Skupině bez názvu vyplň vlastní podle členů.</p>
+<button type="button" id="allowGroup">Povolit hledání ve skupině</button>
+<button type="button" id="closeGroups">Zavřít výběr</button>
+</div>
 <p id="searchNotice" role="status"></p></section>
 <section><h2>Fotografie</h2><p>Čtou se jen fotografie přímo ve vybrané složce. Podsložky zůstávají soukromé.</p>
 <h3>Výchozí složka · <span id="folder">—</span></h3>

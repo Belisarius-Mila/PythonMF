@@ -3177,6 +3177,34 @@ medián tří běhů před úpravou 6,71 s a s indexem 2,51 s. Testovací Camino
 převzalo devět médií, databáze vytvořilo znovu. Podrobnosti jsou v
 `projects/samantha_external_backup.md`.
 
+## 2026-12-15 15:52 CET — Skupiny a společné hledání ve WhatsAppu
+
+**Hotovo**
+Konektor umí vyhledat text v jednom chatu nebo napříč povolenými chaty.
+U každého úryvku uvádí konverzaci, autora a datum. Na Macu lze povolit
+i skupinu bez názvu a kdykoliv jí přístup samostatně odebrat.
+
+**Rozhodnutí**
+Míla schválil p+n Macu, aktualizaci stejného soukromého pluginu a trvalé
+čtení dvou dalších přímých chatů a dvou skupin do odvolání. Původní přístup
+zůstává. Skupina není příjemce zpráv. Každé povolení je vázané na konkrétní
+konverzaci. Vypnutí čtení v konektoru přístupy ruší.
+
+**Další krok**
+Ověřit vydání Macu a soukromého MCP 0.4.0 podle provozní účtenky
+whatsapp-groups-20261215.json v soukromém adresáři osobního konektoru.
+Před opakováním ověřit aktuální stav služby, vydání a pět oprávnění.
+
+**Navrhované další kroky**
+Po obnovení nabídky nástrojů ověřit dotaz z iPhonu. Nespolehlivě přiřazený
+autor je označený jako neznámý a filtr autora může takový text vynechat.
+
+**Technický důkaz**
+Při místním ověření souhlasily oba seznamy členů i vazby starších a nových
+identifikátorů. Prošlo 27 testů pluginu, izolovaná integrace MCP s Macem,
+10 testů vyhledávání a 6 testů ovládání. Při odebrání a opětovném povolení
+během čtení se rozpracovaný výsledek zahodil. Žádné skutečné odesílání.
+
 ## 2026-12-15 15:55 CET — Indexy zálohy Samanthy a Codexu
 
 **Hotovo**

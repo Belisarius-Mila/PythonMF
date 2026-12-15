@@ -19,6 +19,8 @@ async function request(path, data, binary=false) {
   return binary ? response.blob() : response.json();
 }
 function controls() {
+  el('loadGroups').disabled = busy || !connectorEnabled;
+  el('allowGroup').disabled = busy || !connectorEnabled || !el('groupChoice').value || !el('groupAlias').value.trim();
   el('pairContact').disabled = busy || !connectorEnabled;
   el('disableContact').disabled = busy || !connectorEnabled || !el('contact').value;
   el('prepareWa').disabled = busy || !connectorEnabled || !el('contact').value;
@@ -34,6 +36,46 @@ function controls() {
   el('disable_downloads').hidden = !downloadsEnabled;
 }
 function clearHandoff() { handoff = null; el('waHandoff').hidden = true; el('openWa').removeAttribute('href'); el('waDownloads').replaceChildren(); }
+let groupOptions = [];
+function closeGroups() {
+  groupOptions = [];
+  el('groupPicker').hidden = true;
+  el('groupChoice').replaceChildren();
+  el('groupAlias').value = '';
+}
+function groupAction(callback) {
+  return run(async () => {
+    el('searchNotice').textContent = 'Ověřuji…';
+    try { return el('searchNotice').textContent = await callback(); }
+    catch (error) { el('searchNotice').textContent = error.message; throw error; }
+  });
+}
+el('loadGroups').addEventListener('click', () => groupAction(async () => {
+  closeGroups();
+  const data = await request('control', {action:'list_search_groups'});
+  groupOptions = data.groups;
+  if (!groupOptions.length) return 'Žádná dostupná skupina.';
+  const select = el('groupChoice');
+  select.append(new Option('Vyber podle názvu a členů', ''));
+  for (const item of groupOptions) {
+    const title = item.title || 'Bez názvu';
+    select.append(new Option([title, item.members + ' členů', item.preview].filter(Boolean).join(' · '), item.selection));
+  }
+  el('groupPicker').hidden = false;
+  return 'Zkontroluj skupinu a zvol její název pro ChatGPT.';
+}));
+el('groupChoice').addEventListener('change', () => {
+  el('groupAlias').value = groupOptions.find(item => item.selection === el('groupChoice').value)?.title || '';
+  controls();
+});
+el('groupAlias').addEventListener('input', controls);
+el('closeGroups').addEventListener('click', closeGroups);
+el('allowGroup').addEventListener('click', () => groupAction(async () => {
+  await request('control',{action:'enable_group_search', selection:el('groupChoice').value,
+    alias:el('groupAlias').value.trim(), confirmed:true});
+  closeGroups();
+  return 'Vyhledávání ve skupině je povolené.';
+}));
 async function refresh() {
   const state = await request('status');
   connectorEnabled = state.enabled; connectorConfigured = state.configured;
@@ -51,6 +93,20 @@ async function refresh() {
   el('folder').textContent = state.folder || 'Žádná';
   el('enable').disabled = busy || !state.configured || state.enabled;
   const whatsapp = await request('whatsapp/state');
+  if (!connectorEnabled) closeGroups();
+  const groups = el('searchGroups');
+  groups.replaceChildren();
+  for (const group of whatsapp.search_groups || []) {
+    const row = document.createElement('p'), button = document.createElement('button');
+    row.textContent = group.alias + ' · Povoleno ';
+    button.type = 'button';
+    button.textContent = 'Odebrat přístup';
+    button.addEventListener('click', () => groupAction(async () => {
+      await request('control',{action:'disable_group_search',group_id:group.group_id,confirmed:true});
+      return 'Přístup ke skupině byl odebrán.';
+    }));
+    row.append(button); groups.append(row);
+  }
   const search = el('searchContacts');
   search.replaceChildren();
   if (!whatsapp.contacts.length) search.textContent = connectorEnabled ?

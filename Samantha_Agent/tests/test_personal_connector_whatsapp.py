@@ -658,3 +658,123 @@ class SearchHistoryTests(unittest.TestCase):
         self.allow('disable_search')
         worker.once()
         self.assertNotIn('matches',relay.call.call_args.args[1]['result'])
+
+    def group_fixture(self):
+        import sqlite3
+        from app.personal_connector_search import group_options, control_search
+        self.db.executescript("""
+            ALTER TABLE ZWACHATSESSION ADD COLUMN ZPARTNERNAME;
+            INSERT INTO ZWACHATSESSION VALUES (3,'12345-67@g.us',1,0,0,9,''),
+              (4,'7654321@g.us',1,0,0,10,'Outside'),(5,'7654322@g.us',1,0,1,11,'Hidden');
+            CREATE TABLE ZWAGROUPINFO (Z_PK, ZCHATSESSION, ZSTATE);
+            INSERT INTO ZWAGROUPINFO VALUES (9,3,0),(10,4,0),(11,5,0);
+            CREATE TABLE ZWAGROUPMEMBER (Z_PK,ZCHATSESSION,ZISACTIVE,ZMEMBERJID,ZCONTACTNAME,ZFIRSTNAME);
+            INSERT INTO ZWAGROUPMEMBER VALUES
+              (10,3,1,'12345@lid',NULL,NULL),(11,3,0,'12025550123@s.whatsapp.net',NULL,NULL),
+              (12,3,1,'12346@lid',NULL,NULL),(13,4,1,'12347@lid','Outside author',NULL),
+              (14,3,1,'12348@lid','+12025550129',NULL);
+            INSERT INTO ZWAMESSAGE VALUES (11,3,2500,0,'LED current',0,10,0,1),
+              (12,3,1800,0,'LED old',0,11,0,1),(13,3,3400,1,'LED mine',0,NULL,0,1),
+              (14,3,4300,0,'LED other',0,12,0,1),(15,4,6800,0,'private LED group',0,13,0,1),
+              (16,3,1400,0,'LED unknown',0,14,0,1),(17,3,2300,0,'ignored LED',1,10,0,1),
+              (18,3,2100,0,'ignored LED',0,10,1,1);
+        """)
+        with sqlite3.connect(self.store.with_name("ContactsV2.sqlite")) as contacts:
+            contacts.executescript("""
+                CREATE TABLE ZWAADDRESSBOOKCONTACT (ZPHONENUMBER,ZLID,ZFULLNAME,ZGIVENNAME);
+                INSERT INTO ZWAADDRESSBOOKCONTACT VALUES ('+12025550123','12345@lid','Full Name',NULL),
+                  ('+12025550125','12346@lid','Eva',NULL);
+            """)
+        contacts.close()
+        options = group_options(self.connector)['groups']
+        self.assertEqual(len(options), 2)
+        self.assertNotIn('@lid', json.dumps(options))
+        self.assertNotIn('1202555', json.dumps(options))
+        selection = next(item['selection'] for item in options if not item['title'])
+        self.grant = lambda **changes: control_search(self.connector, {
+            'action':'enable_group_search','confirmed':True,'alias':'Team','selection':selection,**changes})
+        self.revoke = lambda: control_search(self.connector, {'action':'disable_group_search','confirmed':True,
+                                               'group_id':self.wa.state()['search_groups'][0]['group_id']})
+        from app.personal_connector_actions import PersonalConnectorActions
+        self.query = lambda **scope: PersonalConnectorActions(self.connector).execute(
+            'search_whatsapp', {'keywords':['LED'],**scope})
+
+    def test_group_scope_author_history_date_and_global_limit(self):
+        self.group_fixture()
+        self.allow()
+        self.assertEqual(self.query(all_allowed=True)['chats_checked'],1)
+        with self.assertRaises(ConnectorError): self.query(contact_alias='Team')
+        self.grant()
+        result = self.query(contact_alias='TEAM')
+        self.assertEqual((result['checked'],result['unknown_senders']),(5,1))
+        self.assertEqual([m['sender'] for m in result['matches']],['Neznámý člen','Fixture','Fixture','Já','Eva'])
+        self.assertTrue(all(m['chat_type']=='group' and m['chat_alias']=='Team' for m in result['matches']))
+        self.assertEqual(self.query(contact_alias='Team',author='já')['total_matches'],1)
+        self.assertEqual(self.query(contact_alias='Team',from_date='2001-01-02')['checked'],0)
+        data = self.query(all_allowed=True,author='fixture',limit=2,to_date='2001-01-01')
+        self.assertEqual((data['chats_checked'],data['total_matches'],data['has_more']),(2,3,True))
+        self.assertEqual([m['snippet'] for m in data['matches']],['LED old','LED current'])
+        all_hits = self.query(all_allowed=True)
+        self.assertEqual([m['chat_type'] for m in all_hits['matches']][:4],['direct','group','group','direct'])
+        for bad in ['@lid','@g.us','1202555','private','ignored','Outside author','Full Name']:
+            self.assertNotIn(bad,json.dumps(all_hits))
+        self.assertEqual(len(self.wa.state()['contacts']),1)
+        with self.assertRaises(ConnectorError): self.wa.find_contact('Team')
+        self.revoke()
+        self.assertEqual(self.query(all_allowed=True)['chats_checked'],1)
+
+    def test_group_grant_cannot_be_forged_or_follow_a_changed_selection(self):
+        self.group_fixture()
+        for bad in [dict(confirmed=False),dict(alias='Fixture'),dict(alias='demo-whatsapp'),
+                    dict(selection='unknown_key'),dict(jid='12345-67@g.us'),dict(alias='a\nb')]:
+            with self.assertRaises(ConnectorError): self.grant(**bad)
+        self.db.execute("UPDATE ZWAGROUPMEMBER SET ZISACTIVE=0 WHERE Z_PK=12")
+        self.db.commit()
+        with self.assertRaises(ConnectorError): self.grant()
+        self.assertFalse(self.wa.state()['search_groups'])
+
+    def test_group_only_grant_identity_rechecks_and_kill_switch(self):
+        self.group_fixture()
+        self.grant()
+        self.assertIn('search_whatsapp',self.connector.status()['capabilities'])
+        with self.assertRaises(ConnectorError): self.grant(alias='Duplicate')
+        with self.assertRaises(ConnectorError): self.wa.pair_contact({'alias':'Team','display_name':'Synthetic',
+            'phone':'+12025550122','confirmed':True,'request_id':request_id()})
+        self.assertEqual(self.query(all_allowed=True)['chats_checked'],1)
+        self.db.execute("UPDATE ZWACHATSESSION SET ZPARTNERNAME='New title' WHERE Z_PK=3")
+        self.db.commit()
+        self.assertEqual(self.query(contact_alias='Team',author='Eva')['total_matches'],1)
+        for alter,undo in [('ZHIDDEN=1','ZHIDDEN=0'),('ZREMOVED=1','ZREMOVED=0'),('ZSESSIONTYPE=0','ZSESSIONTYPE=1'),
+                           ('ZGROUPINFO=10','ZGROUPINFO=9'),("ZCONTACTJID='changed@g.us'","ZCONTACTJID='12345-67@g.us'")]:
+            self.db.execute('UPDATE ZWACHATSESSION SET '+alter+' WHERE Z_PK=3')
+            self.db.commit()
+            with self.assertRaises(ConnectorError): self.query(all_allowed=True)
+            self.db.execute('UPDATE ZWACHATSESSION SET '+undo+' WHERE Z_PK=3')
+            self.db.commit()
+        self.db.execute('UPDATE ZWAGROUPINFO SET ZSTATE=2 WHERE Z_PK=9')
+        self.db.commit()
+        with self.assertRaises(ConnectorError): self.query(contact_alias='Team')
+        for action in ('disable','enable'):
+            self.connector.control({'action':action,'confirmed':True})
+        self.assertEqual(self.wa.state()['search_groups'],[])
+        with self.assertRaises(ConnectorError): self.query(all_allowed=True)
+
+    def test_all_scope_rejects_injection_and_discards_revoked_result(self):
+        from app import personal_connector_search as module
+        self.group_fixture()
+        self.grant()
+        self.allow()
+        for bad in [{},{'all_allowed':1},{'all_allowed':False},{'contact_alias':'Team','all_allowed':True},
+                    {'contact_alias':None,'all_allowed':True},{'all_allowed':True,'author':''},
+                    {'all_allowed':True,'action':'enable_group_search'},{'all_allowed':True,'author':'a\nb'},
+                    {'all_allowed':True,'group_id':'synthetic'},{'all_allowed':True,'author':None}]:
+            with self.assertRaises(ConnectorError): self.query(**bad)
+        original = module._read
+        def revoke_once(*args):
+            value = original(*args)
+            if self.wa.state()['search_groups']:
+                self.revoke()
+                self.grant()
+            return value
+        with patch.object(module, '_read', side_effect=revoke_once), self.assertRaises(ConnectorError):
+            self.query(all_allowed=True)

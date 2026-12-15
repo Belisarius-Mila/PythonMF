@@ -126,7 +126,11 @@ def connector_post_route(parsed, handler, *, connector=None):
                 _send(handler, raw, filename=filename)
                 return True
         elif parsed.path.endswith('/control'):
-            if isinstance(data, dict) and data.get('action') in ('enable_search', 'disable_search'):
+            if data == {'action':'list_search_groups'}:
+                from app.personal_connector_search import group_options
+                result = group_options(selected)
+            elif isinstance(data, dict) and data.get('action') in (
+                    'enable_search', 'disable_search', 'enable_group_search', 'disable_group_search'):
                 from app.personal_connector_search import control_search
                 result = control_search(selected, data)
             else:

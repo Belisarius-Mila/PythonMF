@@ -1,5 +1,5 @@
-"""Read-only text search in the local Mac history of a single allowed direct chat."""
-from contextlib import closing, contextmanager
+"""Read-only text search in the local Mac history of explicitly permitted chats."""
+from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 import json
@@ -12,14 +12,16 @@ from zoneinfo import ZoneInfo
 
 from app.personal_connector import ConnectorError
 from app.personal_connector_whatsapp import PHONE, check_id, name
+from app.personal_connector_groups import (
+    STORE, UNKNOWN, candidates, group_members, member_labels, readonly, scope_error as _scope_error, verify_group,
+)
 
 PRAGUE = ZoneInfo("Europe/Prague")
 APPLE_EPOCH = 978307200
-STORE = "Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite"
 
 
 def _invalid():
-    raise ConnectorError("INVALID_ARGUMENTS", "Zadej kontakt, 1 až 8 výrazů a případně období ve tvaru RRRR-MM-DD.")
+    raise ConnectorError("INVALID_ARGUMENTS", "Zadej jeden chat nebo všechny povolené chaty, 1 až 8 výrazů a případně období ve tvaru RRRR-MM-DD.")
 
 
 def _day(value, *, after=False):
@@ -33,6 +35,8 @@ def _day(value, *, after=False):
 
 
 def _fold(text):
+    if text.isascii():
+        return text.casefold()
     return "".join(ch for ch in unicodedata.normalize("NFD", text.casefold())
                    if not unicodedata.combining(ch))
 
@@ -60,35 +64,32 @@ def _query(keywords, from_date, to_date, limit):
     return start, end, list(patterns.values())
 
 
-def _scope_error():
-    raise ConnectorError("SEARCH_SCOPE_UNVERIFIED", "Nelze jednoznačně ověřit povolenou přímou konverzaci.")
+def _direct(db, phone):
+    if not isinstance(phone, str) or not PHONE.fullmatch(phone):
+        _scope_error()
+    chats = db.execute("""
+        SELECT Z_PK, ZSESSIONTYPE, ZREMOVED, ZHIDDEN, ZGROUPINFO
+        FROM ZWACHATSESSION WHERE ZCONTACTJID=? LIMIT 2
+    """, (phone[1:] + "@s.whatsapp.net",)).fetchall()
+    if len(chats) != 1 or chats[0][1:] != (0, 0, 0, None) or type(chats[0][0]) is not int:
+        _scope_error()
+    return chats[0][0]
 
 
 @contextmanager
-def _history(phone):
+def _history(phone=None):
     """Use one consistent read transaction, including committed WAL pages. No user paths."""
-    if not PHONE.fullmatch(phone):
-        _scope_error()
-    path = Path.home() / STORE
     try:
-        if not path.is_file() or path.is_symlink() or any(Path(str(path) + s).is_symlink() for s in ("-wal", "-shm")):
-            raise OSError()
-        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=1)) as db:
-            db.execute("PRAGMA query_only=ON")
-            db.execute("PRAGMA trusted_schema=OFF")
-            db.execute("PRAGMA temp_store=MEMORY")
+        with readonly(Path.home() / STORE) as db:
             deadline = clock.monotonic() + 4
             db.set_progress_handler(lambda: int(clock.monotonic() > deadline), 5000)
-            db.execute("BEGIN")
             stores = db.execute("SELECT Z_UUID FROM Z_METADATA LIMIT 2").fetchall()
-            chats = db.execute("""
-                SELECT Z_PK, ZSESSIONTYPE, ZREMOVED, ZHIDDEN, ZGROUPINFO
-                FROM ZWACHATSESSION WHERE ZCONTACTJID=? LIMIT 2
-            """, (phone[1:] + "@s.whatsapp.net",)).fetchall()
-            if (len(stores) != 1 or not isinstance(stores[0][0], str) or not stores[0][0]
-                    or len(chats) != 1 or chats[0][1:] != (0, 0, 0, None)):
+            if len(stores) != 1 or not isinstance(stores[0][0], str) or not stores[0][0]:
                 _scope_error()
-            yield db, {"store": stores[0][0], "chat": chats[0][0]}
+            identity = {"store": stores[0][0]}
+            if phone is not None:
+                identity["chat"] = _direct(db, phone)
+            yield db, identity
     except ConnectorError:
         raise
     except (OSError, sqlite3.Error, OverflowError, ValueError, TypeError):
@@ -103,24 +104,82 @@ def _contact(con, alias):
     return rows[0]
 
 
+def _groups(grants):
+    return {key: grant for key, grant in grants.items() if grant.get("kind") == "group"}
+
+
+def _has_contacts(con):
+    return con.execute("SELECT 1 FROM sqlite_master WHERE name='wa_contacts'").fetchone() is not None
+
+
+def _alias(value):
+    if not isinstance(value, str) or any(unicodedata.category(c).startswith("C") for c in value):
+        _invalid()
+    return name(value)
+
+
+def group_options(connector):
+    """Only invoked by a human on loopback. Never enumerate chats from MCP."""
+    if not connector.status()["enabled"]:
+        _scope_error()
+    with _history() as (db, identity):
+        options = []
+        for token, _, title, members in candidates(db, identity["store"]):
+            title = (title or "").strip()
+            labels = member_labels(members[:5], {})
+            preview = ", ".join(label for label in labels.values() if label)
+            options.append({"selection": token, "title": title, "members": len(members), "preview": preview})
+    return {"groups": options}
+
+
+def _enable_group(con, grants, payload):
+    alias = _alias(payload["alias"])
+    key = alias.casefold()
+    if (key == "demo-whatsapp" or any(g["alias"].casefold() == key for g in _groups(grants).values())
+            or (_has_contacts(con) and con.execute(
+                "SELECT 1 FROM wa_contacts WHERE active=1 AND alias_key=?", (key,)).fetchone())):
+        raise ConnectorError("INVALID_ARGUMENTS", "Zvol jiný název. Každý chat musí mít vlastní alias.")
+    selection = check_id(payload["selection"])
+    with _history() as (db, identity):
+        found = [jid for token, jid, *_ in candidates(db, identity["store"]) if token == selection]
+        if len(found) != 1 or any(g["jid"] == found[0] for g in _groups(grants).values()):
+            _scope_error()
+        group = verify_group(db, found[0])
+    gid = secrets.token_urlsafe(24)
+    grants[gid] = {**identity, **group, "kind": "group", "alias": alias, "nonce": secrets.token_hex(16)}
+    return gid
+
+
 def control_search(connector, payload):
     """Local human control only. Never callable from an MCP/worker job."""
-    if (not isinstance(payload, dict) or set(payload) != {"action", "contact_id", "confirmed"}
-            or payload["confirmed"] is not True or payload["action"] not in ("enable_search", "disable_search")):
+    fields = {"enable_search": {"contact_id"}, "disable_search": {"contact_id"},
+              "enable_group_search": {"selection", "alias"}, "disable_group_search": {"group_id"}}
+    action = payload.get("action") if isinstance(payload, dict) else None
+    if (not isinstance(action, str) or action not in fields or set(payload) != fields[action] | {"action", "confirmed"}
+            or payload["confirmed"] is not True):
         raise ConnectorError("CONFIRMATION_REQUIRED", "Přístup k chatu povol na tomto Macu.")
-    cid = check_id(payload["contact_id"])
     if not connector.database.exists():
         _scope_error()
     with connector._db(write=True) as con:
         config = connector._config(con)
         grants = config.setdefault("wa_search", {})
-        if payload["action"] == "disable_search":
+        if action.startswith("disable_"):
+            group = action == "disable_group_search"
+            cid = check_id(payload["group_id" if group else "contact_id"])
+            if cid in grants and (cid in _groups(grants)) != group:
+                _scope_error()
             grants.pop(cid, None)
+        elif not config["enabled"]:
+            _scope_error()
+        elif action == "enable_group_search":
+            cid = _enable_group(con, grants, payload)
         else:
-            if not config["enabled"] or not con.execute("SELECT 1 FROM sqlite_master WHERE name='wa_contacts'").fetchone():
+            cid = check_id(payload["contact_id"])
+            if not _has_contacts(con):
                 _scope_error()
             row = con.execute("SELECT * FROM wa_contacts WHERE active=1 AND id=?", (cid,)).fetchone()
-            if not row or row["alias_key"] == "demo-whatsapp" or _contact(con, row["alias_key"])["id"] != cid:
+            if (not row or row["alias_key"] == "demo-whatsapp" or _contact(con, row["alias_key"])["id"] != cid
+                    or any(g["alias"].casefold() == row["alias_key"] for g in _groups(grants).values())):
                 _scope_error()
             with _history(json.loads(row["body"])["phone"]) as (_, identity):
                 grants[cid] = {**identity, "revision": row["revision"], "nonce": secrets.token_hex(16)}
@@ -128,34 +187,72 @@ def control_search(connector, payload):
     return {"search_enabled": cid in grants}
 
 
-def _permission(connector, alias):
+def _permissions(connector, alias):
+    """Resolve the exact requested set twice, including nonces to detect revoke/regrant."""
     if not connector.database.exists():
         raise ConnectorError("SEARCH_DISABLED", "Vyhledávání není povolené.")
     with connector._db() as con:
         con.execute("BEGIN")
         config = connector._config(con)
-        if config["enabled"] and config.get("wa_search"):
-            row = _contact(con, alias)
-            grant = config["wa_search"].get(row["id"])
-            if grant and grant["revision"] == row["revision"]:
-                return json.loads(row["body"]), grant
-    raise ConnectorError("SEARCH_DISABLED", "Na Macu jednou povol vyhledávání pro tento kontakt.")
+        grants = config.get("wa_search", {}) if config["enabled"] else {}
+        contacts = {}
+        if grants and _has_contacts(con):
+            for row in con.execute("SELECT * FROM wa_contacts WHERE active=1"):
+                contacts.setdefault(row["alias_key"], []).append(row)
+        allowed, aliases = {}, {}
+        for cid, grant in _groups(grants).items():
+            key = grant["alias"].casefold()
+            if alias is None or alias == key:
+                if key in contacts or key in allowed:
+                    _scope_error()
+                allowed[key] = (grant["alias"], None, grant)
+        for key, rows in contacts.items():
+            for row in rows:
+                grant = grants.get(row["id"])
+                if not grant:
+                    continue
+                if len(rows) != 1 or grant.get("revision") != row["revision"]:
+                    if alias is None or alias == key:
+                        _scope_error()
+                    continue
+                body = json.loads(row["body"])
+                phone = body["phone"]
+                if not isinstance(phone, str) or not PHONE.fullmatch(phone):
+                    _scope_error()
+                aliases[phone] = body["alias"] if phone not in aliases else None
+                if alias is None or alias == key:
+                    allowed[key] = (body["alias"], phone, grant)
+        if allowed:
+            if alias is None and len(allowed) != len(grants):
+                _scope_error()
+            return allowed, {p: a for p, a in aliases.items() if a}
+    raise ConnectorError("SEARCH_DISABLED", "Na Macu jednou povol vyhledávání pro tento chat.")
 
 
-def _read(db, chat, alias, query, limit):
+def _read(db, chat, alias, query, limit, members, author):
     start, end, patterns = query
-    matches, total, checked = [], 0, 0
+    matches, total, checked, unknown = [], 0, 0, 0
+    group = members is not None
     rows = db.execute("""
-        SELECT ZMESSAGEDATE, ZISFROMME, ZTEXT FROM ZWAMESSAGE
-        WHERE ZCHATSESSION=? AND ZMESSAGETYPE=0 AND ZGROUPMEMBER IS NULL
+        SELECT ZMESSAGEDATE, ZISFROMME, ZTEXT, ZGROUPMEMBER FROM ZWAMESSAGE
+        WHERE ZCHATSESSION=? AND ZMESSAGETYPE=0 AND (?=1 OR ZGROUPMEMBER IS NULL)
           AND ZMESSAGEDATE>=? AND ZMESSAGEDATE<? AND ZISFROMME IN (0,1)
           AND ZMESSAGEERRORSTATUS=0 AND ZMESSAGESTATUS>0 AND ZTEXT IS NOT NULL
         ORDER BY ZMESSAGEDATE DESC, Z_PK DESC
-    """, (chat, start, end))
-    for stamp, mine, text in rows:
+    """, (chat, int(group), start, end))
+    for stamp, mine, text, member in rows:
         checked += 1
         if not isinstance(text, str) or not isinstance(stamp, (float, int)):
             _scope_error()
+        sender = "Já" if mine else (members.get(member) if group else alias)
+        if not sender:
+            unknown += 1
+        if author is not None:
+            if author == "já":
+                if not mine:
+                    continue
+            elif mine or not sender or sender.casefold() != author:
+                continue
         folded = _fold(text)
         hits = [(term, match.start()) for term, rx in patterns if (match := rx.search(folded))]
         if not hits:
@@ -174,21 +271,45 @@ def _read(db, chat, alias, query, limit):
                     left = max(0, min(index - 140, len(text) - 420))
                     break
         snippet = ("…" if left else "") + text[left:left + 420] + ("…" if left + 420 < len(text) else "")
-        matches.append({"sent_at": datetime.fromtimestamp(stamp + APPLE_EPOCH, PRAGUE).isoformat(timespec="seconds"),
-                        "sender": "Já" if mine else alias, "from_me": bool(mine),
-                        "snippet": snippet, "matched_terms": [term for term, _ in hits]})
-    return {"state": "done", "mode": "live", "contact_alias": alias,
-            "coverage": "local_text_only", "checked": checked, "total_matches": total,
-            "has_more": total > len(matches), "matches": matches[::-1]}
+        matches.append((stamp, {"sent_at": datetime.fromtimestamp(stamp + APPLE_EPOCH, PRAGUE).isoformat(timespec="seconds"),
+                                "chat_alias": alias, "chat_type": "group" if group else "direct",
+                                "sender": sender or UNKNOWN, "from_me": bool(mine),
+                                "snippet": snippet, "matched_terms": [term for term, _ in hits]}))
+    return matches, total, checked, unknown
 
 
-def search_whatsapp(connector, contact_alias, keywords, from_date=None, to_date=None, limit=20):
+def search_whatsapp(connector, contact_alias=None, keywords=None, from_date=None, to_date=None, limit=20,
+                    *, all_allowed=False, author=None):
+    if type(all_allowed) is not bool or all_allowed != (contact_alias is None):
+        _invalid()
+    key = None if all_allowed else _alias(contact_alias).casefold()
+    author = _alias(author).casefold() if author is not None else None
     query = _query(keywords, from_date, to_date, limit)
-    contact, grant = _permission(connector, contact_alias)
-    with _history(contact["phone"]) as (db, identity):
-        if any(grant[key] != value for key, value in identity.items()):
-            _scope_error()
-        result = _read(db, identity["chat"], contact["alias"], query, limit)
-    if _permission(connector, contact_alias) != (contact, grant):
+    allowed, aliases = _permissions(connector, key)
+    matches, total, checked, unknown = [], 0, 0, 0
+    with _history() as (db, identity):
+        verified = {}
+        for alias, phone, grant in allowed.values():
+            if phone is None:
+                target = verify_group(db, grant["jid"])
+            else:
+                target = {"chat": _direct(db, phone)}
+            if target["chat"] in verified or any(grant.get(k) != v for k, v in {**identity, **target}.items()):
+                _scope_error()
+            verified[target["chat"]] = (alias, phone is None)
+        for chat, (alias, group) in verified.items():
+            members = member_labels(group_members(db, chat), aliases) if group else None
+            rows, count, scanned, missing = _read(db, chat, alias, query, limit, members, author)
+            matches.extend(rows)
+            total += count
+            checked += scanned
+            unknown += missing
+    if _permissions(connector, key) != (allowed, aliases):
         _scope_error()
-    return result
+    # Numeric timestamps also order the repeated hour at the end of daylight saving time.
+    matches.sort(key=lambda hit: hit[0], reverse=True)
+    scope = {"all_allowed": True} if all_allowed else {"contact_alias": allowed[key][0]}
+    return {"state": "done", "mode": "live", **scope, "chats_checked": len(allowed),
+            "coverage": "local_text_only", "checked": checked, "unknown_senders": unknown,
+            "total_matches": total, "has_more": total > limit,
+            "matches": [item for _, item in reversed(matches[:limit])]}

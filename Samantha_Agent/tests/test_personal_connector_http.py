@@ -135,6 +135,24 @@ class PersonalConnectorHttpTests(unittest.TestCase):
         self.assertEqual(code,200,raw)
         return json.loads(raw)
 
+    def test_group_discovery_and_grant_are_local_only(self):
+        self.enable_connector()
+        path = '/api/personal-connector/control'
+        commands = [{'action':'list_search_groups'},
+                    {'action':'enable_group_search','selection':'test_selection','alias':'Example','confirmed':True},
+                    {'action':'disable_group_search','group_id':'test_selection','confirmed':True}]
+        with patch('app.personal_connector_search.group_options',return_value={'groups':[]}) as options:
+            for command in commands:
+                for kwargs in ({'origin':None},{'origin':'https://example.test'},
+                               {'extra_headers':{'X-Forwarded-For':'127.0.0.1'}}):
+                    self.assertEqual(self.call(path,command,**kwargs)[0],403)
+            options.assert_not_called()
+            self.assertEqual(self.call(path,commands[0])[0],200)
+            options.assert_called_once_with(self.connector)
+            self.assertEqual(self.call(path,{**commands[1],'confirmed':False})[0],400)
+            self.assertEqual(self.call(path,{**commands[1],'jid':'123@g.us'})[0],400)
+            self.assertEqual(self.call(path,commands[2])[0],200)
+
     def test_search_permission_requires_local_human_and_no_remote_grant(self):
         from contextlib import nullcontext
         self.enable_connector()
