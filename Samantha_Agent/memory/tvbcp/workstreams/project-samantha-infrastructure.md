@@ -3097,3 +3097,28 @@ médií a zkrácení odstávky při zachování kontrol obnovitelnosti.
 Recovery `20261215_135802` bez vynechaných položek. Šest obnovených
 vzorků a čtyři kontroly databází prošly. U všech 1 647 položek Camina
 souhlasí cesty, velikosti a otisky s minulou zálohou.
+
+## 2026-12-15 15:07 CET — Hledání v soukromém WhatsAppu po obnově Macu
+
+**Hotovo**
+Připravené vyhledávání textů v jedné povolené konverzaci přes ChatGPT.
+Po pádu se potvrdilo původní párování, spojení bylo obnoveno. Místní čtení
+a simulace celé cesty prošly. Produkční ověření je samostatný krok.
+
+**Rozhodnutí**
+Míla schválil p+n Macu a vydání do stávajícího soukromého pluginu. Po vydání
+povolit jeden přesně určený kontakt pro opakované čtení do odvolání. Vypnutí
+konektoru nebo vyřazení kontaktu přístup zruší. Odesílání beze změny.
+
+**Další krok**
+Ověřit vydání Macu a běh nové verze procesu konektoru.
+
+**Navrhované další kroky**
+Vydat stejný soukromý Site, povolit schválenou konverzaci a ověřit dotaz.
+Při výpadku ověřit stav původní operace. Nic neposílat přes WhatsApp.
+
+**Technický důkaz**
+Data 11192a4f, Site a07d801. Ověřená lokální historie v režimu jen pro čtení,
+26 testů Site, TypeScript, sestavení a simulace se dvěma vlákny. Prošlé
+úryvky se nevydávají. Úklid zajišťuje také příští kontrola stavu vlastníkem.
+Účtenka vydání a rozsah živé přejímky patří do soukromého provozního záznamu.

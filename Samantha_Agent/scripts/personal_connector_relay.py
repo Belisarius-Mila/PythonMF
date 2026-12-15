@@ -28,10 +28,25 @@ def main():
         worker=ConnectorWorker(client)
         if args.action=='once':print(json.dumps(worker.once(),ensure_ascii=False));return 0
         if not args.confirmed:raise ConnectorError('CONFIRMATION_REQUIRED','Spuštění popředí vyžaduje --confirmed. Služba se neinstaluje.')
+        next_heartbeat = 0
         while True:
-            try:print(json.dumps(worker.once(),ensure_ascii=False),flush=True)
-            except ConnectorError as exc:print(json.dumps({'error':exc.code}),flush=True)
-            time.sleep(30)
+            try:
+                due = time.monotonic() >= next_heartbeat
+                result = worker.once(heartbeat=due)
+                if due:
+                    next_heartbeat = time.monotonic() + 29
+                if result['processed'] or due:
+                    print(json.dumps(result, ensure_ascii=False), flush=True)
+                # Check the grant locally between heartbeats. Only poll the relay
+                # more frequently while search is in use.
+                while time.monotonic() < next_heartbeat:
+                    time.sleep(4)
+                    if 'search_whatsapp' in worker.connector.status()['capabilities']:
+                        break
+            except ConnectorError as exc:
+                print(json.dumps({'error':exc.code}),flush=True)
+                next_heartbeat = 0
+                time.sleep(30)
     except ConnectorError as exc:
         print(json.dumps({'error':exc.code,'message':str(exc)},ensure_ascii=False));return 1
     except KeyboardInterrupt:return 0

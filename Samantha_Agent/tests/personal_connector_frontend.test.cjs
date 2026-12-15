@@ -1,8 +1,8 @@
 'use strict';
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
-function fixture({native=true,loseSend=false,losePreview=false}={}){
+function fixture({native=true,loseSend=false,losePreview=false,contacts=[]}={}){
  const all=[];
- let downloads=false;
+ let downloads=false, search=[];
  class Element{
   constructor(tag='button'){this.tag=tag;this.children=[];this.handlers={};this.value='';this.checked=false;this.disabled=false;all.push(this);}
   append(...items){this.children.push(...items);}
@@ -18,14 +18,15 @@ function fixture({native=true,loseSend=false,losePreview=false}={}){
   fetch:async(url,options)=>{
    if(options.method==='POST'){
     const body=JSON.parse(options.body);if (!url.endsWith('/preview-photo')) posts.push({url,body});
-    if(url.endsWith('/control'))downloads=body.action==='enable_downloads';
+    if(url.endsWith('/control')&&body.action.endsWith('_downloads'))downloads=body.action==='enable_downloads';
+    if(url.endsWith('/control')&&body.action.endsWith('_search'))search=body.action==='enable_search'?[body.contact_id]:[];
     if(url.endsWith('/preview-photo')&&losePreview)throw new Error('Synthetic preview unavailable');
     if(url.endsWith('/send')&&loseSend)throw new Error('Synthetic lost reply');
    }else gets.push(url);
    let result={};
    if(url.endsWith('/status'))result={enabled:true,configured:true,folder:'Synthetic',downloads_enabled:downloads};
    if(url.endsWith('/photos'))result={files:[{name:'fixture.jpg',file_id:'fixture'}],count:1,rejected_non_photos:0};
-   if(url.endsWith('/whatsapp/state'))result={prepare_available:true,native_sender_ready:native,contacts:[]};
+   if(url.endsWith('/whatsapp/state'))result={prepare_available:true,native_sender_ready:native,contacts,search_contacts:search};
    if(url.endsWith('/whatsapp/pending'))result={drafts:[draft]};
    if(url.includes('/whatsapp/drafts/'))result=draft;
    if(url.includes('/whatsapp/sends/'))result={recorded:true,state:'unknown',sent:null};
@@ -36,6 +37,20 @@ function fixture({native=true,loseSend=false,losePreview=false}={}){
  vm.runInNewContext(fs.readFileSync('app/frontend/personal_connector/app.js','utf8'),context);
  return {ids,posts,gets,storage,settle:()=>new Promise(r=>setImmediate(r)),async show(){await ids.pendingDrafts.children[0].handlers.click();await this.settle();ids.waReviewed.checked=true;ids.waReviewed.handlers.change();}};
 }
+test('one-time search grant and revocation without selecting a recipient or preparing a draft',async()=>{
+ const f=fixture({contacts:[{alias:'Test',display_name:'Synthetic',phone_hint:'…0123',contact_id:'contact_fixture'}]});
+ await f.settle();
+ const button=()=>f.ids.searchContacts.children[0].children[0];
+ assert.equal(f.posts.length,0);
+ assert.match(button().textContent,/Povolit hledání/);
+ await button().handlers.click();await f.settle();
+ assert.deepEqual(f.posts[0].body,{action:'enable_search',contact_id:'contact_fixture',confirmed:true});
+ assert.equal(f.ids.contact.value,'');
+ assert.match(button().textContent,/Odebrat/);
+ await button().handlers.click();await f.settle();
+ assert.deepEqual(f.posts[1].body,{action:'disable_search',contact_id:'contact_fixture',confirmed:true});
+ assert.equal(f.posts.length,2);
+});
 test('Downloads needs an explicit click, then lists only its own files and revokes separately',async()=>{
  const f=fixture();await f.settle();
  assert.equal(f.posts.length,0);assert.equal(f.ids.downloadPhotos.disabled,true);

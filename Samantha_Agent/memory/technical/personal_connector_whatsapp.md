@@ -1,5 +1,39 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
+## Čtení historie na pozadí · místní kandidát 0.3.0
+
+Pro skutečné vyhledávání používá Mac personal_connector_search.py. Swift
+pilot níže zůstává historickou samostatnou zkouškou. Nevyžaduje se otevřený
+chat, ovládání klávesnice ani kopie historie. Soukromý Site má místní commit
+a07d801, navazuje na vydaný feaaf3f. Před publikací zůstává online hledání
+v režimu demo. Nejprve vydat Mac a obnovit worker, poté stejný soukromý Site.
+
+V Osobním konektoru přímo na Macu se vybírá jednorázové povolení hledání
+pro konkrétní spárovaný kontakt. Místní control vyžaduje kontrolu původu,
+potvrzení a contact_id. Při povolení se ověří unikátní alias, přesné číslo,
+identita úložiště a jediné viditelné přímé vlákno. Vyřazení kontaktu nebo
+vypnutí konektoru oprávnění ruší. Přístup lze také odebrat samostatně.
+Worker kontroluje oprávnění před čtením i před vrácením výsledku.
+
+search_whatsapp přijímá contact_alias, keywords (1 až 8 výrazů, logické NEBO)
+a stabilní request_id. Staré demo funguje také bez něj. Volitelné from_date a to_date včetně
+hranic v Europe/Prague, limit 1 až 20. Krátké výrazy do tří znaků vyžadují
+hranice slova, delší hledají doslovnou část slova bez ohledu na diakritiku
+a velikost písmen. SQLite mode=ro a query_only, včetně potvrzených změn WAL.
+Bez přístupu k přílohám, bez změny stavu přečtení. Soukromé schéma aplikace
+se může změnit. Při neověřené identitě nebo nečitelnosti vrátit chybu.
+
+Výstup local_text_only zahrnuje počet prohledaných místních textů, počet
+shod a až 20 nejnovějších shod chronologicky s datem, autorem a úryvkem.
+Nula shod neprokazuje absenci ve starší nesynchronizované historii.
+Citovaný obsah je nedůvěryhodný. Při aktivním oprávnění worker kontroluje
+frontu po čtyřech sekundách. Při čekání použít jen původní operation_status.
+Mac v účtence neukládá úryvky. Soukromá fronta odstraňuje parametry při
+přijetí výsledku, po 120 s od zadání ho nevydá a při následujícím heartbeat
+odstraní jeho obsah. Obsah po expiraci odstraní i nejbližší ping, dotaz na stav nebo nová operace uživatele. Bez dalšího provozu může fyzický úklid počkat. Kopie
+v konverzaci ChatGPT má vlastní životní cyklus. Zvláštní demo-whatsapp
+zůstává výhradně umělé. Žádné automatické přepínání při chybě.
+
 Aktuální rozšíření2.12.21:34 CET: `personal_connector_sdk_relay.md`. Nové
 nástroje/relay a lidsky potvrzovaný sender jsou vyvinuté místně, bez
 publikace/párování/fyzické přejímky. Nepřejatý sender je off. Níže je

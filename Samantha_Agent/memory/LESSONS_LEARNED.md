@@ -29,6 +29,18 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-145 — Rozsah vyhledávání ve WhatsAppu na Macu
+
+- Problém: samotné jméno může označovat více lidí. Filtrování každé zprávy
+  podle telefonního čísla vynechá část zpráv s interním identifikátorem.
+- Typ: opakující se
+- Řešení nalezeno: 14122026
+- Řešení: podle spárovaného čísla vybrat jedinou přímou relaci, ověřit
+  identitu úložiště i relace a číst jen její textové řádky v jedné transakci.
+  Směr určuje ZISFROMME. Při změně identity nebo oprávnění výsledek zahodit.
+- Ověření: místní kontrola jedné schválené relace a izolované regrese více
+  chatů, skrytého chatu, záměny úložiště a odebrání přístupu během čtení.
+
 ### LL-144 — Volitelná složka nesmí změnit původní žádost o fotografii
 
 - Problém: přidání volby složky může změnit otisk starého požadavku nebo

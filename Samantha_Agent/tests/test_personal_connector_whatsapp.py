@@ -507,3 +507,154 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         self.connector.control({'action':'disable','confirmed':True})
         self.connector.control({'action':'enable','confirmed':True})
         self.assertFalse(self.connector.status()['cloud_connected'])
+
+
+class SearchHistoryTests(unittest.TestCase):
+    def setUp(self):
+        import sqlite3
+        from app.personal_connector_search import STORE, control_search, search_whatsapp
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        home = Path(self.temp.name).resolve()
+        replace_home = patch.object(Path, 'home', return_value=home)
+        replace_home.start()
+        self.addCleanup(replace_home.stop)
+        self.store = home/STORE
+        self.store.parent.mkdir(parents=True)
+        self.db = sqlite3.connect(self.store)
+        self.addCleanup(self.db.close)
+        self.db.executescript("""
+            PRAGMA journal_mode=WAL;
+            CREATE TABLE Z_METADATA (Z_UUID TEXT);
+            INSERT INTO Z_METADATA VALUES ('first-store');
+            CREATE TABLE ZWACHATSESSION (Z_PK, ZCONTACTJID, ZSESSIONTYPE, ZREMOVED, ZHIDDEN, ZGROUPINFO);
+            INSERT INTO ZWACHATSESSION VALUES (1,'12025550123@s.whatsapp.net',0,0,0,NULL),
+              (2,'12025550124@s.whatsapp.net',0,0,0,NULL);
+            CREATE TABLE ZWAMESSAGE (Z_PK, ZCHATSESSION, ZMESSAGEDATE, ZISFROMME, ZTEXT,
+              ZMESSAGETYPE DEFAULT 0, ZGROUPMEMBER, ZMESSAGEERRORSTATUS DEFAULT 0, ZMESSAGESTATUS DEFAULT 1);
+            INSERT INTO ZWAMESSAGE (Z_PK,ZCHATSESSION,ZMESSAGEDATE,ZISFROMME,ZTEXT)
+            VALUES (1,1,1000,0,'Žlutý most a LED'), (2,1,2000,1,'led a vlastní most'),
+              (3,1,3000,0,'vlastní pohled'), (4,2,4000,0,'private LED other chat');
+            INSERT INTO ZWAMESSAGE VALUES (5,1,5000,0,'LED media',1,NULL,0,1),
+              (6,1,6000,0,'LED group',0,2,0,1),(7,1,7000,0,'LED failed',0,NULL,1,1);
+        """)
+        photo = home/'fixture'
+        photo.mkdir()
+        self.connector = PersonalConnector(home/'connector')
+        self.connector.control({'action':'configure','root':str(photo),'confirmed':True})
+        self.connector.control({'action':'enable','confirmed':True})
+        self.wa = PersonalWhatsApp(self.connector)
+        self.pair = lambda phone: self.wa.pair_contact({'alias':'Fixture','display_name':'Synthetic',
+            'phone':phone,'confirmed':True,'request_id':request_id()})['contact_id']
+        self.cid = self.pair('+12025550123')
+        self.allow = lambda action='enable_search': control_search(self.connector,
+            {'action':action,'contact_id':self.cid,'confirmed':True})
+        self.search = lambda **kwargs: search_whatsapp(self.connector, 'fixture', **{'keywords':['LED'],**kwargs})
+
+    def test_scoped_live_wal_dates_direction_dedup_and_query_only(self):
+        from app.personal_connector_search import _history
+        import sqlite3
+        self.allow()
+        data = self.search(keywords=['LED','žlutý','LED','ast','most'])
+        self.assertEqual((data['coverage'],data['checked'],data['total_matches']),('local_text_only',3,2))
+        a,b = data['matches']
+        self.assertEqual(a['sent_at'],'2001-01-01T01:16:40+01:00')
+        self.assertEqual(a['matched_terms'],['LED','žlutý','most'])
+        self.assertEqual([a['sender'],b['sender']],['Fixture','Já'])
+        self.assertNotIn('private',json.dumps(data))
+        self.assertEqual(len(self.search(keywords=['zluty'])['matches']),1)
+        self.assertEqual(self.search(keywords=['ast'])['matches'],[])
+        self.assertEqual(self.search(from_date='2001-01-02')['matches'],[])
+        self.assertEqual(self.search(to_date='2001-01-01',limit=1)['matches'][0]['snippet'],b['snippet'])
+        self.assertTrue(self.search(limit=1)['has_more'])
+        with _history('+12025550123') as (con, _):
+            self.assertEqual(con.execute('PRAGMA query_only').fetchone()[0],1)
+            with self.assertRaises(sqlite3.OperationalError):
+                con.execute("UPDATE Z_METADATA SET Z_UUID='forbidden'")
+        self.db.execute("INSERT INTO ZWAMESSAGE(Z_PK,ZCHATSESSION,ZMESSAGEDATE,ZISFROMME,ZTEXT) VALUES(8,1,8000,0,?)",('ž'*560+' LED',))
+        self.db.commit()
+        self.assertEqual(self.search()['total_matches'],3)
+        self.assertIn('LED',self.search()['matches'][-1]['snippet'])
+
+    def test_invalid_queries_and_grant_injection(self):
+        from app.personal_connector_actions import PersonalConnectorActions
+        self.allow()
+        for bad in [dict(keywords=['.*']),dict(keywords=['a']),dict(keywords=['a\nb']),
+                    dict(keywords=['foo']*9),dict(limit=True),dict(limit=21),dict(to_date='2001-02-29'),
+                    dict(from_date='2001-02-01',to_date='2001-01-31')]:
+            with self.assertRaises(ConnectorError):
+                self.search(**bad)
+        for key in ('confirmed','phone','chat','path','contact_id','enable_search','sql'):
+            with self.assertRaises(ConnectorError):
+                PersonalConnectorActions(self.connector).execute('search_whatsapp',
+                    {'contact_alias':'fixture','keywords':['LED'],key:True})
+
+    def test_no_implicit_permission_and_revocation(self):
+        with self.assertRaises(ConnectorError): self.search()
+        self.allow()
+        self.assertEqual(self.wa.state()['search_contacts'],[self.cid])
+        self.assertIn('search_whatsapp',self.connector.status()['capabilities'])
+        self.allow('disable_search')
+        self.assertNotIn('search_whatsapp',self.connector.status()['capabilities'])
+        with self.assertRaises(ConnectorError): self.search()
+        self.allow()
+        self.wa.deactivate_contact({'request_id':request_id(),'confirmed':True,'contact_id':self.cid})
+        self.pair('+12025550123')
+        with self.assertRaises(ConnectorError): self.search()
+        self.allow()
+        for action in ('disable','enable'):
+            self.connector.control({'action':action,'confirmed':True})
+        with self.assertRaises(ConnectorError): self.search()
+
+    def test_reject_ambiguous_hidden_group_changed_identity_or_missing_history(self):
+        with patch.object(Path, 'home', return_value=Path(self.temp.name)/'absent'):
+            with self.assertRaises(ConnectorError) as raised: self.allow()
+            self.assertEqual(raised.exception.code,'HISTORY_UNAVAILABLE')
+            self.assertFalse((Path.home()/'Library').exists())
+        self.allow()
+        for statement in ["UPDATE Z_METADATA SET Z_UUID='other'", "UPDATE ZWACHATSESSION SET ZHIDDEN=1",
+                          "UPDATE ZWACHATSESSION SET ZGROUPINFO=1", "UPDATE ZWACHATSESSION SET ZREMOVED=1",
+                          "UPDATE ZWACHATSESSION SET Z_PK=42", "INSERT INTO ZWACHATSESSION SELECT * FROM ZWACHATSESSION"]:
+            self.db.execute("SAVEPOINT temp")
+            self.db.execute(statement)
+            self.db.execute("RELEASE temp")
+            with self.assertRaises(ConnectorError) as raised: self.search()
+            self.assertEqual(raised.exception.code,'SEARCH_SCOPE_UNVERIFIED')
+            self.db.executescript("""UPDATE Z_METADATA SET Z_UUID='first-store';
+                 DELETE FROM ZWACHATSESSION;
+                 INSERT INTO ZWACHATSESSION VALUES (1,'12025550123@s.whatsapp.net',0,0,0,NULL);""")
+        self.pair('+12025550124')
+        with self.assertRaises(ConnectorError): self.search()
+        with self.assertRaises(ConnectorError): self.allow()
+
+    def test_disable_while_scanning_discards_results(self):
+        from app import personal_connector_search as module
+        original = module._read
+        def revoke(*args):
+            data = original(*args)
+            self.allow('disable_search')
+            return data
+        self.allow()
+        with patch.object(module, '_read', side_effect=revoke), self.assertRaises(ConnectorError):
+            self.search()
+
+    def test_worker_search_without_draft_and_no_message_cache(self):
+        from app.personal_connector_worker import ConnectorWorker
+        import time
+        self.allow()
+        job={'id':request_id(),'kind':'search_whatsapp','args':{'contact_alias':'Fixture','keywords':['LED']},
+             'expires_at':time.time()+120,'lease':request_id()}
+        relay=Mock()
+        relay.call.side_effect=lambda path, body: {'job':job} if path=='claim' else {}
+        worker=ConnectorWorker(relay,self.connector)
+        worker.once(heartbeat=False)
+        self.assertEqual([call.args[0] for call in relay.call.call_args_list],['claim','result'])
+        result=relay.call.call_args.args[1]['result']
+        self.assertEqual(result['total_matches'],2)
+        self.assertNotIn('12025550123',json.dumps(result))
+        self.assertEqual(self.wa.pending_drafts(),[])
+        with self.connector._db() as con:
+            self.assertIsNone(con.execute('SELECT result FROM pc_worker_receipts').fetchone()[0])
+        self.allow('disable_search')
+        worker.once()
+        self.assertNotIn('matches',relay.call.call_args.args[1]['result'])

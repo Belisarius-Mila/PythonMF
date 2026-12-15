@@ -88,24 +88,31 @@ class ConnectorWorker:
         try:result=self.actions.execute(job['kind'],job['args'])
         except ConnectorError as exc:
             result = {'state': 'failed', 'error': exc.code}
-            if exc.code == 'DIRECTORY_CHANGED':
+            if job['kind'] == 'search_whatsapp' and exc.code in (
+                    'SEARCH_DISABLED', 'SEARCH_SCOPE_UNVERIFIED', 'HISTORY_UNAVAILABLE', 'INVALID_ARGUMENTS'):
+                result['message'] = str(exc)
+            elif exc.code == 'DIRECTORY_CHANGED':
                 result['message'] = DOWNLOADS_CHANGED_MESSAGE if str(exc) == DOWNLOADS_CHANGED_MESSAGE else DIRECTORY_CHANGED_MESSAGE
             elif exc.code == 'DOWNLOADS_DISABLED':
                 result['message'] = DOWNLOADS_DISABLED_MESSAGE
         except Exception:result={'state':'unknown','error':'UNKNOWN_OPERATION_STATE'}
         with self.connector._db(write=True) as con:
-            con.execute('UPDATE pc_worker_receipts SET state=?,result=?,draft=? WHERE job=?',(result['state'],json.dumps(result,ensure_ascii=False),result.get('draft_id'),job['id']))
+            # Keep only a replay tombstone for searches, never the chat text.
+            stored = None if job['kind'] == 'search_whatsapp' else json.dumps(result,ensure_ascii=False)
+            con.execute('UPDATE pc_worker_receipts SET state=?,result=?,draft=? WHERE job=?',(result['state'],stored,result.get('draft_id'),job['id']))
         return result
 
-    def once(self):
+    def once(self, *, heartbeat=True):
         if not self.connector.status()['enabled']:
             raise ConnectorError('FORBIDDEN','Konektor je vypnutý; worker nečte složku ani frontu.')
         try:
             with exclusive_file_lock(self.connector.private_root/'relay-worker',timeout=0):
-                return self._once_locked()
+                if heartbeat:
+                    self._heartbeat()
+                return self._claim()
         except FileLockTimeoutError as exc:raise ConnectorError('BUSY','Relay worker už běží.') from exc
 
-    def _once_locked(self):
+    def _heartbeat(self):
         self.client.call('heartbeat',{})
         with self.connector._db(write=True) as con:
             con.execute('CREATE TABLE IF NOT EXISTS pc_relay_state (singleton INTEGER PRIMARY KEY CHECK(singleton=1), body TEXT NOT NULL)')
@@ -120,12 +127,14 @@ class ConnectorWorker:
             if status.get('state') in {'sent','unknown'}:
                 self.client.call('send-status',{'job_id':row['job'],'result':status})
                 with self.connector._db(write=True) as con:con.execute('UPDATE pc_worker_receipts SET state=?,result=? WHERE job=?',(status['state'],json.dumps(status),row['job']))
+
+    def _claim(self):
         value=self.client.call('claim',{});job=value.get('job')
         if job is None:return {'processed':False}
         if (not isinstance(job,dict) or set(job)!={'id','kind','args','expires_at','lease'} or
                 not isinstance(job['id'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',job['id']) or
                 type(job['expires_at']) not in {int,float} or job['expires_at']<=self.connector.clock() or
-                job['kind'] not in {'get_latest_photo','send_whatsapp'} or not isinstance(job['args'],dict) or
+                job['kind'] not in {'get_latest_photo','send_whatsapp','search_whatsapp'} or not isinstance(job['args'],dict) or
                 not isinstance(job['lease'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',job['lease'])):
             raise ConnectorError('INVALID_ARGUMENTS','Relay vrátil neplatnou nebo vypršelou úlohu.')
         result=self._cached(job)

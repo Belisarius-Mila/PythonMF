@@ -126,7 +126,11 @@ def connector_post_route(parsed, handler, *, connector=None):
                 _send(handler, raw, filename=filename)
                 return True
         elif parsed.path.endswith('/control'):
-            result = selected.control(data)
+            if isinstance(data, dict) and data.get('action') in ('enable_search', 'disable_search'):
+                from app.personal_connector_search import control_search
+                result = control_search(selected, data)
+            else:
+                result = selected.control(data)
         else:
             if not isinstance(data, dict) or set(data) - {'directory_id', 'limit'}:
                 raise ConnectorError('INVALID_ARGUMENTS', 'Povoleno je jen directory_id a limit.')

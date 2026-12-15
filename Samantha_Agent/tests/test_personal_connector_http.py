@@ -135,6 +135,26 @@ class PersonalConnectorHttpTests(unittest.TestCase):
         self.assertEqual(code,200,raw)
         return json.loads(raw)
 
+    def test_search_permission_requires_local_human_and_no_remote_grant(self):
+        from contextlib import nullcontext
+        self.enable_connector()
+        contact = self.pair_wa_contact()
+        body = {'action':'enable_search','confirmed':True,'contact_id':contact['contact_id']}
+        path = '/api/personal-connector/control'
+        with patch('app.personal_connector_search._history',
+                   return_value=nullcontext((None, {'store':'fixture','chat':2}))) as history:
+            for kwargs in ({'origin':None},{'origin':'https://example.test'},{'extra_headers':{'Forwarded':'for=127.0.0.1'}}):
+                self.assertEqual(self.call(path,body,**kwargs)[0],403)
+            for extra in ({'confirmed':False},{'store':'other'}):
+                self.assertEqual(self.call(path,{**body,**extra})[0],400)
+            history.assert_not_called()
+            self.assertEqual(self.call(path,body)[0],200)
+            history.assert_called_once_with('+12025550123')
+        status = json.loads(self.call('/api/personal-connector/whatsapp/state')[2])
+        self.assertEqual(status['search_contacts'],[contact['contact_id']])
+        self.assertEqual(self.call(path,{**body,'action':'disable_search'})[0],200)
+        self.assertEqual(json.loads(self.call('/api/personal-connector/whatsapp/state')[2])['search_contacts'],[])
+
     def test_whatsapp_status_is_read_only_and_honest(self):
         code,headers,raw=self.call('/api/personal-connector/whatsapp/state')
         self.assertEqual(code,200,raw)

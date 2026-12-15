@@ -62,6 +62,12 @@ class PersonalConnectorActions:
     def execute(self, kind, arguments):
         if not isinstance(arguments,dict):
             raise ConnectorError('INVALID_ARGUMENTS','Neplatné argumenty.')
+        if kind == 'search_whatsapp':
+            from app.personal_connector_search import search_whatsapp
+            required = {'contact_alias','keywords'}
+            if not required <= arguments.keys() <= required | {'from_date','to_date','limit'}:
+                raise ConnectorError('INVALID_ARGUMENTS','Neplatné parametry hledání.')
+            return search_whatsapp(self.connector, **arguments)
         if kind == 'get_latest_photo':
             arguments = {'directory': 'documents', **arguments}
         fields={'get_latest_photo':{'include_preview','directory'},

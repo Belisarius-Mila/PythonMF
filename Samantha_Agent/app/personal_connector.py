@@ -166,7 +166,8 @@ class PersonalConnector:
                 'cloud_connected': connected, 'relay_last_seen':relay.get('last_success'), 'whatsapp_available': bool(config['enabled'] and sender_ready),
                 'whatsapp_drafts_available': bool(config['enabled']), 'whatsapp_mode': 'confirmed_native' if sender_ready else 'manual_handoff',
                 'automatic_sending': False,
-                'capabilities': ['get_latest_photo','send_whatsapp','list_latest_photos','whatsapp_prepare'] if config['enabled'] else []}
+                'capabilities': (['get_latest_photo','send_whatsapp','list_latest_photos','whatsapp_prepare'] +
+                                 (['search_whatsapp'] if config.get('wa_search') else [])) if config['enabled'] else []}
 
     def control(self, payload):
         if not isinstance(payload, dict) or set(payload) - {'action', 'root', 'confirmed'} or payload.get('confirmed') is not True:
@@ -202,6 +203,7 @@ class PersonalConnector:
                 config.update(mapping)
             if action != 'enable':
                 config.pop('downloads', None)
+            config.pop('wa_search', None)
             config.update(enabled=action == 'enable', generation=secrets.token_urlsafe(32))
             connection.execute('INSERT OR REPLACE INTO config VALUES (1, ?)', (json.dumps(config),))
         return self.status()

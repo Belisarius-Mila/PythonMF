@@ -70,15 +70,19 @@ class PersonalWhatsApp:
 
     def state(self):
         status = self.connector.status()
-        contacts = []
+        contacts, searchable = [], []
         if self.connector.database.exists() and status['enabled']:
             with self.connector._db() as connection:
                 exists = connection.execute("SELECT 1 FROM sqlite_master WHERE name='wa_contacts'").fetchone()
                 if exists:
+                    grants = self.connector._config(connection).get("wa_search", {})
                     for row in connection.execute('SELECT * FROM wa_contacts WHERE active=1 ORDER BY alias_key,id'):
                         value = json.loads(row['body'])
                         contacts.append(self._contact_view(row['id'], value))
+                        if grants.get(row['id'], {}).get('revision') == row['revision']:
+                            searchable.append(row['id'])
         return {'mode': status['whatsapp_mode'], 'prepare_available': status['enabled'],
+                'search_contacts': searchable,
                 'automatic_sending': False, 'delivery_verified': False, 'cloud_connected': status['cloud_connected'],
                 'app_installed': (Path('/Applications/WhatsApp.app').is_dir() or (Path.home() / 'Applications/WhatsApp.app').is_dir()),
                 'login_status': 'not_checked', 'contacts': contacts}
@@ -141,7 +145,7 @@ class PersonalWhatsApp:
         if not isinstance(payload, dict) or set(payload) != {'request_id','confirmed','contact_id'} or payload['confirmed'] is not True:
             raise ConnectorError('CONFIRMATION_REQUIRED', 'Vypnutí kontaktu potvrď v místním ovládání.')
         check_id(payload['contact_id'])
-        with self._transaction(enabled=False) as (connection, _):
+        with self._transaction(enabled=False) as (connection, config):
             value = {'contact_id': payload['contact_id']}
             previous = self._operation(connection, payload['request_id'], 'unpair', value)
             row = connection.execute('SELECT id FROM wa_contacts WHERE id=?', (payload['contact_id'],)).fetchone()
@@ -149,6 +153,8 @@ class PersonalWhatsApp:
                 raise ConnectorError('CONTACT_NOT_FOUND', 'Kontakt neexistuje.')
             if not previous:
                 connection.execute('UPDATE wa_contacts SET active=0, revision=? WHERE id=?', (secrets.token_urlsafe(24), row['id']))
+                if config.get("wa_search", {}).pop(row["id"], None):
+                    connection.execute("UPDATE config SET body=? WHERE singleton=1", (encoded(config),))
                 self._record(connection, payload['request_id'], 'unpair', value, row['id'])
             return {'contact_id': row['id'], 'active': False, 'sent': None, 'sent_by_connector': False, 'delivery_state': 'not_observed'}
 

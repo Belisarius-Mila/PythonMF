@@ -51,6 +51,30 @@ async function refresh() {
   el('folder').textContent = state.folder || 'Žádná';
   el('enable').disabled = busy || !state.configured || state.enabled;
   const whatsapp = await request('whatsapp/state');
+  const search = el('searchContacts');
+  search.replaceChildren();
+  if (!whatsapp.contacts.length) search.textContent = connectorEnabled ?
+    'Nejdřív níže spáruj kontakt.' : 'Nejdřív zapni konektor.';
+  for (const contact of whatsapp.contacts) {
+    const enabled = (whatsapp.search_contacts || []).includes(contact.contact_id);
+    const row = document.createElement('p'), button = document.createElement('button');
+    row.textContent = contact.alias + ' · ' + contact.display_name + ' · ' + contact.phone_hint +
+      (enabled ? ' · Povoleno ' : ' · Vypnuto ');
+    button.type = 'button';
+    button.textContent = enabled ? 'Odebrat přístup' : 'Povolit hledání z ChatGPT';
+    button.addEventListener('click', () => run(async () => {
+      el('searchNotice').textContent = 'Ověřuji…';
+      try {
+        await request('control',{action:enabled ? 'disable_search' : 'enable_search',
+          contact_id:contact.contact_id, confirmed:true});
+        return el('searchNotice').textContent = enabled ? 'Přístup byl odebrán.' : 'Hotovo. Teď se můžeš ptát v ChatGPT.';
+      } catch (error) {
+        el('searchNotice').textContent = error.message;
+        throw error;
+      }
+    }));
+    row.append(button); search.append(row);
+  }
   nativeReady = whatsapp.native_sender_ready === true;
   el('waStatus').textContent = 'Místní návrhy: ' + (whatsapp.prepare_available ? 'povolené' : 'vypnuté') + (nativeReady ? '. Potvrzované odesílání jedné fotografie je přejaté.' : '. Místní odesílací adaptér ještě čeká na fyzickou přejímku; dostupné jsou ruční podklady.');
   const selected = el('contact').value;
