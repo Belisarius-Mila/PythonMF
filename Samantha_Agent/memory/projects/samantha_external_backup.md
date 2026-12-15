@@ -1,5 +1,38 @@
 # Samantha external backup
 
+## 2026-12-15 14:45 CET — Výchozí měření pro plán zrychlení
+
+Ostrý běh recovery `20261215_135802` začal ve 13:58:02 a manifest vznikl
+ve 14:40:38. Celkem 42 min 36 s bez samostatného náhledu a následné
+ruční zkoušky obnovy. Na projekt a Codex připadlo přibližně 26 min,
+na doplněk Camino přibližně 16 min. Odstávka Camina trvala zhruba 9 min.
+Jde o jeden běh na disku Falta. Při dalším měření oddělit i čas připojení,
+náhledu a zkoušky obnovy. Dnes byl použit Mílou schválený šifrovaný obraz
+SamanthaSecureBackup bez druhé vrstvy šifrování uvnitř APFS. Otevření
+přes Finder umožnilo ověřit identitu a šifrování i registrovanou kontrolou.
+
+- Projekt a Codex zahrnovaly 290 333 položek. Nově se kopírovalo 2 816
+  souborů (688 108 819 B), 287 308 pevných a 209 symbolických odkazů,
+  přeskočeno 0. Počet nově kopírovaných souborů sám neprokazuje změnu
+  obsahu. Náhled započítává kandidáty na pevné odkazy také mezi kopie.
+- Manifesty Camina `20261215_142414-d3964824` a `20261209_083023-70e24f0c`
+  mají totožné cesty, velikosti i SHA-256 všech 1 647 souborů
+  (5 167 041 733 B), včetně čtyř databází. Dnešní doplněk je opět celá kopie.
+- Ověřena shoda manifestu s provozní evidencí, nezměněné datum minulého
+  snímku, výluky přihlašovacího souboru a nouzového autosave, šest obnovených
+  vzorků podle SHA-256, čtyři kontroly SQLite a dostupnost služby po restartu.
+  Celý Mac se neobnovoval. Obraz byl poté bezpečně odpojen.
+
+Pro plán zkontrolovat `_copy_tree` a `_copy_one` v `app/backup/incremental.py`,
+`copy_files`, `backup_camino` a `verify_bundle` v `app/backup/camino.py`
+a `archive_evidence` v `scripts/camino_service_prepare.py`. Prověřit, zda
+lze omezit práci po jednotlivých souborech, převzít ověřená nezměněná média
+a sdílet otisky v rámci jedné kontroly. Rozlišit opakovaný výpočet a nezávislé
+ověření po zápisu. U Camina posoudit přípravu médií za běhu a krátkou
+odstávku na konzistentní zachycení databází a změn. Návrh otestovat na
+nezměněné sadě, změně se stejnou velikostí a časem, přerušení a obnově
+starého i nového snímku. Chránit starší pevné odkazy před přepisem.
+
 ## 2026-12-02 — Šifrovaná záloha a zkouška obnovy
 
 Dokončený snímek `20261202_085145` má profil recovery na svazku

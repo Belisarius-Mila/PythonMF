@@ -1,5 +1,36 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-15 14:45 CET — Samantha SDK, zkrácení zálohy po /new
+
+Priorita: 1
+Stav: rozpracovane
+Pripomenout pri startu: ano
+
+**Hotovo**
+Recovery `20261215_135802` na Faltě proběhla za 42 min 36 s. Ověřeno
+šest obnovených souborů, čtyři databáze Camina i návrat služby. Obraz
+je zavřený. Dokončenou zálohu neopakuj kvůli obnově kontextu.
+
+**Rozhodnutí**
+Míla chce po /new nejprve vývojový plán. Zrychlení zatím nebylo
+implementováno. Cíl 5–10 minut je pracovní návrh, dosažitelnost se má změřit.
+
+**Další krok**
+Nejdřív obnov kontext z `memory/projects/samantha_external_backup.md`
+a ověř aktuální stav přes `scripts/backup_status.py` a Git. Pak navrhni
+etapy, měření, přejímací testy a návrat k původnímu postupu. Zatím bez
+změn kódu, další ostré zálohy, mazání, publikování nebo nasazení.
+
+**Navrhované další kroky**
+Porovnat náklady na práci s nezměněnými soubory a na opakovaná čtení
+Camina. Měřit celkovou dobu a odstávku zvlášť. Zachovat šifrování,
+samostatnou obnovitelnost starších snímků, výluky a kontrolu integrity.
+
+**Technický důkaz**
+Z 290 333 položek připadlo 287 308 na pevné odkazy. Všech 1 647 souborů
+Camina se shodovalo s 9. 12. Relevantní historie je `b6af26b8`
+pro `app/backup/incremental.py` a `8534baf8` pro `app/backup/camino.py`.
+
 ## 2026-12-14 21:57 CET — Stažené soubory v osobním konektoru
 
 **Hotovo**

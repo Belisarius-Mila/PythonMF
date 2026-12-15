@@ -3075,3 +3075,25 @@ pluginu. Po místním udělení přístupu ověřit výběr na iPhonu bez odesí
 `feaaf3f` (0.2.2) vychází z vydaného `2162675` (0.2.1). Zkouška s různým
 obsahem pod stejným názvem prošla od MCP po ověření bajtů v simulovaném
 WhatsAppu. Skutečné Stažené soubory nebyly otevřeny. Žádná skutečná zpráva.
+
+## 2026-12-15 14:45 CET — Doba zálohy Samanthy a odstávka Camina
+
+**Hotovo**
+Záloha je ověřená a Camino je opět dostupné. Běh zabral 42 min 36 s,
+z toho přibližně 9 min byla služba mimo provoz.
+
+**Rozhodnutí**
+Míla chce po /new nejprve vypracovat plán zrychlení. Konkrétní řešení
+ani změna bezpečnostních podmínek zatím nebyly schváleny.
+
+**Další krok**
+Navrhnout měřitelný postup podle `projects/samantha_external_backup.md`.
+
+**Navrhované další kroky**
+Prověřit menší počet operací se soubory, opětovné využití nezměněných
+médií a zkrácení odstávky při zachování kontrol obnovitelnosti.
+
+**Technický důkaz**
+Recovery `20261215_135802` bez vynechaných položek. Šest obnovených
+vzorků a čtyři kontroly databází prošly. U všech 1 647 položek Camina
+souhlasí cesty, velikosti a otisky s minulou zálohou.
