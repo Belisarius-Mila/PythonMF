@@ -136,6 +136,8 @@
     const libraryAttachmentSaveBtn = document.getElementById("libraryAttachmentSaveBtn");
     const libraryAttachmentStatus = document.getElementById("libraryAttachmentStatus");
     const librarySearchInput = document.getElementById("librarySearchInput");
+    const libraryBookFulltext = document.getElementById("libraryBookFulltext");
+    const libraryBookFulltextLabel = document.getElementById("libraryBookFulltextLabel");
     const librarySearchBtn = document.getElementById("librarySearchBtn");
     const libraryBookOverview = document.getElementById("libraryBookOverview");
     const libraryBookOverviewCount = document.getElementById("libraryBookOverviewCount");
@@ -673,6 +675,8 @@
         "libraryAttachmentSaveBtn",
         "libraryAttachmentStatus",
         "librarySearchInput",
+        "libraryBookFulltext",
+        "libraryBookFulltextLabel",
         "librarySearchBtn",
         "libraryBookOverview",
         "libraryBookOverviewCount",
@@ -4282,12 +4286,16 @@ Soubor nebude trvale smazán.`);
         });
     }
 
+    function bookCountText(count) {
+      return `${count} ${count === 1 ? "kniha" : count >= 2 && count <= 4 ? "knihy" : "knih"}`;
+    }
+
     function renderLibraryBookOverviewItems() {
       refreshLibraryBookOverviewFilters();
       const items = filteredLibraryBookOverviewItems();
       libraryBookOverviewCount.textContent = items.length === currentLibraryBookOverviewItems.length
-        ? `Celkem ${currentLibraryBookOverviewItems.length} knih`
-        : `Zobrazeno ${items.length} z ${currentLibraryBookOverviewItems.length} knih`;
+        ? `Celkem ${bookCountText(items.length)}`
+        : `Zobrazeno ${items.length} z ${currentLibraryBookOverviewItems.length}`;
       document.querySelectorAll("[data-library-book-view]").forEach((button) => {
         button.classList.toggle("active", button.dataset.libraryBookView === currentLibraryBookView);
       });
@@ -4304,6 +4312,16 @@ Soubor nebude trvale smazán.`);
       renderLibraryBookOverviewItems();
     }
 
+    function configureBookSearch() {
+      const books = currentLibraryCategory === "books";
+      libraryBookFulltextLabel.classList.toggle("hidden", !books);
+      if (!books) {
+        libraryBookFulltext.checked = false;
+        return;
+      }
+      librarySearchInput.placeholder = libraryBookFulltext.checked ? "Název, autor nebo anotace" : "Název nebo autor";
+    }
+
     async function loadLibraryCategory(category, readState = "") {
       if (!confirmLibraryEditorDiscard()) return false;
       closeLibraryEditor(true);
@@ -4312,6 +4330,7 @@ Soubor nebude trvale smazán.`);
       const request = ++libraryListRequest;
       libraryItemRequest++;
       libraryTravel.configure(currentLibraryCategory);
+      configureBookSearch();
       syncLibraryCreateCategories(currentLibraryCategory);
       syncLibraryBookAddAvailability(currentLibraryCategory, currentLibraryReadStateFilter);
       currentLibrarySelectedId = "";
@@ -4322,8 +4341,10 @@ Soubor nebude trvale smazán.`);
       libraryDeleteBtn.disabled = true;
       resetLibraryExportState();
       libraryStatus.textContent = "Načítám knihovnu...";
-      libraryReaderTitle.textContent = "Vyber článek";
-      libraryReaderMeta.textContent = "Vlevo vyber položku nebo použij fulltextové hledání.";
+      libraryReaderTitle.textContent = currentLibraryCategory === "books" ? "Vyber knihu" : "Vyber článek";
+      libraryReaderMeta.textContent = currentLibraryCategory === "books"
+        ? "Vyber knihu ze seznamu nebo zadej název či autora."
+        : "Vlevo vyber položku nebo použij fulltextové hledání.";
       libraryReaderText.textContent = "";
       setLibraryFullTextNotice(false);
       renderLibraryAttachments("", []);
@@ -4338,7 +4359,7 @@ Soubor nebude trvale smazán.`);
           refreshLibraryBookOverviewFilters();
           renderLibraryBookOverviewItems();
           libraryStatus.textContent = currentLibraryBookOverviewItems.length
-            ? `Knihy: ${currentLibraryBookOverviewItems.length} položek v úplném přehledu.`
+            ? `Úplný přehled – ${bookCountText(currentLibraryBookOverviewItems.length)}`
             : "Knihy zatím nemají uložené položky.";
           return true;
         }
@@ -4392,27 +4413,39 @@ Soubor nebude trvale smazán.`);
       const request = ++libraryListRequest;
       libraryItemRequest++;
       libraryTravel.configure(currentLibraryCategory);
+      configureBookSearch();
       libraryBookOverview.classList.add("hidden");
       currentLibrarySelectedId = "";
       currentLibrarySelectedText = "";
       updateLibraryReadStateButtons(null);
       libraryDeleteBtn.disabled = true;
       resetLibraryExportState();
-      libraryStatus.textContent = "Hledám ve fulltextu...";
-      libraryReaderTitle.textContent = "Vyber článek";
+      const books = currentLibraryCategory === "books";
+      const fulltext = books && libraryBookFulltext.checked;
+      libraryStatus.textContent = books
+        ? (fulltext ? "Hledám v názvech, autorech a anotacích…" : "Hledám v názvech a autorech…")
+        : "Hledám ve fulltextu...";
+      libraryReaderTitle.textContent = books ? "Vyber knihu" : "Vyber článek";
       libraryReaderMeta.textContent = "Vlevo vyber položku z výsledků hledání.";
       libraryReaderText.textContent = "";
       setLibraryFullTextNotice(false);
       renderLibraryAttachments("", []);
       try {
-        const url = `/api/library/search?category=${encodeURIComponent(currentLibraryCategory)}&read_state=${encodeURIComponent(currentLibraryReadStateFilter)}&q=${encodeURIComponent(query)}&limit=80`;
+        const url = `/api/library/search?category=${encodeURIComponent(currentLibraryCategory)}&read_state=${encodeURIComponent(currentLibraryReadStateFilter)}&q=${encodeURIComponent(query)}&limit=80`
+          + (fulltext ? "&fulltext=1" : "");
         const data = await fetchJson(url);
         if (request !== libraryListRequest) return false;
         currentLibraryItems = data.items || [];
         renderLibraryItems(currentLibraryItems);
-        libraryStatus.textContent = currentLibraryItems.length
-          ? `Nalezeno ${currentLibraryItems.length} položek pro „${query}“.`
-          : `Pro „${query}“ nic nenalezeno.`;
+        if (books && currentLibraryItems.length) {
+          const count = data.count ?? currentLibraryItems.length;
+          const limit = count > currentLibraryItems.length ? `. Zobrazeno prvních ${currentLibraryItems.length}.` : "";
+          libraryStatus.textContent = `Výsledky pro „${query}“ – ${bookCountText(count)}${limit}`;
+        } else {
+          libraryStatus.textContent = currentLibraryItems.length
+            ? `Nalezeno ${currentLibraryItems.length} položek pro „${query}“.`
+            : `Pro „${query}“ nic nenalezeno.`;
+        }
       } catch (err) {
         recordFrontendError(err);
         if (request !== libraryListRequest) return;
@@ -7087,6 +7120,13 @@ ${item.context || ""}`);
       }
     });
     librarySearchBtn.addEventListener("click", searchLibrary);
+    libraryBookFulltext.addEventListener("change", () => {
+      configureBookSearch();
+      if (currentLibraryCategory === "books" && librarySearchInput.value.trim().length >= 2
+          && libraryBookOverview.classList.contains("hidden") && libraryEditPanel.classList.contains("hidden")) {
+        searchLibrary();
+      }
+    });
     librarySearchInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();

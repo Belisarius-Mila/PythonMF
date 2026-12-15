@@ -9,6 +9,7 @@ import shutil
 import ssl
 import subprocess
 import threading
+import unicodedata
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -2316,6 +2317,37 @@ def list_books_overview(*, archive_root: Path = DEFAULT_ARCHIVE_ROOT) -> dict[st
     }
 
 
+def _book_fold(value: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", value.casefold()) if not unicodedata.combining(c))
+
+
+def _book_annotation(item: ArticleArchiveItem, archive_root: Path) -> str:
+    # Use the current registry snapshot, without reloading the catalog for every book.
+    path = (archive_root / item.text_file).resolve()
+    if not path.is_relative_to(archive_root.resolve()):
+        return ""
+    try:
+        return path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def _book_match(item: ArticleArchiveItem, terms: list[str], annotation: str) -> tuple[int, str]:
+    title = _book_fold(item.title or item.one_line_title)
+    author = _book_fold(item.book_author)
+    body = _book_fold(annotation)
+    score = 0
+    for term in terms:
+        if term in title or term in author:
+            score += 3
+        elif term in body:
+            score += 1
+        else:
+            return 0, ""
+    snippet = make_snippet(annotation, terms, folded=body) if any(t in body for t in terms) else ""
+    return score, snippet
+
+
 def search_articles(
     *,
     query: str,
@@ -2323,17 +2355,26 @@ def search_articles(
     read_state: str = "",
     archive_root: Path = DEFAULT_ARCHIVE_ROOT,
     limit: int = 50,
+    book_fulltext: bool | None = None,
 ) -> dict[str, Any]:
-    terms = [term.casefold() for term in query.split() if term.strip()]
+    wanted = normalize_category(category) if category != "all" else "all"
+    # Cockpit chooses an explicit scope. Other archive clients retain their metadata search.
+    book_search = wanted == "books" and book_fulltext is not None
+    terms = (_book_fold(query) if book_search else query.casefold()).split()
     if not terms:
         return {"ok": True, "query": query, "items": [], "count": 0}
-    wanted = normalize_category(category) if category != "all" else "all"
     wanted_read_state = normalize_read_state(read_state) if str(read_state or "").strip() else ""
     results: list[tuple[int, ArticleArchiveItem, str]] = []
     for item in load_article_registry(archive_root):
         if wanted != "all" and item.category != wanted:
             continue
         if wanted_read_state and item.read_state != wanted_read_state:
+            continue
+        if book_search:
+            annotation = _book_annotation(item, archive_root) if book_fulltext else ""
+            score, snippet = _book_match(item, terms, annotation)
+            if score:
+                results.append((score, item, snippet))
             continue
         text = read_article_text(item.id, archive_root=archive_root, max_chars=0)
         folded = text.casefold()
@@ -3296,8 +3337,9 @@ def resolve_archive_relative_file(archive_root: Path, relative_path: str) -> Pat
     return target
 
 
-def make_snippet(text: str, terms: list[str], radius: int = 180) -> str:
-    folded = text.casefold()
+def make_snippet(text: str, terms: list[str], radius: int = 180, *, folded: str | None = None) -> str:
+    if folded is None:
+        folded = text.casefold()
     positions = [folded.find(term) for term in terms if folded.find(term) >= 0]
     if not positions:
         return " ".join(text[: radius * 2].split())

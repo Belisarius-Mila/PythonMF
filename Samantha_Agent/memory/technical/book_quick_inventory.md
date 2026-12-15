@@ -4,6 +4,14 @@ Proud `project-knowledge-library`; kanonický handoff
 `knowledge_library_article_editing_2026_07_16.md`, existující TVBCP
 `knihovna_cockpit.txt`. Návrh a upřesnění Míly13.11.2026.
 
+## Hledání v Cockpitu (15. 12. 2026)
+
+Na kartě Knihy vyžaduje `/api/library/search` shodu všech slov v názvu
+a autorovi dohromady. Volba „Ve fulltextu“ posílá `fulltext=1` a rozšíří
+hledání o anotaci. Ve výchozím režimu se textové soubory vůbec nečtou.
+U anotací se využije již načtený seznam knih. Není potřeba další index.
+Vyhledávání podle ISBN při přidávání i filtry v přehledu zůstávají samostatné.
+
 ## Uživatelský průchod
 
 Knihovna → Knihy → Naskenovat / přidat ISBN. Zadní kamera nebo lokální

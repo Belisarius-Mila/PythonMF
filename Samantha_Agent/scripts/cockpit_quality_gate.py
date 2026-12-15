@@ -493,6 +493,7 @@ TEST_MODULES = (
     "tests.test_library_photos",
     "tests.test_library_photo_compaction",
     "tests.test_article_archive",
+    "tests.test_cockpit_book_search",
     "tests.test_cockpit_readonly_routes",
     "tests.test_cockpit_document_routes",
     "tests.test_cockpit_email_archive_routes",

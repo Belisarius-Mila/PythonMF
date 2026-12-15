@@ -1,6 +1,36 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 ## Aktuální stav
 
+### 2026-12-15 22:14 CET — Hledání v Knihovně na kartě Knihy
+
+**Hotovo**
+Cockpit hledá podle názvu knihy a autora. Volba „Ve fulltextu (i v anotacích)“
+přidá anotaci. Po přepnutí se zobrazené výsledky přepočítají. Po opuštění
+Knih se přepínač skryje a vypne.
+
+**Rozhodnutí**
+Míla potvrdil shodu všech slov i při jejich rozdělení mezi povolená pole.
+Nezáleží na pořadí, velikosti písmen ani diakritice. Umístění, ISBN, rok,
+zdroje a štítky samy o sobě knihu nevyberou. Všechny a ostatní kategorie,
+sdílený chat a přímé dotazy na archiv bez určení režimu zůstávají beze změny.
+
+**Další krok**
+Míla upřesnil vydání jen na Knihy. Původní pokus o společné vydání
+skončil před push při souběžné změně Pošty. GitHub zůstal na ebef172c.
+Ověřit samostatnou účtenku `32fdd129df55588a8ffc228d8cb6e67e`.
+Původní úlohu neopakovat. Změny Pošty patří do samostatného vydání.
+
+**Navrhované další kroky**
+Po vydání ověřit na iPhonu jeden dotaz se shodou pouze v anotaci.
+
+**Technický důkaz**
+88 testů archivu, inventáře a HTTP prošlo. Izolovaný Cockpit v Safari
+zobrazil pro stejný dotaz jednu knihu podle názvu a po zapnutí volby i druhou
+podle anotace. Kontrola JavaScriptu ověřila také vypnutí, změnu kategorie,
+počty a zachování otevřeného editoru. Testy nepoužily živé knihy.
+Po sjednocení popisku prošlo 1 447 testů. Safari ověřilo také návrat
+z Receptů na výchozí režim. Ověřit shodu Knih bez změn Pošty.
+
 ### 2026-11-16 15:12 CET — ScienceNews: obnova a viditelné selhání
 
 Hotovo: místní oprava připravuje ověřitelné převzetí původního výsledku po

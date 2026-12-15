@@ -10346,7 +10346,10 @@ class CockpitServer:
                         limit = int(params.get("limit", ["50"])[0])
                     except (TypeError, ValueError):
                         limit = 50
-                    self.respond_json(search_articles(query=query, category=category, read_state=read_state, limit=limit))
+                    self.respond_json(search_articles(
+                        query=query, category=category, read_state=read_state, limit=limit,
+                        book_fulltext=params.get("fulltext", [""])[0].strip().casefold() in {"1", "true", "yes"},
+                    ))
                     return
                 if parsed.path == "/api/lekarna/search":
                     params = parse_qs(parsed.query)

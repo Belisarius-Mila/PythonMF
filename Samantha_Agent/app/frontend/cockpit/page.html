@@ -803,10 +803,18 @@
           <details><summary>Sledované objevy</summary><div id="scienceNewsFollows"></div></details>
         </section>
         <div class="library-controls">
-          <label class="library-field">
-            <span class="library-field-label">Hledat ve vybrané kategorii</span>
-            <input id="librarySearchInput" type="search" placeholder="Název, autor, ISBN, umístění nebo text">
-          </label>
+          <div class="library-search-fields">
+            <label class="library-field">
+              <span class="library-field-label">Hledat ve vybrané kategorii</span>
+              <input id="librarySearchInput" type="search" placeholder="Název, autor, ISBN, umístění nebo text">
+            </label>
+            <div class="library-book-fulltext hidden" id="libraryBookFulltextLabel">
+              <label class="library-field">
+                <input id="libraryBookFulltext" type="checkbox" autocomplete="off">
+                Ve fulltextu (i v anotacích)
+              </label>
+            </div>
+          </div>
           <button class="primary library-field-button" id="librarySearchBtn" type="button">Hledat</button>
         </div>
         <section id="libraryBookOverview" class="library-book-overview hidden" aria-labelledby="libraryBookOverviewTitle">
