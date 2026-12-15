@@ -240,33 +240,38 @@ def _permissions(connector, alias):
     raise ConnectorError("SEARCH_DISABLED", "Na Macu jednou povol vyhledávání pro tento chat.")
 
 
-def _read(db, chat, alias, query, limit, members, author):
-    start, end, patterns = query
-    matches, total, checked, unknown = [], 0, 0, 0
-    group = members is not None
-    rows = db.execute("""
-        SELECT ZMESSAGEDATE, ZISFROMME, ZTEXT, ZGROUPMEMBER FROM ZWAMESSAGE
+def _text_rows(db, chat, group, start, end, *, metadata_only=False):
+    fields = 'ZMESSAGEDATE' if metadata_only else 'ZMESSAGEDATE, ZISFROMME, ZTEXT, ZGROUPMEMBER'
+    return db.execute(f"""
+        SELECT {fields} FROM ZWAMESSAGE
         WHERE ZCHATSESSION=? AND ZMESSAGETYPE=0 AND (?=1 OR ZGROUPMEMBER IS NULL)
           AND ZMESSAGEDATE>=? AND ZMESSAGEDATE<? AND ZISFROMME IN (0,1)
           AND ZMESSAGEERRORSTATUS=0 AND ZMESSAGESTATUS>0 AND ZTEXT IS NOT NULL
         ORDER BY ZMESSAGEDATE DESC, Z_PK DESC
     """, (chat, int(group), start, end))
-    for stamp, mine, text, member in rows:
+
+
+def _read(db, chat, alias, query, limit, members, author, archive, operator, window):
+    from app.personal_connector_unified import LIMITATION, in_time, text_stream
+    start, end, patterns = query
+    matches, total, checked, unknown = [], 0, 0, 0
+    group = members is not None
+    rows = _text_rows(db, chat, group, start, end)
+    for stamp, mine, text, sender, source in text_stream(rows, archive, alias, members):
+        if not in_time(stamp,window):
+            continue
         checked += 1
-        if not isinstance(text, str) or not isinstance(stamp, (float, int)):
-            _scope_error()
-        sender = "Já" if mine else (members.get(member) if group else alias)
         if not sender:
             unknown += 1
         if author is not None:
-            if author == "já":
+            if _fold(author) == "ja":
                 if not mine:
                     continue
-            elif mine or not sender or sender.casefold() != author:
+            elif mine or not sender or _fold(sender) != _fold(author):
                 continue
         folded = _fold(text)
         hits = [(term, match.start()) for term, rx in patterns if (match := rx.search(folded))]
-        if not hits:
+        if not hits or operator=="AND" and len(hits)!=len(patterns):
             continue
         total += 1
         if len(matches) >= limit:
@@ -284,7 +289,8 @@ def _read(db, chat, alias, query, limit, members, author):
         snippet = ("…" if left else "") + text[left:left + 420] + ("…" if left + 420 < len(text) else "")
         matches.append((stamp, {"sent_at": datetime.fromtimestamp(stamp + APPLE_EPOCH, PRAGUE).isoformat(timespec="seconds"),
                                 "chat_alias": alias, "chat_type": "group" if group else "direct",
-                                "sender": sender or UNKNOWN, "from_me": bool(mine),
+                                "sender": sender or UNKNOWN, "from_me": bool(mine) if mine is not None else None,
+                                "source":source,"available_locally":True,"coverage_limit":LIMITATION,
                                 "snippet": snippet, "matched_terms": [term for term, _ in hits]}))
     return matches, total, checked, unknown
 
@@ -303,7 +309,10 @@ def _verified_chats(db, identity, allowed):
 
 
 def search_whatsapp(connector, contact_alias=None, keywords=None, from_date=None, to_date=None, limit=20,
-                    *, all_allowed=False, author=None):
+                    *, all_allowed=False, author=None, operator="OR", from_time=None, to_time=None):
+    from app.personal_connector_archive import fetch
+    from app.personal_connector_unified import LIMITATION,filters
+    window=filters(operator,from_time,to_time)
     if type(all_allowed) is not bool or all_allowed != (contact_alias is None):
         _invalid()
     key = None if all_allowed else _alias(contact_alias).casefold()
@@ -311,11 +320,14 @@ def search_whatsapp(connector, contact_alias=None, keywords=None, from_date=None
     query = _query(keywords, from_date, to_date, limit)
     allowed, aliases = _permissions(connector, key)
     matches, total, checked, unknown = [], 0, 0, 0
+    imported=0
     with _history() as (db, identity):
         verified = _verified_chats(db, identity, allowed)
         for chat, (alias, group) in verified.items():
             members = member_labels(group_members(db, chat), aliases) if group else None
-            rows, count, scanned, missing = _read(db, chat, alias, query, limit, members, author)
+            archive=fetch(connector,allowed[alias.casefold()][2],False,*query[:2])
+            imported+=len(archive)
+            rows, count, scanned, missing = _read(db, chat, alias, query, limit, members, author,archive,operator,window)
             matches.extend(rows)
             total += count
             checked += scanned
@@ -326,6 +338,7 @@ def search_whatsapp(connector, contact_alias=None, keywords=None, from_date=None
     matches.sort(key=lambda hit: hit[0], reverse=True)
     scope = {"all_allowed": True} if all_allowed else {"contact_alias": allowed[key][0]}
     return {"state": "done", "mode": "live", **scope, "chats_checked": len(allowed),
-            "coverage": "local_text_only", "checked": checked, "unknown_senders": unknown,
+            "coverage": "local_text_and_archive" if imported else "local_text_only",
+            "coverage_limit": LIMITATION, "complete_history":False, "checked": checked, "unknown_senders": unknown,
             "total_matches": total, "has_more": total > limit,
             "matches": [item for _, item in reversed(matches[:limit])]}

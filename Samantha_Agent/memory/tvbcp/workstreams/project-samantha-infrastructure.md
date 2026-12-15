@@ -3325,3 +3325,32 @@ SHA-256 obou doplňků. Kompletní obnova Macu se neprováděla.
 Před připojením Datovy větve prošlo 798 testů brány. Podrobnosti jsou
 v `projects/samantha_external_backup.md`. Převzetí 7a719e42 proběhlo
 přímým posunem z 10357844 při zachování rozpracovaných zápisů.
+
+## 2026-12-15 19:38 CET — Místní archiv a kontrola historie WhatsAppu
+
+**Hotovo**
+V místním vývoji umí Cockpit rozlišit chybějící historii na Macu, vynechaný
+záznam a nedostupný soubor. Po potvrzení doplní povolený chat z exportu.
+Hledání v Macu a archivu uvádí zdroj a omezení. Na zkušebních datech
+funguje i volitelná analýza obrazu a hledání podle významu.
+
+**Rozhodnutí**
+Původní WhatsApp je jen ke čtení. Živý audit pokryl pouze povolené chaty,
+bez přenosu rodinných dat nebo zásahu do zařízení. Chybějící období není
+už v místním zdroji. Důvod ani rozdíl vůči iPhonu bez exportu nelze určit.
+Oprávnění beze změny. Nové funkce verze 0.6.0 zatím nejsou nasazené.
+
+**Další krok**
+Porovnat první uživatelem vybraný export z iPhonu s místní časovou osou
+a ověřit, zda vůbec zahrnuje starší období.
+
+**Navrhované další kroky**
+Po samostatném schválení vydat Mac a soukromý plugin a ověřit dotaz z iPhonu.
+Fyzicky ověřit vybraný externí svazek. Místní přepis řeči čeká na dostupný
+Whisper a model. Import přímo ze záloh zůstává nepodporovaný.
+
+**Technický důkaz**
+Soukromá kopie 3c66ac4 prošla sestavením a 31 testy. Devět testů rozhraní
+a izolovaná integrace ověřily výběr, oba druhy hledání a náhled z archivu.
+Místní Vision, FFmpeg a E5 prošly zkouškou na vytvořeném obrázku a videu.
+Skutečný audit obsahuje jen souhrny v soukromém úložišti mimo Git.

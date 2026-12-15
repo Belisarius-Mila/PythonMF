@@ -1,8 +1,87 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
-## Přílohy v místní vývojové verzi MCP 0.5.0
+## Historie a média, místní vývoj MCP 0.6.0
 
-Dosud nevydáno. Přístup k přílohám má vlastní volbu u každého chatu
+Dosud bez nového vydání. Na Macu otevři přes localhost v Cockpitu Servis →
+Osobní konektor. Diagnostika, výběr souboru, zápis i spuštění analýzy jsou
+dostupné jen místně. ChatGPT má nad historií pouze stávající čtecí nástroje.
+
+### WH1 a WH2 — co lze zjistit
+
+1. V kontrole historie nastav období včetně obou dnů. U každého chatu
+   porovnej místní časovou osu včetně systémových záznamů, texty a přílohy
+   použité v hledání a soubory ověřené podle metadat. Při kontrole se
+   neotevírají originály. Počty znamenají záznamy, ne počet unikátních bytů.
+   U importů se ukáže také počet záznamů před začátkem místní historie.
+2. [Synchronizace připojených zařízení](https://faq.whatsapp.com/653480766448040/)
+   nemusí zahrnovat celou historii. Postup k vynucení úplného přenosu nebyl
+   ověřen. Chybějící období vždy zkontroluj na primárním telefonu.
+3. Na iPhonu otevři chat, klepni na jeho název a použij
+   [Exportovat chat](https://faq.whatsapp.com/1180414079177245/?cms_platform=iphone).
+   Vyber média nebo pouze text a ulož do Souborů. ZIP přenes soukromě na Mac.
+   Zprávy k jednorázovému zobrazení v exportu nejsou. Export sám neprokazuje
+   úplnost historie ani příslušnost k vybranému chatu.
+4. Vyber odpovídající povolený chat a pořadí dne a měsíce. Filtr Já u exportu
+   vyžaduje přesné vlastní jméno. Zkontroluj název vstupu, chat, období, počty,
+   potřebné místo a cíl. Potvrzení výběru je jednorázové a platí deset minut.
+   Chybný výběr může zpřístupnit jinou konverzaci. Přístup k přílohám musí
+   být povolen zvlášť. Textový export se čte v UTF-8 a v pražském pásmu.
+5. [Lokální záloha Finderu](https://support.apple.com/en-us/108796) není
+   vstupem importu. Není ověřeno bezpečné rozhraní pro čtení chatu z konkrétní
+   autorizované zálohy. Záloha se neotevírá, neobnovuje ani nedešifruje.
+
+### WH3 — ukládání a opakovaný import
+
+Mac zůstává živým zdrojem pouze pro čtení. Soukromá SQLite uchovává importy
+a volitelné výsledky analýzy. Vazba na identitu úložiště, relace a aktuální
+oprávnění brání zpřístupnění starého importu po odvolání a novém povolení.
+Odebrání oprávnění nesmaže uložená data. Pro nový přístup je třeba nový import.
+
+- Podporován je text chatu, ZIP s textem a odkazovanými přílohami a samostatný
+  soubor. Nespárované položky ZIPu se nekopírují. Horní meze jsou 8 GiB na vstup,
+  1 GiB na soubor, 24 MiB textu, 150 tisíc řádků zpráv a 12 tisíc položek ZIPu.
+  U samostatného souboru se nevymýšlí čas odeslání. Jeden odpovídající název
+  může doplnit chybějící přílohu. Nejasné shody zůstávají samostatně.
+- SHA-256 adresuje importované soubory. Úložiště lze při výběru nových médií
+  nasměrovat na uživatelem určený svazek s UUID a soukromými právy. Při
+  odpojení žádný přechod na interní disk. Uložené soubory se nepřesouvají.
+  SQLite potvrdí transakci až po kontrole vstupu a oprávnění. Přerušení může
+  zanechat soubor bez záznamu. Automatické mazání není součástí importu.
+- Čas odeslání, čas vzniku samostatného souboru, vytvoření kontejneru a
+  datum pořízení z EXIF jsou samostatné. Z originálu se neodesílá celé EXIF.
+  Záznamy Macu bez analýzy se plošně nečtou kvůli výpočtu otisků.
+- Dvojice shodných textů se spojuje podle chatu, autora, sekundy a celého
+  textu. Současné opakované zprávy si zachovají násobnost. Média se mezi
+  zdroji slučují jen při dostatečných shodách. Při odlišných označeních
+  autorů nebo chybějících otiscích se stejná příloha může objevit vícekrát.
+
+### WH4 a WH5 — hledání a obsah
+
+- search_whatsapp a search_whatsapp_media přijímají navíc operator AND či OR
+  (výchozí OR), from_time a to_time včetně minut pro každý den. Pro média
+  přibyly min_bytes a max_bytes. Časové filtry se vztahují na odeslání.
+  AND u přílohy dovolí zbývající výrazy v jedné zprávě v okolí stejného chatu.
+  preview_whatsapp_media má stejné vstupy, znovu ověří oprávnění a soubor.
+  Výsledky uvádějí zdroj a dostupnost. Nula shod nevylučuje existenci jinde.
+- SQLite má index pro časový výběr. Další kopie textu ve FTS5 je odložena.
+  Průchod vybraným obdobím zachovává dosavadní hledání částí českých slov,
+  sklony a diakritiku. Před změnou měřit odezvu větších reálných importů.
+- Volba obsahu spustí nejvýše 1, 5 nebo 20 souborů. Apple Vision určí štítky
+  a přečte text, krátké popisy vznikají ze štítků. Videa používají FFmpeg
+  s nejvýše 16 vzorky a šesti záběry vybranými podle změn obrazu. Vypálené
+  titulky mohou být zachyceny OCR. Krátké scény, titulky a osoby mohou uniknout.
+  Identita člověka ani rok pořízení se podobností nepotvrzují.
+- semantic_query v search_whatsapp_media řadí jen dostupné, dříve analyzované
+  položky s vektorem z místního E5. analysis_coverage udává rozsah. Celý text
+  OCR, vektor a přepis zůstávají na Macu. Zvenčí nelze spustit indexaci.
+  Volitelný přepis prvních pěti minut vyžaduje místní whisper-cli a
+  ggml-base.bin v uživatelské složce Library/Application Support/SamanthaWhatsApp.
+  Skutečný převod řeči zatím nebyl ověřen. Žádné automatické stahování modelů.
+
+## Přílohy v MCP 0.5.0
+
+Vydáno v rámci Macu 211a5ffb a soukromého Site v7 z 437f123.
+Přístup k přílohám má vlastní volbu u každého chatu
 povoleného pro texty. Změnu provádí jen místní ovládání v Cockpitu.
 Vypnutí příloh ponechá textové hledání. Odebrání přístupu k chatu
 zruší i přístup k přílohám. Konektor nic ve WhatsAppu nestahuje ani nemění.

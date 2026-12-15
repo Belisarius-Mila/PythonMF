@@ -1,1 +1,16 @@
 body{font:18px system-ui;background:#f4f6fa;color:#17233b;margin:0}main{max-width:850px;margin:32px auto;padding:24px;background:white;border-radius:16px}section{border-top:1px solid #d5dce7;padding:16px 0}label,input,select,textarea{display:block;width:100%;box-sizing:border-box}input,select,textarea{font:inherit;margin:8px 0;padding:12px}button{font:inherit;padding:12px;margin:8px 8px 8px 0;cursor:pointer}#disable,#disableContact{color:#982020}#message{min-height:1.5em}li,pre{overflow-wrap:anywhere;white-space:pre-wrap}pre{font:inherit;background:#f4f6fa;padding:16px}.check{display:flex;align-items:flex-start;gap:12px}.check input,input.photoChoice{width:auto;display:inline;margin:5px 12px 0 0}.photoLabel{display:flex;align-items:flex-start}button:disabled{opacity:.5}#openWa{display:inline-block;margin:12px 18px 12px 0}#waAttachments img{display:block;max-width:100%;max-height:420px;object-fit:contain;margin:12px 0}@media(max-width:600px){main{margin:0;border-radius:0;padding:16px}}
+#whatsapp-history{--ink:#155b59;--line:#d6e0e5}
+.history-dates{display:flex;flex-wrap:wrap;gap:12px}
+.history-dates label{flex:1 1 190px}
+.history-dates input{margin-bottom:0;border:1px solid #718398;border-radius:8px;min-width:0;background:#fff;color:inherit}
+#historyCheck{color:white;background:var(--ink);border:0;border-radius:8px;margin-top:16px}
+#historyReport details{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:14px}
+#historyReport summary{color:var(--ink);font-weight:650;cursor:pointer;overflow-wrap:anywhere}
+#historyReport p,.history-note{font-size:1rem;line-height:1.55}
+#historyReport .history-stats{padding:14px;color:#0f4847;background:#eff8f5;border-left:4px solid var(--ink)}
+.history-table{overflow-x:auto}
+.history-table table{font-variant-numeric:tabular-nums;font-size:1rem;border-collapse:collapse;width:100%;text-align:right}
+.history-table td,.history-table th{border-bottom:1px solid var(--line);padding:10px 8px;white-space:nowrap}
+.history-table td:first-child,.history-table th:first-child{text-align:left}
+.history-table thead{background:#f1f5f8}
+.history-note{color:#495d73}

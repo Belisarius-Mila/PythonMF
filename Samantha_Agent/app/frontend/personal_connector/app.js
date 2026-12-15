@@ -19,6 +19,10 @@ async function request(path, data, binary=false) {
   return binary ? response.blob() : response.json();
 }
 function controls() {
+  el('archiveSelect').disabled = busy || !connectorEnabled || !el('archiveChat').value;
+  el('archiveSave').disabled = busy || !connectorEnabled || !archivePlan || !el('archiveChecked').checked;
+  el('analysisStart').disabled=busy || !connectorEnabled || !el('analysisChat').value || !el('analysisConfirm').checked;
+  el('historyCheck').disabled = busy || !connectorEnabled;
   el('loadGroups').disabled = busy || !connectorEnabled;
   el('allowGroup').disabled = busy || !connectorEnabled || !el('groupChoice').value || !el('groupAlias').value.trim();
   el('pairContact').disabled = busy || !connectorEnabled;
@@ -36,7 +40,7 @@ function controls() {
   el('disable_downloads').hidden = !downloadsEnabled;
 }
 function clearHandoff() { handoff = null; el('waHandoff').hidden = true; el('openWa').removeAttribute('href'); el('waDownloads').replaceChildren(); }
-let groupOptions = [];
+let archivePlan=null, historyScope, groupOptions = [];
 function closeGroups() {
   groupOptions = [];
   el('groupPicker').hidden = true;
@@ -105,6 +109,13 @@ async function refresh() {
   el('folder').textContent = state.folder || 'Žádná';
   el('enable').disabled = busy || !state.configured || state.enabled;
   const whatsapp = await request('whatsapp/state');
+  const scope=JSON.stringify([whatsapp.search_contacts,whatsapp.search_groups,whatsapp.media_search]);
+  if (!connectorEnabled || scope!==historyScope) {
+    clearHistoryReport(); clearArchivePlan(); el('archiveNotice').textContent='';
+    el('analysisConfirm').checked=false; el('analysisNotice').textContent='';
+  }
+  archiveChoices(whatsapp);
+  historyScope=scope;
   if (!connectorEnabled) closeGroups();
   const groups = el('searchGroups');
   groups.replaceChildren();
@@ -287,4 +298,179 @@ el('sendWa').addEventListener('click',()=>run(async()=>{
   const result=await request('whatsapp/send',{request_id,confirmed:true,draft_id:draft.draft_id,digest:draft.digest});
   draft=null;el('waPreview').hidden=true;
   return result.state==='sent' ? 'WhatsApp potvrdil odeslání podle ověřeného výsledku.' : 'Výsledek není potvrzený. Původní odeslání se nesmí opakovat; ověř zprávu přímo ve WhatsAppu.';
+}));
+
+function historyNode(tag, text, css) {
+  const node=document.createElement(tag);
+  if (text !== undefined) node.textContent=text;
+  if (css) node.className=css;
+  return node;
+}
+function historyDate(iso) {
+  if (!iso) return '—';
+  return iso.slice(0,10).split('-').reverse().join('.')+(iso.length>10?' '+iso.slice(11,16):'');
+}
+function historyRow(parent, tag, cells) {
+  const row=historyNode('tr');
+  for (const cell of cells) row.append(historyNode(tag,String(cell)));
+  parent.append(row);
+}
+function displayHistory(data) {
+  const report=el('historyReport');
+  report.replaceChildren();
+  const labels={photo:'Fotografie',video:'Videa',audio:'Zvuk',document:'Dokumenty',sticker:'Nálepky',other:'Jiné formáty'};
+  const total=data.chats.reduce((n,c)=>n+c.text.records,0);
+  const items=data.chats.flatMap(c=>Object.values(c.media||{}));
+  const sum=k=>items.reduce((n,x)=>n+x[k],0);
+  report.append(historyNode('p','Texty v hledání '+total+' · Přílohy na Macu '+sum('local')+' z '+sum('records')+' · V hledání '+sum('searchable'),'history-stats'));
+  report.append(historyNode('p','Kontrolované období '+historyDate(data.from_date)+' – '+historyDate(data.to_date)+'. Časy odeslání v Praze. Uvedené počty se týkají zpráv a příloh, stejný soubor se může vyskytovat vícekrát.'));
+  for (const chat of data.chats) {
+    const box=historyNode('details');
+    const timeline=chat.rows;
+    const range=x=>x.first ? historyDate(x.first)+' – '+historyDate(x.last) : 'bez datovaných záznamů';
+    box.append(historyNode('summary',chat.alias+' · '+range(timeline)));
+    box.append(historyNode('p',(chat.media?'Všechny řádky včetně systémových':'Pouze textové řádky')+' · '+timeline.records+' celkem, '+timeline.in_period+' v období.'));
+    if (!timeline.in_period) box.append(historyNode('p','V tomto období není záznam už v místním zdroji. Zkontroluj historii na telefonu.','history-stats'));
+    const scroller=historyNode('div',undefined,'history-table');
+    scroller.tabIndex=0;
+    const table=historyNode('table'),head=historyNode('thead'),body=historyNode('tbody');
+    historyRow(head,'th',['Typ','V databázi','V hledání','Na Macu','V období','První','Poslední']);
+    const add=(name,x,found,local)=>historyRow(body,'td',[name,x.records,found,local,x.in_period,historyDate(x.first),historyDate(x.last)]);
+    add('Texty',chat.raw_text,chat.text.records,'—');
+    const rows=Object.entries(chat.media||{});
+    for (const [kind,item] of rows) {
+      if (item.records || kind!=='other') add(labels[kind],item,item.searchable,item.local);
+    }
+    table.append(head,body); scroller.append(table); box.append(scroller);
+    box.append(historyNode('p','Prohledávané texty · '+range(chat.text)+'. V období '+chat.text.in_period+'.'));
+    if (chat.media) {
+      const count=k=>rows.reduce((n,[,x])=>n+x[k],0);
+      box.append(historyNode('p','Přílohy v období · '+count('in_period')+' v databázi, '+count('searchable_in_period')+' v hledání, '+count('local_in_period')+' místně dostupných.'));
+      box.append(historyNode('p','Celá historie · Bez cesty k souboru '+count('no_path')+' · Neověřený soubor '+count('unverified')+' · Nesouhlasící nebo chybějící vazba '+count('bad_link')+'. Chybějící cesta nedokazuje smazání.','history-note'));
+    } else box.append(historyNode('p','Přílohy nejsou pro tento chat povolené.'));
+    for (const [type,x] of Object.entries(chat.imports||{})) {
+      box.append(historyNode('p','Archiv · '+(type==='text'?'texty':'přílohy')+' · '+range(x)+' · Celkem '+x.records+' · V období '+x.in_period+
+        ' · Před začátkem historie Macu '+(x.earlier_than_mac??'nelze porovnat')+' · Bez času '+x.undated,'history-stats'));
+    }
+    report.append(box);
+  }
+}
+function clearHistoryReport() {
+  el('historyReport').replaceChildren();
+  el('historyNotice').textContent='';
+}
+for (const id of ['historyFrom','historyTo']) el(id).addEventListener('change',clearHistoryReport);
+el('historyCheck').addEventListener('click',()=>run(async()=>{
+  clearHistoryReport();
+  const notice=el('historyNotice');
+  const from=el('historyFrom'),to=el('historyTo');
+  notice.textContent='Porovnávám záznamy a místní dostupnost souborů…';
+  from.disabled=to.disabled=true;
+  try {
+    const data=await request('control',{action:'history_diagnostics',...(from.value?{from_date:from.value}:{}),...(to.value?{to_date:to.value}:{})});
+    displayHistory(data);
+    return notice.textContent='Ověřeno na Macu '+historyDate(data.checked_at)+' · Počet chatů '+data.chats.length+'. Rozbal chat pro podrobnosti.';
+  } catch(error) {
+    clearHistoryReport();
+    notice.textContent=error.message;
+    throw error;
+  } finally { from.disabled=to.disabled=false; }
+}));
+
+function clearArchivePlan() {
+  archivePlan=null;
+  el('archivePlan').hidden=true;
+  el('archiveChecked').checked=false;
+  el('archiveSummary').textContent='';
+  el('archiveSave').disabled=true;
+}
+function archiveChoices(wa) {
+  const box=el('archiveChat'),current=box.value;
+  const aliases=[...(wa.contacts||[]).filter(c=>(wa.search_contacts||[]).includes(c.contact_id)),...(wa.search_groups||[])].map(c=>c.alias);
+  box.replaceChildren(new Option('Vyber odpovídající chat',''));
+  for(const name of aliases) box.append(new Option(name,name));
+  box.value=aliases.includes(current)?current:'';
+  const analysis=el('analysisChat'),selected=analysis.value;
+  const permitted=[...(wa.contacts||[]),...(wa.search_groups||[])]
+    .filter(x=>(wa.media_search||[]).includes(x.group_id||x.contact_id)).map(x=>x.alias);
+  analysis.replaceChildren(new Option('Vyber chat',''));
+  for(const name of permitted) analysis.append(new Option(name,name));
+  analysis.value=permitted.includes(selected)?selected:'';
+}
+for(const id of ['archiveChat','archiveOrder','archiveExternal','archiveMe']){
+  el(id).addEventListener('change',()=>{clearArchivePlan();el('archiveNotice').textContent='';controls();});
+}
+el('archiveChecked').addEventListener('change',controls);
+el('archiveSelect').addEventListener('click',()=>run(async()=>{
+  clearArchivePlan();
+  const notice=el('archiveNotice');
+  notice.textContent='Dokonči výběr na Macu…';
+  const fields=['archiveChat','archiveOrder','archiveMe','archiveExternal'];
+  fields.forEach(id=>el(id).disabled=true);
+  try{
+    const plan=await request('control',{action:'archive_plan',alias:el('archiveChat').value,
+      order:el('archiveOrder').value,me:el('archiveMe').value,external:el('archiveExternal').checked});
+    archivePlan=plan;
+    const when=plan.first?historyDate(plan.first)+' – '+historyDate(plan.last):'čas odeslání není znám';
+    el('archiveSummary').textContent=[plan.alias,plan.input,when,plan.records+' záznamů',
+      plan.media_records+' příloh',plan.files+' dostupných souborů',
+      'Média nejvýše '+(plan.bytes/1048576).toFixed(1)+' MiB','Cíl '+plan.target,
+      'Nepřiřazené soubory '+plan.unreferenced,'Přeskočené řádky '+plan.ignored,
+      'Nejednoznačné časy při změně času '+plan.ambiguous_times].join(' · ');
+    el('archivePlan').hidden=false;
+    return notice.textContent='Před uložením zkontroluj výběr. Platí deset minut.';
+  }catch(error){notice.textContent=error.message;throw error;}
+  finally{fields.forEach(id=>el(id).disabled=false);}
+}));
+el('archiveSave').addEventListener('click',()=>run(async()=>{
+  if (!archivePlan || !el('archiveChecked').checked || archivePlan.alias!==el('archiveChat').value) return;
+  const token=archivePlan.token,notice=el('archiveNotice');
+  clearArchivePlan();
+  notice.textContent='Ověřuji soubory a ukládám archiv…';
+  try{
+    const data=await request('control',{action:'archive_import',token,confirmed:true});
+    clearHistoryReport();
+    return notice.textContent=data.alias+' · Nové záznamy '+data.added+' · Doplněné '+data.updated+' · Beze změny '+data.unchanged+'. Výsledek porovnej v diagnostice.';
+  }catch(error){notice.textContent=error.message;throw error;}
+}));
+
+const analysisFields=['analysisChat','analysisKind','analysisSpeech','analysisCount'];
+let stopAnalysis=false;
+function analysisControls(){
+  const kind=el('analysisKind').value;
+  if(kind!=='video') el('analysisSpeech').checked=kind==='audio';
+  el('analysisSpeech').disabled=kind!=='video';
+  el('analysisConfirm').checked=false;
+  controls();
+}
+for(const id of analysisFields) el(id).addEventListener('change',analysisControls);
+el('analysisConfirm').addEventListener('change',controls);
+el('analysisStop').addEventListener('click',()=>{stopAnalysis=true; el('analysisStop').disabled=true;});
+el('analysisStart').addEventListener('click',()=>run(async()=>{
+  const alias=el('analysisChat').value,notice=el('analysisNotice');
+  const limit=Number(el('analysisCount').value);
+  if(!el('analysisConfirm').checked || !alias || ![1,5,20].includes(limit)) return;
+  const payload={action:'archive_analyze',alias,media_type:el('analysisKind').value,
+    speech:el('analysisSpeech').checked,confirmed:true};
+  stopAnalysis=false;
+  let processed=0,scenes=0,vectors=0,transcripts=0;
+  const summary=()=>alias+' · Zpracováno '+processed+' · Záběry '+scenes+' · Významové hledání '+vectors+' · Přepisy '+transcripts+'.';
+  [...analysisFields,'analysisConfirm'].forEach(id=>el(id).disabled=true);
+  el('analysisStop').hidden=limit===1;el('analysisStop').disabled=false;
+  try {
+    while(processed<limit && !stopAnalysis) {
+      notice.textContent=summary()+' Zpracovávám další přílohu…';
+      const result=await request('control',payload);
+      if(!result.indexed) return notice.textContent=summary()+' Další podporované soubory teď nejsou dostupné.';
+      processed++; scenes+=result.scenes;
+      if(result.semantic) vectors++;
+      if(result.speech) transcripts++;
+    }
+    return notice.textContent=summary()+(stopAnalysis?' Zastaveno.':'');
+  }catch(error){notice.textContent=summary()+' '+error.message;throw error;}
+  finally{
+    el('analysisStop').hidden=true;
+    [...analysisFields,'analysisConfirm'].forEach(id=>el(id).disabled=false);
+    analysisControls();
+  }
 }));

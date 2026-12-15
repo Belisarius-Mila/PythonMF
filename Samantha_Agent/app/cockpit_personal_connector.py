@@ -129,6 +129,12 @@ def connector_post_route(parsed, handler, *, connector=None):
             if data == {'action':'list_search_groups'}:
                 from app.personal_connector_search import group_options
                 result = group_options(selected)
+            elif isinstance(data, dict) and data.get('action') == 'history_diagnostics':
+                from app.personal_connector_history import diagnose
+                result = diagnose(selected, data)
+            elif isinstance(data, dict) and data.get('action') in ('archive_plan','archive_import','archive_analyze'):
+                from app.personal_connector_archive import archive_control
+                result = archive_control(selected, data)
             elif isinstance(data, dict) and data.get('action') in (
                     'enable_search', 'disable_search', 'enable_group_search', 'disable_group_search',
                     'enable_media_search', 'disable_media_search'):

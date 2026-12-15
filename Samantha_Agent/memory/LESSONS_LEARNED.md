@@ -93,6 +93,12 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
   identifikátor. Název souboru z cesty neodvozuj. Ověřeno místními metadaty
   a izolovanými testy záměny zprávy, adresáře, odkazu a změny souboru.
 
+- Doplnění 15122026 pro audit. Nejprve spočítej časovou osu zpráv před
+  filtry pro každou ověřenou relaci. Potom porovnej skutečné dotazy hledání
+  a dostupnost souborů samostatně. Samotná vazba na ZWAMEDIAITEM se objevuje
+  i u odkazů v běžném textu. Prázdná cesta neprokazuje smazání. Ověřeno
+  místními agregacemi a izolovaným testem diagnostiky a odebrání přístupu.
+
 ### LL-144 — Volitelná složka nesmí změnit původní žádost o fotografii
 
 - Problém: přidání volby složky může změnit otisk starého požadavku nebo

@@ -19,6 +19,14 @@ function fixture({native=true,loseSend=false,losePreview=false,contacts=[]}={}){
    if(options.method==='POST'){
     const body=JSON.parse(options.body);if (!url.endsWith('/preview-photo')) posts.push({url,body});
     if(url.endsWith('/control')&&body.action.endsWith('_downloads'))downloads=body.action==='enable_downloads';
+    if(body.action==='archive_plan')return {ok:true,json:async()=>({alias:body.alias,input:'test.zip',records:2,
+      media_records:1,files:1,bytes:1024,target:'mac',unreferenced:0,ignored:0,ambiguous_times:0,token:'one-use'})};
+    if(body.action==='archive_import')return {ok:true,json:async()=>({alias:'Test',added:2,updated:0,unchanged:0})};
+    if(body.action==='archive_analyze')return {ok:true,json:async()=>({indexed:1,scenes:2,semantic:true,speech:false})};
+    if(body.action==='history_diagnostics'){
+     const x={first:'2024-09-12T10:46:00+02:00',last:'2024-09-12T10:46:00+02:00',records:1,in_period:0,searchable:1,local:1};
+     return {ok:true,json:async()=>({...body,checked_at:x.last,chats:[{alias:'Demo',text:x,raw_text:x,rows:x,media:{video:x}}]})};
+    }
     if(body.action==='enable_media_search')media=[body.grant_id];
     if(body.action==='disable_media_search')media=[];
     if(body.action==='list_search_groups')return {ok:true,json:async()=>({groups:[{title:'',members:3,preview:'Test, Example',selection:'synthetic_choice'}]})};
@@ -120,4 +128,53 @@ test('attachment controls only appear for an authorized chat and can be revoked 
  await controls()[1].handlers.click();
  assert.deepEqual(f.posts[2].body,{action:'disable_media_search',grant_id:'contact_fixture',confirmed:true});
  assert.match(controls()[0].textContent,/Odebrat přístup/);
+});
+test('history audit runs on demand, changes of period clear old results',async()=>{
+ const f=fixture();
+ await f.settle();
+ assert.equal(f.posts.length,0);
+ f.ids.historyFrom.value='2023-01-01';
+ f.ids.historyTo.value='2024-08-31';
+ await f.ids.historyCheck.handlers.click(); await f.settle();
+ assert.equal(f.posts.length,1);
+ assert.equal(JSON.stringify(f.posts[0].body),JSON.stringify({action:'history_diagnostics',from_date:'2023-01-01',to_date:'2024-08-31'}));
+ assert.match(f.ids.historyNotice.textContent,/Ověřeno na Macu/);
+ assert.equal(f.ids.historyReport.children.length,3);
+ f.ids.historyFrom.handlers.change();
+ assert.equal(f.ids.historyReport.children.length,0);
+});
+test('the archive plan is single use and analysis requires a separate explicit choice',async()=>{
+ const f=fixture({contacts:[{alias:'Test',display_name:'Synthetic',phone_hint:'…0123',contact_id:'contact_fixture'}]});
+ await f.settle();
+ const e=f.ids;
+ assert.equal(e.archiveSave.disabled,true);
+ assert.equal(e.analysisStart.disabled,true);
+ await e.searchContacts.children[0].children[0].handlers.click();
+ await e.searchContacts.children[0].children[1].handlers.click();
+ assert.equal(e.analysisChat.children[1].value,'Test');
+ e.archiveChat.value='Test'; e.archiveChat.handlers.change();
+ e.archiveOrder.value='dmy';
+ await e.archiveSelect.handlers.click();
+ assert.equal(e.archiveSave.disabled,true);
+ assert.match(e.archiveSummary.textContent,/test.zip/);
+ e.archiveChecked.checked=true; e.archiveChecked.handlers.change();
+ assert.equal(e.archiveSave.disabled,false);
+ e.archiveMe.value='Test';e.archiveMe.handlers.change();
+ assert.equal(e.archiveSave.disabled,true);
+ await e.archiveSelect.handlers.click();
+ e.archiveChecked.checked=true;e.archiveChecked.handlers.change();
+ await e.archiveSave.handlers.click();
+ assert.deepEqual(f.posts.at(-1).body,{action:'archive_import',token:'one-use',confirmed:true});
+ assert.equal(e.archivePlan.hidden,true);
+ assert.equal(e.archiveSave.disabled,true);
+ e.analysisChat.value='Test';e.analysisKind.value='video';e.analysisCount.value='1';
+ e.analysisChat.handlers.change();
+ assert.equal(e.analysisStart.disabled,true);
+ e.analysisConfirm.checked=true; e.analysisConfirm.handlers.change();
+ assert.equal(e.analysisStart.disabled,false);
+ await e.analysisStart.handlers.click();
+ assert.deepEqual(f.posts.at(-1).body,{action:'archive_analyze',alias:'Test',media_type:'video',speech:false,confirmed:true});
+ assert.equal(e.analysisStart.disabled,true);
+ assert.equal(e.analysisConfirm.checked,false);
+ assert.equal(f.posts.filter(x=>x.body.action==='archive_analyze').length,1);
 });

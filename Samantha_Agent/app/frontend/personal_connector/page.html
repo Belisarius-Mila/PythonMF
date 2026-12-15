@@ -6,7 +6,7 @@
 <p id="status" role="status" aria-live="polite">Načítám stav…</p>
 <section id="whatsapp-search"><h2>WhatsApp · vyhledávání z ChatGPT</h2>
 <p>Povol konkrétní chat jednou. Pak se můžeš ptát rovnou v ChatGPT bez dalšího potvrzování na Macu.</p>
-<p>Ve výchozím nastavení Mac hledá jen v místních textových zprávách. Do ChatGPT přes soukromý konektor předá až 20 úryvků s datem, autorem a názvem chatu. Můžeš vybrat jeden chat nebo všechny povolené a upřesnit autora i období. Ve WhatsAppu nic neodesílá ani nemění.</p>
+<p>Mac hledá v místních textech WhatsAppu a v potvrzených importech. Do ChatGPT přes soukromý konektor předá až 20 úryvků s datem, autorem a názvem chatu. Můžeš vybrat jeden chat nebo všechny povolené a upřesnit autora i období. Ve WhatsAppu nic neodesílá ani nemění.</p>
 <p>Výsledek je v konektoru dostupný až dvě minuty od zadání. Vypnutím konektoru zrušíš přístup pro další hledání. Už předané úryvky zůstávají v konverzaci v ChatGPT.</p>
 <details><summary>Přílohy a náhledy v ChatGPT</summary>
 <p>U povoleného chatu můžeš zvlášť zapnout hledání příloh. Do ChatGPT se pak mohou předat popisky, názvy, údaje o souboru a informace o shodách v okolních zprávách. Čas odeslání se může lišit od data pořízení.</p>
@@ -25,6 +25,52 @@
 <button type="button" id="closeGroups">Zavřít výběr</button>
 </div>
 <p id="searchNotice" role="status"></p></section>
+<section id="whatsapp-history">
+<h2>WhatsApp · diagnostika historie</h2>
+<p>Porovnej historii uloženou na Macu s tím, co umí konektor najít. Zvol období pro zvláštní kontrolu. Přehled vždy zahrnuje i celou místní historii.</p>
+<div class="history-dates">
+<label>Od<input type="date" id="historyFrom" value="2023-01-01"></label>
+<label>Do včetně<input type="date" id="historyTo" value="2024-08-31"></label>
+</div>
+<button type="button" id="historyCheck" disabled>Zkontrolovat historii na Macu</button>
+<p id="historyNotice" role="status"></p>
+<div id="historyReport"></div>
+<p class="history-note">Kontrola čte jen místní údaje povolených chatů. Nula v přehledu nevylučuje starší obsah na iPhonu. Data na telefonu lze porovnat až s jeho exportem.</p>
+</section>
+<section id="whatsapp-import">
+<h2>WhatsApp · doplnění z iPhonu</h2>
+<p>Na iPhonu otevři chat, klepni na jeho název a zvol Exportovat chat. Ulož ZIP do Souborů a přenes ho na Mac. Export může být neúplný.</p>
+<details><summary>Importovat ZIP, text nebo samostatnou přílohu</summary>
+<p>Vyber správný chat. Export sám neprokazuje, komu patří. Text exportu může obsahovat jména a telefonní čísla. Importovaný obsah bude dostupný pro vyhledávání a jednotlivé náhledy v ChatGPT podle oprávnění daného chatu.</p>
+<label>Povolený chat<select id="archiveChat"></select></label>
+<label>Pořadí v datu<select id="archiveOrder"><option value="dmy">Den, měsíc, rok</option><option value="mdy">Měsíc, den, rok</option></select></label>
+<label>Moje přesné jméno v exportu pro filtr „Já“ (volitelné)<input id="archiveMe" maxlength="100" autocomplete="off"></label>
+<label class="check"><input type="checkbox" id="archiveExternal">Uložit média do soukromé složky na externím disku</label>
+<p class="history-note">Časy v exportu se čtou v pražském pásmu. Text a údaje o souborech zůstanou v soukromé databázi na Macu. Na zvolený externí disk se uloží nové přílohy. Dříve uložené soubory se nepřesunou. Odebráním oprávnění se archiv uzavře, data na disku zůstanou. Po novém povolení je potřeba nový import.</p>
+<button id="archiveSelect" type="button" disabled>Vybrat soubor na Macu</button>
+<p id="archiveNotice" role="status"></p>
+<div id="archivePlan" hidden>
+<p id="archiveSummary"></p>
+<label class="check"><input type="checkbox" id="archiveChecked">Ověřil jsem chat, období a cíl. Povoluji import a hledání v tomto exportu.</label>
+<button id="archiveSave" type="button" disabled>Uložit do místního archivu</button>
+</div>
+</details>
+</section>
+<section>
+<h2>WhatsApp · obsah příloh</h2>
+<details><summary>Volitelná analýza na Macu</summary>
+<p>Vyber povolený chat. Mac projde místně dostupné originály a doplní hledání v ChatGPT o štítky, rozpoznaný text a významovou podobnost. Samotné vyhledávání analýzu nespouští.</p>
+<label>Chat s povolenými přílohami<select id="analysisChat"></select></label>
+<label>Typ<select id="analysisKind"><option value="video">Video</option><option value="photo">Fotografie</option><option value="audio">Hlasové zprávy a zvuk</option></select></label>
+<label>Kolik dalších příloh<select id="analysisCount"><option value="1">Jednu</option><option value="5">Nejvýše 5</option><option value="20">Nejvýše 20</option></select></label>
+<label class="check"><input type="checkbox" id="analysisSpeech">Přepsat řeč pomocí místního Whisperu (prvních 5 minut)</label>
+<p class="history-note">Videa se kontrolují ze vzorku, nejvýše šest záběrů. Krátké scény, titulky i osoby mohou uniknout. Popisy jsou odhad, jména lidí se neurčují. Přepis i text z obrazu zůstanou v soukromé databázi, ChatGPT může obdržet shody a stručný popis. Po zavření stránky se další soubor nezpracuje.</p>
+<label class="check"><input type="checkbox" id="analysisConfirm">Povoluji analýzu tohoto výběru a hledání ve výsledcích.</label>
+<button type="button" disabled id="analysisStart">Spustit místní analýzu</button>
+<button type="button" hidden id="analysisStop">Zastavit po aktuální příloze</button>
+<p role="status" id="analysisNotice"></p>
+</details>
+</section>
 <section><h2>Fotografie</h2><p>Čtou se jen fotografie přímo ve vybrané složce. Podsložky zůstávají soukromé.</p>
 <h3>Výchozí složka · <span id="folder">—</span></h3>
 <details id="folderSettings"><summary>Nastavit výchozí složku</summary>
