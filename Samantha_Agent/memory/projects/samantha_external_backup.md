@@ -1,5 +1,56 @@
 # Samantha external backup
 
+## 2026-12-15 15:55 CET — Indexy zálohy Samanthy a Codexu
+
+Míla zmrazil Camino. Toto rozhodnutí nahrazuje starší návrhy další
+optimalizace odstávky. Běžný recovery běh ani jeho náhled nevolají
+zálohu živého archivu. Manifest nese `Camino supplement: not_requested`.
+Výpis pro obnovu to uvádí také. Soubory projektu v PythonMF zůstávají
+v rozsahu. Jen na výslovný požadavek lze přidat `--include-camino` k
+profilu recovery. Kontrola šifrovaného cíle před zápisem a před dokončením
+trvá vždy. Předchozí doplňky, služba i snímky zůstaly beze změny.
+
+Na 64bitovém macOS čte `directory_index.py` přes `getattrlistbulk` metadata
+běžných souborů ve složkách s alespoň 16 vybranými soubory. Náhled čte
+zdroj po dávkách a při platném indexu nepotřebuje procházet předchozí
+strom. Bez indexu čte také předchozí složky. Nedostupné rozhraní, neplatný
+záznam či chybějící jméno vedou k jednotlivým kontrolám přes lstat.
+
+Při zápisu se zdroj i nově uložený soubor kontrolují jednotlivě. Pouze
+úplná shoda obou identit s ověřeným indexem dovolí klon z údajů dávky.
+Po klonování znovu načíst údaje předchozí složky a ověřit všechny takto
+použité soubory. Změna během klonování zastaví běh bez manifestu. Před
+náhradním pevným odkazem ověřit totožnost zvlášť. Starý snímek bez indexu
+i poškozený index nadále vyžadují porovnání obsahu kandidátů přes SHA-256.
+Formát indexu ani obnovy se nezměnil. Index je postradatelný.
+
+**Ověření na interním APFS**
+
+- 98 cílených testů prošlo. Ověřena shoda nativních atributů včetně českých
+  názvů, více dávek, vynechání symbolických odkazů, chybné a neúplné údaje,
+  výměna souboru, chyba při klonování a výběr posledního úplného snímku.
+  Oddělená syntetická obnova uspěla u starého snímku a dvou nových.
+  Syntetická recovery obsahovala vybraná data Codexu, bez auth a autosave.
+- Samostatný syntetický index s 290 372 záznamy měl 18 583 808 B.
+  Jeho zápis s otiskem trval 0,087 s a načtení s kontrolou 0,281 s.
+- 60 složek po 100 souborech o 1 KiB. Každá dvojice níže srovnává mediány
+  tří střídavých běhů bez dávek a s dávkami. Čtecí náhled bez indexu
+  0,520 → 0,247 s, s indexem 0,409 → 0,327 s. Na interním SSD mohla být
+  obě čtení levnější než výpočet klíčů. Na externí disk výsledky nepřenášet.
+- U zápisu všech 6 000 souborů prošlo přes index a klony. Jednotlivé dotazy
+  na soubory předchozího snímku klesly z 6 000 na 0 a všech 6 000 zdrojů
+  klonů bylo znovu ověřeno po složkách. První série měla čas kontroly
+  metadat cíle 0,349 → 0,174 s a celkový čas 4,332 → 3,987 s. Druhá,
+  po rozšíření náhledu o zařízení zdroje, 0,295 → 0,174 s a celkem
+  4,084 → 4,226 s. Převládá proměnlivý čas klonování. Celkové zrychlení
+  zápisu není prokázané.
+
+Na Faltě zůstává poslední skutečnou zálohou `20261215_135802`. Až při
+příštím schváleném měření ověřit obraz a cíl. Oddělit první vytvoření
+indexu, další přírůstek, náhled a obnovu. Pro srovnání použít historických
+přibližně 26 minut za PythonMF a Codex. Odstavení živého doplňku z běžného
+rozsahu nezapočítávat jako důkaz vyšší rychlosti indexu.
+
 ## 2026-12-15 15:40 CET — Zrychlení zálohy Samanthy, etapy 1–3
 
 Míla zadal měření, zrychlení průchodu a přírůstkové ukládání médií Camina.

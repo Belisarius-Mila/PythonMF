@@ -9,6 +9,7 @@ from pathlib import Path
 import stat
 import sys
 
+from app.backup.directory_index import FileInfo
 from app.file_persistence import atomic_create_bytes
 
 
@@ -41,16 +42,16 @@ def clone_file(previous: Path, destination: Path) -> bool:
     raise OSError(error, os.strerror(error))
 
 
-def _identity(info: os.stat_result) -> tuple[int, ...]:
+def _identity(info: os.stat_result | FileInfo) -> tuple[int, ...]:
     return info.st_ino, info.st_size, info.st_mode, info.st_mtime_ns, info.st_ctime_ns
 
 
-def source_key(source: Path, info: os.stat_result) -> bytes:
+def source_key(source: Path, info: os.stat_result | FileInfo) -> bytes:
     key = info.st_dev, _identity(info)
     return hashlib.sha256(os.fsencode(source) + b"\0" + repr(key).encode("ascii")).digest()
 
 
-def saved_key(saved: os.stat_result) -> bytes:
+def saved_key(saved: os.stat_result | FileInfo) -> bytes:
     # A remounted image may have a different device number. A link changes
     # ctime, so record the target identity AFTER creating the link.
     return hashlib.sha256(repr(_identity(saved)).encode("ascii")).digest()

@@ -49,7 +49,7 @@ class WorkstreamCatalogTests(unittest.TestCase):
 
         self.assertEqual(project.name, "Camino")
         self.assertEqual(project.workstream_type, "Project")
-        self.assertEqual(project.mode, "active")
+        self.assertEqual(project.mode, "paused")
         self.assertEqual(project.source_names, ("Camino",))
         self.assertFalse(project.capabilities.private_archive_enabled)
         self.assertEqual(project.capabilities.owned_private_root, "")
@@ -164,6 +164,8 @@ class WorkstreamCatalogTests(unittest.TestCase):
                 "Vocabulary FR",
                 "Vocabulary IT",
                 # Retained catalog identities with paused/pending legacy registry rows.
+                "Camino",
+                "Knihovna fotografií",
                 "Interiérový architekt",
                 "iCloud Mail read-only / Email Cases",
             },
@@ -193,7 +195,7 @@ class WorkstreamCatalogTests(unittest.TestCase):
         )
         self.assertEqual(
             Counter(record.mode for record in WORKSTREAM_CATALOG),
-            {"active": 34, "paused": 2},
+            {"active": 33, "paused": 3},
         )
 
     def test_to_be_to_have_is_an_active_project_with_legacy_name_aliases(self) -> None:
@@ -464,7 +466,7 @@ class WorkstreamCatalogTests(unittest.TestCase):
 
         self.assertEqual(
             paused_ids,
-            {"project-mobile-input", "project-neuberk-kacenka"},
+            {"project-camino", "project-mobile-input", "project-neuberk-kacenka"},
         )
         vocabulary_it = next(
             record for record in WORKSTREAM_CATALOG

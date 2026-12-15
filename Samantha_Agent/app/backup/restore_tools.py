@@ -80,8 +80,10 @@ def list_backup_snapshots_text(backup_root: str = "") -> str:
     for snapshot in snapshots[-10:]:
         profile = _manifest_value(snapshot.manifest_path, "Profile") or "neznamy"
         created = _manifest_value(snapshot.manifest_path, "Created at") or "neznamy"
+        scope = _manifest_value(snapshot.manifest_path, "Camino supplement")
+        note = " (bez ziveho archivu Camina)" if scope == "not_requested" else ""
         lines.append(
-            f"- {snapshot.snapshot_id}: profile={profile}; created={created}; path={snapshot.path}"
+            f"- {snapshot.snapshot_id}: profile={profile}{note}; created={created}; path={snapshot.path}"
         )
     lines.append("Poznamka: vypis nic neobnovuje a nic nemeni.")
     return "\n".join(lines)

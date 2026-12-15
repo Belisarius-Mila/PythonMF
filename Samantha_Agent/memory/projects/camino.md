@@ -1,9 +1,13 @@
 # Camino
 
-Aktualizováno: 2026-11-04 20:20 CET — lokální oprava přenositelnosti mediálních testů CI
-Pracovní proud: `project-camino` · typ Project · režim active · priorita 1.
+Aktualizováno: 2026-12-15 15:51 CET — zmrazení projektu
+Pracovní proud: `project-camino` · typ Project · režim paused · priorita 1.
 
 ## Aktuální stav
+
+- 15. 12. 2026 — Míla projekt zmrazil. Vývoj, provozní zásahy a samostatná
+  záloha živého archivu jsou možné jen na jeho výslovnou žádost. Starší
+  rozpracované kroky zůstávají uložené bez připomínání.
 
 - 2026-11-04 20:20 CET: Míla výslovně předal Terře opravu 2 chyb
   GitHub Actions runu 41890802397, zjištěných v e-mailovém pilotu.

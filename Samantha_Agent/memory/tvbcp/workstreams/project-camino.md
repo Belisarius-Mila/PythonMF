@@ -5405,3 +5405,23 @@ ověřené zvlášť. Běžné moduly 37/37 PASS bez skip, službový PATH 32 PA
 5 skip a samostatný skutečný Orus PASS. Adam jednou převzal přesný diff
 dvou testových souborů. Vzdálený run 41890802397 je původní neúspěšný běh,
 nikoli důkaz výsledku této lokální opravy.
+
+## 2026-12-15 15:51 CET — Zmrazení projektu
+
+**Hotovo**
+Projekt má v místním katalogu a registru stav `paused`.
+
+**Rozhodnutí**
+Míla zmrazil projekt. Vývoj, zásahy do provozu a doplněk živého archivu
+při záloze Samanthy vyžadují výslovnou žádost. Starší úkoly zůstávají uložené.
+
+**Další krok**
+Vyčkat na výslovný pokyn Míly.
+
+**Navrhované další kroky**
+Žádné automatické pokračování ani připomínání.
+
+**Technický důkaz**
+Testy katalogu a výběru řadí projekt mezi pozastavené. Běžná záloha
+Samanthy vynechá živý doplněk a zapíše `not_requested` do manifestu.
+Bez zásahu do služby, obsahu archivu nebo dosavadních záloh.

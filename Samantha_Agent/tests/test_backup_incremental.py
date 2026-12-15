@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import json
 import shutil
+import sys
 import tempfile
 import unittest
 from contextlib import contextmanager
@@ -11,7 +12,9 @@ from unittest.mock import patch
 
 from app.backup.activity_state import record_backup_completed
 from app.backup import incremental as backup
+from app.backup.directory_index import FileInfo, directory_index
 from app.backup.incremental import run_backup
+from app.backup.reuse import read_index, saved_key, source_key
 
 
 class BackupIncrementalTests(unittest.TestCase):
@@ -90,7 +93,37 @@ class BackupIncrementalTests(unittest.TestCase):
             self.assertEqual(json.loads(new_state.read_text()), {"last_backup_at": "2026-11-08"})
             self.assertEqual(list(new_state.parent.glob(f".{new_state.name}.*.tmp")), [])
 
-    def test_recovery_includes_camino_and_does_not_complete_if_it_fails(self):
+    def test_recovery_does_not_touch_live_archive_unless_requested(self):
+        from app.backup.restore_tools import list_backup_snapshots_text
+
+        with self._tree() as (source, snapshots, run):
+            (source / "file").write_bytes(b"sample")
+            with (patch.object(backup, "_is_secure_recovery_target", return_value=True),
+                  patch("app.backup.camino.encrypted_target") as check,
+                  patch("app.backup.camino.backup_camino", side_effect=AssertionError) as supplement):
+                preview = run("01", mode="dry-run", profile="recovery")
+                self.assertIn("Camino backup: not_requested", preview)
+                self.assertFalse(snapshots.exists())
+                result = run("01", profile="recovery")
+                self.assertIn("Camino backup: not_requested", result)
+                supplement.assert_not_called()
+                self.assertGreaterEqual(check.call_count, 2)
+            self.assertIn("Camino supplement: not_requested", (snapshots / "01/backup_manifest.txt").read_text())
+            self.assertIn("bez ziveho archivu Camina", list_backup_snapshots_text(str(snapshots.parent)))
+
+    def test_live_archive_requires_explicit_boolean_and_recovery(self):
+        with (patch.object(backup, "run_backup") as runner, patch("sys.stderr"),
+              self.assertRaises(SystemExit)):
+            backup.main(["--execute", "--profile", "recovery", "--include"])
+        runner.assert_not_called()
+        with self._tree() as (source, snapshots, _):
+            for profile, value in (("safe", True), ("recovery", "false"), ("recovery", 1)):
+                with self.assertRaises(ValueError):
+                    run_backup(mode="dry-run", profile=profile, backup_root=snapshots.parent,
+                               source_root=source, include_camino=value)
+            self.assertFalse(snapshots.exists())
+
+    def test_explicit_recovery_includes_camino_and_does_not_complete_if_it_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             source = base / "source"
@@ -105,7 +138,7 @@ class BackupIncrementalTests(unittest.TestCase):
                   patch("app.backup.camino.backup_camino") as camino):
                 camino.return_value = {"state": "completed", "snapshot_id": "verified-camino"}
                 run_backup(mode="execute", profile="recovery", backup_root=target,
-                           source_root=source, timestamp="one", progress_every=0)
+                           source_root=source, timestamp="one", progress_every=0, include_camino=True)
                 manifest = target / "snapshots/one/backup_manifest.txt"
                 self.assertIn("Camino supplement: verified-camino", manifest.read_text())
                 camino.assert_called_once_with(backup_root=target, mode="execute", use_clones=True)
@@ -113,7 +146,7 @@ class BackupIncrementalTests(unittest.TestCase):
                 camino.side_effect = RuntimeError("copy failed")
                 with self.assertRaises(RuntimeError):
                     run_backup(mode="execute", profile="recovery", backup_root=target,
-                               source_root=source, timestamp="two", progress_every=0)
+                               source_root=source, timestamp="two", progress_every=0, include_camino=True)
                 self.assertFalse((target / "snapshots/two/backup_manifest.txt").exists())
                 completed.assert_not_called()
                 self.assertTrue(manifest.is_file())
@@ -179,6 +212,147 @@ class BackupIncrementalTests(unittest.TestCase):
                   patch.object(backup.Path, "home", return_value=base / "home"),
                   patch.object(backup, "record_backup_completed")):
                 yield source, target / "snapshots", run
+
+    @staticmethod
+    def _batch(path):
+        entries = {}
+        for item in path.iterdir():
+            info = item.lstat()
+            entries[item.name] = FileInfo(*(getattr(info, field) for field in FileInfo._fields))
+        return entries
+
+    @unittest.skipUnless(sys.platform == "darwin", "Darwin directory attributes")
+    def test_native_directory_index_matches_stat_across_buffers(self):
+        with self._tree() as (source, _, _):
+            for i in range(720):
+                (source / f"číslo {i}").write_bytes(str(i).encode())
+            (source / "číslo 0").chmod(0o600)
+            (source / "sub").mkdir()
+            (source / "link").symlink_to("číslo 1")
+            alias = source.parent / "alias"
+            alias.symlink_to(source)
+            self.assertEqual(directory_index(alias), {})
+            entries = directory_index(source)
+            self.assertEqual(set(entries), {f"číslo {i}" for i in range(720)})
+            for name, info in entries.items():
+                path = source / name
+                self.assertEqual(saved_key(info), saved_key(path.lstat()))
+                self.assertEqual(source_key(path, info), source_key(path, path.lstat()))
+
+    def test_bad_directory_record_falls_back_to_individual_checks(self):
+        from app.backup import directory_index as native
+
+        with self._tree() as (source, _, run):
+            for i in range(20):
+                (source / str(i)).write_bytes(b"v1")
+            run("01")
+            # One zero-filled record has an impossible record length.
+            with patch.object(native, "_BULK", side_effect=[1]) as call:
+                result = run("02")
+            call.assert_called_once()
+            self.assertIn("individual previous file lookups: 20", result)
+            self.assertIn("index hits: 20", result)
+
+    def test_batch_clone_and_partial_second_scan(self):
+        with self._tree() as (source, snapshots, run):
+            for i in range(20):
+                (source / str(i)).write_bytes(b"v1")
+            run("01")
+            prior = self._batch(snapshots / "01/PythonMF")
+            with (patch.object(backup, "directory_index", side_effect=[self._batch(source), prior, {}]),
+                  patch.object(backup, "clone_file", side_effect=shutil.copy2)):
+                preview = run("02", "dry-run")
+                self.assertIn("index hits: 20", preview)
+                self.assertIn("preview source files read in batches: 20", preview)
+                result = run("02")
+            self.assertIn("previous files read in batches: 20", result)
+            self.assertIn("clones rechecked after batch: 20", result)
+            self.assertIn("individual previous file lookups: 20", result)
+            self.assertEqual(len(read_index(snapshots / "02")), 20)
+
+    def test_changed_during_batch_prevents_completion_and_unsafe_link(self):
+        for clone in (True, False):
+            with self.subTest(clone=clone), self._tree() as (source, snapshots, run):
+                for i in range(20):
+                    (source / str(i)).write_bytes(b"v1")
+                run("01")
+
+                def change_prior(previous, destination):
+                    previous.write_bytes(b"v2")
+                    if clone:
+                        shutil.copy2(previous, destination)
+                    return clone
+
+                with (patch.object(backup, "directory_index", side_effect=self._batch),
+                      patch.object(backup, "clone_file", side_effect=change_prior),
+                      self.assertRaisesRegex(OSError, "Previous file changed")):
+                    run("02")
+                self.assertFalse((snapshots / "02/backup_manifest.txt").exists())
+                self.assertFalse((snapshots / "02/file-identities-v1.bin").exists())
+                self.assertEqual(backup._latest_completed_snapshot(snapshots.parent), snapshots / "01")
+
+    def test_batch_does_not_authorize_reuse_of_missing_or_altered_entries(self):
+        with self._tree() as (source, snapshots, run):
+            for i in range(20):
+                (source / str(i)).write_bytes(b"v1")
+            run("01")
+            old = snapshots / "01/PythonMF"
+            (old / "0").rename(old / "moved")
+            before = (old / "1").stat()
+            (old / "1").write_bytes(b"v2")
+            os.utime(old / "1", ns=(before.st_atime_ns, before.st_mtime_ns))
+            with (patch.object(backup, "directory_index", side_effect=self._batch),
+                  patch.object(backup, "clone_file", side_effect=shutil.copy2)):
+                result = run("02")
+            self.assertIn("clones rechecked after batch: 18", result)
+            self.assertIn("individual previous file lookups: 2", result)
+            self.assertIn("SHA-256 comparisons: 1", result)
+            self.assertIn("files copied: 2", result)
+            self.assertEqual((old / "1").read_bytes(), b"v2")
+            for i in range(20):
+                self.assertEqual((snapshots / "02/PythonMF" / str(i)).read_bytes(), b"v1")
+
+    def test_legacy_to_index_recovery_and_restore_both_generations(self):
+        from app.backup.restore_tools import restore_path_from_backup_text
+
+        with self._tree() as (source, snapshots, run):
+            old = snapshots / "01/PythonMF"
+            old.mkdir(parents=True)
+            for i in range(20):
+                item = source / f"{i}.txt"
+                item.write_bytes(b"v1")
+                shutil.copy2(item, old / item.name)
+            (old.parent / "backup_manifest.txt").write_text("complete\n")
+            codex = Path.home() / ".codex"
+            (codex / "sessions").mkdir(parents=True)
+            for name in ("config.toml", "history.jsonl", "auth.json", "sessions/test.jsonl"):
+                (codex / name).write_bytes(b"test")
+            autosave = source / "Samantha_Agent/data/session_autosave"
+            autosave.mkdir(parents=True)
+            (autosave / "test.jsonl").write_bytes(b"excluded")
+            with (patch.object(backup, "_is_secure_recovery_target", return_value=True),
+                  patch("app.backup.camino.encrypted_target"),
+                  patch("app.backup.camino.backup_camino", side_effect=AssertionError),
+                  patch.object(backup, "directory_index", side_effect=self._batch)):
+                preview = run("02", "dry-run", "recovery")
+                self.assertIn("previous files read in batches: 20", preview)
+                self.assertIn("SHA-256 comparisons: 20", run("02", profile="recovery"))
+                (source / "0.txt").write_bytes(b"v2")
+                self.assertIn("index hits: 22", run("03", profile="recovery"))
+            for stamp in ("02", "03"):
+                saved = snapshots / stamp
+                self.assertEqual(len(read_index(saved)), 23)
+                self.assertFalse((saved / "codex_home/auth.json").exists())
+                self.assertFalse((saved / "PythonMF/Samantha_Agent/data/session_autosave").exists())
+                self.assertEqual((saved / "codex_home/sessions/test.jsonl").read_bytes(), b"test")
+            for stamp in ("01", "02", "03"):
+                restored = source.parent / f"restore-{stamp}"
+                result = restore_path_from_backup_text(
+                    "0.txt", snapshot=stamp, user_confirmed=True, local_root=restored,
+                    confirmation_text=f"Potvrzuji obnovu 0.txt ze snapshotu {stamp}",
+                    backup_root=str(snapshots.parent))
+                self.assertIn("Obnova ze zalohy dokoncena", result)
+                self.assertEqual((restored / "0.txt").read_bytes(), b"v2" if stamp == "03" else b"v1")
 
     def test_index_hit_and_same_size_change_with_restored_mtime(self):
         with self._tree() as (source, snapshots, run):

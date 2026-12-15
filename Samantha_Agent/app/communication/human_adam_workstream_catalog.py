@@ -485,7 +485,7 @@ WORKSTREAM_CATALOG = validate_workstream_catalog(
             "project-camino",
             "Project",
             "Camino",
-            "active",
+            "paused",
             "1",
             "Camino",
             query_aliases=("Santiago", "Camino deník"),

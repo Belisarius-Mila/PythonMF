@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Iterable
 
 from app.backup.activity_state import record_backup_completed
+from app.backup.directory_index import FileInfo, directory_index
 from app.backup.reuse import clone_file, read_index, saved_key, source_key, write_index
 from app.file_persistence import atomic_create_text, atomic_write_text
 
@@ -25,6 +26,7 @@ ALWAYS_FILTER = SAMANTHA_DIR / "scripts" / "backup_rsync_filter_always.rules"
 SENSITIVE_FILTER = SAMANTHA_DIR / "scripts" / "backup_rsync_filter_sensitive.rules"
 RECOVERY_GUIDE = SAMANTHA_DIR / "RECOVERY_FROM_BACKUP.md"
 COPY_CHUNK_SIZE = 1024 * 1024
+BULK_MIN_FILES = 16
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,10 @@ class BackupStats:
     candidates: int = 0
     index_hits: int = 0
     comparisons: int = 0
+    preview_bulk_files: int = 0
+    bulk_files: int = 0
+    bulk_verified: int = 0
+    previous_stats: int = 0
     previous: dict[bytes, bytes] = field(default_factory=dict)
     identities: bytearray = field(default_factory=bytearray)
     seconds: dict[str, float] = field(default_factory=dict)
@@ -106,12 +112,15 @@ def run_backup(
     timestamp: str | None = None,
     progress_every: int = 5000,
     use_clones: bool = True,
+    include_camino: bool = False,
 ) -> str:
     started = time.perf_counter()
     if mode not in {"dry-run", "execute"}:
         raise ValueError("mode musi byt dry-run nebo execute")
     if profile not in {"safe", "recovery"}:
         raise ValueError("profile musi byt safe nebo recovery")
+    if type(include_camino) is not bool or (include_camino and profile != "recovery"):
+        raise ValueError("The live Camino supplement requires explicit selection and recovery mode")
     if not source_root.exists():
         raise ValueError(f"Source neexistuje: {source_root}")
     if profile == "recovery" and mode == "execute" and not _is_secure_recovery_target(backup_root):
@@ -185,7 +194,10 @@ def run_backup(
         raise OSError(f"Incomplete backup: {stats.files_skipped} unreadable entries")
 
     camino = None
-    if profile == "recovery":
+    if profile == "recovery" and not include_camino:
+        camino = {"state": "not_requested"}
+        lines.append("Camino backup: not_requested (bez ziveho archivu Camina)")
+    if include_camino:
         from app.backup.camino import backup_camino
         phase = time.perf_counter()
         camino = backup_camino(backup_root=backup_root, mode=mode, use_clones=use_clones)
@@ -267,18 +279,50 @@ def _copy_tree(
         previous_dir = None
         if previous_root and (not relative_dir.parts or relative_dir.parent in previous_dirs):
             candidate = previous_root / relative_dir
-            if not candidate.is_symlink() and candidate.is_dir():
-                previous_dir = candidate
-                previous_dirs.add(relative_dir)
+            try:
+                if stat.S_ISDIR(candidate.lstat().st_mode):
+                    previous_dir = candidate
+                    previous_dirs.add(relative_dir)
+            except FileNotFoundError:
+                pass
         stats.elapsed("directories", started)
+        preview = {}
+        if dry_run and len(kept) >= BULK_MIN_FILES:
+            started = time.perf_counter()
+            preview = directory_index(current)
+            stats.elapsed("source_bulk", started)
+        prior = {}
+        checks = {}
+        if (previous_dir and len(kept) >= BULK_MIN_FILES
+                and (dry_run or (stats.previous and stats.allow_clones))):
+            started = time.perf_counter()
+            prior = directory_index(previous_dir)
+            stats.elapsed("previous_bulk", started)
         for file_name in kept:
             previous_path = previous_dir / file_name if previous_dir else None
-            _copy_one(current / file_name, target_dir / file_name, previous_path=previous_path,
-                      stats=stats, dry_run=dry_run)
+            check = _copy_one(current / file_name, target_dir / file_name, previous_path=previous_path,
+                              prior=prior.get(file_name), preview=preview.get(file_name),
+                              stats=stats, dry_run=dry_run)
+            if check is not None:
+                checks[file_name] = check
             if progress_every > 0 and stats.files_seen % progress_every == 0:
                 print(f"progress files={stats.files_seen} copied={stats.files_copied} "
                       f"linked={stats.files_linked} cloned={stats.files_cloned} "
                       f"candidates={stats.candidates}", flush=True)
+        if checks:
+            assert previous_dir is not None
+            started = time.perf_counter()
+            after = directory_index(previous_dir)
+            for name, before in checks.items():
+                actual = after.get(name)
+                if actual is None:
+                    stats.previous_stats += 1
+                    if saved_key((previous_dir / name).lstat()) != saved_key(before):
+                        raise OSError("Previous file changed during cloning")
+                elif actual != before:
+                    raise OSError("Previous file changed during cloning")
+                stats.bulk_verified += 1
+            stats.elapsed("previous_bulk_verify", started)
         started = time.perf_counter()
     stats.elapsed("walk", started)
 
@@ -295,14 +339,21 @@ def _copy_one(
     previous_path: Path | None,
     stats: BackupStats,
     dry_run: bool,
-) -> None:
+    prior: FileInfo | None = None,
+    preview: FileInfo | None = None,
+) -> FileInfo | None:
+    """Return a batched clone's original identity for the directory recheck."""
     stats.files_seen += 1
     started = time.perf_counter()
-    try:
-        info = source_path.lstat()
-    except OSError:
-        stats.files_skipped += 1
-        return
+    if dry_run and preview is not None:
+        info = preview
+        stats.preview_bulk_files += 1
+    else:
+        try:
+            info = source_path.lstat()
+        except OSError:
+            stats.files_skipped += 1
+            return
     if stat.S_ISLNK(info.st_mode):
         stats.symlinks_copied += 1
         if not dry_run:
@@ -324,15 +375,22 @@ def _copy_one(
         return
 
     started = time.perf_counter()
-    old = None
-    if previous_path is not None:
+    # Only an exact index hit may authorize a clone from bulk metadata.
+    # Byte comparisons and links always get an individual lookup.
+    if prior is not None and not dry_run and stats.previous.get(key) != saved_key(prior):
+        prior = None
+    old = prior
+    if prior is not None:
+        stats.bulk_files += 1
+    elif previous_path is not None:
+        stats.previous_stats += 1
         try:
             old = previous_path.lstat()
         except FileNotFoundError:
             pass
     candidate = (old is not None and stat.S_ISREG(old.st_mode)
                  and info.st_size == old.st_size and info.st_mode == old.st_mode
-                 and int(info.st_mtime) == int(old.st_mtime))
+                 and info.st_mtime_ns // 10**9 == old.st_mtime_ns // 10**9)
     stats.elapsed("previous_metadata", started)
     if dry_run:
         if candidate:
@@ -344,10 +402,11 @@ def _copy_one(
 
     assert key is not None
     reused = False
+    recheck = None
     if candidate:
         assert previous_path is not None and old is not None
         started = time.perf_counter()
-        indexed = stats.previous.get(key) == saved_key(old)
+        indexed = prior is not None or stats.previous.get(key) == saved_key(old)
         if indexed:
             stats.index_hits += 1
         else:
@@ -359,8 +418,13 @@ def _copy_one(
             if stats.allow_clones and indexed and clone_file(previous_path, target_path):
                 stats.files_cloned += 1
                 reused = True
+                recheck = prior
                 stats.elapsed("clone", started)
             else:
+                if prior is not None:
+                    stats.previous_stats += 1
+                    if saved_key(previous_path.lstat()) != saved_key(prior):
+                        raise OSError("Previous file changed before linking")
                 try:
                     os.link(previous_path, target_path, follow_symlinks=False)
                 except OSError:
@@ -385,6 +449,7 @@ def _copy_one(
     stats.identities.extend(key)
     stats.identities.extend(saved_key(saved))
     stats.elapsed("index", started)
+    return recheck
 
 
 def _copy_file_chunked(source_path: Path, target_path: Path) -> None:
@@ -478,6 +543,10 @@ def _format_stats(stats: BackupStats) -> list[str]:
         f"- files cloned: {stats.files_cloned}",
         f"- preview reuse candidates (metadata only): {stats.candidates}",
         f"- index hits: {stats.index_hits}",
+        f"- preview source files read in batches: {stats.preview_bulk_files}",
+        f"- previous files read in batches: {stats.bulk_files}",
+        f"- clones rechecked after batch: {stats.bulk_verified}",
+        f"- individual previous file lookups: {stats.previous_stats}",
         f"- SHA-256 comparisons: {stats.comparisons}",
         f"- files skipped: {stats.files_skipped}",
         f"- symlinks copied: {stats.symlinks_copied}",
@@ -492,7 +561,8 @@ def _is_secure_recovery_target(backup_root: Path) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="PythonMF/Samantha incremental backup without rsync mmap.")
+    parser = argparse.ArgumentParser(description="PythonMF/Samantha incremental backup without rsync mmap.",
+                                     allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="Preview only, do not write files.")
     mode.add_argument("--execute", action="store_true", help="Write a real snapshot.")
@@ -501,6 +571,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source", default=str(PROJECT_ROOT))
     parser.add_argument("--timestamp", default="")
     parser.add_argument("--progress-every", type=int, default=5000)
+    parser.add_argument("--include-camino", action="store_true",
+                        help="Explicitly include the live Camino archive in recovery (pauses its service on execute).")
     parser.add_argument("--no-clones", action="store_true",
                         help="Use project hard links and full Camino media copies instead of APFS clones.")
     args = parser.parse_args(argv)
@@ -515,6 +587,7 @@ def main(argv: list[str] | None = None) -> int:
             timestamp=args.timestamp or None,
             progress_every=args.progress_every,
             use_clones=not args.no_clones,
+            include_camino=args.include_camino,
         )
     except Exception as exc:
         print(f"Chyba: {exc}", file=sys.stderr)

@@ -37,7 +37,9 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - Řešení nalezeno: 15122026
 - Řešení: kontrolovat identitu zdroje i uložené kopie včetně inode a ctime
   v ns, stav cíle zaznamenat až po vytvoření odkazu. Při chybějícím či
-  neplatném indexu porovnat skutečné obsahy. Kontrolní otisky Camina
+  neplatném indexu porovnat skutečné obsahy. Hromadně načtené identity
+  klonovaných souborů ověřit po dokončení složky znovu. Chybějící údaj
+  dohledat přes lstat, při změně nevydat manifest. Kontrolní otisky Camina
   sdílet pouze uvnitř jedné kontroly téhož souboru, zvlášť číst cíl.
 - Ověření: testy přepisu, výměny inode, poškození uložené kopie, změny
   média během kopírování a samostatného čtení před a po návratu služby.

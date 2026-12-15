@@ -3176,3 +3176,34 @@ Nový odhad z indexu je zatím prověřený jen místně.
 medián tří běhů před úpravou 6,71 s a s indexem 2,51 s. Testovací Camino
 převzalo devět médií, databáze vytvořilo znovu. Podrobnosti jsou v
 `projects/samantha_external_backup.md`.
+
+## 2026-12-15 15:55 CET — Indexy zálohy Samanthy a Codexu
+
+**Hotovo**
+Na macOS čte náhled údaje větších složek po dávkách. Při zápisu se
+kontrolují identity zdroje, předchozího souboru i nové kopie. Soubory
+použité ke klonování z dávky se ověří ještě jednou po dokončení složky.
+Obnova fungovala z původního snímku bez indexu i ze dvou nových.
+
+**Rozhodnutí**
+Míla zmrazil Camino. Dřívější návrh zkrátit jeho odstávku se odkládá
+bez připomínání. Standardní recovery zálohuje PythonMF a vybraná data
+Codexu. Živý archiv vyžaduje samostatnou výslovnou žádost. Služba
+i dosavadní snímky zůstaly beze změny.
+
+**Další krok**
+Při další schválené záloze na Faltu ověřit cíl a šifrování, změřit
+přechod ze starého snímku bez indexu a vyzkoušet obnovu do prázdné složky.
+První běh porovnává obsahy přes SHA-256 a může být pomalý.
+
+**Navrhované další kroky**
+Zvlášť změřit další běh s indexem, ověřit obnovu a porovnat s původními
+přibližně 26 minutami za PythonMF a Codex. Cíl 5–10 minut zůstává otevřený.
+
+**Technický důkaz**
+98 cílených testů prošlo. Místní APFS, 6 000 souborů po 1 KiB, tři běhy
+každého režimu. Medián náhledu bez indexu klesl z 0,520 na 0,247 s,
+s indexem z 0,409 na 0,327 s. Počet jednotlivých dotazů na předchozí
+soubory při klonování klesl z 6 000 na nulu. Zápis ve dvou sériích
+kolísal oběma směry. Na Faltě žádný nový snímek ani index nevznikl.
+Podrobnosti jsou v `projects/samantha_external_backup.md`.

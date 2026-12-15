@@ -1,6 +1,6 @@
 # Recovery from Samantha backup
 
-Aktualizováno 2026-10-19. Kanonický podrobný postup pro nový Mac je:
+Aktualizováno 2026-12-15. Kanonický podrobný postup pro nový Mac je:
 
 [OBNOVA_SAMANTHY_NOVY_MAC.txt](OBNOVA_SAMANTHY_NOVY_MAC.txt)
 
@@ -22,10 +22,12 @@ existující starší snapshoty se změnou dokumentace nemění.
 1. Připojit a odemknout existující šifrovaný kontejner. Nic neformátovat.
 2. Zvolit skutečně dokončený snapshot s manifestem a profilem recovery.
 3. Ověřit rozsah. Zdroj standardní zálohy je PythonMF, ne celý domovský
-   adresář. Živá služba Camino v Library/Application Support/PythonMF/Camino
-   je v samostatném šifrovaném doplňku `20261019_212828-78238a8a`;
-   viz kapitoly 1.4 a 12 TXT. Aktualizovaný recovery program na svůj nový
-   doplněk odkazuje v projektovém manifestu.
+   adresář. Záloha zahrnuje také vybraná data Codexu. Od 15. 12. 2026
+   znamená údaj `Camino supplement: not_requested` v manifestu, že živý
+   archiv Camina nebyl součástí tohoto běhu. Starší doplňky zůstávají
+   u původních snímků. Při výslovném zahrnutí živého archivu použij ID
+   doplňku z daného manifestu. Samotné zdrojové soubory v PythonMF
+   neobsahují provozní archiv. Index souborů není pro obnovu potřeba.
 4. Obnovit PythonMF jen do prázdného cíle. Existující práci zachovat.
 5. Znovu nainstalovat správný Python, vytvořit prostředí, doplnit závislosti
    a znovu přihlásit Codex/GitHub. Nekopírovat starý auth.json.

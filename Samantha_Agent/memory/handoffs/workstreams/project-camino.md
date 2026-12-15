@@ -1,6 +1,10 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 ## Aktuální stav
 
+- 15. 12. 2026 — Míla projekt zmrazil. Vývoj, provozní zásahy a samostatná
+  záloha živého archivu jsou možné jen na jeho výslovnou žádost. Starší
+  rozpracované kroky zůstávají uložené bez připomínání.
+
 - 2026-11-04 20:20 CET: Terra na výslovný Mílův pokyn lokálně opravila
   dvě selhání GitHub CI v testech komentářů. Mockovaný stdin kontrakt
   nevyhledává skutečné binárky; Orus má samostatný kontrakt celého textu

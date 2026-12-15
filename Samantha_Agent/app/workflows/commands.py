@@ -630,7 +630,7 @@ WORKFLOW_COMMANDS: tuple[WorkflowCommand, ...] = (
     WorkflowCommand(
         command_id="backup_project_recovery",
         title="Ostra recovery zaloha PythonMF/Samantha",
-        purpose="Vytvoří recovery snapshot projektu a konzistentní doplněk nakonfigurovaného Camina; krátce pozastaví a vrátí vlastní službu.",
+        purpose="Vytvoří šifrovanou zálohu PythonMF a vybraných dat Codexu. Živý archiv Camina se zálohuje jen na výslovný požadavek.",
         aliases=(
             "uloz aktualni stav na externi disk",
             "zalohuj nas projekt na externi disk",

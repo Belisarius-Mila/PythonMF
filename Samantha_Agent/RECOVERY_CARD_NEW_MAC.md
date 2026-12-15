@@ -1,6 +1,6 @@
 # Recovery karta: nový Mac + externí záloha
 
-Aktualizováno 2026-10-19. Hlavní podrobný návod je nyní v prostém textu:
+Aktualizováno 2026-12-15. Podrobný postup najdeš v souboru
 
 [OBNOVA_SAMANTHY_NOVY_MAC.txt](OBNOVA_SAMANTHY_NOVY_MAC.txt)
 
@@ -29,9 +29,10 @@ vybrané originální Codex sessions jsou samostatně zahrnuté.
 **Živý archiv Camina má samostatný šifrovaný doplněk**
 `20261019_212828-78238a8a` v `SamanthaBackups/camino_snapshots/`:
 čtyři databáze, média, filmové projekty, konfigurace a přesný serverový release.
-Obnovuj jej podle kapitol 1.4 a 12 TXT spolu s projektovým snapshotem.
-Aktualizované recovery zálohování tento doplněk pořizuje automaticky;
-starší projektový snapshot z 18. 10. tím změněn nebyl.
+Jde o historický doplněk. Od změny 15. 12. 2026 se živý archiv zahrnuje
+jen na výslovnou žádost. Údaj `Camino supplement: not_requested` v manifestu
+znamená, že snímek tento archiv neobsahuje. Pro samostatně vyžádanou
+obnovu archivu ověř ID a datum doplňku podle kapitol 1.4 a 12 TXT.
 
 ## Co nedělat
 
