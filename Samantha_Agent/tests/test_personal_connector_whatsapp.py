@@ -1117,6 +1117,84 @@ class SearchHistoryTests(unittest.TestCase):
         rows,_,_=parse_text(b'[04/30/24, 9:15:00 PM] Test: English','mdy')
         self.assertEqual(rows[0]['body'],'English')
 
+    def test_captioned_omissions_are_media_without_guessing_from_prose(self):
+        from app.personal_connector_export import parse_text
+        self.export_fixture()
+        self.txt.write_text(
+            '[10. 4. 2023 08:04:00] Eva: \u200ePrvní řádek\nDruhá věta \u200evideo vynecháno\n\n'
+            '[10. 4. 2023 08:05:00] Eva: Na louce \u200eobrázek vynechán\n'
+            '[10. 4. 2023 08:06:00] Test: Zápis \u200edokument vynechán\n'
+            '[10. 4. 2023 08:07:00] Test: Text \u200f<voice message omitted>\n'
+            '[10. 4. 2023 08:08:00] Test: Proč je v textu video vynecháno\n'
+            '[10. 4. 2023 08:09:00] Test: \u200eVideo vynecháno včera\n'
+            '[10. 4. 2023 08:10:00] Eva: <příloha: film.mov>\n')
+        rows,_,_=parse_text(self.txt.read_bytes())
+        self.assertEqual([r['kind'] for r in rows],['video','photo','document','audio','text','text','video'])
+        self.assertEqual([r['body'] for r in rows[:4]],['První řádek\nDruhá věta','Na louce','Zápis','Text'])
+        plan=self.check_export(self.txt)
+        self.assertEqual((plan['media_records'],plan['omitted'],plan['missing_files'],plan['files']),(5,4,1,0))
+        self.save_archive(plan)
+        result=self.media(contact_alias='Team',media_type='video',keywords=['druha veta'],context_minutes=0)
+        self.assertEqual(result['total_matches'],1)
+        self.assertFalse(result['matches'][0]['available_locally'])
+        self.assertNotIn('media_id',result['matches'][0])
+        self.assertEqual(self.query(contact_alias='Team',keywords=['druha veta'])['total_matches'],0)
+
+    def test_zip_utf8_without_flag_requires_one_safe_matching_reference(self):
+        import unicodedata,zipfile
+        self.export_fixture()
+        class NoFlag(zipfile.ZipInfo):
+            def _encodeFilenameFlags(self):
+                return self.filename.encode('utf-8'),self.flag_bits & ~0x800
+        nfd=unicodedata.normalize('NFD','snímek.jpg')
+        literal=nfd.encode().decode('cp437')
+        def fixture(refs,extra=False):
+            with zipfile.ZipFile(self.export,'w') as archive:
+                archive.writestr('_chat.txt',''.join(
+                    f'[10. 4. 2023 08:05:00] Eva: <příloha: {name}>\n' for name in refs))
+                archive.writestr(NoFlag('media/'+nfd),self.image.read_bytes())
+                if extra:
+                    archive.writestr('snímek.jpg',b'other')
+            with zipfile.ZipFile(self.export) as archive:
+                self.assertEqual(archive.namelist()[1],'media/'+literal)
+        fixture(['snímek.jpg'])
+        plan=self.check_export(self.export)
+        self.assertEqual((plan['files'],plan['missing_files'],plan['unreferenced']),(1,0,0))
+        self.assertEqual(self.save_archive(plan)['files_checked'],1)
+        self.assertEqual(self.save_archive(self.check_export(self.export))['unchanged'],1)
+        hit=self.media(contact_alias='Team',media_type='photo',keywords=['snimek'])['matches'][0]
+        self.assertEqual(hit['file_name'],'snímek.jpg')
+        self.assertEqual(self.preview(hit['media_id'])['source'],'iphone_zip')
+        fixture([literal])
+        self.assertEqual(self.check_export(self.export)['files'],1)
+        fixture(['snímek.jpg',literal])
+        with self.assertRaises(ConnectorError): self.check_export(self.export)
+        fixture(['snímek.jpg'],extra=True)
+        with self.assertRaises(ConnectorError): self.check_export(self.export)
+
+    def test_imported_photo_caption_can_locate_only_a_nearby_video_in_scope(self):
+        self.export_fixture()
+        self.content=('[10. 4. 2023 23:56:00] Eva: <příloha: snímek.jpg> Na výletě s dědou\n'
+                      '[11. 4. 2023 00:01:00] Eva: <příloha: ukazka.mp4>\n'
+                      '[11. 4. 2023 00:30:00] Eva: Video vynecháno\n')
+        self.write_zip(['ukazka.mp4'])
+        self.save_archive(self.check_export(self.export))
+        self.txt.write_text('[11. 4. 2023 00:01:00] Test: Video vynecháno\n')
+        self.save_archive(self.check_export(self.txt,alias='Fixture'))
+        query=dict(all_allowed=True,media_type='video',keywords=['děda'],from_date='2023-04-10',to_date='2023-04-11')
+        result=self.media(**query,context_minutes=5)
+        self.assertEqual(result['total_matches'],1)
+        row=result['matches'][0]
+        self.assertEqual(row['chat_alias'],'Team')
+        self.assertEqual(row['nearby_match'],dict(relative_seconds=-300,matched_terms=['děda']))
+        self.assertEqual(row['direct_matches'],{})
+        self.assertNotIn('výletě',json.dumps(result,ensure_ascii=False))
+        self.assertEqual(self.media(**query,context_minutes=4)['total_matches'],0)
+        self.assertEqual(self.media(**query,context_minutes=0)['total_matches'],0)
+        self.assertEqual(self.media(**dict(query,from_date='2023-04-11'))['total_matches'],0)
+        self.toggle(self.gid,False)
+        self.assertEqual(self.media(**query)['total_matches'],0)
+
     def test_archive_rechecks_source_consent_and_revoked_token(self):
         self.export_fixture()
         plan=self.check_export(self.txt)
@@ -1254,6 +1332,52 @@ class SearchHistoryTests(unittest.TestCase):
         self.assertEqual(len(_merge_overlaps([a,(*b[:2],'different')])),2)
         self.assertEqual(len(_merge_overlaps([(*a[:2],None),(*b[:2],None)])),2)
         self.assertEqual(len(_merge_overlaps([a,(b[0],dict(b[1],sender='Else'),b[2])])),2)
+        later=(b[0],dict(b[1],sent_at='2024-01-01T04:05:02+01:00'),b[2])
+        self.assertEqual(_merge_overlaps([later,a])[0][1]['sources'],['whatsapp_mac','iphone_zip'])
+        self.assertEqual(len(_merge_overlaps([a,later])),1)
+        self.assertEqual(len(_merge_overlaps([a,later,later])),3)
+        self.assertEqual(len(_merge_overlaps([a,(*later[:2],'different')])),2)
+        weak=[(rank,dict(info,caption='Test',file_name='test.jpg'),None) for rank,info,_ in (a,later)]
+        self.assertEqual(len(_merge_overlaps(weak)),2)
+
+    def test_clock_skew_needs_a_unique_pair_and_the_same_sender_and_text(self):
+        from app.personal_connector_unified import text_stream
+        def combine(local,imported,sender='Eva',body='Důkaz',mine=False):
+            live=[(t,False,'\u200eDůkaz',1) for t in local]
+            rows=[dict(stamp=t,sender=sender,body=body,mine=mine,source='iphone_txt') for t in imported]
+            return [item[0] for item in text_stream(live,rows,'Team',{1:'Eva'})]
+        self.assertEqual(combine([10],[13]),[10])
+        self.assertEqual(combine([10],[8]),[10])
+        self.assertEqual(combine([10],[14]),[14,10])
+        self.assertEqual(combine([10],[11],sender='Petr'),[11,10])
+        self.assertEqual(combine([10],[11],sender=''),[11,10])
+        self.assertEqual(combine([10],[11],body='Dukaz'),[11,10])
+        self.assertEqual(combine([10],[11],mine=True),[11,10])
+        self.assertEqual(combine([10],[12,11]),[12,11,10])
+        self.assertEqual(combine([12,10],[11]),[12,11,10])
+        self.assertEqual(combine([12,10],[12,11]),[12,10])
+        self.assertEqual(combine([10],[11,10]),[11,10])
+        self.assertEqual(combine([20,10],[21,15,9]),[20,15,10])
+
+    def test_named_missing_file_enriches_omission_without_losing_caption(self):
+        self.export_fixture()
+        header='[10. 4. 2023 08:05:00] Eva: '
+        self.txt.write_text(header+'Na louce \u200eobrázek vynechán\n')
+        self.save_archive(self.check_export(self.txt))
+        self.txt.write_text(header+'<attached: snímek.jpg>\n')
+        self.assertEqual(self.save_archive(self.check_export(self.txt))['updated'],1)
+        self.assertEqual(self.save_archive(self.check_export(self.txt))['unchanged'],1)
+        self.content=self.txt.read_text()
+        self.write_zip()
+        self.assertEqual(self.save_archive(self.check_export(self.export))['updated'],1)
+        self.txt.write_text(header+'Na louce \u200eobrázek vynechán\n')
+        self.assertEqual(self.save_archive(self.check_export(self.txt))['unchanged'],1)
+        rows=self.media(contact_alias='Team',media_type='photo',keywords=['louce'])['matches']
+        self.assertEqual(len(rows),1)
+        self.assertTrue(rows[0]['available_locally'])
+        self.assertEqual(rows[0]['file_name'],'snímek.jpg')
+        self.txt.write_text(header+'U rybníka \u200eobrázek vynechán\n')
+        self.assertEqual(self.save_archive(self.check_export(self.txt))['added'],1)
 
     def test_omitted_placeholder_then_full_zip_has_no_duplicate(self):
         self.export_fixture()

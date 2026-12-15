@@ -109,6 +109,13 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
   i u odkazů v běžném textu. Prázdná cesta neprokazuje smazání. Ověřeno
   místními agregacemi a izolovaným testem diagnostiky a odebrání přístupu.
 
+- Doplnění 15122026 pro exporty z iPhonu. Před odstraněním směrových znaků
+  zachovej informaci o značce vynechané přílohy za popiskem. ZIP bez příznaku
+  UTF-8 může obsahovat názvy v UTF-8. Alternativní dekódování přijmi jen při
+  jednoznačné vazbě na text chatu, kolizi odmítni. Při zkoušce odděl počet
+  příloh, odkazovaných souborů a unikátních obsahů. Ověřeno dvěma průchody
+  vybraného exportu v paměti a izolovanými testy včetně kolizí.
+
 ### LL-144 — Volitelná složka nesmí změnit původní žádost o fotografii
 
 - Problém: přidání volby složky může změnit otisk starého požadavku nebo

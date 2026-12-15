@@ -126,6 +126,8 @@ def _overview(rows,sizes):
     found=wanted & sizes.keys()
     return dict(records=len(rows),first=_date(min(dated)) if dated else None,last=_date(max(dated)) if dated else None,
                 media_records=sum(r['kind']!='text' for r in rows),files=len(found),
+                omitted=sum(r['kind']!='text' and not r['filename'] for r in rows),
+                missing_files=len(wanted-found),
                 unreferenced=len(sizes.keys()-wanted),bytes=sum(sizes[k] for k in found))
 
 
@@ -219,8 +221,10 @@ def _records(db,grant,rows,sizes,open_entry,plan,source,info):
             previous=events.get(_event(message),[])
             if len(previous)==counts[_event(message)]==1:
                 prior_id,prior_item=previous[0]
-                if (not prior_item['filename'] or not key or
-                        (row.get('sha') and row['sha']==prior_item.get('sha') and row['body']==prior_item['body'])):
+                compatible=not (row['body'] and prior_item['body'] and row['body']!=prior_item['body'])
+                prior_key=(prior_item['filename'] or '').casefold()
+                if compatible and (not prior_key or not key or key==prior_key or
+                                   (row.get('sha') and row['sha']==prior_item.get('sha'))):
                     ident=prior_id
             elif not previous and key and len(existing.get(key,[]))==1 and counts[_event(message)]==1:
                 prior_id,prior_item=existing[key][0]
@@ -245,10 +249,21 @@ def _records(db,grant,rows,sizes,open_entry,plan,source,info):
             enrich_sender=prior['mine'] is None and row['mine'] is not None
             enrich_time=prior['stamp'] is None and row['stamp'] is not None
             if (not row.get('sha') or prior.get('sha') and available(prior)) and not enrich_time:
-                if not enrich_sender:
+                # Preserve a good file when replaying a text-only export. A named
+                # reference can still enrich an omission before the file arrives.
+                changes={}
+                if enrich_sender:
+                    changes['mine']=row['mine']
+                if not prior['filename'] and key:
+                    changes.update(filename=row['filename'],mime=row['mime'])
+                if not prior['body'] and row['body']:
+                    changes['body']=row['body']
+                if not changes:
                     skipped+=1
                     continue
-                row={**prior,'mine':row['mine']}
+                row={**prior,**changes}
+            if not row['body']:
+                row['body']=prior['body']
             if row['mine'] is None:
                 row['mine']=prior['mine']
             updated+=1

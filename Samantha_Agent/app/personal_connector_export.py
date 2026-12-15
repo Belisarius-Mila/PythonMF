@@ -81,11 +81,26 @@ def _header(line, order):
     return int(local.timestamp()-APPLE_EPOCH),body,local.utcoffset()!=local.replace(fold=1).utcoffset()
 
 
+def _omission(text,raw_last):
+    """Keep the caption. iOS prefixes an inline omission with a direction mark."""
+    whole=OMITTED.get(_fold(text.strip('<> ')))
+    if whole:
+        return whole,''
+    # Do not reinterpret a sentence ending in the same words as an attachment.
+    _,mark,tail=raw_last.rstrip().replace('\u200f','\u200e').rpartition('\u200e')
+    tail=tail.strip()
+    if mark and tail and text.endswith(tail):
+        kind=OMITTED.get(_fold(tail.strip('<> ')))
+        if kind:
+            return kind,text[:-len(tail)].rstrip()
+    return 'text',text
+
+
 def parse_text(data,order='dmy'):
     if order not in ('dmy','mdy') or len(data)>MAX_TEXT:
         reject()
     try:
-        decoded=data.decode('utf-8-sig').translate(BIDI)
+        decoded=data.decode('utf-8-sig')
     except UnicodeDecodeError:
         reject('Text exportu musí být v UTF-8.')
     if '\x00' in decoded:
@@ -93,11 +108,14 @@ def parse_text(data,order='dmy'):
     rows=[]
     ignored=ambiguous=0
     lines=None
-    for line in decoded.splitlines():
+    for raw in decoded.splitlines():
+        line=raw.translate(BIDI)
         header=_header(line,order)
         if header is None:
             if lines is not None:
                 lines.append(line)
+                if line.strip():
+                    rows[-1]=(stamp,sender.strip(),lines,raw)
             elif line.strip():
                 ignored+=1
             continue
@@ -109,12 +127,12 @@ def parse_text(data,order='dmy'):
             continue
         ambiguous+=int(fold)
         lines=[text]
-        rows.append((stamp,sender.strip(),lines))
+        rows.append((stamp,sender.strip(),lines,raw))
         if len(rows)>MAX_ROWS:
             reject('Příliš mnoho řádků v jednom exportu.')
     messages=[]
     occurrences=Counter()
-    for stamp,sender,parts in rows:
+    for stamp,sender,parts,raw_last in rows:
         text='\n'.join(parts).strip()
         if not text:
             ignored+=1
@@ -128,9 +146,8 @@ def parse_text(data,order='dmy'):
             filename=safe_name(attachment.group(1) or attachment.group(2))
             text=(text[:attachment.start()]+text[attachment.end():]).strip()
             kind,mime=classify(filename)
-        elif _fold(text.strip('<> ')) in OMITTED:
-            kind=OMITTED[_fold(text.strip('<> '))]
-            text=''
+        else:
+            kind,text=_omission(text,raw_last)
         key=(stamp,sender,text,filename,kind)
         occurrences[key]+=1
         messages.append(dict(stamp=stamp,sender=sender,body=text,filename=filename,kind=kind,
@@ -182,6 +199,27 @@ def _members(archive):
     return entries
 
 
+def _match_names(entries,rows):
+    """Some iOS ZIPs store UTF-8 bytes without setting the UTF-8 flag."""
+    wanted={r['filename'].casefold() for r in rows if r['filename']}
+    matched={}
+    for key,item in entries.items():
+        if not item.flag_bits & 0x800 and not item.filename.isascii():
+            try:
+                # Reverse zipfile's CP437 decoding before normalization or case folding.
+                decoded=item.filename.rsplit('/',1)[-1].encode('cp437').decode('utf-8')
+            except UnicodeError:
+                pass
+            else:
+                alternate=unicodedata.normalize('NFC',decoded.strip()).casefold()
+                if alternate!=key and alternate in wanted:
+                    if key in wanted or alternate in entries or alternate in matched:
+                        reject('ZIP obsahuje nejednoznačné názvy příloh.')
+                    key=safe_name(decoded).casefold()
+        matched[key]=item  # Always open the original, validated ZipInfo.
+    return matched
+
+
 def digest(stream,expected):
     h=hashlib.sha256()
     total=0
@@ -228,5 +266,6 @@ def read_export(path,order):
             yield 'standalone',[row],{name.casefold():info.st_size},standalone,0,0,info
             return
         rows,ignored,ambiguous=parse_text(text,order)
+        entries=_match_names(entries,rows)
         sizes={k:v.file_size for k,v in entries.items() if v.file_size}
         yield source,rows,sizes,open_entry if entries else None,ignored,ambiguous,info

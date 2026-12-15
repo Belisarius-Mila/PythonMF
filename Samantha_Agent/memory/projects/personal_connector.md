@@ -1,5 +1,30 @@
 # Samantha Personal Connector
 
+## 2026-12-15 20:50 CET — Ověření a oprava importu z iPhonu
+
+**Hotovo**
+Vybraný export pokrývá období, které na Macu chybí. Místní oprava přiřadí
+i názvy s chybně označeným kódováním a zachová popisky vynechaných příloh.
+Kontrola před uložením rozlišuje vynechané přílohy a chybějící soubory.
+Při hledání videa lze využít také popisky okolních importovaných fotografií.
+
+**Rozhodnutí**
+Schválená byla oprava a zkouška. Nasazená verze 0.6.0 zůstala beze změny.
+Původní ZIP i WhatsApp zůstaly pouze ke čtení. Žádný trvalý import.
+Při nejisté shodě autora či obsahu mohou zůstat výsledky z obou zdrojů.
+
+**Další krok**
+Samostatně schválit vydání opravy pro Mac.
+
+**Navrhované další kroky**
+Před trvalým importem potvrdit chat a cílové úložiště. Potom ověřit
+hledání a náhled z iPhonu. Zmínka v okolí videa sama neurčuje jeho obsah.
+
+**Technický důkaz**
+Dvě načtení vybraného ZIPu do SQLite v paměti s kontrolou SHA-256
+a simulovaným úložištěm médií. Opakování bez nových či změněných záznamů.
+Skutečný zápis souborů a náhled prošly na syntetických datech.
+
 ## 2026-12-15 19:38 CET — Místní archiv a kontrola historie WhatsAppu
 
 **Hotovo**

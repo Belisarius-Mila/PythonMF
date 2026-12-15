@@ -5,13 +5,14 @@ from contextlib import contextmanager
 from datetime import datetime
 import hashlib
 import hmac
+from itertools import chain
 import json
 import re
 
 from app.personal_connector import ConnectorError
 from app.personal_connector_archive import fetch
 from app.personal_connector_archive_files import available, original
-from app.personal_connector_unified import LIMITATION, filters, in_time, sender_for
+from app.personal_connector_unified import LIMITATION, filters, in_time, overlap_pairs, sender_for
 from app.personal_connector_groups import UNKNOWN, group_members, member_labels, scope_error
 from app.personal_connector_media_files import checked_file, local_stamp, make_preview, media_folders
 from app.personal_connector_search import (
@@ -95,7 +96,7 @@ def _terms(text, patterns):
     return [term for term, rx in patterns if rx.search(folded)]
 
 
-def _nearby(db, chat, group, start, end, patterns, extra=()):
+def _nearby(db, chat, group, start, end, patterns, extra=(), captions=()):
     # One ordered pass per chat. No N+1 scans, no adjacent message bodies in results.
     times, hits = [], []
     for stamp, text in db.execute("""
@@ -108,9 +109,11 @@ def _nearby(db, chat, group, start, end, patterns, extra=()):
         if terms:
             times.append(stamp)
             hits.append(terms)
-    if extra:
+    if extra or captions:
         combined=list(zip(times,hits))
-        for row in extra:
+        for row in chain(extra,captions):
+            if row['stamp'] is None or not row['body']:
+                continue
             terms=_terms(row['body'],patterns)
             if terms:
                 combined.append((row['stamp'],terms))
@@ -174,30 +177,31 @@ def _origin(archived):
 
 
 def _merge_overlaps(hits):
-    """Match one-to-one within the same sender and second. Never use size alone."""
-    merged=[]
-    live={}
-    for rank,info,sha in hits:
+    """Clock skew is admissible for identical hashes, never for metadata alone."""
+    events=[]
+    for i,(_,info,sha) in enumerate(hits):
         sender=info['sender']
-        key=None
-        if info['sent_at'] and sender not in (UNKNOWN,'Neznámý autor') and info['size_bytes']:
-            event=info['chat_alias'],sender.casefold(),info['sent_at'],info['media_type'],info['size_bytes']
-            if sha:
-                key=(*event,'sha',sha)
-            elif info['file_name'] and info['caption']:
-                key=(*event,'metadata',info['file_name'],info['caption'])
-        if key and info['source']=='whatsapp_mac':
-            live.setdefault(key,[]).append(len(merged))
-        elif key and live.get(key):
-            index=live[key].pop()
-            old_rank,old=merged[index]
-            best=(rank,info) if (bool(info.get('media_id')),info['available_locally'])>=(
-                bool(old.get('media_id')),old['available_locally']) else (old_rank,old)
-            best[1]['sources']=[old['source'],info['source']]
-            merged[index]=best
+        if not info['sent_at'] or not sender or sender in (UNKNOWN,'Neznámý autor') or not info['size_bytes']:
             continue
-        merged.append((rank,info))
-    return merged
+        event=info['chat_alias'],sender.casefold(),bool(info.get('from_me')),info['media_type'],info['size_bytes']
+        if sha:
+            key=(*event,'sha',sha)
+        elif info['file_name'] and info['caption']:
+            key=(*event,'metadata',info['sent_at'],info['file_name'],info['caption'])
+        else:
+            continue
+        second=int(datetime.fromisoformat(info['sent_at']).timestamp())
+        events.append((i,second,key,info['source']=='whatsapp_mac'))
+    merged=[(rank,info) for rank,info,_ in hits]
+    for native,imported in overlap_pairs(events):
+        rank,info=merged[imported]
+        old_rank,old=merged[native]
+        if (bool(info.get('media_id')),info['available_locally'])<(
+                bool(old.get('media_id')),old['available_locally']):
+            rank,info=old_rank,old
+        merged[native]=(rank,dict(info,sources=[old['source'],hits[imported][1]['source']]))
+        merged[imported]=None
+    return [hit for hit in merged if hit is not None]
 
 
 def search_media(connector, args):
@@ -251,7 +255,7 @@ def search_media(connector, args):
             imported+=len(archive)
             features=indexed(connector,grant)
             times, hits = _nearby(db, chat, group, start, end, patterns,
-                                 fetch(connector,grant,False,start,end)) if patterns and minutes else ([], [])
+                                 fetch(connector,grant,False,start,end),archive) if patterns and minutes else ([], [])
             for item, kind, archived in _items(db,chat,group,start,end,archive):
                 if kind_filter not in ('all',kind) or not in_time(item.stamp,window):
                     continue

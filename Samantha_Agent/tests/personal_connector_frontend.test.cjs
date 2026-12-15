@@ -20,7 +20,7 @@ function fixture({native=true,loseSend=false,losePreview=false,contacts=[]}={}){
     const body=JSON.parse(options.body);if (!url.endsWith('/preview-photo')) posts.push({url,body});
     if(url.endsWith('/control')&&body.action.endsWith('_downloads'))downloads=body.action==='enable_downloads';
     if(body.action==='archive_plan')return {ok:true,json:async()=>({alias:body.alias,input:'test.zip',records:2,
-      media_records:1,files:1,bytes:1024,target:'mac',unreferenced:0,ignored:0,ambiguous_times:0,token:'one-use'})};
+      media_records:2,files:1,omitted:1,missing_files:0,bytes:1024,target:'mac',unreferenced:0,ignored:0,ambiguous_times:0,token:'one-use'})};
     if(body.action==='archive_import')return {ok:true,json:async()=>({alias:'Test',added:2,updated:0,unchanged:0})};
     if(body.action==='archive_analyze')return {ok:true,json:async()=>({indexed:1,scenes:2,semantic:true,speech:false})};
     if(body.action==='history_diagnostics'){
@@ -157,6 +157,8 @@ test('the archive plan is single use and analysis requires a separate explicit c
  await e.archiveSelect.handlers.click();
  assert.equal(e.archiveSave.disabled,true);
  assert.match(e.archiveSummary.textContent,/test.zip/);
+ assert.match(e.archiveSummary.textContent,/Přílohy vynechané WhatsAppem 1/);
+ assert.match(e.archiveSummary.textContent,/Chybějící pojmenované soubory 0/);
  e.archiveChecked.checked=true; e.archiveChecked.handlers.change();
  assert.equal(e.archiveSave.disabled,false);
  e.archiveMe.value='Test';e.archiveMe.handlers.change();

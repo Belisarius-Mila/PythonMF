@@ -1,8 +1,10 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
-## Historie a média, místní vývoj MCP 0.6.0
+## Historie a média, MCP 0.6.0
 
-Dosud bez nového vydání. Na Macu otevři přes localhost v Cockpitu Servis →
+Mac f69c5071 a soukromý plugin 0.6.0 byly vydány. Následná oprava importéru
+a hledání v popiscích je zatím jen v místním vývoji.
+Na Macu otevři přes localhost v Cockpitu Servis →
 Osobní konektor. Diagnostika, výběr souboru, zápis i spuštění analýzy jsou
 dostupné jen místně. ChatGPT má nad historií pouze stávající čtecí nástroje.
 
@@ -30,6 +32,18 @@ dostupné jen místně. ChatGPT má nad historií pouze stávající čtecí ná
    vstupem importu. Není ověřeno bezpečné rozhraní pro čtení chatu z konkrétní
    autorizované zálohy. Záloha se neotevírá, neobnovuje ani nedešifruje.
 
+### Oprava importu po první zkoušce na iPhonu, zatím bez nasazení
+
+- Vynechaná příloha má vlastní typ a může mít popisek. Její značka se
+  v textu zprávy nehledá. Plán odděluje výslovná vynechání, chybějící
+  pojmenované soubory a nepřiřazené položky ZIPu.
+- U ZIPu bez příznaku UTF-8 se použije alternativní název pouze při jasné
+  shodě s odkazem v historii. Položka se otevírá původním ověřeným ZipInfo.
+  Shodné názvy po opravě nebo dvě možná přiřazení zastaví import.
+- Chybějící soubor lze doplnit postupně bez ztráty popisku. Při hledání
+  v okolí přílohy se počítají i datované popisky z téhož povoleného chatu
+  a období. Okolní text se nevrací a shoda sama nedokazuje obsah videa.
+
 ### WH3 — ukládání a opakovaný import
 
 Mac zůstává živým zdrojem pouze pro čtení. Soukromá SQLite uchovává importy
@@ -51,8 +65,10 @@ Odebrání oprávnění nesmaže uložená data. Pro nový přístup je třeba n
   datum pořízení z EXIF jsou samostatné. Z originálu se neodesílá celé EXIF.
   Záznamy Macu bez analýzy se plošně nečtou kvůli výpočtu otisků.
 - Dvojice shodných textů se spojuje podle chatu, autora, sekundy a celého
-  textu. Současné opakované zprávy si zachovají násobnost. Média se mezi
-  zdroji slučují jen při dostatečných shodách. Při odlišných označeních
+  textu. Současné opakované zprávy si zachovají násobnost. Místní oprava
+  po přesných shodách dovolí časový rozdíl do tří sekund jen pro vzájemně
+  jednoznačnou dvojici. U médií vyžaduje pro takový posun také shodný
+  SHA-256. Samotná velikost souboru nestačí. Při odlišných označeních
   autorů nebo chybějících otiscích se stejná příloha může objevit vícekrát.
 
 ### WH4 a WH5 — hledání a obsah

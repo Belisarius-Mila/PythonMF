@@ -414,6 +414,7 @@ el('archiveSelect').addEventListener('click',()=>run(async()=>{
     const when=plan.first?historyDate(plan.first)+' – '+historyDate(plan.last):'čas odeslání není znám';
     el('archiveSummary').textContent=[plan.alias,plan.input,when,plan.records+' záznamů',
       plan.media_records+' příloh',plan.files+' dostupných souborů',
+      'Přílohy vynechané WhatsAppem '+plan.omitted,'Chybějící pojmenované soubory '+plan.missing_files,
       'Média nejvýše '+(plan.bytes/1048576).toFixed(1)+' MiB','Cíl '+plan.target,
       'Nepřiřazené soubory '+plan.unreferenced,'Přeskočené řádky '+plan.ignored,
       'Nejednoznačné časy při změně času '+plan.ambiguous_times].join(' · ');
