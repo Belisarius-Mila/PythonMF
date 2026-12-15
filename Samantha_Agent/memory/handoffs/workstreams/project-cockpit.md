@@ -1,5 +1,13 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-15 20:53 CET — Pošta Samanthy po návratu z Googlu
+
+Nasazené P0/P1 a soukromý klient Desktop jsou připravené. Výměna kódu
+selhala na chybějících kořenech TLS v Pythonu. Oprava používá certifi
+pro oba servery Googlu. Dva regresní testy a přímé spojení bez přihlašovacích
+údajů prošly. Po vydání zkontrolovat živý stav. Pokud chybí připojení,
+vyžádat nový souhlas jen pro Samanthu a ověřit první obnovu metadat.
+
 ## 2026-12-15 19:35 CET — Pošta Samanthy v Cockpitu, P0 a P1 místně
 
 Pošta Samanthy má uzamčený místní panel, šest ukázek a samostatný adaptér Gmail

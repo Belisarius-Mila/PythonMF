@@ -3,9 +3,12 @@ import http.client
 import json
 import random
 import re
+import ssl
 import time
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode
+
+import certifi
 
 from . import MailError, SCOPE
 from .local import Keychain, read_private
@@ -14,7 +17,12 @@ from .oauth import authorize
 
 
 def request(host, path, *, bearer=None, form=None, limit=1_000_000):
-    connection = http.client.HTTPSConnection(host, timeout=12)
+    # Python.org on macOS can have an empty default trust store.
+    try:
+        context = ssl.create_default_context(cafile=certifi.where())
+    except OSError:
+        raise MailError("offline") from None
+    connection = http.client.HTTPSConnection(host, timeout=12, context=context)
     try:
         if form is not None:
             connection.request("POST", path, urlencode(form),

@@ -1,3 +1,9 @@
+## 2026-12-15 20:53 CET — Gmail pouze pro čtení
+
+Oddělený panel P0/P1 je nasazený, klient Desktop je na Macu. Oprava TLS
+se týká jen Pošty Samanthy. Při navázání ověřit připojení a čas obnovy
+v místním panelu. Viz handoff a TVBCP project-cockpit.
+
 ## 2026-12-15 19:35 CET — Pošta Samanthy v Cockpitu, P0 a P1 místně
 
 Mílovo zadání v1 je vyřízené v samostatném modulu. Nepřidávat účet do původního

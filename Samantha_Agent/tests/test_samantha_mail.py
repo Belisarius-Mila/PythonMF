@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import secrets
+import ssl
 import threading
 import time
 import unittest
@@ -12,9 +13,11 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 
+import certifi
+
 from app.file_persistence import atomic_write_json
 from app.samantha_mail import demo, MailError, SCOPE
-from app.samantha_mail.gmail import Gmail, retry_seconds
+from app.samantha_mail.gmail import Gmail, request, retry_seconds
 from app.samantha_mail.local import Keychain, read_private
 from app.samantha_mail.message import metadata, preview
 from app.samantha_mail.oauth import authorization_url, validate_callback
@@ -37,6 +40,35 @@ class Fixture(unittest.TestCase):
         self.vault = Mock()
         self.vault.load.return_value = "mock-refresh"
         self.stop = threading.Event()
+
+
+class TransportTests(unittest.TestCase):
+    def test_oauth_and_gmail_verify_hosts_with_project_roots(self):
+        with patch("app.samantha_mail.gmail.http.client.HTTPSConnection") as connect, \
+                patch("app.samantha_mail.gmail.ssl.create_default_context",
+                      wraps=ssl.create_default_context) as create:
+            response = connect.return_value.getresponse.return_value
+            response.status = 200
+            response.read.return_value = b"{}"
+            for host, path, args in (
+                ("oauth2.googleapis.com", "/token", {"form": {"code": "fixture"}}),
+                ("gmail.googleapis.com", "/gmail/v1/users/me/profile", {"bearer": "fixture"}),
+            ):
+                with self.subTest(host=host):
+                    request(host, path, **args)
+                    create.assert_called_once_with(cafile=certifi.where())
+                    context = connect.call_args.kwargs["context"]
+                    self.assertTrue(context.check_hostname)
+                    self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+                    self.assertGreater(context.cert_store_stats()["x509_ca"], 0)
+                    create.reset_mock()
+
+    def test_unavailable_roots_stop_before_sending_credentials(self):
+        with patch("app.samantha_mail.gmail.http.client.HTTPSConnection") as connect, \
+                patch("app.samantha_mail.gmail.ssl.create_default_context", side_effect=ssl.SSLError()):
+            with self.assertRaisesRegex(MailError, "^offline$"):
+                request("oauth2.googleapis.com", "/token", form={"code": "fixture"})
+            connect.assert_not_called()
 
 
 class OAuthTests(Fixture):

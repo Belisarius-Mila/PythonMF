@@ -4248,3 +4248,27 @@ Koncepty, odesílání a přístup z telefonu mají samostatný plán v DISCOVER
 **Technický důkaz**
 
 Prošlo 29 cílených testů a ukázka v místním WebKitu. Google a Klíčenka byly simulované.
+
+## 2026-12-15 20:53 CET — Ověření spojení Pošty Samanthy s Googlem
+
+**Hotovo**
+
+Google přijímá přihlášení Samanthy. Pošta nyní v opravené verzi ověřuje
+certifikáty obou serverů Googlu i na Macu s prázdným úložištěm Pythonu.
+
+**Rozhodnutí**
+
+Dosavadní rozsah přístupu pouze pro čtení zůstává stejný.
+
+**Další krok**
+
+Po vydání ověřit nové připojení a první synchronizaci metadat.
+
+**Navrhované další kroky**
+
+Ověřit obnovení po spánku a výzvu k souhlasu po vypršení testovacího přístupu.
+
+**Technický důkaz**
+
+Dva testy ověřily kontrolu jména serveru, certifikátů a zastavení při
+chybě kořenů. Oba servery odpověděly přes ověřené TLS bez údajů účtu.

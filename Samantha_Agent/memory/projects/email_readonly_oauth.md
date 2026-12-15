@@ -1,3 +1,12 @@
+## 2026-12-15 20:53 CET — Připojení Pošty Samanthy na Macu
+
+P0/P1 byly nasazeny. Oddělený klient Desktop je v režimu Testing s jediným
+testerem. Účet správce projektu není schránka pro čtení. Pro OAuth i Gmail
+používá transport důvěryhodné kořeny z certifi podle LL-025. Prázdné výchozí
+úložiště Pythonu způsobilo chybu offline po úspěšném návratu z prohlížeče.
+Ověřit nový souhlas přes Cockpit, shodu profilu a dokončenou obnovu metadat.
+Stav spojení zjišťovat živě, záznam o návratu prohlížeče nestačí.
+
 ## 2026-12-15 19:35 CET — Pošta Samanthy v Cockpitu, P0 a P1 místně
 
 Nová samostatná rodinná schránka má v app/samantha_mail oddělené režimy vypnuto,
