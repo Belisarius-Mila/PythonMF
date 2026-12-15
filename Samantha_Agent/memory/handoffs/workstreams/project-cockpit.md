@@ -1,5 +1,13 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-15 19:35 CET — Pošta Samanthy v Cockpitu, P0 a P1 místně
+
+Pošta Samanthy má uzamčený místní panel, šest ukázek a samostatný adaptér Gmail
+pouze pro čtení. Výchozí režim je vypnuto. Adresa připravená mimo Git. Přístup k obsahu
+má jen odemčená karta na Macu. 29 testů včetně HTTP a samostatná zkouška ve WebKitu
+prošly na syntetických datech. Běžící Cockpit ani konektor se nezměnily. Nasazení
+a osobní Google souhlas čekají. Viz docs/samantha_mail/NAVOD.md a DISCOVERY.md.
+
 ## 2026-12-03 07:37 CET — DNS oprava vydaná, nové CI ověřené
 
 Hotovo: Nová oprava startu společného FR/IT serveru je na GitHubu v 470e4502

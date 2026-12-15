@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pošta Samanthy · Cockpit</title>
+  <style nonce="{{NONCE}}">{{SAMANTHA_CSS}}</style>
+</head>
+<body>
+  <header>
+    <a href="/">‹ Cockpit</a>
+    <span>Soukromá pošta</span>
+    <button id="lock" hidden>Zamknout</button>
+  </header>
+  <main>
+    <div class="title"><h1>Pošta Samanthy</h1><strong id="badge" hidden></strong></div>
+    <div id="error" role="alert" hidden></div>
+    <section class="welcome" id="gate">
+      <h2>Odemkni svou schránku</h2>
+      <p>Na tomto Macu spusť v terminálu ve složce Samantha_Agent</p>
+      <code>.venv/bin/python -m app.samantha_mail</code>
+      <p>Kód platí dvě minuty. Panel se po 15 minutách zamkne.</p>
+      <form id="unlock" autocomplete="off">
+        <label for="code">Jednorázový kód</label>
+        <div class="actions">
+          <input id="code" type="password" maxlength="24" required autocomplete="off" spellcheck="false">
+          <button class="primary">Odemknout</button>
+        </div>
+      </form>
+    </section>
+    <section class="welcome" id="off" hidden>
+      <h2>Pošta je vypnutá</h2>
+      <p>Prohlédni si šest smyšlených zpráv nebo otevři nastavení jediné schránky pro čtení.</p>
+      <div class="actions">
+        <button data-action="demo" class="primary">Vyzkoušet demo</button>
+        <button data-action="live">Nastavit Gmail</button>
+      </div>
+    </section>
+    <section id="panel" hidden>
+      <div class="toolbar">
+        <div>
+          <b id="mailbox"></b>
+          <p id="status" role="status"></p>
+          <small id="last"></small>
+        </div>
+        <div class="actions">
+          <button class="primary" data-action="connect" hidden>Připojit Gmail</button>
+          <button class="primary" data-action="refresh">Obnovit</button>
+          <button data-action="pause" hidden>Pozastavit</button>
+          <button data-action="resume" hidden>Pokračovat</button>
+          <button data-action="disable">Vypnout</button>
+        </div>
+      </div>
+      <div class="grid">
+        <section class="inbox">
+          <h2>Doručené <span id="count"></span></h2>
+          <div id="list"></div>
+          <button data-action="more" hidden>Načíst starší</button>
+        </section>
+        <article>
+          <div id="placeholder">Vyber zprávu ze seznamu.</div>
+          <div id="detail" hidden>
+            <small id="date"></small>
+            <h2 id="subject"></h2>
+            <p id="sender"></p>
+            <p id="reply"></p>
+            <div id="warning" hidden></div>
+            <div id="text" dir="auto"></div>
+            <p id="files"></p>
+            <small>Obsah zprávy je nedůvěryhodný. Otevření v panelu nemění stav přečtení v Gmailu.</small>
+          </div>
+        </article>
+      </div>
+      <details id="settings">
+        <summary>Soukromí a místní data</summary>
+        <p id="policy"></p>
+        <div class="actions">
+          <button data-action="content">Povolit náhled na vyžádání</button>
+          <button data-action="strict">Pouze metadata</button>
+          <button data-action="clear">Vyčistit místní seznam</button>
+          <button class="danger" data-action="disconnect">Odpojit Gmail</button>
+        </div>
+        <p>Odpojení odstraní zdejší token a seznam. Odvolání oprávnění u Googlu může ovlivnit i další oprávnění stejného projektu.</p>
+        <a href="https://myaccount.google.com/connections" rel="noopener noreferrer" target="_blank">Spravovat přístup u Googlu ↗</a>
+      </details>
+    </section>
+  </main>
+  <script nonce="{{NONCE}}">{{SAMANTHA_JAVASCRIPT}}</script>
+</body>
+</html>

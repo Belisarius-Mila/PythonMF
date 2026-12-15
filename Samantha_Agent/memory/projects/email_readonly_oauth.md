@@ -1,3 +1,13 @@
+## 2026-12-15 19:35 CET — Pošta Samanthy v Cockpitu, P0 a P1 místně
+
+Nová samostatná rodinná schránka má v app/samantha_mail oddělené režimy vypnuto,
+demo a Gmail pouze ke čtení. Žádné zapojení do původních poskytovatelů, Email Cases,
+hodinového agenta, odesílání, konektoru či sdíleného kalendáře. Adresa jen v lokálním
+soukromém souboru, tajemství klienta mimo Git, obnovovací token jen v Klíčence.
+Pětiminutový interval obsluhuje smyčka Cockpitu. Ověření a plán P2–P4 jsou
+v docs/samantha_mail/DISCOVERY.md. Přístup Googlu, skutečný účet, restart a spánek
+zůstávají k živé přejímce po samostatném nasazení a souhlasu.
+
 ## 2026-12-02 16:21 CET — Kompatibilní servisní upgrade pro roli učitele francouzštiny
 
 Po Mílově přesné globální větě registrovaný pause/prepare/upgrade vlastní služby

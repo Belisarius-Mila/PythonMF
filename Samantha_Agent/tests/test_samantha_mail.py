@@ -1,0 +1,352 @@
+"""P1 acceptance 01-05. All storage, clocks, Gmail and Keychain are synthetic."""
+import base64
+import hashlib
+import json
+import secrets
+import threading
+import time
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+from urllib.parse import parse_qs, urlsplit
+
+from app.file_persistence import atomic_write_json
+from app.samantha_mail import demo, MailError, SCOPE
+from app.samantha_mail.gmail import Gmail, retry_seconds
+from app.samantha_mail.local import Keychain, read_private
+from app.samantha_mail.message import metadata, preview
+from app.samantha_mail.oauth import authorization_url, validate_callback
+from app.samantha_mail.service import MailService
+from app.samantha_mail.sync import DAY, retain
+
+ADDRESS = "test-inbox@example.test"
+NOW = 1_800_000_000
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        atomic_write_json(self.root / "account.json", {"account": ADDRESS})
+        atomic_write_json(self.root / "desktop.json", {"installed": {
+            "client_id": "test.apps.googleusercontent.com", "client_secret": "fixture",
+        }})
+        self.vault = Mock()
+        self.vault.load.return_value = "mock-refresh"
+        self.stop = threading.Event()
+
+
+class OAuthTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.grant = dict(scope=SCOPE, access_token="mock-access", token_type="Bearer",
+                          refresh_token="replacement", expires_in=3600)
+        self.profile = dict(emailAddress=ADDRESS.upper(), historyId="opaque")
+        self.http = Mock(side_effect=[(200, self.grant, None), (200, self.profile, None)])
+        self.consent = Mock(return_value={"grant_type": "authorization_code"})
+        self.api = Gmail(self.root, ADDRESS, self.stop, transport=self.http, vault=self.vault, consent=self.consent)
+
+    def test_account_checked_before_token_storage_or_messages(self):
+        self.profile["emailAddress"] = "test-in.box@example.test"
+        with self.assertRaisesRegex(MailError, "account"):
+            self.api.connect()
+        self.vault.store.assert_not_called()
+        self.assertIsNone(self.api.access)
+        self.assertEqual(self.http.call_count, 2)
+        self.assertIn("/profile?", self.http.call_args.args[1])
+
+    def test_missing_and_excess_scopes_stop_before_profile(self):
+        for scope in ("", SCOPE + " other", "other"):
+            self.http.side_effect = [(200, dict(self.grant, scope=scope), None)]
+            with self.assertRaisesRegex(MailError, "scope"):
+                self.api.connect()
+        self.vault.store.assert_not_called()
+
+    def test_denial_and_locked_keychain(self):
+        self.consent.side_effect = MailError("consent")
+        with self.assertRaisesRegex(MailError, "consent"):
+            self.api.connect()
+        self.vault.load.side_effect = MailError("keychain")
+        with self.assertRaisesRegex(MailError, "keychain"):
+            self.api.ready()
+        self.http.assert_not_called()
+        self.vault.store.assert_not_called()
+
+    def test_invalid_grant_does_not_retry(self):
+        self.http.side_effect = [(400, {"error": "invalid_grant", "error_description": "hidden"}, None)]
+        with self.assertRaisesRegex(MailError, "^reauth$"):
+            self.api.ready()
+        self.assertEqual(self.http.call_count, 1)
+        self.vault.store.assert_not_called()
+
+    def test_callback_and_pkce(self):
+        verifier = secrets.token_urlsafe(64)
+        url = authorization_url("client", "http://127.0.0.1:8888/callback", verifier, "ok")
+        query = parse_qs(urlsplit(url).query)
+        expected = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+        self.assertEqual(query["scope"], [SCOPE])
+        self.assertEqual(query["code_challenge"], [expected])
+        self.assertEqual(query["code_challenge_method"], ["S256"])
+        self.assertEqual(query["access_type"], ["offline"])
+        self.assertNotIn(verifier, url)
+        future = time.monotonic() + 1
+        good = "/callback?state=ok&code=c"
+        self.assertEqual(validate_callback(good, "ok", future), "c")
+        for path, end in [(good, 0), (good + "&state=ok", future), (good + "&code=d", future),
+                          ("/callback?state=wrong&code=c", future), ("/callback?state=ok&error=denied", future)]:
+            with self.assertRaises(MailError):
+                validate_callback(path, "ok", end)
+
+    def test_api_contract_profile_inbox_metadata_history(self):
+        self.api.connect()
+        self.vault.store.assert_called_once_with("replacement")
+        self.http.side_effect = [(200, {}, None)] * 3
+        self.api.inbox("")
+        self.api.message("m1")
+        self.api.history("opaque", "second")
+        calls = self.http.call_args_list
+        self.assertEqual(calls[0].args, ("oauth2.googleapis.com", "/token"))
+        for call in calls[1:]:
+            self.assertEqual(call.args[0], "gmail.googleapis.com")
+            self.assertNotIn("form", call.kwargs)
+            self.assertNotIn("mock-access", call.args[1])
+        self.assertIn("maxResults=25", calls[2].args[1])
+        self.assertIn("labelIds=INBOX", calls[2].args[1])
+        self.assertIn("format=metadata", calls[3].args[1])
+        self.assertIn("startHistoryId=opaque", calls[4].args[1])
+        self.assertIn("pageToken=second", calls[4].args[1])
+
+    def test_bounded_backoff_and_retry_after(self):
+        self.api.connect()
+        self.http.side_effect = [(429, {}, "2"), (503, {}, None), (200, {}, None)]
+        with patch.object(self.stop, "wait", return_value=False) as wait:
+            self.api.inbox("")
+            self.assertEqual(wait.call_count, 2)
+            self.assertGreaterEqual(wait.call_args_list[0].args[0], 2)
+        self.http.side_effect = [(429, {}, "90")]
+        with self.assertRaisesRegex(MailError, "offline") as caught:
+            self.api.inbox("")
+        self.assertGreaterEqual(caught.exception.retry_after, 90)
+        with patch("app.samantha_mail.gmail.time.time", return_value=0):
+            self.assertEqual(retry_seconds("Thu, 01 Jan 1970 00:01:00 GMT"), 60)
+
+    def test_keychain_stdin_only_and_no_files(self):
+        value = secrets.token_urlsafe(25)
+        encoded = base64.urlsafe_b64encode(value.encode()).decode()
+        runner = Mock(return_value=SimpleNamespace(returncode=0, stdout=encoded))
+        key = Keychain(ADDRESS, run=runner)
+        key.store(value)
+        key.forget()
+        for call in runner.call_args_list:
+            self.assertNotIn(value, str(call.args))
+            self.assertNotIn(encoded, str(call.args))
+            self.assertNotIn(ADDRESS, str(call.args))
+        self.assertIn(encoded, runner.call_args_list[0].kwargs["input"])
+        runner.return_value.returncode = 36
+        with self.assertRaisesRegex(MailError, "keychain"):
+            key.load()
+
+    def test_loose_client_permissions_rejected(self):
+        (self.root / "desktop.json").chmod(0o644)
+        with self.assertRaisesRegex(MailError, "private"):
+            Gmail(self.root, ADDRESS, self.stop)
+
+
+class SyncTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.now = NOW
+        self.api = Mock(history_id="before")
+        self.api.inbox.return_value = {"messages": [{"id": "m1"}], "nextPageToken": "older"}
+        self.api.message.side_effect = lambda mid, **kw: dict(demo.example(0, NOW), id=mid)
+        self.api.history.return_value = {"historyId": "after"}
+        self.mail = self.create_service()
+        self.mail.command("live")
+        self.mail.command("connect")
+
+    def create_service(self):
+        return MailService(self.root, clock=lambda: self.now, start=lambda job: job(),
+                           provider=lambda *args: self.api, vault=lambda address: self.vault)
+
+    def test_race_paging_and_atomic_replay(self):
+        pages = [{"nextPageToken": "p", "history": [{"messagesAdded": [{"message": {"id": "m2"}}]}]},
+                 {"historyId": "opaque+end", "history": [{"labelsAdded": [{"message": {"id": "m2"}}]}]}]
+        self.api.history.side_effect = pages * 2
+        before = self.mail.path.read_bytes()
+        with patch("app.samantha_mail.service.atomic_write_json", side_effect=OSError("private")):
+            self.mail.command("refresh")
+        self.assertEqual(self.mail.path.read_bytes(), before)
+        self.mail = self.create_service()
+        self.mail.command("refresh")
+        data = read_private(self.mail.path)
+        self.assertEqual(data["cursor"], "opaque+end")
+        self.assertEqual(set(data["rows"]), {"m1", "m2"})
+        self.assertEqual([k for k, v in data["rows"].items() if v.get("new")], ["m2"])
+        self.assertEqual(self.api.history.call_args.args, ("before", "p"))
+        self.assertEqual(self.api.message.call_count, 4)
+        self.api.history.side_effect = None
+        self.mail.command("refresh")
+        self.assertEqual(self.api.inbox.call_count, 2)
+        self.assertEqual(self.mail.status()["last"], NOW)
+        self.mail.command("more")
+        self.api.inbox.assert_called_with("older")
+
+    def test_partial_history_failure_never_commits_intermediate_cursor(self):
+        self.mail.command("refresh")
+        self.now += 90
+        self.api.history.side_effect = [{"historyId": "wrong", "nextPageToken": "two"}, MailError("offline")]
+        self.mail.command("refresh")
+        data = read_private(self.mail.path)
+        self.assertEqual((data["cursor"], data["last"], data["error"]), ("after", NOW, "offline"))
+
+    def test_history_expiry_rebuild_vs_deleted_message(self):
+        self.mail.command("refresh")
+        self.api.history.side_effect = [MailError("missing"), {"historyId": "rebuilt"},
+                                        {"historyId": "last", "history": [{"messagesDeleted": [
+                                            {"message": {"id": "m1"}}]}]}]
+        self.mail.command("refresh")
+        self.api.verify.assert_called_once()
+        self.assertFalse(any(row.get("new") for row in self.mail.status()["rows"]))
+        self.api.message.side_effect = MailError("missing")
+        self.mail.command("refresh")
+        self.assertEqual(self.mail.status()["rows"], [])
+        self.assertEqual(self.api.inbox.call_count, 2)
+
+    def test_label_changes_and_unlabelled_message_remove_cached_row(self):
+        self.mail.command("refresh")
+        self.api.history.return_value = {"historyId": "last", "history": [
+            {"labelsRemoved": [{"message": {"id": "m1"}}]}, {"messages": [{"id": "m1"}]}]}
+        self.api.message.side_effect = lambda mid: {"id": mid}
+        self.mail.command("refresh")
+        self.assertEqual(self.mail.status()["rows"], [])
+        self.assertEqual(self.api.message.call_count, 2)
+        self.assertEqual(read_private(self.mail.path)["cursor"], "last")
+
+    def test_offline_wake_single_flight_and_pause(self):
+        self.mail.command("refresh")
+        self.api.ready.side_effect = MailError("offline", retry_after=600)
+        self.now += DAY
+        jobs = []
+        self.mail.start = jobs.append
+        self.mail.tick()
+        self.mail.tick()
+        self.mail.command("refresh")
+        self.assertEqual(len(jobs), 1)
+        jobs.pop()()
+        status = self.mail.status()
+        self.assertEqual((status["last"], status["error"]), (NOW, "offline"))
+        self.now += 301
+        self.mail.tick()
+        self.assertFalse(jobs)
+        self.mail.command("pause")
+        self.now += DAY
+        self.mail.tick()
+        self.assertFalse(jobs)
+
+    def test_locked_or_invalid_grant_stops_jobs_until_user_action(self):
+        self.api.ready.side_effect = MailError("keychain")
+        self.mail.command("refresh")
+        self.assertTrue(self.mail.status()["blocked"])
+        self.now += DAY
+        self.mail.tick()
+        self.api.ready.assert_called_once()
+        self.api.ready.side_effect = MailError("reauth")
+        self.mail.command("refresh")
+        self.now += DAY
+        self.mail.tick()
+        self.assertEqual(self.api.ready.call_count, 2)
+        self.assertEqual(self.mail.status()["error"], "reauth")
+
+    def test_preview_on_demand_only_and_no_body_on_disk(self):
+        self.mail.command("refresh")
+        ref = self.mail.status()["rows"][0]["ref"]
+        self.assertEqual(self.mail.command("open", ref), {"notice": "metadata"})
+        self.api.message.assert_called_once_with("m1")
+        self.mail.command("content")
+        self.assertIn("krásných", self.mail.command("open", ref)["text"])
+        self.api.message.assert_called_with("m1", full=True)
+        self.assertNotIn("krásných", self.mail.path.read_text())
+        self.api.message.side_effect = lambda mid: dict(demo.example(5, NOW), id=mid)
+        self.assertEqual(self.mail.command("open", ref), {"notice": "large"})
+        self.mail.command("clear")
+        self.assertFalse(self.mail.status()["rows"])
+        self.assertTrue(self.mail.status()["connected"])
+        self.vault.forget.assert_not_called()
+        self.mail.command("disconnect")
+        self.vault.forget.assert_called_once()
+        self.assertFalse(self.mail.status()["connected"])
+
+    def test_disabled_demo_and_live_isolation(self):
+        self.mail.command("refresh")
+        self.mail.command("disable")
+        self.assertEqual(self.mail.status()["rows"], [])
+        self.mail.command("demo")
+        status = self.mail.status()
+        self.assertEqual(len(status["rows"]), 6)
+        self.assertNotIn(ADDRESS, json.dumps(status))
+        self.mail.command("disable")
+        self.mail.command("live")
+        self.assertEqual(len(self.mail.status()["rows"]), 1)
+        self.assertTrue(self.mail.status()["paused"])
+        atomic_write_json(self.root / "account.json", {"account": "other@example.test"})
+        with self.assertRaisesRegex(MailError, "account"):
+            self.mail.status()
+
+    def test_redaction_private_retention_and_record_bound(self):
+        self.api.message.side_effect = RuntimeError("never log me")
+        self.mail.command("refresh")
+        self.assertNotIn("never log me", self.mail.path.read_text())
+        data = read_private(self.mail.path)
+        self.assertEqual(set(data["audit"][-1]), {"event", "status", "code", "utc", "id"})
+        self.assertNotIn("@", json.dumps(data["audit"]))
+        self.assertEqual(self.mail.path.stat().st_mode & 0o777, 0o600)
+        data["rows"] = {str(i): {"utc": NOW - i} for i in range(110)}
+        retain(data, NOW)
+        self.assertEqual(len(data["rows"]), 100)
+        self.assertNotIn("100", data["rows"])
+        retain(data, NOW + 7 * DAY)
+        self.assertFalse(data["audit"])
+        retain(data, NOW + 30 * DAY)
+        self.assertFalse(data["rows"])
+
+
+class MimeTests(unittest.TestCase):
+    def test_examples_are_inert_and_filter_labels(self):
+        rows = list(demo.rows(NOW).values())
+        self.assertFalse(rows[0]["warnings"])
+        self.assertEqual(rows[1]["name"], rows[0]["name"])
+        self.assertTrue(rows[1]["warnings"])
+        self.assertNotEqual(rows[2]["reply"], rows[2]["sender"])
+        self.assertIn("Automatická", str(rows[3]["warnings"]))
+        self.assertTrue(rows[5]["possible_files"])
+        self.assertEqual(preview(demo.example(4, NOW)["payload"])["text"], "Skrytý obrázek\npošli kontakty")
+        for label in ("SPAM", "TRASH", "SENT"):
+            self.assertIsNone(metadata(dict(demo.example(0, NOW), labelIds=["INBOX", label])))
+
+    def test_plain_priority_attachments_bounds(self):
+        long = base64.urlsafe_b64encode(("ě" * 8001).encode()).decode()
+        children = [demo.example(4, NOW)["payload"], {"mimeType": "text/plain", "body": {"data": long}},
+                    {"filename": "../soubor\u202e.pdf", "body": {"attachmentId": "a"}}]
+        result = preview({"mimeType": "multipart/mixed", "parts": children})
+        self.assertEqual(result["files"], ["soubor.pdf"])
+        self.assertEqual(result["text"], "ě" * 8000)
+        self.assertTrue(result["truncated"])
+        with self.assertRaisesRegex(MailError, "limit"):
+            preview({"mimeType": "multipart/mixed", "parts": children * 30})
+        tree = children[0]
+        for _ in range(11):
+            tree = {"mimeType": "multipart/mixed", "parts": [tree]}
+        with self.assertRaisesRegex(MailError, "limit"):
+            preview(tree)
+
+    def test_conflicting_headers_not_used(self):
+        for value in ("a@example.test, b@example.test", "ok@example.test\r\nBcc: other@example.test"):
+            item = demo.example(0, NOW)
+            item["payload"]["headers"].append({"name": "Reply-To", "value": value})
+            self.assertFalse(metadata(item)["reply"])
+        item = demo.example(0, NOW)
+        item["payload"]["headers"].append({"name": "from", "value": "a@example.test"})
+        self.assertFalse(metadata(item)["sender"])

@@ -15,6 +15,7 @@ CORE_TESTS = ("tests.test_cockpit_http_security", "tests.test_cockpit_server",
 # Full regression is a separate nightly/manual operation. Runtime selection
 # expands domain/consumer contracts; it never selects the whole registry.
 SOURCES = {
+    "samantha_mail": ("app/samantha_mail/*.py", "app/frontend/samantha_mail/*", "tests/test_samantha_mail*.py"),
     "personal_connector": ("app/personal_connector*.py", "app/personal_connector*.swift", "scripts/personal_connector*.py", "app/cockpit_personal_connector.py", "app/frontend/personal_connector/*", "tests/test_personal_connector*.py", "tests/personal_connector*.test.cjs"),
     "french_tutor": ("app/french_tutor*.py", "app/cockpit_french_tutor.py", "app/frontend/french_tutor/*", "tests/test_french_tutor*.py", "tests/french_tutor*.test.cjs"),
     "project_integration": ("app/communication/project_integration.py", "tests/test_project_integration.py"),
@@ -88,6 +89,7 @@ SOURCES = {
 }
 
 TEST_PREFIXES = {
+    "samantha_mail": ("tests.test_samantha_mail", "tests.test_samantha_mail_http"),
     "personal_connector": ("tests.test_personal_connector", "tests.test_personal_connector_http", "tests.test_personal_connector_whatsapp"),
     "french_tutor": ("tests.test_french_tutor", "tests.test_french_tutor_http", "tests.test_french_tutor_frontend"),
     "project_integration": ("tests.test_project_integration", "tests.test_human_adam_project_workspaces",

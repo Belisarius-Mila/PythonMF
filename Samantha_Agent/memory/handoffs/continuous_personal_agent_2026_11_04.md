@@ -1,3 +1,11 @@
+## 2026-12-15 19:35 CET — Pošta Samanthy v Cockpitu, P0 a P1 místně
+
+Mílovo zadání v1 je vyřízené v samostatném modulu. Nepřidávat účet do původního
+hodinového agenta. 29 cílených testů a místní WebKit nad syntetickými zprávami prošly.
+Živá pošta není připojená. Dále potřebuje Míla vlastní Google Desktop klient a souhlas
+na Macu podle docs/samantha_mail/NAVOD.md. Nasazení samostatně, P2–P4 jen v plánu.
+Související handoff a TVBCP jsou pod project-cockpit.
+
 ## 2026-12-02 16:21 CET — Kompatibilní servisní upgrade pro roli učitele francouzštiny
 
 Po Mílově přesné globální větě registrovaný pause/prepare/upgrade vlastní služby

@@ -237,6 +237,7 @@
     </details>
     <details id="servicePanel" class="section-toggle">
       <summary>Servis</summary>
+      <p id="samanthaMailLink" hidden><a href="/samantha-mail">Pošta Samanthy · jen na tomto Macu</a></p>
       <p><a href="/personal-connector">Osobní konektor · stav, povolená složka a vypnutí</a></p>
       <p class="status-line">Vyber oblast podle toho, co potřebuješ zkontrolovat nebo udělat.</p>
       <details id="serviceOperationsPanel" class="service-group">
@@ -1537,5 +1538,10 @@
   </div>
   <script>
 {{SAMANTHA_JAVASCRIPT}}	  </script>
+  <script>
+    if (["127.0.0.1", "localhost"].includes(location.hostname)) {
+      document.getElementById("samanthaMailLink").hidden = false;
+    }
+  </script>
 </body>
 </html>

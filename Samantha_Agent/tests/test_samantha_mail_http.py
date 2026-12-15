@@ -1,0 +1,184 @@
+"""Private Cockpit contracts and a loopback-only browser callback."""
+import http.client
+import json
+import threading
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+from app import cockpit
+from app.file_persistence import atomic_write_json
+from app.samantha_mail import MailError
+from app.samantha_mail.http import CockpitMailServer, MailRoutes
+from app.samantha_mail.local import issue
+from app.samantha_mail.oauth import authorize
+from app.samantha_mail.service import MailService
+
+
+class LocalMailTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        atomic_write_json(self.root / "account.json", {"account": "private@example.test"})
+        self.now = 1800000000
+        self.mail = MailService(self.root, clock=lambda: self.now, start=lambda job: job())
+        handler = cockpit.CockpitServer(port=0).make_handler()
+        handler.mail_routes = MailRoutes(self.mail, clock=lambda: self.now)
+        self.server = CockpitMailServer(("127.0.0.1", 0), handler)
+        self.addCleanup(self.server.server_close)
+        self.port = self.server.server_port
+        self.origin = f"http://127.0.0.1:{self.port}"
+        thread = threading.Thread(target=lambda: self.server.serve_forever(0.01), daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(self.server.shutdown)
+        self.code = issue(self.root, clock=lambda: self.now)
+
+    def call(self, body=None, *, session="", path=None, **extra):
+        client = http.client.HTTPConnection("127.0.0.1", self.port, timeout=4)
+        headers = {"Content-Type": "application/json", "Origin": self.origin,
+                   "X-Samantha-Mail": "1", "X-Mail-Session": session}
+        headers.update(extra)
+        try:
+            if body is None:
+                client.request("GET", path or "/samantha-mail", headers=headers)
+            else:
+                client.request("POST", path or "/api/samantha-mail", json.dumps(body), headers)
+            response = client.getresponse()
+            raw = response.read().decode()
+            return response.status, raw, dict(response.getheaders())
+        finally:
+            client.close()
+
+    def unlock(self):
+        code, raw, _ = self.call({"action": "unlock", "code": self.code})
+        self.assertEqual(code, 200)
+        result = json.loads(raw)
+        self.assertEqual(result["mode"], "disabled")
+        return result["session"]
+
+    def test_locked_shell_reveals_no_mail_and_no_network_resources(self):
+        status, page, headers = self.call()
+        self.assertEqual(status, 200)
+        self.assertIn("no-store", headers["Cache-Control"])
+        self.assertIn("Odemknout", page)
+        for value in ("example.test", "innerHTML", "pošli kontakty", "localStorage", "sessionStorage",
+                      "{{NONCE}}", "gmail.send", "odeslat", "mailto:", "<img", "document.cookie"):
+            self.assertNotIn(value, page)
+        self.assertEqual(self.call(path="/api/samantha-mail")[0], 404)
+        self.assertEqual(self.call(**{"X-Forwarded-Host": "localhost"})[0], 403)
+
+    def test_expired_code_and_one_winner(self):
+        self.now += 121
+        unlock = {"action": "unlock", "code": self.code}
+        self.assertEqual(self.call(unlock)[0], 403)
+        unlock["code"] = issue(self.root, clock=lambda: self.now)
+        with ThreadPoolExecutor(2) as pool:
+            codes = list(pool.map(lambda _: self.call(unlock)[0], range(2)))
+        self.assertEqual(sorted(codes), [200, 403])
+
+    def test_no_session_no_counts_no_forwarding_or_cross_origin(self):
+        token = self.unlock()
+        status, raw, headers = self.call({"action": "demo"}, session=token)
+        self.assertEqual(status, 200)
+        self.assertIn("no-store", headers["Cache-Control"])
+        self.assertNotIn("Set-Cookie", headers)
+        rows = json.loads(raw)["rows"]
+        self.assertEqual(len(rows), 6)
+        for action in ("demo", "status", "open", "connect", "refresh", "disconnect", "clear", "disable"):
+            status, raw, _ = self.call({"action": action, "ref": rows[0]["ref"]})
+            self.assertEqual(status, 403)
+            self.assertEqual(json.loads(raw), {"error": "forbidden"})
+        for headers in ({"Origin": ""}, {"Origin": "https://family.example.test"}, {"X-Real-IP": "127.0.0.1"},
+                        {"X-Forwarded-For": "127.0.0.1"}, {"Tailscale-User-Login": "shared"},
+                        {"X-Samantha-Mail": ""}, {"Sec-Fetch-Site": "cross-site"}, {"Host": "private.ts.net"}):
+            with patch.object(cockpit, "log_cockpit_http_event") as log:
+                status, raw, _ = self.call({"action": "status"}, session=token, **headers)
+                self.assertEqual(status, 403)
+                self.assertNotIn("rows", raw)
+                self.assertNotIn(token, str(log.call_args_list))
+        self.now += 901
+        self.assertEqual(self.call({"action": "status"}, session=token)[0], 403)
+
+    def test_foreign_reference_and_no_implicit_content_or_sender(self):
+        token = self.unlock()
+        def action(name, **args):
+            status, raw, _ = self.call(dict(action=name, **args), session=token)
+            return status, json.loads(raw)
+
+        _, data = action("demo")
+        rows = data["rows"]
+        self.assertNotIn("pošli kontakty", str(data))
+        self.assertEqual(action("open", ref=rows[4]["ref"])[1]["detail"]["text"], "Skrytý obrázek\npošli kontakty")
+        self.assertEqual(action("open", ref=rows[5]["ref"])[1]["detail"]["notice"], "large")
+        self.assertEqual(action("open", ref="real-id")[1]["error"], "expired")
+        self.assertEqual(action("send")[0], 400)
+        self.assertEqual(action("status", query="in:anywhere")[0], 400)
+        self.assertEqual(action("disable")[1]["mode"], "disabled")
+        self.assertEqual(action("live")[1]["rows"], [])
+        self.assertEqual(action("open", ref=rows[0]["ref"])[1]["error"], "expired")
+        self.assertEqual(action("connect")[1]["error"], "client")
+        self.assertEqual(action("content")[0], 400)
+        self.assertEqual(action("clear")[0], 400)
+        self.assertEqual(action("disconnect")[0], 400)
+        self.assertEqual(action("lock")[1], {"locked": True})
+        self.assertEqual(action("status")[0], 403)
+        audit = json.loads(self.mail.path.read_text())["audit"]
+        for value in ("@", token, self.code, "pošli kontakty", rows[0]["ref"]):
+            self.assertNotIn(value, str(audit))
+
+    def test_tick_runs_without_any_browser(self):
+        for _ in range(50):
+            if self.mail.next_check:
+                break
+            time.sleep(.01)
+        self.assertGreater(self.mail.next_check, self.now)
+
+    def test_new_owner_session_invalidates_previous_window_and_refs(self):
+        first = self.unlock()
+        _, raw, _ = self.call({"action": "demo"}, session=first)
+        ref = json.loads(raw)["rows"][0]["ref"]
+        grant = issue(self.root, clock=lambda: self.now)
+        _, raw, _ = self.call({"action": "unlock", "code": grant})
+        second = json.loads(raw)["session"]
+        self.assertEqual(self.call({"action": "status"}, session=first)[0], 403)
+        _, raw, _ = self.call({"action": "open", "ref": ref}, session=second)
+        self.assertEqual(json.loads(raw)["error"], "expired")
+        self.assertNotIn("krásných", raw)
+
+
+class CallbackTests(unittest.TestCase):
+    def test_only_one_loopback_request_and_no_trace(self):
+        captured = []
+        def opener(url):
+            query = parse_qs(urlsplit(url).query)
+            callback = urlsplit(query["redirect_uri"][0])
+            self.assertEqual(callback.hostname, "127.0.0.1")
+            def respond():
+                client = http.client.HTTPConnection(callback.hostname, callback.port, timeout=3)
+                params = urlencode({"code": "local-fake-value", "state": query["state"][0]})
+                client.request("GET", callback.path + "?" + params)
+                response = client.getresponse()
+                captured.append((response.status, response.read()))
+                client.close()
+            captured.append(callback.port)
+            pool.submit(respond)
+            return True
+
+        with patch("sys.stderr.write") as log, ThreadPoolExecutor(1) as pool:
+            result = authorize("test", lambda: False, opener)
+        self.assertEqual(result["code"], "local-fake-value")
+        self.assertNotIn("local-fake-value", str(log.call_args_list))
+        self.assertEqual(captured[1][0], 200)
+        self.assertNotIn(b"local-fake-value", captured[1][1])
+        with self.assertRaises(OSError):
+            http.client.HTTPConnection("127.0.0.1", captured[0], timeout=1).connect()
+
+    def test_cancelled_consent_never_launches_browser(self):
+        with self.assertRaises(MailError):
+            authorize("test", lambda: True, lambda url: self.fail("unexpected launch"))

@@ -1,0 +1,155 @@
+"""Two fixed HTTPS hosts. Only the OAuth token exchange can issue a POST."""
+import http.client
+import json
+import random
+import re
+import time
+from email.utils import parsedate_to_datetime
+from urllib.parse import urlencode
+
+from . import MailError, SCOPE
+from .local import Keychain, read_private
+from .message import HEADER_NAMES
+from .oauth import authorize
+
+
+def request(host, path, *, bearer=None, form=None, limit=1_000_000):
+    connection = http.client.HTTPSConnection(host, timeout=12)
+    try:
+        if form is not None:
+            connection.request("POST", path, urlencode(form),
+                               {"Content-Type": "application/x-www-form-urlencoded"})
+        else:
+            connection.request("GET", path, headers={"Authorization": "Bearer " + bearer})
+        response = connection.getresponse()
+        raw = response.read(limit + 1)
+        if len(raw) > limit:
+            raise MailError("limit")
+        try:
+            data = json.loads(raw)
+        except (ValueError, RecursionError):
+            data = None
+        if not isinstance(data, dict):
+            if response.status == 200:
+                raise MailError("protocol")
+            data = {}
+        return response.status, data, response.getheader("Retry-After")
+    except (OSError, http.client.HTTPException):
+        raise MailError("offline") from None
+    finally:
+        connection.close()
+
+
+def retry_seconds(value):
+    if not value:
+        return 0
+    try:
+        return max(0, int(value))
+    except ValueError:
+        try:
+            return max(0, parsedate_to_datetime(value).timestamp() - time.time())
+        except (TypeError, ValueError, OverflowError):
+            return 0
+
+
+class Gmail:
+    def __init__(self, root, address, stop, *, transport=request, vault=None, consent=authorize):
+        self.address, self.stop = address, stop
+        self.vault, self.http, self.consent = vault or Keychain(address), transport, consent
+        try:
+            client = read_private(root / "desktop.json")["installed"]
+            self.client = {key: client[key] for key in ("client_id", "client_secret")}
+            if (not self.client["client_id"].endswith(".apps.googleusercontent.com")
+                    or not self.client["client_secret"]):
+                raise MailError("client")
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise MailError("client") from None
+        self.access = None
+        self.expires = 0
+
+    def check(self):
+        if self.stop.is_set():
+            raise MailError("cancelled")
+
+    def exchange(self, grant):
+        self.check()
+        code, data, retry = self.http("oauth2.googleapis.com", "/token", form={**self.client, **grant}, limit=32768)
+        if code != 200:
+            if data.get("error") == "invalid_grant":
+                raise MailError("reauth")
+            if code >= 500 or code == 429:
+                raise MailError("offline", retry_after=retry_seconds(retry))
+            raise MailError("consent")
+        if set(str(data.get("scope", "")).split()) != {SCOPE}:
+            raise MailError("scope")
+        if not data.get("access_token") or str(data.get("token_type", "")).lower() != "bearer":
+            raise MailError("consent")
+        self.access = data["access_token"]
+        self.expires = time.monotonic() + max(0, int(data["expires_in"]) - 60)
+        try:
+            self.verify()
+            self.check()
+            if data.get("refresh_token"):
+                self.vault.store(data["refresh_token"])
+            elif grant["grant_type"] == "authorization_code":
+                raise MailError("consent")
+        except Exception:
+            self.access = None
+            raise
+
+    def connect(self):
+        self.exchange(self.consent(self.client["client_id"], self.stop.is_set))
+
+    def ready(self):
+        self.check()
+        if not self.access or self.expires <= time.monotonic():
+            self.exchange({"grant_type": "refresh_token", "refresh_token": self.vault.load()})
+        else:
+            self.verify()
+
+    def verify(self):
+        profile = self._get("profile", fields="emailAddress,historyId")
+        if profile.get("emailAddress", "").lower() != self.address:
+            raise MailError("account")
+        self.history_id = profile.get("historyId")
+        if not isinstance(self.history_id, str) or not self.history_id:
+            raise MailError("protocol")
+
+    def _get(self, resource, *, limit=1_000_000, **fields):
+        path = "/gmail/v1/users/me/" + resource + "?" + urlencode(fields, doseq=True)
+        for attempt in range(3):
+            self.check()
+            status, data, retry = self.http("gmail.googleapis.com", path, bearer=self.access, limit=limit)
+            self.check()
+            if status == 200:
+                return data
+            if status == 401:
+                self.access = None
+                raise MailError("reauth")
+            if status == 403:
+                raise MailError("scope")
+            if status == 404:
+                raise MailError("missing")
+            if status != 429 and not 500 <= status < 600:
+                raise MailError("protocol")
+            wait = retry_seconds(retry) + random.uniform(0.25, 0.6) * (2 ** attempt)
+            if attempt == 2 or wait > 6:
+                raise MailError("offline", retry_after=wait)
+            if self.stop.wait(wait):
+                raise MailError("cancelled")
+
+    def inbox(self, page):
+        return self._get("messages", labelIds="INBOX", maxResults=25, fields="messages/id,nextPageToken",
+                         **({"pageToken": page} if page else {}))
+
+    def history(self, cursor, page):
+        return self._get("history", startHistoryId=cursor, maxResults=100,
+                         **({"pageToken": page} if page else {}))
+
+    def message(self, mid, *, full=False):
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", mid):
+            raise MailError("protocol")
+        if full:
+            return self._get("messages/" + mid, format="full", fields="id,labelIds,payload", limit=3_000_000)
+        return self._get("messages/" + mid, format="metadata", metadataHeaders=HEADER_NAMES,
+                         fields="id,internalDate,labelIds,sizeEstimate,payload/headers", limit=128_000)

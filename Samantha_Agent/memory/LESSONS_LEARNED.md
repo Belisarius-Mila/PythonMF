@@ -29,6 +29,16 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-149 — Dva prohlížeče na stejném Macu potřebují odlišné oprávnění
+
+- Problém: kontrola místní adresy a původu sama nerozlišuje uživatele prohlížeče.
+- Typ: opakující se
+- Řešení nalezeno: 15122026
+- Řešení: pro novou soukromou schránku ověřit jednorázový důkaz z terminálu vlastníka.
+  Vynutit relaci při každém čtení včetně počtů a při změně relace obnovit reference.
+- Ověření: test dvou relací zamítl starý přístup i odkaz na zprávu. WebKit po zamčení
+  vyprázdnil seznam. Přístup k témuž odemčenému oknu či terminálu musí chránit vlastník.
+
 ### LL-148 — Volné místo po úklidu záloh ve sparsebundle
 
 - Problém: zálohy sdílejí pevné odkazy a šifrovaný obraz zabírá na vnějším

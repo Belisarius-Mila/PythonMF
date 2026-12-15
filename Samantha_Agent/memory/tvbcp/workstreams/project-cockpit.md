@@ -4223,3 +4223,28 @@ z jiného původu zůstává součástí osobní služby.
 
 Test ověřuje zapojení hlavní lišty a pevnou adresu příkazu pro Mac. Míla zadal p+n;
 provozní výsledek je v účtence vydání project-cockpit.
+
+## 2026-12-15 19:35 CET — Pošta Samanthy v Cockpitu, P0 a P1 místně
+
+**Hotovo**
+
+Na Macu je v místní verzi připravený uzamčený přehled pošty s ukázkou šesti zpráv.
+Rozlišuje adresu odesílatele a adresu pro odpověď. Obsah se otevírá na vyžádání.
+
+**Rozhodnutí**
+
+P0 a P1 pokrývají jednu oddělenou schránku pouze ke čtení. Výchozí režim je vypnuto.
+Původní pošta, WhatsApp a sdílený kalendář zůstávají beze změny.
+
+**Další krok**
+
+Míla připraví soukromého klienta Google Desktop podle NAVOD.md.
+
+**Navrhované další kroky**
+
+Po schváleném nasazení vyzkoušet přihlášení a reálnou obnovu po spánku.
+Koncepty, odesílání a přístup z telefonu mají samostatný plán v DISCOVERY.md.
+
+**Technický důkaz**
+
+Prošlo 29 cílených testů a ukázka v místním WebKitu. Google a Klíčenka byly simulované.

@@ -26,6 +26,16 @@ NODE_FALLBACK_PATHS = (
 )
 
 COMPILE_PATHS = (
+    "app/samantha_mail/__init__.py",
+    "app/samantha_mail/__main__.py",
+    "app/samantha_mail/demo.py",
+    "app/samantha_mail/gmail.py",
+    "app/samantha_mail/http.py",
+    "app/samantha_mail/local.py",
+    "app/samantha_mail/message.py",
+    "app/samantha_mail/oauth.py",
+    "app/samantha_mail/service.py",
+    "app/samantha_mail/sync.py",
     "app/worktree_cleanup.py",
     "scripts/workspace_housekeeping.py",
     "app/communication/validation_domains.py",
@@ -386,6 +396,8 @@ SHELL_PATHS = (
 )
 
 TEST_MODULES = (
+    "tests.test_samantha_mail",
+    "tests.test_samantha_mail_http",
     "tests.test_personal_connector_whatsapp",
     "tests.test_personal_connector",
     "tests.test_personal_connector_http",

@@ -41,7 +41,7 @@ from datetime import date, datetime, timezone
 from email import message_from_bytes
 from email.utils import parsedate_to_datetime
 from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote, urlparse
@@ -57,6 +57,7 @@ from app.cockpit_document_readers import (
     purchase_reader_page_html,
 )
 from app.cockpit_photo_library import photo_get_route, photo_post_route
+from app.samantha_mail.http import CockpitMailServer, MailRoutes, mail_route
 from app.cockpit_personal_connector import connector_get_route, connector_post_route
 from app.cockpit_french_tutor import french_tutor_get_route, french_tutor_post_route
 from app.cockpit_frontend import (
@@ -8803,6 +8804,7 @@ def shell_quote_for_applescript(value: str) -> str:
 
 
 COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
+    {"path": "/api/samantha-mail", "label": "Pošta Samanthy", "risk": "private_write", "confirmation": "local_owner_session", "handler_name": "mail_route", "test_level": "direct"},
     {"path": "/api/personal-connector/whatsapp/contact", "label": "WhatsApp: contact", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
     {"path": "/api/personal-connector/whatsapp/contact-disable", "label": "WhatsApp: contact-disable", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
     {"path": "/api/personal-connector/whatsapp/prepare", "label": "WhatsApp: prepare", "risk": "private_write", "confirmation": "explicit_loopback_action_no_send", "handler_name": "connector_post_route", "test_level": "direct"},
@@ -9853,7 +9855,7 @@ class CockpitServer:
         self.port = port
 
     def serve(self) -> None:
-        server = ThreadingHTTPServer((self.host, self.port), self.make_handler())
+        server = CockpitMailServer((self.host, self.port), self.make_handler())
         print(f"Samantha Cockpit běží na http://{self.host}:{self.port}", flush=True)
         schedule_pending_deployment_startup_verification(
             host=self.host,
@@ -9896,6 +9898,7 @@ class CockpitServer:
         )
 
         class Handler(BaseHTTPRequestHandler):
+            mail_routes = MailRoutes()
             server_version = "SamanthaCockpit/0.2"
             sys_version = ""
 
@@ -9977,6 +9980,9 @@ class CockpitServer:
             def do_GET(self) -> None:  # noqa: N802
                 self.validate_request_access(require_origin=False)
                 parsed = urlparse(self.path)
+                if parsed.path == "/samantha-mail":
+                    mail_route(self)
+                    return
                 if connector_get_route(parsed, self):
                     return
                 if french_tutor_get_route(parsed, self):
@@ -10423,6 +10429,9 @@ class CockpitServer:
             def do_POST(self) -> None:  # noqa: N802
                 self.validate_request_access(require_origin=True)
                 parsed = urlparse(self.path)
+                if parsed.path == "/api/samantha-mail":
+                    mail_route(self)
+                    return
                 if parsed.path == "/api/personal-connector/whatsapp/contact":
                     connector_post_route(parsed, self)
                     return
