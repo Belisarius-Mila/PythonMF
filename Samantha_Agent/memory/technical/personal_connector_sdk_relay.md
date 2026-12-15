@@ -1,5 +1,25 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Aktuální provoz od 15. 12. 2026
+
+Soukromý MCP 0.3.0 je vydaný a hledání bylo ověřeno přes plugin. Mac po
+přihlášení používá `com.miloslavfalta.samantha.personal-connector` ve vlastní
+uživatelské doméně. Instalace se nemíchá s vydáním kódu. Historické poznámky
+níže o ručním startu platily před aktivací služby.
+
+- Stav ověřit přes `personal_connector_service_status`. Online vyžaduje
+  shodu PID s launchd, platnou generaci, povolené čtení a heartbeat do 90 s.
+- Spouští se přímo projektový Python s pevným skriptem. Klíčenka se čte
+  po přihlášení. Při selhání startu obnoví proces launchd s omezením
+  četnosti. Dočasný výpadek sítě řeší původní smyčka bez nového párování.
+- Zámek relay-process platí také mezi požadavky. Další run i once hlásí
+  BUSY. Nevytvářet druhý proces ručně. Po aktualizaci workeru ověřit
+  načtení nového kódu samostatně, restart Cockpitu ho sám nepřenačte.
+- Při vypnutém čtení zůstane spuštěný proces nečinný. Oprávnění k chatům
+  platí do odvolání nebo vypnutí podle personal_connector_whatsapp.md.
+- Nekopírovat obsah zpráv ani přihlašovací údaje do plist, logů a účtenek.
+  Ověření automatického obnovení proběhlo bez nového dotazu na soukromý chat.
+
 ## Volba složky v get_latest_photo (místní verze 0.2.2)
 
 MCP přijímá `request_id`, boolean `include_preview` a nepovinnou volbu

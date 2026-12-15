@@ -6,6 +6,7 @@ separate a lost cloud reply from permission to perform an operation again.
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -116,7 +117,9 @@ class ConnectorWorker:
         self.client.call('heartbeat',{})
         with self.connector._db(write=True) as con:
             con.execute('CREATE TABLE IF NOT EXISTS pc_relay_state (singleton INTEGER PRIMARY KEY CHECK(singleton=1), body TEXT NOT NULL)')
-            con.execute('INSERT OR REPLACE INTO pc_relay_state VALUES (1,?)',(json.dumps({'last_success':self.connector.clock(),'generation':self.connector._config(con)['generation']}),))
+            heartbeat = {'last_success': self.connector.clock(), 'pid': os.getpid(),
+                         'generation': self.connector._config(con)['generation']}
+            con.execute('INSERT OR REPLACE INTO pc_relay_state VALUES (1,?)', (json.dumps(heartbeat),))
             self._schema(con)
             pending=[dict(r) for r in con.execute("SELECT * FROM pc_worker_receipts WHERE draft IS NOT NULL AND state IN ('awaiting_confirmation','expired')")]
             # Keep immutable request tombstones; no source files are removed.

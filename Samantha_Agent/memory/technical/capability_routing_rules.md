@@ -1,3 +1,11 @@
+## Osobní konektor po přihlášení k Macu (2026-12-15)
+
+`personal_connector_service_status` čte stav vlastního LaunchAgentu,
+PID a čerstvost spojení. `install_personal_connector_service` vyžaduje
+přesnou globální větu. Instaluje pouze vlastní službu bez změny párování,
+grantů nebo síťových pravidel. Při nejistotě čti stav, neopakuj bootstrap.
+Podrobnosti v `personal_connector_sdk_relay.md`.
+
 ## Osobní konektor — WhatsApp příprava (2026-12-02)
 
 personal_connector_whatsapp_contact/prepare/operation jsou wrappery původního

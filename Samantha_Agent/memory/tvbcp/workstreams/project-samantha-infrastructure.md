@@ -3122,3 +3122,27 @@ Data 11192a4f, Site a07d801. Ověřená lokální historie v režimu jen pro čt
 26 testů Site, TypeScript, sestavení a simulace se dvěma vlákny. Prošlé
 úryvky se nevydávají. Úklid zajišťuje také příští kontrola stavu vlastníkem.
 Účtenka vydání a rozsah živé přejímky patří do soukromého provozního záznamu.
+
+## 2026-12-15 15:28 CET — Automatické spuštění osobního konektoru
+
+**Hotovo**
+Po přihlášení k Macu spouští macOS osobní konektor a po pádu ho obnoví.
+Není třeba otevírat terminál. Po řízeném ukončení se nový proces za 10,7 s
+přihlásil k soukromému pluginu. Živé vyhledávání ve verzi 0.3.0 bylo před
+instalací úspěšně ověřené. Přístup k jednomu chatu zůstal zachovaný.
+
+**Rozhodnutí**
+Po výslovném potvrzení globální brzdy běží jediný uživatelský LaunchAgent.
+Používá původní Klíčenku, žádná nová oprávnění. Vypnutí čtení v Cockpitu
+dál zastaví obsluhu požadavků. Před přihlášením ani při spánku Mac nepracuje.
+
+**Další krok**
+Ověřit schválené p+n na Macu a nové spojení po vydání.
+
+**Navrhované další kroky**
+Při příštím skutečném přihlášení ověřit stav služby. Kvůli testu Mac nerestartovat.
+
+**Technický důkaz**
+Plist prošel kontrolou, launchd hlásí RunAtLoad a KeepAlive. Po SIGTERM nový
+PID s čerstvým heartbeat, další spuštění odmítnuto jako BUSY a plugin online.
+Předchozí ostrá přejímka je v soukromé účtence release-whatsapp-search-20261215.json.

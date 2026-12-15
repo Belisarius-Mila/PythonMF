@@ -29,6 +29,18 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-146 — Ověření automatického obnovení konektoru
+
+- Problém: nedávný heartbeat ručního procesu může po instalaci služby
+  několik desítek sekund vypadat jako úspěch nového procesu.
+- Typ: opakující se
+- Řešení nalezeno: 15122026
+- Řešení: porovnat PID v místním heartbeat se skutečným PID launchd,
+  ověřit čerstvost, generaci a spojení z pluginu. Držet procesní zámek
+  i během čekání mezi kontrolami, aby se nespustila druhá kopie.
+- Ověření: po ukončení nečinného procesu služba sama obnovila spojení
+  s novým PID. Druhý proces skončil před přístupem do Klíčenky.
+
 ### LL-145 — Rozsah vyhledávání ve WhatsAppu na Macu
 
 - Problém: samotné jméno může označovat více lidí. Filtrování každé zprávy

@@ -415,3 +415,124 @@ class PersonalConnectorTests(unittest.TestCase):
         self.assertIn('personal_connector_status', names)
         self.assertIn('personal_connector_latest_photos', names)
         self.assertFalse(any('connector_control' in name for name in names))
+
+
+class PersonalConnectorLoginTests(unittest.TestCase):
+    def setUp(self):
+        from scripts.personal_connector_service import RelayService, CONFIRMATION
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        home = Path(self.temp.name).resolve()
+        folder = home/'fixture'
+        folder.mkdir()
+        self.now = 1000
+        self.connector = PersonalConnector(home/'private', clock=lambda: self.now)
+        self.connector.control({'action':'configure','confirmed':True,'root':str(folder)})
+        self.connector.control({'action':'enable','confirmed':True})
+        self.approve = CONFIRMATION
+        self.calls = []
+        self.pid = None
+        self.service = RelayService(connector=self.connector, agents=home/'LaunchAgents', runner=self.run_ctl)
+
+    def run_ctl(self, cmd, **kwargs):
+        from scripts.personal_connector_service import definition
+        self.assertEqual(cmd[0], '/bin/launchctl')
+        self.calls.append(cmd[1])
+        if cmd[1]=='bootstrap':
+            self.assertEqual(cmd[2:], [self.service.domain, str(self.service.target)])
+            self.pid = 42
+        elif cmd[1]=='print':
+            self.assertEqual(cmd[2], self.service.job)
+            if not self.pid:
+                return SimpleNamespace(returncode=113, stdout='')
+            args = definition()['ProgramArguments']
+            text = '\n'.join([f'path = {self.service.target}', 'state = running', 'program = '+args[0],
+                              'arguments = {', *args, '}', f'pid = {self.pid}'])
+            return SimpleNamespace(returncode=0, stdout=text)
+        else:
+            self.assertEqual(cmd[1], 'print-disabled')
+        return SimpleNamespace(returncode=0, stdout='')
+
+    def test_exact_consent_and_no_keychain_values(self):
+        import plistlib
+        from scripts.personal_connector_service import definition
+        with self.assertRaises(ValueError): self.service.install('ano')
+        self.assertFalse(self.calls)
+        state = self.service.install(self.approve)
+        self.assertTrue(state['loaded'])
+        self.assertFalse(state['online'])
+        spec = plistlib.loads(self.service.target.read_bytes())
+        self.assertEqual(spec,definition())
+        self.assertTrue(spec['KeepAlive'] and spec['RunAtLoad'])
+        self.assertGreaterEqual(spec['ThrottleInterval'],10)
+        self.assertEqual(spec['ProgramArguments'][-2:], ['run','--confirmed'])
+        self.assertEqual(set(spec['EnvironmentVariables']),{'PATH','TZ'})
+        self.assertEqual(self.service.target.stat().st_mode & 0o777,0o600)
+        self.service.install(self.approve)
+        self.assertEqual(self.calls.count('bootstrap'),1)
+
+    def test_heartbeat_must_belong_to_current_process_and_generation(self):
+        from app.personal_connector_worker import ConnectorWorker
+        worker=ConnectorWorker(SimpleNamespace(call=lambda *a:{}),self.connector)
+        self.service.install(self.approve)
+        with patch('app.personal_connector_worker.os.getpid',return_value=42):
+            worker.once()
+        self.assertTrue(self.service.status()['online'])
+        self.pid = 43
+        self.assertFalse(self.service.status()['online'])
+        self.pid = 42
+        self.now += 91
+        self.assertFalse(self.service.status()['online'])
+        self.now -= 91
+        self.connector.control({'action':'disable','confirmed':True})
+        self.assertFalse(self.service.status()['online'])
+        self.connector.control({'action':'enable','confirmed':True})
+        self.assertFalse(self.service.status()['online'])
+
+    def test_foreign_file_symlink_or_job_is_preserved(self):
+        target = self.service.target
+        target.parent.mkdir()
+        target.write_text('other')
+        with self.assertRaises(ValueError): self.service.install(self.approve)
+        self.assertEqual(target.read_text(),'other')
+        self.service.target = target.with_name('symlink.plist')
+        self.service.target.symlink_to(target)
+        with self.assertRaises(ValueError): self.service.install(self.approve)
+        self.service.target = target.with_name('missing.plist')
+        self.pid=77
+        with self.assertRaises(ValueError): self.service.install(self.approve)
+        self.assertNotIn('bootstrap',self.calls)
+
+    def test_timeout_checks_actual_job_without_second_bootstrap(self):
+        import subprocess
+        def uncertain(cmd,**kwargs):
+            result=self.run_ctl(cmd,**kwargs)
+            if cmd[1]=='bootstrap': raise subprocess.TimeoutExpired(cmd,15)
+            return result
+        self.service.runner=uncertain
+        self.assertTrue(self.service.install(self.approve)['loaded'])
+        self.assertEqual(self.calls.count('bootstrap'),1)
+
+    def test_second_worker_cannot_read_credentials_and_disabled_waits(self):
+        from scripts.personal_connector_relay import serve
+        from app.file_persistence import FileLockTimeoutError, exclusive_file_lock
+        from unittest.mock import Mock
+        credentials=Mock()
+        with exclusive_file_lock(self.connector.private_root/'relay-process',timeout=0):
+            with self.assertRaises(FileLockTimeoutError): serve(self.connector, credentials)
+            with self.assertRaises(FileLockTimeoutError): serve(self.connector, credentials, once=True)
+            with self.assertRaises(FileLockTimeoutError): self.service.install(self.approve)
+        self.connector.control({'action':'disable','confirmed':True})
+        with patch('scripts.personal_connector_relay.time.sleep',side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt): serve(self.connector,credentials)
+        credentials.load.assert_not_called()
+        self.assertNotIn('bootstrap',self.calls)
+
+    def test_registered_installer_denies_plain_confirmation(self):
+        from app.workflows.commands import run_workflow_command_text
+        from unittest.mock import Mock
+        runner = Mock()
+        result = run_workflow_command_text(command_id='install_personal_connector_service',
+            user_confirmed=True, confirmation_text='ano',runner=runner)
+        self.assertIn(self.approve,result)
+        runner.assert_not_called()
