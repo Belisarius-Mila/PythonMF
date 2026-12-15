@@ -3405,3 +3405,28 @@ schválený zdrojový ZIP. Samostatnou šifrovanou zálohu zachovat.
 Přesun, opakovaný import a náhledy ověřeny na syntetických datech.
 Skutečný náhled přesunu ověřil SHA-256 všech originálů bez změny úložiště.
 V době zápisu ještě nebyl ověřen přesun skutečných dat ani vydání opravy.
+
+## 2026-12-15 21:50 CET — Archiv WhatsAppu přesunut mimo iCloud Drive
+
+**Hotovo**
+Přesun byl proveden. Databáze historie a místní přílohy jsou v Application
+Support. Na původním místě zůstalo nastavení konektoru. Místní hledání
+i náhledy fotografie a videa fungovaly bez externího disku.
+
+**Rozhodnutí**
+Po přesném potvrzení byla přesunuta pouze data povoleného importu.
+Původní WhatsApp i samostatná šifrovaná záloha zůstaly beze změny.
+Kontrola místního disku nedokládá smazání dřívějších kopií v cloudu.
+
+**Další krok**
+Výsledek p+n ověřit v účtence `14a9ece571c8cc0a08f63adb1dec96a7`.
+Při návratu neopakovat přesun ani již dokončené vydání.
+
+**Navrhované další kroky**
+Ověřit nový proces konektoru a stav schváleného odstranění zdrojového
+ZIPu. Dále vyzkoušet hledání přímo z iPhonu.
+
+**Technický důkaz**
+Foundation potvrdila interní úložiště bez iCloudu pro databázi a všechny
+místní soubory. Kontrola SQLite, shoda zpráv a SHA-256 jednotlivých
+příloh se zdrojovým ZIPem prošly. Párování a oprávnění zůstaly zachované.
