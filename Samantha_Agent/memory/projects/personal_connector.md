@@ -1,5 +1,36 @@
 # Samantha Personal Connector
 
+## 2026-12-15 16:51 CET — Přílohy WhatsAppu a náhledy pro ChatGPT
+
+**Hotovo**
+Místní vývojová větev Data a soukromá kopie MCP 0.5.0 umějí vyhledat
+přílohy v jednotlivých povolených chatech i souhrnně. Rozlišují shodu
+v názvu nebo popisku a zmínku v okolní zprávě. Pro dostupnou fotku nebo
+video lze na vyžádání vrátit jeden zmenšený obrázek. Textové hledání
+v dosavadním vydání 0.4.0 už uživatel ověřil z ChatGPT.
+
+**Rozhodnutí**
+Přílohy a náhledy vyžadují zvláštní trvalou volbu pro konkrétní chat na Macu.
+Dosavadní oprávnění zůstala beze změny. Originály se nepřenášejí. Datum
+odeslání neurčuje datum natočení. Vývoj je uložený místně bez vydání.
+
+**Další krok**
+Po samostatném schválení začlenit změnu s ohledem na souběžnou práci na
+zálohách, vydat Mac a soukromý plugin, ověřit verzi workeru a oba nástroje
+na iPhonu. Rozsah přístupu k přílohám zvolí uživatel při aktivaci.
+
+**Navrhované další kroky**
+Po přejímce posoudit místní rozbor snímků, rozpoznání podle dodaných
+referencí a bezpečný přenos celého videa mimo nynější omezenou frontu.
+
+**Technický důkaz**
+Soukromá kopie 437f123 prošla sestavením a 30 testy. Prošlo 35 cílených
+testů Pythonu a 7 testů rozhraní. Místní integrace přes MCP a worker
+ověřila čtyři rozdílné snímky z umělého videa v JPEG 640 × 360 o velikosti
+28 925 B. Na Macu se ověřovala jen metadata, žádné soukromé video se
+nedekódovalo. Ověřeno odmítnutí změněné přílohy a starého odkazu po
+odebrání a opětovném povolení přístupu. Žádné skutečné odeslání.
+
 ## 2026-12-15 16:24 CET — Ověření konektoru a izolace testů přihlášení
 
 **Hotovo**

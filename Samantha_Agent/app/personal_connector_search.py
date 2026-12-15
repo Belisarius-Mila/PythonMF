@@ -41,8 +41,8 @@ def _fold(text):
                    if not unicodedata.combining(ch))
 
 
-def _query(keywords, from_date, to_date, limit):
-    if not isinstance(keywords, list) or not 1 <= len(keywords) <= 8 or type(limit) is not int or not 1 <= limit <= 20:
+def _query(keywords, from_date, to_date, limit, *, allow_empty=False):
+    if not isinstance(keywords, list) or not (0 if allow_empty else 1) <= len(keywords) <= 8 or type(limit) is not int or not 1 <= limit <= 20:
         _invalid()
     start = _day(from_date) if from_date is not None else 0
     end = _day(to_date, after=True) if to_date is not None else 253402300799 - APPLE_EPOCH
@@ -153,7 +153,8 @@ def _enable_group(con, grants, payload):
 def control_search(connector, payload):
     """Local human control only. Never callable from an MCP/worker job."""
     fields = {"enable_search": {"contact_id"}, "disable_search": {"contact_id"},
-              "enable_group_search": {"selection", "alias"}, "disable_group_search": {"group_id"}}
+              "enable_group_search": {"selection", "alias"}, "disable_group_search": {"group_id"},
+              "enable_media_search": {"grant_id"}, "disable_media_search": {"grant_id"}}
     action = payload.get("action") if isinstance(payload, dict) else None
     if (not isinstance(action, str) or action not in fields or set(payload) != fields[action] | {"action", "confirmed"}
             or payload["confirmed"] is not True):
@@ -163,7 +164,15 @@ def control_search(connector, payload):
     with connector._db(write=True) as con:
         config = connector._config(con)
         grants = config.setdefault("wa_search", {})
-        if action.startswith("disable_"):
+        if action in ("enable_media_search", "disable_media_search"):
+            cid = check_id(payload["grant_id"])
+            if not config["enabled"] or cid not in grants:
+                _scope_error()
+            if action == "enable_media_search":
+                grants[cid].setdefault("media_nonce", secrets.token_hex(32))
+            else:
+                grants[cid].pop("media_nonce", None)
+        elif action.startswith("disable_"):
             group = action == "disable_group_search"
             cid = check_id(payload["group_id" if group else "contact_id"])
             if cid in grants and (cid in _groups(grants)) != group:
@@ -184,6 +193,8 @@ def control_search(connector, payload):
             with _history(json.loads(row["body"])["phone"]) as (_, identity):
                 grants[cid] = {**identity, "revision": row["revision"], "nonce": secrets.token_hex(16)}
         con.execute("UPDATE config SET body=? WHERE singleton=1", (json.dumps(config),))
+    if action in ("enable_media_search", "disable_media_search"):
+        return {"media_enabled": bool(grants[cid].get("media_nonce"))}
     return {"search_enabled": cid in grants}
 
 
@@ -278,6 +289,19 @@ def _read(db, chat, alias, query, limit, members, author):
     return matches, total, checked, unknown
 
 
+def _verified_chats(db, identity, allowed):
+    verified = {}
+    for alias, phone, grant in allowed.values():
+        if phone is None:
+            target = verify_group(db, grant["jid"])
+        else:
+            target = {"chat": _direct(db, phone)}
+        if target["chat"] in verified or any(grant.get(k) != v for k, v in {**identity, **target}.items()):
+            _scope_error()
+        verified[target["chat"]] = (alias, phone is None)
+    return verified
+
+
 def search_whatsapp(connector, contact_alias=None, keywords=None, from_date=None, to_date=None, limit=20,
                     *, all_allowed=False, author=None):
     if type(all_allowed) is not bool or all_allowed != (contact_alias is None):
@@ -288,15 +312,7 @@ def search_whatsapp(connector, contact_alias=None, keywords=None, from_date=None
     allowed, aliases = _permissions(connector, key)
     matches, total, checked, unknown = [], 0, 0, 0
     with _history() as (db, identity):
-        verified = {}
-        for alias, phone, grant in allowed.values():
-            if phone is None:
-                target = verify_group(db, grant["jid"])
-            else:
-                target = {"chat": _direct(db, phone)}
-            if target["chat"] in verified or any(grant.get(k) != v for k, v in {**identity, **target}.items()):
-                _scope_error()
-            verified[target["chat"]] = (alias, phone is None)
+        verified = _verified_chats(db, identity, allowed)
         for chat, (alias, group) in verified.items():
             members = member_labels(group_members(db, chat), aliases) if group else None
             rows, count, scanned, missing = _read(db, chat, alias, query, limit, members, author)

@@ -70,11 +70,12 @@ class PersonalWhatsApp:
 
     def state(self):
         status = self.connector.status()
-        contacts, searchable, groups = [], [], []
+        contacts, searchable, groups, media = [], [], [], []
         if self.connector.database.exists() and status['enabled']:
             with self.connector._db() as connection:
                 exists = connection.execute("SELECT 1 FROM sqlite_master WHERE name='wa_contacts'").fetchone()
                 grants = self.connector._config(connection).get("wa_search", {})
+                media = [cid for cid, grant in grants.items() if grant.get("media_nonce")]
                 groups = [{"group_id": gid, "alias": g["alias"]} for gid, g in grants.items()
                           if g.get("kind") == "group"]
                 if exists:
@@ -84,7 +85,7 @@ class PersonalWhatsApp:
                         if grants.get(row['id'], {}).get('revision') == row['revision']:
                             searchable.append(row['id'])
         return {'mode': status['whatsapp_mode'], 'prepare_available': status['enabled'],
-                'search_contacts': searchable, 'search_groups': groups,
+                'search_contacts': searchable, 'search_groups': groups, 'media_search': media,
                 'automatic_sending': False, 'delivery_verified': False, 'cloud_connected': status['cloud_connected'],
                 'app_installed': (Path('/Applications/WhatsApp.app').is_dir() or (Path.home() / 'Applications/WhatsApp.app').is_dir()),
                 'login_status': 'not_checked', 'contacts': contacts}

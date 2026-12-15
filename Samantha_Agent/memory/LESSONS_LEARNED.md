@@ -74,6 +74,13 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
   používej pouze při jednoznačné shodě. Ověřeno na metadatech dvou skupin
   a izolovanou integrací se starými i novými adresami.
 
+- Doplnění 15122026 pro přílohy. ZWAMESSAGE.ZMEDIAITEM i zpětný odkaz
+  ZWAMEDIAITEM.ZMESSAGE musí odpovídat téže zprávě. Relativní cesta začíná
+  Media/ pod pevným adresářem Message. Přímý chat může mít složku pro
+  telefon i jednoznačně ověřený identifikátor @lid, skupina používá vlastní
+  identifikátor. Název souboru z cesty neodvozuj. Ověřeno místními metadaty
+  a izolovanými testy záměny zprávy, adresáře, odkazu a změny souboru.
+
 ### LL-144 — Volitelná složka nesmí změnit původní žádost o fotografii
 
 - Problém: přidání volby složky může změnit otisk starého požadavku nebo

@@ -20,6 +20,7 @@ from app.personal_connector_actions import PersonalConnectorActions
 from app.personal_connector_send import PersonalWhatsAppSender
 from app.file_persistence import exclusive_file_lock, FileLockTimeoutError
 
+PRIVATE_READS = frozenset({'search_whatsapp', 'search_whatsapp_media', 'preview_whatsapp_media'})
 SITE='https://samantha-personal-connector.fairfly9.chatgpt.site'
 KEYCHAIN_SERVICE='cz.samantha.personal-connector'
 KEYCHAIN_ACCOUNT='macbook-relay-v1'
@@ -89,8 +90,9 @@ class ConnectorWorker:
         try:result=self.actions.execute(job['kind'],job['args'])
         except ConnectorError as exc:
             result = {'state': 'failed', 'error': exc.code}
-            if job['kind'] == 'search_whatsapp' and exc.code in (
-                    'SEARCH_DISABLED', 'SEARCH_SCOPE_UNVERIFIED', 'HISTORY_UNAVAILABLE', 'INVALID_ARGUMENTS'):
+            if job['kind'] in PRIVATE_READS and exc.code in (
+                    'SEARCH_DISABLED', 'SEARCH_SCOPE_UNVERIFIED', 'HISTORY_UNAVAILABLE', 'INVALID_ARGUMENTS',
+                    'MEDIA_DISABLED', 'MEDIA_CHANGED', 'PREVIEW_UNAVAILABLE', 'RESOURCE_LIMIT'):
                 result['message'] = str(exc)
             elif exc.code == 'DIRECTORY_CHANGED':
                 result['message'] = DOWNLOADS_CHANGED_MESSAGE if str(exc) == DOWNLOADS_CHANGED_MESSAGE else DIRECTORY_CHANGED_MESSAGE
@@ -99,7 +101,7 @@ class ConnectorWorker:
         except Exception:result={'state':'unknown','error':'UNKNOWN_OPERATION_STATE'}
         with self.connector._db(write=True) as con:
             # Keep only a replay tombstone for searches, never the chat text.
-            stored = None if job['kind'] == 'search_whatsapp' else json.dumps(result,ensure_ascii=False)
+            stored = None if job['kind'] in PRIVATE_READS else json.dumps(result,ensure_ascii=False)
             con.execute('UPDATE pc_worker_receipts SET state=?,result=?,draft=? WHERE job=?',(result['state'],stored,result.get('draft_id'),job['id']))
         return result
 
@@ -137,7 +139,7 @@ class ConnectorWorker:
         if (not isinstance(job,dict) or set(job)!={'id','kind','args','expires_at','lease'} or
                 not isinstance(job['id'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',job['id']) or
                 type(job['expires_at']) not in {int,float} or job['expires_at']<=self.connector.clock() or
-                job['kind'] not in {'get_latest_photo','send_whatsapp','search_whatsapp'} or not isinstance(job['args'],dict) or
+                job['kind'] not in PRIVATE_READS | {'get_latest_photo','send_whatsapp'} or not isinstance(job['args'],dict) or
                 not isinstance(job['lease'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',job['lease'])):
             raise ConnectorError('INVALID_ARGUMENTS','Relay vrátil neplatnou nebo vypršelou úlohu.')
         result=self._cached(job)

@@ -62,6 +62,10 @@ class PersonalConnectorActions:
     def execute(self, kind, arguments):
         if not isinstance(arguments,dict):
             raise ConnectorError('INVALID_ARGUMENTS','Neplatné argumenty.')
+        if kind in ('search_whatsapp_media', 'preview_whatsapp_media'):
+            from app.personal_connector_media import search_media, preview_media
+            action = search_media if kind == 'search_whatsapp_media' else preview_media
+            return action(self.connector, arguments)
         if kind == 'search_whatsapp':
             from app.personal_connector_search import search_whatsapp
             allowed = {'contact_alias','all_allowed','keywords','from_date','to_date','limit','author'}

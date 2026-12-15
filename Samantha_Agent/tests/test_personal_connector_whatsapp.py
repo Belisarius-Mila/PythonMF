@@ -778,3 +778,203 @@ class SearchHistoryTests(unittest.TestCase):
             return value
         with patch.object(module, '_read', side_effect=revoke_once), self.assertRaises(ConnectorError):
             self.query(all_allowed=True)
+
+    def media_fixture(self):
+        from app.personal_connector_search import control_search
+        from app.personal_connector_actions import PersonalConnectorActions
+        self.group_fixture()
+        self.grant()
+        self.allow()
+        self.gid = self.wa.state()['search_groups'][0]['group_id']
+        self.toggle = lambda cid,enable=True: control_search(self.connector, {
+            'action':'enable_media_search' if enable else 'disable_media_search','confirmed':True,'grant_id':cid})
+        self.actions = PersonalConnectorActions(self.connector)
+        self.media = lambda **scope: self.actions.execute('search_whatsapp_media',scope)
+        self.preview = lambda token,alias='Team': self.actions.execute('preview_whatsapp_media',
+            {'media_id':token,'contact_alias':alias})
+        self.db.executescript("""
+            ALTER TABLE ZWAMESSAGE ADD COLUMN ZMEDIAITEM;
+            CREATE TABLE ZWAMEDIAITEM(Z_PK,ZMESSAGE,ZTITLE,ZVCARDSTRING,ZMEDIALOCALPATH,ZFILESIZE,ZMOVIEDURATION);
+            INSERT INTO ZWAMESSAGE VALUES
+              (50,3,20000,0,'s dědou private context',0,10,0,1,NULL),
+              (51,3,20070,1,NULL,2,NULL,0,1,71),
+              (52,3,20322,0,NULL,1,12,0,1,72),
+              (53,1,40000,0,NULL,2,NULL,0,1,73),
+              (54,1,20070,0,NULL,2,NULL,0,1,74),
+              (55,2,20075,0,NULL,2,NULL,0,1,75),
+              (56,3,20075,0,'report.pdf',8,12,0,1,76),
+              (57,3,20078,0,NULL,3,10,0,1,77),
+              (58,3,20080,1,NULL,2,NULL,1,1,78),
+              (59,3,20090,1,NULL,2,NULL,0,1,79);
+            INSERT INTO ZWAMEDIAITEM VALUES
+              (71,51,NULL,'video/mp4',NULL,100,24),
+              (72,52,'Archiv 2000','image/jpeg','Media/12345-67@g.us/a/b/local.jpg',1,0),
+              (73,53,'Děda 2000','video/mp4','Media/12345@lid/a/b/local.mp4',6,33),
+              (74,54,NULL,'video/mp4',NULL,88,18),
+              (75,55,'private video','video/mp4',NULL,99,1),
+              (76,56,NULL,'application/pdf',NULL,99,7),
+              (77,57,NULL,'audio/ogg; codecs=opus',NULL,54,10),
+              (78,58,'private failed','video/mp4',NULL,100,10),
+              (79,55,'private mismatched','video/mp4',NULL,100,10);
+        """)
+        root = self.store.parent/'Message/Media'
+        self.image = root/'12345-67@g.us/a/b/local.jpg'
+        self.video = root/'12345@lid/a/b/local.mp4'
+        for path in (self.image,self.video):
+            path.parent.mkdir(parents=True)
+        exif = Image.Exif()
+        exif[270] = 'private metadata'
+        Image.new('RGB',(1400,800),'orange').save(self.image,exif=exif)
+        self.video.write_bytes(b'broken')
+        self.db.execute('UPDATE ZWAMEDIAITEM SET ZFILESIZE=? WHERE Z_PK=72',(self.image.stat().st_size,))
+        self.db.commit()
+
+    def test_attachment_scope_relevance_and_context_do_not_cross_chats(self):
+        self.media_fixture()
+        with self.assertRaises(ConnectorError) as err:
+            self.media(all_allowed=True)
+        self.assertEqual(err.exception.code,'MEDIA_DISABLED')
+        self.toggle(self.gid)
+        self.assertEqual(self.wa.state()['media_search'],[self.gid])
+        with self.assertRaises(ConnectorError): self.media(contact_alias='Fixture')
+        data=self.media(all_allowed=True,keywords=['děda','2000'])
+        self.assertEqual((data['checked'],data['chats_checked'],data['chats_without_media_permission']),(1,1,1))
+        row=data['matches'][0]
+        self.assertFalse(row['available_locally'])
+        self.assertNotIn('media_id',row)
+        self.assertEqual(row['sender'],'Já')
+        self.assertEqual(row['nearby_match'],{'relative_seconds':-70,'matched_terms':['děda']})
+        self.assertEqual(row['direct_matches'],{})
+        self.assertEqual(self.media(all_allowed=True,keywords=['děda'],context_minutes=1)['total_matches'],0)
+        self.toggle(self.cid)
+        data=self.media(all_allowed=True,keywords=['děda','2000'])
+        self.assertEqual((data['total_matches'],data['unavailable_matches']),(2,1))
+        self.assertEqual(data['matches'][0]['direct_matches'],{'caption':['děda','2000']})
+        self.assertEqual(data['matches'][0]['chat_alias'],'Fixture')
+        self.assertTrue(data['matches'][0]['available_locally'])
+        self.assertIn('media_id',data['matches'][0])
+        self.assertEqual(self.media(contact_alias='Fixture',keywords=['děda'])['total_matches'],1)
+        self.assertEqual(self.media(all_allowed=True,author='Já',min_seconds=24,max_seconds=24)['total_matches'],1)
+        self.assertEqual(self.media(all_allowed=True,local_only=True)['total_matches'],1)
+        self.assertEqual(self.media(all_allowed=True,from_date='2001-01-02')['checked'],0)
+        self.assertEqual(self.media(all_allowed=True,keywords=['děda'],limit=1,offset=1)['matches'][0]['sender'],'Já')
+        docs=self.media(all_allowed=True,media_type='document',keywords=['report'])['matches']
+        self.assertEqual(docs[0]['file_name'],'report.pdf')
+        self.assertEqual(docs[0]['direct_matches'],{'filename':['report']})
+        self.assertIsNone(docs[0]['duration_seconds'])
+        audio=self.media(contact_alias='Team',media_type='audio')
+        self.assertEqual(audio['matches'][0]['duration_seconds'],10)
+        self.assertEqual(audio['matches'][0]['mime_type'],'audio/ogg')
+        for hidden in ('private','@lid','@g.us','local.mp4','Media/'):
+            self.assertNotIn(hidden,json.dumps(data))
+
+    def test_selected_video_samples_replace_a_blank_frame_and_bound_output(self):
+        import base64, io
+        from app import personal_connector_media_files as files
+        self.media_fixture()
+        self.toggle(self.cid)
+        token=self.media(contact_alias='Fixture',local_only=True)['matches'][0]['media_id']
+        black=Image.new('RGB',(320,180),'black')
+        scene=black.copy()
+        scene.paste('white',(10,10,160,160))
+        with patch.object(files,'_ffmpeg',return_value='mock'), patch.object(
+                files,'_frame',side_effect=[black,scene,scene,scene,scene]) as frames:
+            result=self.preview(token,'Fixture')
+        self.assertEqual(frames.call_count,5)
+        self.assertEqual(result['frame_seconds'],[4.29,11.55,20.79,29.7])
+        jpeg=base64.b64decode(result['preview']['data'])
+        self.assertLessEqual(len(jpeg),64*1024)
+        with Image.open(io.BytesIO(jpeg)) as image:
+            self.assertEqual(image.size,(640,360))
+            self.assertTrue(all(image.getpixel((x,y))[0]>240 for x in (70,390) for y in (70,250)))
+        self.assertNotIn('local.mp4',json.dumps(result))
+
+    def test_attachment_preview_redaction_expiry_file_change_and_cross_chat_replay(self):
+        import base64, io
+        self.media_fixture()
+        self.toggle(self.gid)
+        self.toggle(self.cid)
+        row=self.media(contact_alias='Team',media_type='photo')['matches'][0]
+        token=row['media_id']
+        self.assertNotIn('preview',row)
+        preview=self.preview(token)
+        jpeg=base64.b64decode(preview['preview']['data'])
+        self.assertLessEqual(len(jpeg),64*1024)
+        self.assertNotIn(b'private metadata',jpeg)
+        with Image.open(io.BytesIO(jpeg)) as image:
+            self.assertEqual(image.format,'JPEG')
+            self.assertLessEqual(max(image.size),960)
+            self.assertFalse(image.getexif())
+        for forged in (token[:-1]+('b' if token[-1]=='a' else 'a'),'../private/path'):
+            with self.assertRaises(ConnectorError): self.preview(forged)
+        with self.assertRaises(ConnectorError): self.preview(token,'Fixture')
+        with patch.object(self.connector,'clock',return_value=self.connector.clock()+601):
+            with self.assertRaises(ConnectorError): self.preview(token)
+        self.image.write_bytes(b'x'*self.image.stat().st_size)
+        with self.assertRaises(ConnectorError): self.preview(token)
+
+    def test_media_revoke_regrant_and_message_change_during_decode(self):
+        from app import personal_connector_media as media
+        self.media_fixture()
+        self.toggle(self.gid)
+        token=self.media(contact_alias='Team',media_type='photo')['matches'][0]['media_id']
+        self.toggle(self.gid,False)
+        with self.assertRaises(ConnectorError): self.preview(token)
+        self.toggle(self.gid)
+        with self.assertRaises(ConnectorError): self.preview(token)
+        new=self.media(contact_alias='Team',media_type='photo')['matches'][0]['media_id']
+        def change(*_):
+            self.db.execute("UPDATE ZWAMESSAGE SET ZCHATSESSION=4 WHERE Z_PK=52")
+            self.db.commit()
+            return {'preview':{'data':'discard'}}
+        with patch.object(media,'make_preview',side_effect=change), self.assertRaises(ConnectorError):
+            self.preview(new)
+        self.revoke()
+        self.assertFalse(self.wa.state()['media_search'])
+        self.assertNotIn('search_whatsapp_media',self.connector.status()['capabilities'])
+
+    def test_media_paths_no_follow_and_invalid_scopes(self):
+        from app.personal_connector_media_files import local_stamp
+        self.media_fixture()
+        self.toggle(self.gid)
+        for fields in ({},{'contact_alias':'Team','all_allowed':True},{'all_allowed':1},
+                       {'all_allowed':True,'keywords':[]},{'all_allowed':True,'author':None},
+                       {'all_allowed':True,'min_seconds':30,'max_seconds':2},
+                       {'all_allowed':True,'local_only':1},{'all_allowed':True,'context_minutes':31},
+                       {'all_allowed':True,'offset':-1},{'all_allowed':True,'media_type':'path'},
+                       {'all_allowed':True,'grant_id':self.gid},{'all_allowed':True,'path':'/test'}):
+            with self.assertRaises(ConnectorError): self.media(**fields)
+        (self.image.parent/'link.jpg').symlink_to(self.image)
+        (self.image.parent.parent/'alias').symlink_to(self.image.parent)
+        size=self.image.stat().st_size
+        folders={'12345-67@g.us'}
+        for path in ('Media/12345-67@g.us/a/b/link.jpg','Media/12345-67@g.us/a/alias/local.jpg',
+                     'Media/12345-67@g.us/a/../local.jpg','Media/12345@lid/a/b/local.mp4',str(self.image)):
+            self.assertIsNone(local_stamp(path,size,folders))
+        with self.assertRaises(ConnectorError):
+            self.actions.execute('preview_whatsapp_media',{'path':str(self.image),'contact_alias':'Team'})
+        self.toggle(self.cid)
+        token=self.media(contact_alias='Fixture',local_only=True)['matches'][0]['media_id']
+        with self.assertRaises(ConnectorError) as err:self.preview(token,'Fixture')
+        self.assertEqual(err.exception.code,'PREVIEW_UNAVAILABLE')
+
+    def test_media_worker_receipts_do_not_cache_metadata_or_image(self):
+        from app.personal_connector_worker import ConnectorWorker
+        import time
+        self.media_fixture()
+        self.toggle(self.gid)
+        worker=ConnectorWorker(Mock(),self.connector)
+        def run(kind,args):
+            job={'id':request_id(),'kind':kind,'args':args,'expires_at':time.time()+120,'lease':request_id()}
+            worker.client.call.side_effect=lambda path, body: {'job':job} if path=='claim' else {}
+            worker.once(heartbeat=False)
+            result=worker.client.call.call_args.args[1]['result']
+            with self.connector._db() as con:
+                self.assertIsNone(con.execute('SELECT result FROM pc_worker_receipts WHERE job=?',(job['id'],)).fetchone()[0])
+            self.assertNotIn('preview',worker._cached(job))
+            self.assertNotIn('matches',worker._cached(job))
+            return result
+        result=run('search_whatsapp_media',{'contact_alias':'Team','media_type':'photo'})
+        token=result['matches'][0]['media_id']
+        self.assertIn('preview',run('preview_whatsapp_media',{'contact_alias':'Team','media_id':token}))
+        self.assertFalse(self.wa.pending_drafts())

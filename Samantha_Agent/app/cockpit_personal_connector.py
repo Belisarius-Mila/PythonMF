@@ -130,7 +130,8 @@ def connector_post_route(parsed, handler, *, connector=None):
                 from app.personal_connector_search import group_options
                 result = group_options(selected)
             elif isinstance(data, dict) and data.get('action') in (
-                    'enable_search', 'disable_search', 'enable_group_search', 'disable_group_search'):
+                    'enable_search', 'disable_search', 'enable_group_search', 'disable_group_search',
+                    'enable_media_search', 'disable_media_search'):
                 from app.personal_connector_search import control_search
                 result = control_search(selected, data)
             else:

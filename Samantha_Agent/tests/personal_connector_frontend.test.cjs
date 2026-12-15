@@ -2,7 +2,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
 function fixture({native=true,loseSend=false,losePreview=false,contacts=[]}={}){
  const all=[];
- let downloads=false, search=[], groups=[];
+ let downloads=false, search=[], groups=[], media=[];
  class Element{
   constructor(tag='button'){this.tag=tag;this.children=[];this.handlers={};this.value='';this.checked=false;this.disabled=false;all.push(this);}
   append(...items){this.children.push(...items);}
@@ -19,6 +19,8 @@ function fixture({native=true,loseSend=false,losePreview=false,contacts=[]}={}){
    if(options.method==='POST'){
     const body=JSON.parse(options.body);if (!url.endsWith('/preview-photo')) posts.push({url,body});
     if(url.endsWith('/control')&&body.action.endsWith('_downloads'))downloads=body.action==='enable_downloads';
+    if(body.action==='enable_media_search')media=[body.grant_id];
+    if(body.action==='disable_media_search')media=[];
     if(body.action==='list_search_groups')return {ok:true,json:async()=>({groups:[{title:'',members:3,preview:'Test, Example',selection:'synthetic_choice'}]})};
     if(body.action==='enable_group_search')groups=[{group_id:'group_fixture',alias:body.alias}];
     if(body.action==='disable_group_search')groups=[];
@@ -29,7 +31,7 @@ function fixture({native=true,loseSend=false,losePreview=false,contacts=[]}={}){
    let result={};
    if(url.endsWith('/status'))result={enabled:true,configured:true,folder:'Synthetic',downloads_enabled:downloads};
    if(url.endsWith('/photos'))result={files:[{name:'fixture.jpg',file_id:'fixture'}],count:1,rejected_non_photos:0};
-   if(url.endsWith('/whatsapp/state'))result={prepare_available:true,native_sender_ready:native,contacts,search_contacts:search,search_groups:groups};
+   if(url.endsWith('/whatsapp/state'))result={prepare_available:true,native_sender_ready:native,contacts,search_contacts:search,search_groups:groups,media_search:media};
    if(url.endsWith('/whatsapp/pending'))result={drafts:[draft]};
    if(url.includes('/whatsapp/drafts/'))result=draft;
    if(url.includes('/whatsapp/sends/'))result={recorded:true,state:'unknown',sent:null};
@@ -104,4 +106,18 @@ test('unnamed group requires explicit local selection and alias and never become
  await f.ids.searchGroups.children[0].children[0].handlers.click();
  assert.deepEqual(f.posts[2].body,{action:'disable_group_search',group_id:'group_fixture',confirmed:true});
  assert.equal(f.ids.searchGroups.children.length,0);
+});
+test('attachment controls only appear for an authorized chat and can be revoked independently',async()=>{
+ const f=fixture({contacts:[{alias:'Test',display_name:'Synthetic',phone_hint:'…0123',contact_id:'contact_fixture'}]});
+ await f.settle();
+ const controls=()=>f.ids.searchContacts.children[0].children;
+ assert.equal(controls().length,1);
+ await controls()[0].handlers.click();
+ assert.equal(controls().length,2);
+ await controls()[1].handlers.click();
+ assert.deepEqual(f.posts[1].body,{action:'enable_media_search',grant_id:'contact_fixture',confirmed:true});
+ assert.match(controls()[1].textContent,/Vypnout přílohy/);
+ await controls()[1].handlers.click();
+ assert.deepEqual(f.posts[2].body,{action:'disable_media_search',grant_id:'contact_fixture',confirmed:true});
+ assert.match(controls()[0].textContent,/Odebrat přístup/);
 });

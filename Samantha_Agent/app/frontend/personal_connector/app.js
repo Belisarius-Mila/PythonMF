@@ -76,6 +76,18 @@ el('allowGroup').addEventListener('click', () => groupAction(async () => {
   closeGroups();
   return 'Vyhledávání ve skupině je povolené.';
 }));
+function mediaButton(whatsapp, id) {
+  const button = document.createElement('button');
+  const enabled = (whatsapp.media_search || []).includes(id);
+  button.type = 'button';
+  button.textContent = enabled ? 'Vypnout přílohy a náhledy' : 'Povolit přílohy a náhledy v ChatGPT';
+  button.addEventListener('click', () => groupAction(async () => {
+    await request('control',{action:enabled ? 'disable_media_search' : 'enable_media_search',
+      grant_id:id,confirmed:true});
+    return enabled ? 'Hledání příloh je vypnuté.' : 'Přílohy a náhledy jsou pro tento chat povolené.';
+  }));
+  return button;
+}
 async function refresh() {
   const state = await request('status');
   connectorEnabled = state.enabled; connectorConfigured = state.configured;
@@ -105,7 +117,7 @@ async function refresh() {
       await request('control',{action:'disable_group_search',group_id:group.group_id,confirmed:true});
       return 'Přístup ke skupině byl odebrán.';
     }));
-    row.append(button); groups.append(row);
+    row.append(button, mediaButton(whatsapp, group.group_id)); groups.append(row);
   }
   const search = el('searchContacts');
   search.replaceChildren();
@@ -129,7 +141,9 @@ async function refresh() {
         throw error;
       }
     }));
-    row.append(button); search.append(row);
+    row.append(button);
+    if (enabled) row.append(mediaButton(whatsapp, contact.contact_id));
+    search.append(row);
   }
   nativeReady = whatsapp.native_sender_ready === true;
   el('waStatus').textContent = 'Místní návrhy: ' + (whatsapp.prepare_available ? 'povolené' : 'vypnuté') + (nativeReady ? '. Potvrzované odesílání jedné fotografie je přejaté.' : '. Místní odesílací adaptér ještě čeká na fyzickou přejímku; dostupné jsou ruční podklady.');

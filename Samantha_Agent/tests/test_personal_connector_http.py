@@ -141,6 +141,8 @@ class PersonalConnectorHttpTests(unittest.TestCase):
         commands = [{'action':'list_search_groups'},
                     {'action':'enable_group_search','selection':'test_selection','alias':'Example','confirmed':True},
                     {'action':'disable_group_search','group_id':'test_selection','confirmed':True}]
+        commands.extend({'action':action,'grant_id':'test_selection','confirmed':True}
+                        for action in ('enable_media_search','disable_media_search'))
         with patch('app.personal_connector_search.group_options',return_value={'groups':[]}) as options:
             for command in commands:
                 for kwargs in ({'origin':None},{'origin':'https://example.test'},
@@ -152,6 +154,26 @@ class PersonalConnectorHttpTests(unittest.TestCase):
             self.assertEqual(self.call(path,{**commands[1],'confirmed':False})[0],400)
             self.assertEqual(self.call(path,{**commands[1],'jid':'123@g.us'})[0],400)
             self.assertEqual(self.call(path,commands[2])[0],200)
+
+    def test_media_permission_cannot_replace_or_outlive_contact_permission(self):
+        from contextlib import nullcontext
+        self.enable_connector()
+        contact=self.pair_wa_contact()
+        path='/api/personal-connector/control'
+        grant={'action':'enable_search','contact_id':contact['contact_id'],'confirmed':True}
+        media={'action':'enable_media_search','grant_id':contact['contact_id'],'confirmed':True}
+        self.assertEqual(self.call(path,media)[0],400)
+        with patch('app.personal_connector_search._history',
+                   return_value=nullcontext((None, {'store':'fixture','chat':2}))):
+            self.assertEqual(self.call(path,grant)[0],200)
+        for args in ({'confirmed':False},{'path':'/tmp'},{'grant_id':'not_approved'}):
+            self.assertEqual(self.call(path,{**media,**args})[0],400)
+        self.assertEqual(self.call(path,media)[0],200)
+        state=lambda:json.loads(self.call('/api/personal-connector/whatsapp/state')[2])
+        self.assertEqual(state()['media_search'],[contact['contact_id']])
+        self.assertNotIn('media_nonce',json.dumps(state()))
+        self.assertEqual(self.call(path,{**grant,'action':'disable_search'})[0],200)
+        self.assertEqual(state()['media_search'],[])
 
     def test_search_permission_requires_local_human_and_no_remote_grant(self):
         from contextlib import nullcontext

@@ -167,7 +167,10 @@ class PersonalConnector:
                 'whatsapp_drafts_available': bool(config['enabled']), 'whatsapp_mode': 'confirmed_native' if sender_ready else 'manual_handoff',
                 'automatic_sending': False,
                 'capabilities': (['get_latest_photo','send_whatsapp','list_latest_photos','whatsapp_prepare'] +
-                                 (['search_whatsapp'] if config.get('wa_search') else [])) if config['enabled'] else []}
+                                 (['search_whatsapp'] if config.get('wa_search') else []) +
+                                 (['search_whatsapp_media', 'preview_whatsapp_media']
+                                  if any(g.get('media_nonce') for g in config.get('wa_search', {}).values())
+                                  else [])) if config['enabled'] else []}
 
     def control(self, payload):
         if not isinstance(payload, dict) or set(payload) - {'action', 'root', 'confirmed'} or payload.get('confirmed') is not True:

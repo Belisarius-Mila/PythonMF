@@ -1,5 +1,41 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
+## Přílohy v místní vývojové verzi MCP 0.5.0
+
+Dosud nevydáno. Přístup k přílohám má vlastní volbu u každého chatu
+povoleného pro texty. Změnu provádí jen místní ovládání v Cockpitu.
+Vypnutí příloh ponechá textové hledání. Odebrání přístupu k chatu
+zruší i přístup k přílohám. Konektor nic ve WhatsAppu nestahuje ani nemění.
+
+- search_whatsapp_media přijímá request_id a jeden přesný contact_alias
+  nebo all_allowed=true. Použije jen chaty s povolenými přílohami.
+  chats_without_media_permission počítá vynechané chaty z daného výběru.
+- media_type vybírá video (výchozí), photo (obrázky včetně nálepek),
+  audio, document nebo all. Lze použít author, from_date a to_date
+  v pražském čase včetně krajních dnů, min_seconds, max_seconds, local_only,
+  offset a limit 1 až 20. Datum vždy označuje odeslání zprávy.
+- Bez keywords se použijí jen filtry. Jinak stačí jeden z 1 až 8 výrazů.
+  direct_matches označuje název nebo popisek. nearby_match značí pouze
+  nejbližší výskyt v textu stejné konverzace ve zvoleném období. Okno
+  context_minutes je 0 až 30 minut na každou stranu, výchozí je 15.
+  Nula vypne hledání v okolí. Záporné relative_seconds značí starší zprávu.
+  Text okolní zprávy se nevrací. Chybějící název se neodvozuje z cesty.
+- preview_whatsapp_media vyžaduje nové request_id, přesný contact_alias
+  odpovídající chat_alias výsledku a jeho media_id. Ten je použitelný
+  nejvýše deset minut a váže se na konkrétní oprávnění, zprávu a soubor.
+  Změna vyžaduje nový výběr. Pouze místní JPEG, PNG a WebP do 32 MiB
+  nebo MP4 a QuickTime do 512 MiB mohou nabídnout náhled. Kontrola
+  dostupnosti souboru ještě nezaručuje dekódování konkrétního formátu.
+- FFmpeg čte otevřený soubor přes deskriptor. Z videa vezme až čtyři
+  snímky s časy frame_seconds. Výstup je jediný JPEG do 64 KiB v MCP
+  image. Mac nevytváří soubory náhledů a v účtence neuchovává výsledek.
+  Platnost úlohy v soukromé frontě je 120 sekund od zadání, při čekání
+  volej operation_status s původním operation_id. Expirovaný obsah se
+  čistí při další komunikaci. Již předané údaje mohou zůstat v ChatGPT.
+
+Automatické rozpoznání lidí ani přenos originálního videa nejsou součástí
+této verze. Celý soubor nelze vložit do stávající malé odpovědi fronty.
+
 ## Skupiny a společný dotaz v MCP 0.4.0
 
 Pro jednotlivý chat použij přesný contact_alias. Pouze při výslovném hledání
