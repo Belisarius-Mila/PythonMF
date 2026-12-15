@@ -1,5 +1,18 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-15 22:02 CET — Pošta Samanthy, hodinová Terra P2+
+
+P1 a P2 vydány v 88f1e5b8. Nová místní změna přidává hodinovou kontrolu
+od zapnutí a návrhy v detailu zprávy. Míla potvrdil vypnutý trénink
+i předání pro tuto funkci. Použít stávající roli continuous_email.
+Schránka zůstává jen pro čtení, bez zásahu do ostatní pošty.
+
+Skutečná Terra zpracovala syntetické přání. Místní WebKit ověřil
+převzetí návrhu, odmítnutí přepisu i zamčení. Nasazení, aktivaci
+a první živé zpracování odlišit od těchto zkoušek. Při převzetí
+zkontrolovat účtenku vydání a stav hodinové kontroly bez obsahu pošty.
+Nejasné předání se neopakuje. Viz docs/samantha_mail/NAVOD.md.
+
 ## 2026-12-15 21:30 CET — Pošta Samanthy, P1 a P2
 
 Živá P1 po opravě TLS ověřila profil, Klíčenku a opakované čtení metadat

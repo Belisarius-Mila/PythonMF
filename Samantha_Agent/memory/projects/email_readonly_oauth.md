@@ -1,3 +1,19 @@
+## 2026-12-15 22:02 CET — Pošta Samanthy P2+ s Terrou
+
+P1 a P2 vydány v 88f1e5b8. Míla požaduje obsahové hodnocení nových
+zpráv každou hodinu výhradně Terrou. Schválil předání jednotlivých zpráv
+přes Codex do OpenAI a potvrdil vypnutý trénink. Změnu tohoto nastavení
+aplikace sama nevidí. Rozsah a vypnutí jsou v docs/samantha_mail/NAVOD.md.
+
+Místní implementace používá oprávnění Gmailu pouze ke čtení. Posouzení
+každé zprávy je samostatné bez nástrojů. Bezpečné spárování je podmínkou
+návrhu. Místní šablony jsou ruční pomůcka. Hodnocení se ukládá odděleně
+od vlastního konceptu šifrovaně do sedmi dnů. Při nejasném výsledku
+se předání neopakuje. Vypnutí Terry ukončí plán a odstraní hodnocení.
+Vývojová zkouška skutečné Terry používala jen smyšlené přání.
+Po vydání ověřit aktivaci, další hodinový termín a první přirozeně
+doručenou zprávu bez zveřejnění obsahu. Trvá omezení Google Testing.
+
 ## 2026-12-15 21:30 CET — Příjem ověřen v provozu, koncepty místně
 
 Po vydání df5217ec proběhlo připojení jediné schránky, první a opakovaná

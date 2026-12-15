@@ -39,6 +39,14 @@ P2 má ruční text, tři místní šablony a ručně potvrzené párování př
 
 V indexu jsou šifrované koncepty AES-256-GCM. Ověřovaná data zahrnují účet, zprávu, vlákno, verzi, revizi a expiraci. Klíč má samostatnou službu Klíčenky. Demo používá jen dočasný klíč v paměti. Server kontroluje verzi pod stejným zámkem jako obnovu schránky. Obsah konceptu vrací jen odemčenému editoru na vyžádání. Testy P2 používají syntetickou poštu a náhradu Klíčenky.
 
+## P2+ · Hodinové čtení Terrou
+
+- Nové rozhodnutí vlastníka povoluje samostatné předávání pro tuto funkci. Potvrdil vypnutý trénink. Rozsah předání, odvolání a zdroje k pravidlům Googlu i OpenAI uvádí NAVOD.md. Nová instalace čeká na výslovný souhlas. Aktivace sváže identitu účtu Codex, schránku, čas a výběr centrální role continuous_email. Při změně nastavení nedojde k náhradě modelu.
+- Stávající smyčka Cockpitu udržuje metadata po pěti minutách. Na hranici hodiny vyžaduje úspěšnou obnovu. Z aktuálního omezeného seznamu zpracuje jednotlivě nově doručené zprávy bez ohledu na stav UNREAD. Po opětovné kontrole profilu, aktuální složky a limitu velikosti se použije bezpečný text náhledu. Každá zpráva dostává vlastní dočasný kontext bez nástrojů, vyhledávání a paměti. Adresy z hlaviček, ID a podpis se nepřidávají. Model nedostane přístup ke Gmailu.
+- Těsně před předáním se znovu ověří oprávnění a atomicky zaznamená pokus. Nejasný výsledek se neopakuje ani po restartu. Otisky pro ochranu před opakováním mají životnost do 30 dnů a limit 1 000 záznamů. Při překročení limitu se posune nejstarší přípustný čas. Zápis výsledku znovu kontroluje souhlas a vlákno. Během čekání na Terru lze schránku pozastavit nebo upravit vlastní koncept.
+- Výstup podléhá kontrole struktury, délky a bezpečného zobrazení. Žádné automatické párování, označení přání, schvalování ani odesílání. Hodnocení včetně případného návrhu má vlastní klíč v Klíčence a vazbu AES-GCM na účet, souhlas, zprávu, vlákno a expiraci. Text je dostupný jen při otevření zprávy. Původní poštovní agent zůstává samostatný.
+- Jednorázová zkouška schválené role na smyšleném přání ověřila české shrnutí, doporučení a návrh. WebKit proti místnímu testovacímu serveru ověřil filtr, zobrazení, podpis, odmítnutí přepisu, uložení a zamčení. Testy v repozitáři používají náhrady Googlu, Klíčenky i modelu.
+
 ## Další etapy jsou pouze plán
 
 - **P3** vyžaduje nové písemné rozhodnutí a nový souhlas. Schválení jediného příjemce a přesných neměnných bajtů vázat na relaci, verzi a otisk na nejvýše pět minut. Jeden transakční vítěz, jediné odeslání. Nejasný výsledek zablokovat a jen dohledat. Nejprve simulace 08–11, živý test jen s potvrzením konkrétní adresy a obsahu.

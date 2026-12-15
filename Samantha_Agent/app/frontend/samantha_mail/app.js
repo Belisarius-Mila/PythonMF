@@ -20,6 +20,7 @@
     private: "Zkontroluj soukromá oprávnění složky a souborů na Macu.",
     expired: "Zpráva už není v tomto seznamu. Obnov ho.",
     draft_key: "Koncept nelze bezpečně odemknout. Zkontroluj Klíčenku na Macu.",
+    terra: "Terru nejde zapnout. Zkontroluj účet Codex a dostupnost poštovního modelu.",
     conflict: "Koncept se změnil nebo vypršel. Zavři editor a načti ho znovu.",
     pairing: "Adresa nesouhlasí s ověřovaným odesílatelem nebo ji nelze spárovat.",
     storage: "Místní stav se nepodařilo bezpečně načíst nebo uložit.",
@@ -34,6 +35,7 @@
     metadata: "Zobrazuji jen metadata. Pro obsah je nutné aktivní spojení a povolení náhledu."
   };
   const confirmations = {
+    terra_enable: "Povolit náhledy a hodinové předávání nových zpráv Samanthy přes Codex do OpenAI pro posouzení Terrou?",
     clear: "Vyčistit seznam včetně místních konceptů a označení přání a pozastavit obnovy?",
     disconnect: "Odpojit Gmail a odstranit místní seznam, koncepty, označení přání, párování a přístupový token?",
     discard_draft: "Smazat tento místní koncept včetně případných neuložených úprav?",
@@ -44,6 +46,38 @@
   let session = "", timer, expiry, current = "", pending = false, epoch = 0;
   let inbox = null;
   let draft = null;
+  const reviewLabels = {
+    reading: "Terra čte", ready: "Terra přečetla", unknown: "Terra · výsledek nejasný",
+    skipped: "Terra · bez textového náhledu", expired: "Terra · hodnocení vypršelo"
+  };
+  const decisions = {reply: "Doporučuji odpovědět", no_reply: "Bez potřeby odpovědi", review: "Zkontroluj osobně"};
+  const kinds = {wish: "Přání pro Sami", question: "Dotaz", request: "Prosba", invitation: "Pozvání",
+    information: "Informace", other: "Ostatní"};
+  function showAssessment(row, detail) {
+    const result = detail?.assessment;
+    el("assessment").hidden = !row?.review;
+    el("decision").textContent = result ? ["Terra", kinds[result.kind], decisions[result.decision]].join(" · ")
+      : reviewLabels[row?.review] || "";
+    el("summary").textContent = result?.summary || "";
+    el("reason").textContent = result?.reason || (detail?.assessment_error ? "Hodnocení nejde odemknout. Zkontroluj Klíčenku."
+      : row?.review === "unknown" ? "Zprávu znovu automaticky nepředáme. Zkontroluj ji ručně."
+      : row?.review === "ready" ? "Pro načtení hodnocení znovu otevři zprávu." : "");
+    el("proposal").textContent = row?.paired ? result?.proposal || "" : "";
+    el("useProposal").hidden = !el("proposal").textContent;
+  }
+  el("useProposal").onclick = async () => {
+    const ref = current;
+    if (pending || !selectedRow()?.paired || !el("proposal").textContent) return;
+    if (!draft) await work("draft");
+    if (!draft || ref !== current || !selectedRow()?.paired || !el("proposal").textContent) return;
+    if (el("draftText").value && !window.confirm("Nahradit text v editoru návrhem Terry?")) return;
+    el("draftText").value = el("proposal").textContent + "\n\n" + draft.signature;
+    draftState();
+    el("draftText").focus();
+  };
+  el("trainingOff").onchange = () => {
+    control("terra_enable").disabled = !el("trainingOff").checked || pending || Boolean(inbox?.busy);
+  };
   const localActions = new Set(["draft","save_draft","discard_draft","pair","unpair","wish"]);
   const selectedRow = () => inbox?.rows.find(row => row.ref === current);
   const dirty = () => draft && draft.text !== el("draftText").value;
@@ -130,6 +164,7 @@
   }
   function hideDetail() {
     closeEditor();
+    showAssessment();
     el("occasion").textContent = "";
     el("composeHelp").textContent = "";
     el("detail").hidden = true;
@@ -162,6 +197,9 @@
     for (const id of ["badge", "lock", "off", "panel", "detail"]) el(id).hidden = true;
     el("gate").hidden = false;
     el("settings").open = false;
+    el("terra").open = false;
+    el("terraStatus").textContent = "";
+    el("trainingOff").checked = false;
     showError("");
   }
   function span(tag, value, cls) {
@@ -176,7 +214,7 @@
     button.disabled = Boolean(busy);
     const line = span("span", "", "line");
     line.append(span("b", row.name || "Bez jména"), span("small", date(row.utc)));
-    const state = [row.drafted && "Rozepsané", row.wish && "Přání", row.new && "Nové",
+    const state = [row.drafted && "Rozepsané", row.wish && "Přání", reviewLabels[row.review], row.new && "Nové",
       row.unread && "Nepřečteno", row.possible_files && "Možná příloha"];
     button.append(line, span("span", row.sender || "Neověřená adresa", "muted"),
       span("span", row.subject || "Bez předmětu", "subject"),
@@ -199,6 +237,7 @@
       if (filter === "files" && !row.possible_files) return false;
       if (filter === "wish" && !row.wish) return false;
       if (filter === "drafted" && !row.drafted) return false;
+      if (filter === "review" && row.review !== "ready") return false;
       return !query || [row.name, row.sender, row.subject].some(value => folded(value || "").includes(query));
     }).sort((a, b) => b.utc - a.utc);
     el("clearFilter").hidden = !active;
@@ -217,6 +256,7 @@
   el("search").oninput = el("filter").onchange = () => renderList(true);
   el("clearFilter").onclick = () => { resetFilter(); renderList(true); el("search").focus(); };
   function displayDetail(row, detail) {
+    showAssessment(row, detail);
     el("detail").hidden = false;
     el("placeholder").hidden = true;
     el("subject").textContent = row.subject || "Bez předmětu";
@@ -255,15 +295,28 @@
     control("resume").hidden = !ready || !data.paused;
     el("settings").hidden = !live;
     el("policy").textContent = data.strict ? "Zapnutá jsou jen metadata. Těla zpráv se nestahují."
+      : data.terra ? "Náhledy a hodinové čtení jsou povolené. Volba Pouze metadata vypne Terru a odstraní hodnocení."
       : "Malé zprávy lze otevřít na vyžádání. Text se trvale neukládá.";
     control("strict").hidden = data.strict;
     control("content").hidden = !data.strict;
     control("clear").hidden = !data.rows.length;
     control("disconnect").hidden = !ready && !data.error;
     for (const button of document.querySelectorAll("[data-action]")) {
-      button.disabled = busy && !["pause","disconnect","disable"].includes(button.dataset.action);
+      button.disabled = busy && !["pause","disconnect","disable","terra_disable"].includes(button.dataset.action);
     }
+    const terra = data.terra;
+    el("terra").hidden = !ready;
+    el("terraStatus").textContent = !terra ? "Terra · hodinové čtení je vypnuté"
+      : "Terra · " + (data.paused || data.error ? "čtení pozastaveno"
+        : terra.error ? "kontrola nedokončena, ověř Codex a Klíčenku"
+        : terra.reading ? "čtu nové zprávy" : "další kontrola " + date(terra.next))
+        + (terra.checked ? " · poslední kontrola schránky " + date(terra.checked) : "");
+    if (terra || !ready || data.paused || data.error) el("trainingOff").checked = false;
+    el("terraConsent").hidden = Boolean(terra) || !canRead || Boolean(data.error);
+    control("terra_enable").disabled = busy || !el("trainingOff").checked;
+    control("terra_disable").hidden = !terra;
     if (data.detail?.current_ref) current = data.detail.current_ref;
+    const previous = selectedRow();
     if (inbox?.mode !== data.mode || off) resetFilter();
     inbox = {rows: data.rows, busy, mode: data.mode, connected: ready, paused: data.paused, last: data.last};
     renderList();
@@ -274,6 +327,10 @@
       hideDetail();
       if (data.detail?.notice === "missing") showError(notices.missing);
     } else if (!el("detail").hidden) {
+      if (!data.detail && (previous?.review !== selected.review || previous?.paired !== selected.paired)) {
+        showAssessment(selected);
+      }
+      el("useProposal").disabled = busy;
       el("warning").hidden = !selected.warnings.length;
       el("warning").textContent = selected.warnings.join("\n");
       el("workspace").hidden = typeof selected.can_write !== "boolean";
@@ -289,6 +346,10 @@
     const leave = !localActions.has(action) && !["open", "status", "lock"].includes(action);
     if (leave && !mayLeave()) return;
     if (confirmations[action]) {
+      if (action === "terra_enable") {
+        if (!el("trainingOff").checked) return;
+        extra.training_off = true;
+      }
       if (!window.confirm(confirmations[action])) return;
       extra.confirm = true;
     }

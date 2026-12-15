@@ -2,15 +2,29 @@
 
 ## Co je připravené
 
-Příjem Gmailu byl připojen a vyzkoušen na Macu. Pokud už panel ukazuje připojenou schránku, přeskoč nastavení Googlu. Nové filtry a místní koncepty mají vlastní vydání. Čerstvá instalace začíná vypnutá. Adresa a volitelný podpis jsou v soukromém souboru `account.json` mimo Git.
+Příjem Gmailu byl připojen a vyzkoušen na Macu. Pokud už panel ukazuje připojenou schránku, přeskoč nastavení Googlu. Filtry a místní koncepty jsou součástí P2. Čerstvá instalace začíná vypnutá. Adresa a volitelný podpis jsou v soukromém souboru `account.json` mimo Git.
 
 ## Doručené a koncepty po nasazení P2
 
 1. Na Macu otevři **Servis → Pošta Samanthy** a odemkni panel postupem níže. Hledání prochází jméno, adresu a předmět v načteném seznamu. Funguje i bez diakritiky. Filtr rozepsaných zpráv nebo přání zrušíš přes **Zrušit filtr**.
 2. Otevři zprávu a zvol **Rozepsat odpověď**. U staršího záznamu si panel při prvním otevření doplní identifikátor vlákna z metadat. Jestli chybí, zkontroluj připojení. V režimu pouze metadata se text zprávy nestahuje.
 3. Ručně můžeš psát i bez určeného příjemce. Pokud znáš adresu z nezávislého zdroje, vyplň ji a potvrď **Spárovat adresu**. Párování platí jen v tomto panelu. Jméno ani adresa v e-mailu samy nepotvrzují totožnost. U konfliktu hlaviček, automatických zpráv nebo vlastní adresy se příjemce nevyplní.
-4. Pro spárovanou adresu zvol šablonu a **Navrhnout odpověď**. Text můžeš libovolně změnit nebo zavřít bez uložení. Tlačítko pracuje místně bez modelu. **Označit jako přání pro Sami** přidá místní značku a zpřístupní šablonu poděkování za přání. Datum je pouze vodítko. Do rodinného kalendáře se nepřenáší žádný obsah.
+4. Pro spárovanou adresu zvol šablonu a **Vložit šablonu**. Text můžeš libovolně změnit nebo zavřít bez uložení. Tlačítko pracuje místně bez modelu. **Označit jako přání pro Sami** přidá místní značku a zpřístupní šablonu poděkování za přání. Datum je pouze vodítko. Do rodinného kalendáře se nepřenáší žádný obsah.
 5. Zvol **Uložit koncept**. Před zamčením zkontroluj uloženou verzi. Panel při zamčení zahodí neuložené úpravy. V nabídce **Rozepsané** můžeš pokračovat nebo koncept smazat. Starší verze nepřepíše novější. Limit je 2 000 znaků. Koncept zůstane zašifrovaný na Macu nejdéle sedm dní od posledního uložení a jen po dobu přítomnosti zprávy v místním seznamu. Vyčištění nebo odpojení odstraní i koncepty a značky. Samostatný klíč spravuje Klíčenka. Do Gmailu se nic neukládá ani neodesílá.
+
+## P2+ · Terra pro novou poštu
+
+1. V odemčeném panelu zkontroluj řádek **Terra**. Pokud už ukazuje čas další kontroly, vše je nastavené. Jinak ho rozbal. Zapnutí povolí i náhledy zpráv. Potvrď souhlas s předáním a vypnutý trénink v účtu ChatGPT, který používá Codex. Zvol **Zapnout hodinové čtení**.
+2. V každou celou hodinu při běžícím Cockpitu se obnoví seznam. Terra čte jednotlivé nové zprávy doručené od zapnutí do konce předchozí hodiny, včetně přečtených v Gmailu. Po probuzení nebo návratu sítě se kontrola doplní z dostupného přehledu. Platí limit 100 zpráv za posledních 30 dní. Při větším provozu nebo delším výpadku zkontroluj i Gmail. Bez nových zpráv se model nevolá.
+3. Ve filtru **Přečtené Terrou** otevři zprávu. V detailu najdeš druh zprávy, shrnutí a zdůvodnění doporučení. Zkontroluj je oproti originálu. Přání pro Sami označuješ dál sám. U bezpečně spárované adresy může Terra připojit návrh. **Převzít do konceptu** ho vloží do editoru s místním podpisem. Uprav ho a ulož podle potřeby. Nic se samo neukládá jako koncept ani neodesílá.
+4. U velké zprávy, přílohy bez textu nebo nečitelné struktury uvidíš informaci o chybějícím náhledu. Při zkrácení textu chybí návrh. Při nedostupném Codexu nebo Klíčence se další kontrola pokusí pokračovat. Při nejasném výsledku po zahájení přenosu se zpráva znovu automaticky nepředá. Ověř ji sám.
+5. **Pozastavit** přeruší další čtení i obnovy, **Pokračovat** je obnoví. **Vypnout Terru** zruší hodinové předávání a odstraní hodnocení, vlastní koncepty zůstanou. Totéž pro hodnocení platí při přepnutí na **Pouze metadata** nebo vypnutí modulu. Vyčištění seznamu či odpojení odstraní také koncepty. Zamčení karty hodinový plán nepřeruší. Probíhající předání nelze vzít zpět.
+
+### Které údaje opustí Mac
+
+OpenAI přes Codex dostane pro toto posouzení předmět, čas, nejvýše 8 000 znaků textu, příznak zkrácení a povolení k návrhu. V textu mohou být osobní údaje a citované zprávy. Nepřidáváme adresář, hlavičky adres, názvy ani obsah příloh, přihlašovací údaje k účtu nebo další zprávy z vlákna. Používají se kredity účtu ChatGPT. Schránka zůstává Googlu připojena jen pro čtení.
+
+Dodržuj [pravidla Google Workspace pro uživatelská data](https://developers.google.com/workspace/workspace-api-user-data-developer-policy). Před zapnutím v účtu pro [Codex](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) vypni v [ovládání dat ChatGPT](https://help.openai.com/en/articles/7730893-data-controls-faq) „Zlepšovat model pro všechny“. Před změnou tohoto nastavení Terru vypni. Cockpit ověřuje shodu účtu a schválené role. Vypnutí tréninku potvrzuje vlastník, samotné připojení údaj neposkytuje. Nejde o záruku nulové retence u poskytovatele. V Cockpitu se hodnocení a návrh ukládají šifrovaně na Macu nejdéle sedm dní a jen po dobu přítomnosti zprávy v přehledu.
 
 ## Jak otevřít demo po nasazení
 

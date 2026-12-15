@@ -44,15 +44,18 @@ class MailRoutes:
                 raise MailError("invalid")
         if action == "open":
             expected.add("ref")
-        if action in drafts.FIELDS:
-            expected.update({"ref", *drafts.FIELDS[action]})
-            if set(payload) != expected or not isinstance(payload.get("ref"), str):
+        if action in drafts.FIELDS or action == "terra_enable":
+            keys = drafts.FIELDS.get(action, {"confirm", "training_off"})
+            if action in drafts.FIELDS:
+                expected.add("ref")
+            expected.update(keys)
+            if set(payload) != expected or not isinstance(payload.get("ref", ""), str):
                 raise MailError("invalid")
-            fields = {k: payload[k] for k in drafts.FIELDS[action]}
+            fields = {k: payload[k] for k in keys}
             with self.lock:
                 if self.clock() >= self.until or not self.token or self.token != token:
                     raise MailError("forbidden")
-                editor = self.mail.command(action, payload["ref"], fields=fields)
+                editor = self.mail.command(action, payload.get("ref", ""), fields=fields)
                 if self.clock() >= self.until:
                     raise MailError("forbidden")
                 return dict(self.mail.status(), editor=editor)

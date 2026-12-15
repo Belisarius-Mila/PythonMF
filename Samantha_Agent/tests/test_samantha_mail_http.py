@@ -7,7 +7,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from app import cockpit
@@ -161,6 +161,30 @@ class LocalMailTests(unittest.TestCase):
         self.assertEqual(action("draft", ref=ref)[1]["editor"]["text"], "")
         self.assertEqual(action("disable")[0], 200)
         self.assertEqual(action("draft", ref=ref)[0], 400)
+
+    def test_terra_transfer_requires_owner_training_and_explicit_consent(self):
+        session = self.unlock()
+        self.mail.provider = Mock()
+        self.mail.reviewer.driver = driver = Mock()
+        driver.binding.return_value = {"account": "private-binding"}
+        consent = {"action": "terra_enable", "confirm": True, "training_off": True}
+        self.assertEqual(self.call(consent)[0], 403)
+        self.assertEqual(self.call(consent, session=session)[0], 400)
+        for action in ("live", "connect"):
+            self.assertEqual(self.call({"action": action}, session=session)[0], 200)
+        for payload in ({"action": "terra_enable"}, dict(consent, confirm=False),
+                        dict(consent, training_off=False), dict(consent, ref="mid"),
+                        {"action": "terra_prepare"}, {"action": "terra_prepare", "ref": "mid"}):
+            self.assertEqual(self.call(payload, session=session)[0], 400)
+        driver.binding.assert_not_called()
+        code, raw, _ = self.call(consent, session=session)
+        self.assertEqual(code, 200)
+        self.assertIn("terra", json.loads(raw))
+        self.assertNotIn("private-binding", raw)
+        driver.binding.assert_called_once()
+        code, raw, _ = self.call({"action": "terra_disable"}, session=session)
+        self.assertTrue(json.loads(raw)["strict"])
+        self.assertNotIn("terra", json.loads(raw))
 
     def test_tick_runs_without_any_browser(self):
         for _ in range(50):

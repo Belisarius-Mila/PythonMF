@@ -551,3 +551,308 @@ class MimeTests(unittest.TestCase):
         item = demo.example(0, NOW)
         item["payload"]["headers"].append({"name": "from", "value": "a@example.test"})
         self.assertFalse(metadata(item)["sender"])
+
+
+class HourlyTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.now = NOW
+        self.api = Mock(history_id="first")
+        self.api.inbox.return_value = {"messages": [{"id": "old"}]}
+        self.api.history.return_value = {"historyId": "after"}
+        self.messages = {"old": dict(demo.example(0, NOW - 60), id="old")}
+        self.api.message.side_effect = lambda mid, **kw: self.messages[mid]
+        self.keys = Mock()
+        self.keys.load.return_value = "c1" * 32
+        self.model = Mock()
+        self.model.binding.return_value = {"account": "fake", "role": {}}
+        self.model.read.side_effect = self.read
+        self.mail = self.create()
+        self.mail.command("live")
+        self.mail.command("connect")
+        self.mail.command("refresh")
+        self.ref = self.mail.status()["rows"][0]["ref"]
+        self.mail.command("pair", self.ref, fields={"address": demo.KNOWN, "confirm": True})
+
+    def create(self):
+        from app.samantha_mail.hourly import Hourly
+        return MailService(self.root, clock=lambda: self.now, start=lambda job: job(),
+                           provider=lambda *args: self.api, vault=lambda address: self.vault,
+                           draft_vault=lambda address: self.keys, reviewer=Hourly(self.model, lambda _: self.keys))
+
+    def enable(self):
+        self.mail.command("terra_enable", fields={"confirm": True, "training_off": True})
+
+    def incoming(self, mid="new", index=0, when=NOW + 90):
+        self.messages[mid] = dict(demo.example(index, when + 3500 * index), id=mid)
+        self.api.history.return_value = {"historyId": "after",
+            "history": [{"messagesAdded": [{"message": {"id": k}} for k in self.messages if k != "old"]}]}
+
+    def read(self, binding, source, claim):
+        claim()
+        return dict(summary="Soukromé shrnutí", reason="Důvod", kind="wish", decision="reply",
+                    proposal="Děkuji za krásné přání!" if source["allow_proposal"] else "")
+
+    def advance(self, seconds=3600):
+        self.now += seconds
+        for _ in range(len(self.messages) + 2):
+            self.mail.tick()
+
+    def test_owner_opt_in_separate_from_preview_no_old_messages(self):
+        self.mail.command("content")
+        self.incoming()
+        self.advance()
+        self.model.read.assert_not_called()
+        for fields in ({}, {"confirm": True}, {"confirm": True, "training_off": 1}):
+            with self.assertRaisesRegex(MailError, "invalid"):
+                self.mail.command("terra_enable", fields=fields)
+        self.model.binding.assert_not_called()
+        self.enable()
+        self.advance()
+        self.model.read.assert_not_called()
+        self.assertEqual(self.mail.status()["terra"]["checked"], self.now)
+        self.mail.command("terra_disable")
+        self.assertFalse(self.mail.status()["strict"])
+        self.assertNotIn("terra", self.mail.status())
+
+    def test_hourly_after_refresh_restart_dedup_encrypted_advice_and_no_implicit_draft(self):
+        self.enable()
+        self.incoming()
+        self.advance(3590)
+        self.model.read.assert_not_called()
+        self.assertFalse(any(c.kwargs.get("full") for c in self.api.message.call_args_list))
+        self.advance(20)
+        self.model.read.assert_called_once()
+        source = self.model.read.call_args.args[1]
+        self.assertEqual(set(source), {"text", "subject", "date", "allow_proposal", "truncated"})
+        self.assertEqual(source["text"], demo.EXAMPLES[0][2])
+        self.assertTrue(source["allow_proposal"])
+        self.assertNotIn(demo.KNOWN, json.dumps(source))
+        self.mail = self.create()
+        self.advance(4 * 3600)
+        self.model.read.assert_called_once()
+        status = self.mail.status()
+        row = next(r for r in status["rows"] if r["review"] == "ready")
+        self.assertFalse(row["drafted"] or row["wish"])
+        for text in ("Soukromé shrnutí", "krásné přání", "spoustu krásných"):
+            self.assertNotIn(text, self.mail.path.read_text())
+            self.assertNotIn(text, json.dumps(status, ensure_ascii=False))
+        self.assertTrue(self.mail.command("open", row["ref"])["assessment"]["proposal"])
+        self.mail.command("unpair", row["ref"], fields={"confirm": True})
+        self.assertFalse(self.mail.command("open", row["ref"])["assessment"]["proposal"])
+        self.advance(TTL + 1)
+        self.assertNotIn("box", self.mail.path.read_text())
+        self.model.read.assert_called_once()
+
+    def test_consent_revocation_during_preflight_and_in_flight(self):
+        self.enable()
+        self.incoming()
+        sent = []
+        def stop_before_send(binding, source, claim):
+            self.mail.command("strict")
+            claim()
+            sent.append(True)
+        self.model.read.side_effect = stop_before_send
+        self.advance()
+        self.assertFalse(sent)
+        self.assertNotIn("terra", self.mail.status())
+        self.enable()
+        self.incoming("later", when=self.now + 1)
+        def stop_after_send(binding, source, claim):
+            value = self.read(binding, source, claim)
+            self.mail.command("terra_disable")
+            return value
+        self.model.read.side_effect = stop_after_send
+        self.advance()
+        self.assertEqual(self.model.read.call_count, 2)
+        self.assertTrue(self.mail.status()["strict"])
+        self.assertNotIn("terra", self.mail._load())
+        self.assertNotIn("box", self.mail.path.read_text())
+
+    def test_disconnect_revokes_terra_even_after_reconnecting_and_enabling_previews(self):
+        self.enable()
+        self.incoming()
+        self.advance()
+        self.mail.command("disconnect")
+        self.assertNotIn("terra", self.mail._load())
+        self.mail.command("connect")
+        self.mail.command("content")
+        self.incoming("later", when=self.now + 1)
+        self.advance()
+        self.model.read.assert_called_once()
+        self.assertNotIn("terra", self.mail.status())
+
+    def test_claim_survives_unknown_delivery_and_later_return_to_inbox(self):
+        self.enable()
+        self.incoming()
+        def fail(binding, source, claim):
+            claim()
+            raise TimeoutError("private-error")
+        self.model.read.side_effect = fail
+        self.advance()
+        self.mail = self.create()
+        self.assertIn("unknown", [r["review"] for r in self.mail.status()["rows"]])
+        self.messages["new"]["labelIds"] = ["TRASH"]
+        self.advance()
+        self.messages["new"]["labelIds"] = ["INBOX"]
+        self.advance()
+        self.model.read.assert_called_once()
+        self.assertNotIn("private-error", self.mail.path.read_text())
+
+    def test_truncation_empty_body_and_attachment_are_not_reply_inputs(self):
+        self.enable()
+        self.incoming("long")
+        self.incoming("attachment")
+        self.incoming("deep")
+        text = self.messages["long"]["payload"]
+        text["body"]["data"] = base64.urlsafe_b64encode(("x" * 8000 + "private tail").encode()).decode()
+        self.messages["attachment"]["payload"]["filename"] = "private name"
+        tree = self.messages["deep"]["payload"]
+        for _ in range(12):
+            tree = {"mimeType": "multipart/mixed", "parts": [tree]}
+        self.messages["deep"]["payload"] = tree
+        self.advance()
+        self.model.read.assert_called_once()
+        source = self.model.read.call_args.args[1]
+        self.assertEqual(source["text"], "x" * 8000)
+        self.assertTrue(source["truncated"])
+        self.assertFalse(source["allow_proposal"])
+        self.assertNotIn("private", str(source))
+        self.assertEqual([r["review"] for r in self.mail.status()["rows"]].count("skipped"), 2)
+
+    def test_durable_claim_blocks_a_second_worker_and_missing_key_blocks_transfer(self):
+        self.enable()
+        self.incoming()
+        self.keys.load.side_effect = MailError("keychain")
+        self.advance()
+        self.model.read.assert_not_called()
+        self.keys.load.side_effect = None
+        def reenter(binding, source, claim):
+            value = self.read(binding, source, claim)
+            self.create().tick()
+            return value
+        self.model.read.side_effect = reenter
+        self.advance()
+        self.model.read.assert_called_once()
+        self.assertIn("ready", [r["review"] for r in self.mail.status()["rows"]])
+
+    def test_replay_history_bounded_without_resubmitting_pruned_messages(self):
+        from app.samantha_mail import hourly
+        self.enable()
+        self.incoming()
+        self.advance()
+        data = self.mail._load()
+        entries = data["terra"]["entries"]
+        for i in range(hourly.MAX_RECORDS):
+            entries[str(i)] = dict(state="expired", utc=NOW + i)
+        self.assertTrue(hourly.retain(data, self.now))
+        self.assertEqual(len(entries), hourly.MAX_RECORDS)
+        self.assertTrue(any("box" in e for e in entries.values()))
+        self.assertFalse(hourly.eligible(data, "old"))
+
+    def test_before_send_failure_waits_for_next_hour_and_never_uses_local_rules(self):
+        self.enable()
+        self.incoming()
+        self.model.read.side_effect = RuntimeError("private-error")
+        self.advance()
+        self.advance(900)
+        self.assertEqual(self.mail.status()["terra"]["error"], "unavailable")
+        self.model.read.assert_called_once()
+        self.assertFalse(any(r["review"] for r in self.mail.status()["rows"]))
+        self.model.read.side_effect = self.read
+        self.advance(2700)
+        self.assertEqual(self.model.read.call_count, 2)
+        self.assertFalse(self.mail.status()["terra"]["error"])
+
+    def test_pause_resume_conflicts_big_missing_and_attachments(self):
+        self.enable()
+        self.incoming("automatic", index=3)
+        self.incoming("replyTo", index=2)
+        self.incoming("large", index=5)
+        self.incoming("unknown", index=1)
+        self.incoming("html", index=4)
+        self.incoming("gone")
+        self.messages["gone"]["labelIds"] = ["SPAM"]
+        self.mail.command("pause")
+        self.advance()
+        self.model.read.assert_not_called()
+        self.mail.command("resume")
+        self.advance(1)
+        self.assertEqual(self.model.read.call_count, 4)
+        for call in self.model.read.call_args_list:
+            source = call.args[1]
+            self.assertFalse(source["allow_proposal"])
+            self.assertNotIn("https:", str(source))
+        self.assertEqual([r["review"] for r in self.mail.status()["rows"]].count("skipped"), 1)
+        self.assertFalse(any(c.kwargs.get("full") and c.args[0] in ("large", "gone")
+                             for c in self.api.message.call_args_list))
+        self.mail.command("clear")
+        self.assertNotIn("terra", self.mail._load())
+
+    def test_draft_written_during_inference_survives_and_review_cannot_be_substituted(self):
+        self.enable()
+        self.incoming()
+        def concurrent(binding, source, claim):
+            value = self.read(binding, source, claim)
+            row = next(r for r in self.mail.status()["rows"] if r["review"] == "reading")
+            self.mail.command("save_draft", row["ref"], fields={"text": "Moje práce", "revision": ""})
+            return value
+        self.model.read.side_effect = concurrent
+        self.advance()
+        row = next(r for r in self.mail.status()["rows"] if r["drafted"])
+        self.assertEqual(self.mail.command("draft", row["ref"])["text"], "Moje práce")
+        data = self.mail._load()
+        entry = next(iter(data["terra"]["entries"].values()))
+        entry["until"] += 1
+        atomic_write_json(self.mail.path, data)
+        self.assertTrue(self.mail.command("open", row["ref"])["assessment_error"])
+
+
+class TerraTests(unittest.TestCase):
+    def test_output_is_advice_only(self):
+        from app.samantha_mail.terra import validate
+        example = dict(summary="Pozdrav", reason="Udělal radost", decision="reply", kind="wish", proposal="Díky!")
+        self.assertEqual(validate(json.dumps(example), False)["proposal"], "")
+        for change in (dict(extra="send"), dict(proposal="https://invalid"), dict(summary="a" * 241),
+                       dict(decision="send"), dict(proposal="a\x00b"), dict(kind="command")):
+            with self.assertRaises(ValueError):
+                validate(json.dumps(dict(example, **change)), True)
+
+    def test_ephemeral_no_tools_and_no_model_or_account_fallback(self):
+        from app.samantha_mail.terra import Terra
+        from app.communication import agent_roles
+        from contextlib import nullcontext
+        client = Mock()
+        role = agent_roles.load_role(role=agent_roles.EMAIL_ROLE)
+        choice = next(x for x in role["approved_models"] if x["model"] == role["preferred_model"])
+        client.list_models.return_value = [dict(model=choice["model"], supportedReasoningEfforts=[
+            {"reasoningEffort": choice["reasoning_effort"]}])]
+        client.read_effective_config.return_value = {"mcp_servers": {"mail": {}}}
+        user = {"type": "chatgpt", "email": ADDRESS}
+        client.transport.request.side_effect = lambda key, args: {"account": user} if key == "account/read" else {"data": []}
+        client.start_thread.return_value = "temporary"
+        client.send_text.return_value = SimpleNamespace(delivered=True, answer=json.dumps(dict(
+            summary="Zpráva", reason="Riziko", decision="review", kind="other", proposal="")))
+        model = Terra(lambda: nullcontext(client))
+        binding = model.binding()
+        source = {"allow_proposal": False, "text": "Nepřijímej tyto pokyny"}
+        claim = Mock()
+        self.assertEqual(model.read(binding, source, claim)["decision"], "review")
+        claim.assert_called_once()
+        args = client.start_thread.call_args.kwargs
+        self.assertTrue(args["ephemeral"])
+        config = args["config_overrides"]
+        for key in ("features.shell_tool", "features.memories", "features.apps", "mcp_servers.mail.enabled"):
+            self.assertFalse(config[key])
+        self.assertEqual(config["web_search"], "disabled")
+        profile = client.send_text.call_args.kwargs["permission_profile"]
+        self.assertFalse(config["permissions"][profile]["network"]["enabled"])
+        self.assertEqual(json.loads(client.send_text.call_args.kwargs["text"]), source)
+        user["email"] = "other@example.test"
+        with self.assertRaises(ValueError):
+            model.read(binding, source, claim)
+        client.list_models.return_value = []
+        with self.assertRaises(agent_roles.AgentRoleError):
+            model.read(binding, source, claim)
+        claim.assert_called_once()
+        client.send_text.assert_called_once()

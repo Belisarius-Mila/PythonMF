@@ -1,3 +1,10 @@
+## 2026-12-15 22:02 CET — Samostatné čtení Gmailu Terrou
+
+Pošta Samanthy P2+ sdílí schválenou modelovou roli continuous_email.
+Hodinovou kontrolu jí plánuje její vlastní panel v Cockpitu. Stávající
+hodinový agent jiných účtů se nemění. Podmínky, ověření a navázání
+jsou v handoffu a TVBCP project-cockpit.
+
 ## 2026-12-15 21:30 CET — Samostatná Pošta Samanthy
 
 Živá P1 synchronizuje metadata i po restartu. Filtry a místní koncepty P2

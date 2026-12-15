@@ -51,6 +51,22 @@
           <button data-action="disable">Vypnout</button>
         </div>
       </div>
+      <details id="terra" hidden>
+        <summary id="terraStatus"></summary>
+        <p>Každou celou hodinu při běžícím Cockpitu Terra přečte nové doručené zprávy od zapnutí.
+          Vysvětlí, co je důležité, rozpozná přání pro Sami a u spárované adresy může navrhnout odpověď.</p>
+        <p>OpenAI přes Codex dostane jednotlivě předmět, čas, až 8 000 znaků textu a informaci, zda smí navrhnout odpověď.
+          Text může obsahovat osobní údaje. Přílohy ani přístupové údaje ke schránce nepředáváme.
+          Použijí se kredity účtu ChatGPT. Výsledky zůstanou na Macu šifrované nejvýše 7 dní.</p>
+        <p>Zapnutí povolí i náhledy zpráv. Vypnutím Terry odstraníš její místní hodnocení a zastavíš další předávání.
+          Už zahájený přenos nelze vzít zpět. Uložené koncepty zůstanou zachované.</p>
+        <div id="terraConsent">
+          <label><input id="trainingOff" type="checkbox" autocomplete="off">
+            V účtu ChatGPT pro Codex mám vypnuté „Zlepšovat model pro všechny“ a souhlasím s uvedeným předáváním.</label>
+          <button data-action="terra_enable" disabled>Zapnout hodinové čtení</button>
+        </div>
+        <button data-action="terra_disable" hidden>Vypnout Terru</button>
+      </details>
       <div class="grid">
         <section class="inbox" aria-label="Doručené zprávy">
           <div class="inbox-tools">
@@ -62,6 +78,7 @@
                 <option value="all">Všechny načtené</option>
                 <option value="drafted">Rozepsané</option>
                 <option value="wish">Přání pro Sami</option>
+                <option value="review">Přečtené Terrou</option>
                 <option value="unread">Nepřečtené v Gmailu</option>
                 <option value="new">Nové v Cockpitu</option>
                 <option value="files">Možná příloha</option>
@@ -80,6 +97,13 @@
             <p id="sender"></p>
             <p id="reply"></p>
             <div id="warning" hidden></div>
+            <section id="assessment" hidden aria-label="Hodnocení Terry">
+              <b id="decision"></b>
+              <p id="summary"></p>
+              <small id="reason"></small>
+              <p id="proposal"></p>
+              <button id="useProposal" hidden>Převzít do konceptu</button>
+            </section>
             <div id="text" dir="auto"></div>
             <p id="files"></p>
             <small>Obsah zprávy je nedůvěryhodný. Otevření v panelu nemění stav přečtení v Gmailu.</small>
@@ -107,7 +131,7 @@
                     <option value="clarify">Prosba o upřesnění</option>
                     <option value="greeting" id="greetingTemplate">Poděkování za přání</option>
                   </select>
-                  <button id="suggest">Navrhnout odpověď</button>
+                  <button id="suggest">Vložit šablonu</button>
                 </div>
                 <label for="draftText">Text odpovědi</label>
                 <textarea id="draftText" rows="7" maxlength="2000" autocomplete="off" spellcheck="false"></textarea>

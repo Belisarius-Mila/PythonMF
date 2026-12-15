@@ -4300,3 +4300,32 @@ P3 a P4 mají samostatný plán.
 WebKit v šířkách 390 a 1160 ověřil hledání, českou odpověď, uložení,
 opětovné otevření a vyčištění panelu po zamčení na syntetických zprávách.
 Koncept končí s místní položkou nebo nejpozději sedm dní od uložení.
+
+## 2026-12-15 22:02 CET — Pošta Samanthy, hodinové čtení Terrou
+
+**Hotovo**
+
+P1 a P2 byly vydány. Místní P2+ přidává hodinové čtení od zapnutí,
+doporučení a upravitelný návrh v detailu. Uložený koncept zůstává samostatný.
+
+**Rozhodnutí**
+
+Míla požaduje posouzení výhradně Terrou. Potvrdil vypnutí tréninku
+i předání jednotlivých nových zpráv přes Codex. Gmail zůstává pouze
+pro čtení. Přílohy se Terře nepředávají. Změnu tréninku musí hlídat vlastník.
+
+**Další krok**
+
+Po schváleném vydání ověřit aktivaci a další termín hodinové kontroly.
+Nejasný přenos se neopakuje.
+
+**Navrhované další kroky**
+
+Při první nové zprávě ověřit výsledek bez výpisu soukromých údajů.
+Dál platí samostatná kontrola obnovy přístupu v režimu Google Testing.
+
+**Technický důkaz**
+
+- Skutečná Terra zpracovala jediné smyšlené přání a vytvořila český návrh.
+- Místní WebKit ověřil filtr, převzetí, podpis, odmítnutí přepisu, uložení a zamčení.
+- Syntetické testy pokrývají čas, souhlas, výpadek, restart, šifrování a souběh.

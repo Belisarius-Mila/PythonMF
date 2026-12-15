@@ -1,5 +1,5 @@
 """Build the next complete snapshot without modifying the committed one."""
-from . import MailError
+from . import hourly, MailError
 from .drafts import retain_notes
 from .message import metadata
 
@@ -15,7 +15,7 @@ def retain(data, now):
     if len(data["rows"]) >= 100:
         data["page"] = ""
     pruned = retain_notes(data.get("notes", {}), data["rows"], now)
-    return pruned or len(data["rows"]) + len(data["audit"]) != previous_count
+    return hourly.retain(data, now) or pruned or len(data["rows"]) + len(data["audit"]) != previous_count
 
 
 def current(api, mid):
