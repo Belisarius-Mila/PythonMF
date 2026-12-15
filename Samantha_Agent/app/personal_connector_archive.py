@@ -15,7 +15,7 @@ import time
 import zipfile
 
 from app.personal_connector import ConnectorError
-from app.personal_connector_archive_files import available, original, retain, target
+from app.personal_connector_archive_files import archive_root, available, original, retain, target
 from app.personal_connector_export import digest, read_export, reject, stamp, MIB
 from app.personal_connector_groups import scope_error
 from app.personal_connector_search import APPLE_EPOCH, PRAGUE, _alias, _history, _permissions, _verified_chats
@@ -55,7 +55,7 @@ def _pick(folder=False):
 
 @contextmanager
 def _archive(connector,write=False):
-    root=connector.private_root
+    root=archive_root(connector,create=write)
     path=root/'whatsapp-history.sqlite3'
     if root.resolve()!=root or any(Path(str(path)+suffix).is_symlink() for suffix in ('','-shm','-wal','-journal')):
         reject('Neověřené úložiště archivu.')
@@ -148,7 +148,8 @@ def _plan(connector,request):
             reject('Tvoje jméno se v exportu přesně neshoduje. Oprav ho nebo ponech prázdné.')
         signature=stamp(info)
     external=request['external'] and bool(stats['files'])
-    root=target(_pick(True) if external else connector.private_root,external)
+    home=archive_root(connector)
+    root=target(_pick(True),True) if external else (target(home,False) if home.exists() else None)
     if permitted(connector,alias)!=grant:
         scope_error()
     token=secrets.token_urlsafe(24)
@@ -159,10 +160,10 @@ def _plan(connector,request):
                 _PLANS.pop(key)
         if len(_PLANS)>=16:
             reject('Počkej na vypršení starých výběrů.')
-        _PLANS[token]=dict(expires=now+TTL,root=root,path=path,order=request['order'],me=me,
+        _PLANS[token]=dict(expires=now+TTL,root=root,home=home,path=path,order=request['order'],me=me,
                            signature=signature,alias=alias,grant=grant,private=connector.private_root)
     return dict(**stats,alias=alias,source=source,input=path.name,ignored=ignored,ambiguous_times=ambiguous,
-                target=str(Path(root['folder']).name) if external else 'Soukromá složka na Macu',
+                target=str(Path(root['folder']).name) if external else 'Soukromý archiv na Macu',
                 token=token,ttl_seconds=TTL)
 
 
@@ -288,6 +289,12 @@ def _commit(connector,request):
     if not _IMPORT.acquire(blocking=False):
         reject('Jiný import již probíhá.')
     try:
+        if plan['home']!=archive_root(connector):
+            reject('Umístění archivu se změnilo. Zkontroluj výběr znovu.')
+        if plan['root'] is None:
+            if plan['home'].exists():
+                reject('Složka archivu vznikla po kontrole. Zkontroluj výběr znovu.')
+            plan['root']=target(archive_root(connector,create=True),False)
         location=plan['root']
         if target(Path(location['folder']),location['external'])!=location:
             reject('Zvolený disk již není dostupný.')

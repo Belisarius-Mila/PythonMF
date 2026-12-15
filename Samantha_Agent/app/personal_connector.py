@@ -115,6 +115,11 @@ def _photo_mapping(config, directory):
 class PersonalConnector:
     def __init__(self, private_root=None, *, clock=time.time):
         self.private_root = Path(private_root or Path(__file__).resolve().parents[1] / 'data/private/personal_connector')
+        # A project checkout may be on an iCloud-synced Desktop. Keep pairing
+        # where it is, but never put new history in the checkout by default.
+        # Explicit private stores (e.g. isolated SDK tests) stay self-contained.
+        self.archive_root = (Path.home() / 'Library/Application Support/SamanthaWhatsApp/Archive'
+                             if private_root is None else self.private_root)
         self.database = self.private_root / 'state.sqlite3'
         self.clock = clock
 

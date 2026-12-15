@@ -1,3 +1,11 @@
+## Místní přesun archivu WhatsAppu (2026-12-15)
+
+Pouze v terminálu na Macu použij `app.personal_connector_archive_move.preview`
+a po přesné globální větě `move` s týmž konektorem, aliasem a ověřeným plánem.
+Operace ověřuje jeden povolený chat bez analýz a externích souborů. Nepřijímá
+cílovou cestu od modelu ani vzdálené požadavky. Při přerušení nejprve ověř
+obě místa, neprováděj slepé opakování. Podrobnosti v `personal_connector_whatsapp.md`.
+
 ## Ruční úklid záloh Samanthy na Faltě (2026-12-15)
 
 `preview_backup_retention` volá `app.backup.retention.preview()`. Ověří

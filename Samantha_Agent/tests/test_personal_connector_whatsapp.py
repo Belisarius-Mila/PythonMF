@@ -1049,6 +1049,138 @@ class SearchHistoryTests(unittest.TestCase):
         with patch('app.personal_connector_archive._pick',return_value=path):
             return self.local(action='archive_plan',alias=alias,order='dmy',me=me,external=external)
 
+    def use_default_archive(self):
+        support=Path.home()/'Library/Application Support'
+        support.mkdir(parents=True,exist_ok=True)
+        default=PersonalConnector()
+        self.assertEqual(default.archive_root,support/'SamanthaWhatsApp/Archive')
+        self.assertNotEqual(default.archive_root,default.private_root)
+        self.connector.archive_root=default.archive_root
+        return default.archive_root
+
+    def test_default_archive_outside_project_is_private_and_reopens(self):
+        from app.personal_connector_archive import fetch,permitted
+        self.export_fixture()
+        root=self.use_default_archive()
+        state=self.connector.private_root
+        grant=permitted(self.connector,'Team')
+        plan=self.check_export(self.export)
+        self.assertFalse(root.exists())
+        self.assertEqual(self.save_archive(plan)['added'],5)
+        self.assertFalse((state/'whatsapp-history.sqlite3').exists())
+        self.assertFalse((state/'Samantha-WhatsApp').exists())
+        self.assertTrue((state/'state.sqlite3').is_file())
+        for path in (root,root/'whatsapp-history.sqlite3',root/'Samantha-WhatsApp'):
+            self.assertEqual(path.stat().st_mode & 0o077,0)
+        other=PersonalConnector(state)
+        other.archive_root=PersonalConnector().archive_root
+        self.assertEqual(len(fetch(other,grant,False)),1)
+        media=fetch(other,grant,True)
+        self.assertEqual(len(media),4)
+        self.assertEqual({r['location']['folder'] for r in media if r.get('sha')},{str(root)})
+        self.assertEqual(self.save_archive(self.check_export(self.export))['unchanged'],5)
+        pic=self.media(contact_alias='Team',media_type='photo',keywords=['brana'])['matches'][0]
+        self.assertEqual(self.preview(pic['media_id'])['source'],'iphone_zip')
+
+    def test_archive_never_falls_back_to_old_history_or_follows_links(self):
+        from app.personal_connector_archive import fetch,permitted
+        self.export_fixture()
+        root=self.use_default_archive()
+        grant=permitted(self.connector,'Team')
+        self.assertEqual(fetch(self.connector,grant,True),[])
+        plan=self.check_export(self.export)
+        root.parent.symlink_to(self.connector.private_root,target_is_directory=True)
+        with self.assertRaises(ConnectorError): self.save_archive(plan)
+        with self.assertRaises(ConnectorError): self.check_export(self.export)
+        self.assertFalse((self.connector.private_root/'Archive').exists())
+
+    def test_legacy_history_needs_an_explicit_move(self):
+        from app.personal_connector_archive import fetch,permitted
+        self.export_fixture()
+        self.save_archive(self.check_export(self.export))
+        old=self.connector.private_root/'whatsapp-history.sqlite3'
+        old_bytes=old.read_bytes()
+        root=self.use_default_archive()
+        with self.assertRaises(ConnectorError): self.check_export(self.export)
+        with self.assertRaises(ConnectorError): fetch(self.connector,permitted(self.connector,'Team'),False)
+        self.assertEqual(old.read_bytes(),old_bytes)
+        self.assertFalse(root.exists())
+
+    @unittest.skipUnless(__import__('sys').platform=='darwin','macOS exclusive move')
+    def test_move_only_history_revalidates_hashes_and_keeps_permissions_and_previews(self):
+        import os
+        from app import personal_connector_archive_move as mover
+        from app.personal_connector_archive import permitted,fetch
+        self.export_fixture()
+        self.save_archive(self.check_export(self.export))
+        grant=permitted(self.connector,'Team')
+        source=self.connector.private_root
+        state=(source/'state.sqlite3').stat().st_ino
+        old=next((source/'Samantha-WhatsApp').iterdir())
+        old.chmod(0o600)
+        inode=old.stat().st_ino
+        root=self.use_default_archive()
+        plan=mover.preview(self.connector,'Team')
+        self.assertFalse(root.exists())
+        for expected,confirmation in ((plan,'ano'),(dict(plan,records=6),mover.CONFIRMATION)):
+            with self.assertRaises(ConnectorError): mover.move(self.connector,'Team',expected,confirmation)
+        self.assertTrue(old.is_file())
+        self.assertFalse(root.exists())
+        result=mover.move(self.connector,'Team',plan,mover.CONFIRMATION)
+        self.assertEqual(result,dict(records=5,files=3,unique=3))
+        self.assertFalse(os.path.lexists(source/'whatsapp-history.sqlite3'))
+        self.assertFalse(os.path.lexists(source/'Samantha-WhatsApp'))
+        self.assertEqual((root/'Samantha-WhatsApp'/old.name).stat().st_ino,inode)
+        self.assertEqual((source/'state.sqlite3').stat().st_ino,state)
+        self.assertEqual(permitted(self.connector,'Team'),grant)
+        self.assertEqual(len(fetch(self.connector,grant,False)),1)
+        row=self.media(contact_alias='Team',media_type='photo',keywords=['brana'])['matches'][0]
+        self.assertTrue(row['available_locally'])
+        self.assertEqual(self.preview(row['media_id'])['source'],'iphone_zip')
+        self.assertEqual(self.save_archive(self.check_export(self.export))['unchanged'],5)
+        with self.assertRaises(ConnectorError): mover.move(self.connector,'Team',plan,mover.CONFIRMATION)
+
+    def test_move_rejects_replaced_bytes_even_with_matching_size_and_mtime(self):
+        import os
+        from app import personal_connector_archive_move as mover
+        self.export_fixture()
+        self.save_archive(self.check_export(self.export))
+        source=self.connector.private_root
+        old=next((source/'Samantha-WhatsApp').iterdir())
+        root=self.use_default_archive()
+        plan=mover.preview(self.connector,'Team')
+        info=old.stat()
+        old.write_bytes(b'X'*info.st_size)
+        os.utime(old,ns=(info.st_atime_ns,info.st_mtime_ns))
+        with self.assertRaises(ConnectorError): mover.move(self.connector,'Team',plan,mover.CONFIRMATION)
+        self.assertTrue(old.exists())
+        self.assertFalse(root.exists())
+
+    def test_move_rejects_another_chat_or_an_unrelated_file(self):
+        from app import personal_connector_archive_move as mover
+        self.export_fixture()
+        self.save_archive(self.check_export(self.export))
+        root=self.use_default_archive()
+        with self.assertRaises(ConnectorError): mover.preview(self.connector,'Fixture')
+        other=self.connector.private_root/'Samantha-WhatsApp'/'other'
+        other.write_bytes(b'unrelated')
+        with self.assertRaises(ConnectorError): mover.preview(self.connector,'Team')
+        self.assertTrue(other.is_file())
+        self.assertFalse(root.exists())
+
+    def test_first_archive_plan_rejects_directory_substitution(self):
+        self.export_fixture()
+        root=self.use_default_archive()
+        plan=self.check_export(self.export)
+        root.mkdir(parents=True,mode=0o700)
+        with self.assertRaises(ConnectorError): self.save_archive(plan)
+        self.assertEqual(list(root.iterdir()),[])
+        plan=self.check_export(self.export)
+        root.rename(root.with_name('original'))
+        root.mkdir(mode=0o700)
+        with self.assertRaises(ConnectorError): self.save_archive(plan)
+        self.assertEqual(list(root.iterdir()),[])
+
     def test_import_incremental_text_zip_and_live_search(self):
         from app.personal_connector_history import diagnose
         self.export_fixture()

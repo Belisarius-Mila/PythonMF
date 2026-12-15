@@ -15,6 +15,39 @@ from app.personal_connector import ConnectorError, _dataless, _volume_uuid
 from app.personal_connector_export import digest, stamp, reject, MIB
 
 
+def archive_root(connector, *, create=False):
+    """Local history is separate from the connector's credentials and from Desktop."""
+    legacy=connector.private_root
+    if connector.archive_root!=legacy and any(os.path.lexists(legacy/name)
+            for name in ('whatsapp-history.sqlite3','Samantha-WhatsApp')):
+        reject('Před použitím archivu je potřeba dokončit ověřený přesun původních dat mimo iCloud Drive.')
+    return local_home(connector,create=create)
+
+
+def local_home(connector, *, create=False):
+    root=connector.archive_root
+    if root.resolve()!=root:
+        reject('Složka archivu nesmí být odkaz.')
+    if root!=connector.private_root:
+        support=Path.home()/'Library/Application Support'
+        if root!=support/'SamanthaWhatsApp/Archive' or not support.is_dir():
+            reject('Místní úložiště archivu není k dispozici.')
+        for folder in (root.parent,root):
+            if create:
+                folder.mkdir(mode=0o700,exist_ok=True)
+            if not os.path.lexists(folder):
+                break
+            info=folder.lstat()
+            if (not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.getuid()
+                    or info.st_dev!=support.stat().st_dev or info.st_mode & 0o022):
+                reject('Neověřená složka místního archivu.')
+    if root.exists():
+        info=root.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode & 0o077:
+            reject('Složka archivu není soukromá.')
+    return root
+
+
 def target(path,external):
     path=Path(path)
     if path.resolve()!=path or not path.is_dir():

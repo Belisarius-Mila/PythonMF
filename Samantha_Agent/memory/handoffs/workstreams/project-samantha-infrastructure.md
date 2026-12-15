@@ -108,6 +108,32 @@ medián tří běhů před úpravou 6,71 s a s indexem 2,51 s. Testovací Camino
 převzalo devět médií, databáze vytvořilo znovu. Podrobnosti jsou v
 `projects/samantha_external_backup.md`.
 
+## 2026-12-15 21:42 CET — Místní úložiště historie WhatsAppu
+
+**Hotovo**
+Jeden povolený export byl skutečně importován. Porovnání historie,
+všech příloh a zdrojového ZIPu prošlo. Místní oprava odděluje výchozí
+archiv od Plochy a zachovává párování, oprávnění i původní WhatsApp.
+
+**Rozhodnutí**
+Míla zvolil interní SSD mimo iCloud Drive a následné p+n konektoru na Macu.
+U původního umístění systém potvrdil synchronizaci s iCloud Drive. Ta může
+měnit čas metadat souborů. Při neshodě podpisu dostupnost nepředpokládat.
+
+**Další krok**
+Po přesném potvrzení globální brzdy přemístit pouze ověřený nový archiv
+do Application Support. Před provedením ověřit aktuální stav na disku.
+
+**Navrhované další kroky**
+Porovnat všechny soubory a vazby po přesunu, ověřit místní stav přes macOS,
+vydat opravu a ověřit nový proces konektoru. Po ověření odstranit jen dříve
+schválený zdrojový ZIP. Samostatnou šifrovanou zálohu zachovat.
+
+**Technický důkaz**
+Přesun, opakovaný import a náhledy ověřeny na syntetických datech.
+Skutečný náhled přesunu ověřil SHA-256 všech originálů bez změny úložiště.
+V době zápisu ještě nebyl ověřen přesun skutečných dat ani vydání opravy.
+
 ## 2026-12-15 20:50 CET — Ověření a oprava importu z iPhonu
 
 **Hotovo**

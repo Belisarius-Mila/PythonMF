@@ -116,6 +116,13 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
   příloh, odkazovaných souborů a unikátních obsahů. Ověřeno dvěma průchody
   vybraného exportu v paměti a izolovanými testy včetně kolizí.
 
+- Doplnění 15122026 pro umístění archivu. Interní disk a soukromá oprávnění
+  nevylučují synchronizaci Plochy přes iCloud Drive. Zkontroluj také vlastnosti
+  isUbiquitousItem a volumeIsInternal pomocí Foundation. Pro archiv používej
+  Application Support. Po změně ctime při přesunu přijmi novou identitu až
+  po ověření zařízení, inode, velikosti, mtime a celého obsahu přes SHA-256.
+  Ověřeno živým čtením vlastností macOS a izolovanou zkouškou přesunu.
+
 ### LL-144 — Volitelná složka nesmí změnit původní žádost o fotografii
 
 - Problém: přidání volby složky může změnit otisk starého požadavku nebo

@@ -44,6 +44,25 @@ dostupné jen místně. ChatGPT má nad historií pouze stávající čtecí ná
   v okolí přílohy se počítají i datované popisky z téhož povoleného chatu
   a období. Okolní text se nevrací a shoda sama nedokazuje obsah videa.
 
+### Místní archiv mimo Plochu
+
+V nové verzi má výchozí konektor databázi i nové místní přílohy ve složce
+`~/Library/Application Support/SamanthaWhatsApp/Archive`. Konfigurace,
+spárování a oprávnění zůstávají na svém místě. Výběr externího cíle nadále
+platí jen pro nová média. Nalezený starý archiv zastaví práci s historií do
+ověřeného přesunu. Konektor nebude současně vytvářet druhou databázi.
+
+Přesun přes `personal_connector_archive_move` je jednorázový a místní.
+Vyžaduje samostatný souhlas a přesnou globální větu. Ověř připojený disk,
+stav synchronizace ve Foundation a plnou zálohu. Přesun používá pouze
+existující databázi a složku médií jednoho povoleného chatu, bez uložené
+analýzy či externího cíle. Nemění původní databázi aplikace WhatsApp.
+Kontroluje SHA-256 a nezaměnitelnost zdroje, odmítá nahrazení cíle.
+Při přerušení zkontroluj obě místa a vazby souborů před dalším postupem.
+Automaticky nic nevracej do iCloud Drive. Před odstraněním zdrojového ZIPu
+ověř všechny vazby, vyhledávání a náhledy z nového umístění. Samostatné
+vydání soukromého pluginu se při této změně nevyžaduje.
+
 ### WH3 — ukládání a opakovaný import
 
 Mac zůstává živým zdrojem pouze pro čtení. Soukromá SQLite uchovává importy
