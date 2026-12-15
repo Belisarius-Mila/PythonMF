@@ -2002,6 +2002,10 @@ Doplnění 12112026 — obnova Data po restartu ve druhém okně VS Code:
 - Typ: zobecnitelné
 - Řešení nalezeno: 07112026
 - Řešení: metadata planneru ověřit na vlastním dočasném projektu s fixture interpretu a skriptu; nic nespouštět ani neinstalovat. Produkční is_file validaci ponechat a přidat negativní kontrolu chybějících souborů. 125 cílených REC testů PASS; plnou izolovanou bránu ověří nové přesné vydání.
+- Ověření 15122026 u osobního konektoru. Pro testy launchd nahraď PROJECT
+  pouze v modulu služby a jen po dobu testu. Pod dočasným kořenem ověř cesty
+  v plist i zastavení před bootstrap při chybějícím interpretu. Čtyři chyby
+  shodné s GitHubem se podařilo zopakovat, po opravě prošlo všech sedm testů.
 
 ### LL-110 — Po výpadku nejdřív dokonči doručení, nevytvářej další analýzu
 

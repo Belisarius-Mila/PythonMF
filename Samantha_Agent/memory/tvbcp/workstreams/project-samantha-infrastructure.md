@@ -3235,3 +3235,27 @@ s indexem z 0,409 na 0,327 s. Počet jednotlivých dotazů na předchozí
 soubory při klonování klesl z 6 000 na nulu. Zápis ve dvou sériích
 kolísal oběma směry. Na Faltě žádný nový snímek ani index nevznikl.
 Podrobnosti jsou v `projects/samantha_external_backup.md`.
+
+## 2026-12-15 16:24 CET — Ověření konektoru a izolace testů přihlášení
+
+**Hotovo**
+Soukromý konektor 0.4.0 je online. Po samostatném vydání záloh se na Mac
+nasadil jediný commit konektoru f72e7cee. Živé zkoušky souhrnného hledání
+i dvou skupin s umělým výrazem prošly. Nastavení služby zůstalo zachované.
+Testy přihlášení teď používají vlastní dočasný projekt i na GitHubu.
+
+**Rozhodnutí**
+Oprava se týká jen testů a dokumentace. Skutečná instalace dál vyžaduje
+projektový Python. Při jeho absenci se nesmí zapsat plist ani spustit služba.
+
+**Další krok**
+Ověřit výsledek Cockpit Quality Gate pro přesný commit opravy po odeslání.
+
+**Navrhované další kroky**
+Při prvním dotazu z iPhonu zkontrolovat nabídku hledání napříč chaty.
+
+**Technický důkaz**
+Původní běh 49564155126 hlásil čtyři chyby. Stejné čtyři chyby se zopakovaly
+s prázdným kořenem projektu. Po opravě prošlo všech sedm testů včetně chybějícího
+interpretu. Předchozí nasazení konektoru prošlo 266 testy a pěti provozními
+kontrolami. Soukromá účtenka whatsapp-groups-20261215.json má stav completed.

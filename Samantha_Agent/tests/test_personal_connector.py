@@ -423,6 +423,14 @@ class PersonalConnectorLoginTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         home = Path(self.temp.name).resolve()
+        # launchctl is simulated. The paths in its plist belong to this
+        # fixture too, regardless of how the test runner installed Python.
+        self.project = home / 'project'
+        for relative in ('.venv/bin/python', 'scripts/personal_connector_relay.py'):
+            path = self.project / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        self.enterContext(patch('scripts.personal_connector_service.PROJECT', self.project))
         folder = home/'fixture'
         folder.mkdir()
         self.now = 1000
@@ -463,6 +471,9 @@ class PersonalConnectorLoginTests(unittest.TestCase):
         self.assertFalse(state['online'])
         spec = plistlib.loads(self.service.target.read_bytes())
         self.assertEqual(spec,definition())
+        self.assertEqual(spec['WorkingDirectory'], str(self.project))
+        self.assertEqual(spec['ProgramArguments'][0], str(self.project / '.venv/bin/python'))
+        self.assertEqual(spec['ProgramArguments'][3], str(self.project / 'scripts/personal_connector_relay.py'))
         self.assertTrue(spec['KeepAlive'] and spec['RunAtLoad'])
         self.assertGreaterEqual(spec['ThrottleInterval'],10)
         self.assertEqual(spec['ProgramArguments'][-2:], ['run','--confirmed'])
@@ -470,6 +481,16 @@ class PersonalConnectorLoginTests(unittest.TestCase):
         self.assertEqual(self.service.target.stat().st_mode & 0o777,0o600)
         self.service.install(self.approve)
         self.assertEqual(self.calls.count('bootstrap'),1)
+
+    def test_missing_project_python_stops_before_installation(self):
+        project = self.project.parent / 'without-venv'
+        (project / 'scripts').mkdir(parents=True)
+        (project / 'scripts/personal_connector_relay.py').touch()
+        with patch('scripts.personal_connector_service.PROJECT', project):
+            with self.assertRaisesRegex(RuntimeError, 'Chybí projektový Python'):
+                self.service.install(self.approve)
+        self.assertFalse(self.service.target.exists())
+        self.assertNotIn('bootstrap', self.calls)
 
     def test_heartbeat_must_belong_to_current_process_and_generation(self):
         from app.personal_connector_worker import ConnectorWorker
