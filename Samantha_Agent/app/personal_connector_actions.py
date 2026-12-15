@@ -68,7 +68,7 @@ class PersonalConnectorActions:
             return action(self.connector, arguments)
         if kind == 'search_whatsapp':
             from app.personal_connector_search import search_whatsapp
-            allowed = {'contact_alias','all_allowed','keywords','from_date','to_date','limit','author'}
+            allowed = {'contact_alias','all_allowed','keywords','from_date','to_date','limit','author','operator','from_time','to_time'}
             if ('keywords' not in arguments or not arguments.keys() <= allowed
                     or ('contact_alias' in arguments) == ('all_allowed' in arguments)
                     or ('all_allowed' in arguments and arguments['all_allowed'] is not True)

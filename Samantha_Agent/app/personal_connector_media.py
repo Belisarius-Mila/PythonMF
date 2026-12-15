@@ -1,5 +1,5 @@
 """Scoped WhatsApp attachment metadata and explicit, short-lived previews."""
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import namedtuple
 from contextlib import contextmanager
 from datetime import datetime
@@ -9,6 +9,9 @@ import json
 import re
 
 from app.personal_connector import ConnectorError
+from app.personal_connector_archive import fetch
+from app.personal_connector_archive_files import available, original
+from app.personal_connector_unified import LIMITATION, filters, in_time, sender_for
 from app.personal_connector_groups import UNKNOWN, group_members, member_labels, scope_error
 from app.personal_connector_media_files import checked_file, local_stamp, make_preview, media_folders
 from app.personal_connector_search import (
@@ -19,7 +22,8 @@ KINDS = ('all', 'video', 'photo', 'audio', 'document')
 REFERENCE = re.compile(r'wm1_([0-9]{10})_([0-9a-f]{32})_([0-9a-f]{32})')
 REFERENCE_SECONDS = 600
 FIELDS = {'contact_alias','all_allowed','keywords','media_type','author','from_date','to_date',
-          'min_seconds','max_seconds','local_only','context_minutes','limit','offset'}
+          'min_seconds','max_seconds','local_only','context_minutes','limit','offset',
+          'min_bytes','max_bytes','from_time','to_time','operator','semantic_query'}
 Attachment = namedtuple('Attachment', 'message media stamp mine member message_type text title mime '
                                       'relative size duration')
 
@@ -45,10 +49,11 @@ def _scope(connector, key):
         scope_error()
 
 
-def _rows(db, chat, group, start, end):
-    rows = db.execute("""
+def _rows(db, chat, group, start, end, *, metadata_only=False):
+    fields = 'NULL,NULL' if metadata_only else 'm.ZTEXT,i.ZTITLE'
+    rows = db.execute(f"""
         SELECT m.Z_PK,i.Z_PK,m.ZMESSAGEDATE,m.ZISFROMME,m.ZGROUPMEMBER,m.ZMESSAGETYPE,
-               m.ZTEXT,i.ZTITLE,i.ZVCARDSTRING,i.ZMEDIALOCALPATH,i.ZFILESIZE,i.ZMOVIEDURATION
+               {fields},i.ZVCARDSTRING,i.ZMEDIALOCALPATH,i.ZFILESIZE,i.ZMOVIEDURATION
         FROM ZWAMESSAGE m JOIN ZWAMEDIAITEM i ON i.Z_PK=m.ZMEDIAITEM AND i.ZMESSAGE=m.Z_PK
         WHERE m.ZCHATSESSION=? AND (?=1 OR m.ZGROUPMEMBER IS NULL)
           AND m.ZMESSAGETYPE IN (1,2,3,8,11,15) AND m.ZMESSAGEDATE>=? AND m.ZMESSAGEDATE<?
@@ -90,7 +95,7 @@ def _terms(text, patterns):
     return [term for term, rx in patterns if rx.search(folded)]
 
 
-def _nearby(db, chat, group, start, end, patterns):
+def _nearby(db, chat, group, start, end, patterns, extra=()):
     # One ordered pass per chat. No N+1 scans, no adjacent message bodies in results.
     times, hits = [], []
     for stamp, text in db.execute("""
@@ -103,10 +108,26 @@ def _nearby(db, chat, group, start, end, patterns):
         if terms:
             times.append(stamp)
             hits.append(terms)
+    if extra:
+        combined=list(zip(times,hits))
+        for row in extra:
+            terms=_terms(row['body'],patterns)
+            if terms:
+                combined.append((row['stamp'],terms))
+        combined.sort(key=lambda hit:hit[0])
+        return [v[0] for v in combined],[v[1] for v in combined]
     return times, hits
 
 
-def _nearest(stamp, times, hits, window):
+def _nearest(stamp, times, hits, window, required=None):
+    if stamp is None:
+        return None
+    if required:
+        # All missing terms must occur in the same nearby message.
+        lo,hi=bisect_left(times,stamp-window),bisect_right(times,stamp+window)
+        picked=min((i for i in range(lo,hi) if required.issubset(hits[i])),
+                   key=lambda i:abs(times[i]-stamp),default=None)
+        return None if picked is None else {'relative_seconds':round(times[picked]-stamp),'matched_terms':hits[picked]}
     index = bisect_left(times, stamp)
     valid = [i for i in (index-1, index) if 0 <= i < len(times) and abs(times[i]-stamp) <= window]
     if not valid:
@@ -120,7 +141,9 @@ def _tag(grant, *values):
     return hmac.new(grant['media_nonce'].encode(), raw, hashlib.sha256).hexdigest()[:32]
 
 
-def _locator(grant, item, expires):
+def _locator(grant, item, expires, archived=None):
+    if archived is not None:
+        return _tag(grant,'archive',expires,grant['store'],grant['chat'],grant['nonce'],archived)
     return _tag(grant, 'row', expires, grant['store'], grant['chat'], grant['nonce'],
                 item.message, item.media, item.stamp, item.mine, item.member, item.message_type,
                 item.relative, item.mime, item.size, item.duration)
@@ -131,11 +154,50 @@ def _previewable(item, kind, stamp):
         return False
     if kind == 'video':
         return item.mime in ('video/mp4','video/quicktime') and item.size <= 512 * 1024**2
-    return kind == 'photo' and item.mime in ('image/jpeg','image/webp','image/png') and item.size <= 32 * 1024**2
+    return kind == 'photo' and item.mime in ('image/jpeg','image/webp','image/png','image/heic','image/heif') and item.size <= 32 * 1024**2
 
 
 def _timestamp(stamp):
     return datetime.fromtimestamp(stamp + APPLE_EPOCH, PRAGUE).isoformat(timespec='seconds')
+
+
+def _items(db,chat,group,start,end,archive):
+    for item,kind in _rows(db,chat,group,start,end):
+        yield item,kind,None
+    for row in archive:
+        yield Attachment(-int(row['id'][:15],16),None,row['stamp'],row['mine'],None,None,None,
+                         row['body'],row['mime'],None,row.get('size'),row.get('duration')),row['kind'],row
+
+
+def _origin(archived):
+    return {'source':archived['source'] if archived else 'whatsapp_mac','coverage_limit':LIMITATION}
+
+
+def _merge_overlaps(hits):
+    """Match one-to-one within the same sender and second. Never use size alone."""
+    merged=[]
+    live={}
+    for rank,info,sha in hits:
+        sender=info['sender']
+        key=None
+        if info['sent_at'] and sender not in (UNKNOWN,'Neznámý autor') and info['size_bytes']:
+            event=info['chat_alias'],sender.casefold(),info['sent_at'],info['media_type'],info['size_bytes']
+            if sha:
+                key=(*event,'sha',sha)
+            elif info['file_name'] and info['caption']:
+                key=(*event,'metadata',info['file_name'],info['caption'])
+        if key and info['source']=='whatsapp_mac':
+            live.setdefault(key,[]).append(len(merged))
+        elif key and live.get(key):
+            index=live[key].pop()
+            old_rank,old=merged[index]
+            best=(rank,info) if (bool(info.get('media_id')),info['available_locally'])>=(
+                bool(old.get('media_id')),old['available_locally']) else (old_rank,old)
+            best[1]['sources']=[old['source'],info['source']]
+            merged[index]=best
+            continue
+        merged.append((rank,info))
+    return merged
 
 
 def search_media(connector, args):
@@ -145,6 +207,12 @@ def search_media(connector, args):
         _invalid()
     key = _alias(args['contact_alias']).casefold() if 'contact_alias' in args else None
     author = _alias(args['author']).casefold() if 'author' in args else None
+    operator=args.get('operator','OR')
+    window=filters(operator,args.get('from_time'),args.get('to_time'))
+    sizes='min_bytes' in args or 'max_bytes' in args
+    min_size,max_size=args.get('min_bytes',0),args.get('max_bytes',2**53-1)
+    if type(min_size) is not int or type(max_size) is not int or not 0<=min_size<=max_size<2**53:
+        _invalid()
     kind_filter = args.get('media_type', 'video')
     limit, offset = args.get('limit', 10), args.get('offset', 0)
     minutes, local = args.get('context_minutes', 15), args.get('local_only', False)
@@ -160,50 +228,109 @@ def search_media(connector, args):
     # Czech inflections of a common family search, without matching e.g. "přede".
     patterns = [(term, re.compile(r'(?<!\w)ded(?:a|y|ovi|u|ou|o|ove|ecek|eck\w*|ous\w*)(?!\w)')
                  if _fold(term) in ('deda','dedecek') else rx) for term, rx in patterns]
+    from app.personal_connector_analysis import indexed
+    from app.personal_connector_semantics import similarity, query_vector
+    query=None
+    if 'semantic_query' in args:
+        if kind_filter=='document':
+            _invalid()
+        allowed,_=_permissions(connector,key)
+        if not any(record[2].get('media_nonce') for record in allowed.values()):
+            raise ConnectorError('MEDIA_DISABLED','Přílohy nejsou povolené.')
+        query=query_vector(args['semantic_query'])
+    analysed=embedded=0
     found = []
-    checked = missing = unknown = 0
+    checked = missing = unknown = imported = 0
     expires = int(connector.clock()) + REFERENCE_SECONDS
     with _scope(connector, key) as (db, chats, allowed, aliases, skipped):
         for chat, (alias, group) in chats.items():
             _, phone, grant = allowed[alias.casefold()]
             folders = media_folders(phone, grant)
             members = member_labels(group_members(db, chat), aliases) if group else {}
-            times, hits = _nearby(db, chat, group, start, end, patterns) if patterns and minutes else ([], [])
-            for item, kind in _rows(db, chat, group, start, end):
-                if kind_filter not in ('all',kind):
+            archive=fetch(connector,grant,True,start,end,include_undated=not ('from_date' in args or 'to_date' in args or window))
+            imported+=len(archive)
+            features=indexed(connector,grant)
+            times, hits = _nearby(db, chat, group, start, end, patterns,
+                                 fetch(connector,grant,False,start,end)) if patterns and minutes else ([], [])
+            for item, kind, archived in _items(db,chat,group,start,end,archive):
+                if kind_filter not in ('all',kind) or not in_time(item.stamp,window):
                     continue
                 checked += 1
-                sender = 'Já' if item.mine else (members.get(item.member) if group else alias)
+                if sizes and (item.size is None or not min_size<=item.size<=max_size):
+                    continue
+                sender = (sender_for(archived,alias,group) if archived else
+                          ('Já' if item.mine else (members.get(item.member) if group else alias)))
                 if not sender:
                     unknown += 1
-                if author is not None and (not sender or sender.casefold() != author or (author == 'já' and not item.mine)):
+                if author is not None and (not sender or _fold(sender) != _fold(author) or (_fold(author)=='ja' and not item.mine)):
                     continue
                 if duration_filter and (item.duration is None or not low <= item.duration <= high):
                     continue
-                filename, title = _metadata(item)
+                filename,title=(archived['filename'],item.title) if archived else _metadata(item)
                 direct = {'caption':_terms(title, patterns), 'filename':_terms(filename, patterns)}
-                direct = {field:terms for field,terms in direct.items() if terms}
-                near = _nearest(item.stamp, times, hits, minutes * 60) if not direct else None
-                if patterns and not direct and near is None:
+                feature=features.get(_locator(grant,item,0,archived)) if features else None
+                stamp=None
+                score=None
+                if feature:
+                    stamp=available(archived) if archived else local_stamp(item.relative,item.size,folders)
+                    if not stamp or list(stamp)!=feature['stamp']:
+                        feature=None
+                if feature:
+                    analysed+=1
+                    scenes=feature['scenes']
+                    direct['description']=_terms(' '.join(s['description'] for s in scenes),patterns)
+                    direct['ocr']=_terms(' '.join(s['ocr'] for s in scenes),patterns)
+                    direct['transcript']=_terms(feature['transcript'],patterns)
+                    if feature['vector']:
+                        embedded+=1
+                        if query:
+                            score=similarity(query,feature['vector'])
+                if query and score is None:
                     continue
-                stamp = local_stamp(item.relative, item.size, folders) if item.size else None
+                direct = {field:terms for field,terms in direct.items() if terms}
+                remaining={term for term,_ in patterns}-{term for terms in direct.values() for term in terms}
+                incomplete=not direct or operator=='AND' and remaining
+                near = _nearest(item.stamp,times,hits,minutes*60,remaining if operator=='AND' else None) if incomplete else None
+                if patterns and incomplete and near is None:
+                    continue
+                if not stamp and item.size:
+                    stamp=available(archived) if archived else local_stamp(item.relative,item.size,folders)
                 if not stamp:
                     missing += 1
                     if local:
                         continue
                 info = {'chat_alias':alias,'chat_type':'group' if group else 'direct',
-                        'sent_at':_timestamp(item.stamp),'sender':sender or UNKNOWN,'from_me':bool(item.mine),
+                        'sent_at':_timestamp(item.stamp) if item.stamp is not None else None,
+                        'sender':sender or ('Neznámý autor' if archived else UNKNOWN),
+                        'from_me':bool(item.mine) if item.mine is not None else None,
+                        **_origin(archived),
                         'media_type':kind,'mime_type':item.mime,'size_bytes':item.size,
                         'duration_seconds':item.duration,'file_name':filename,'caption':title[:300] or None,
                         'available_locally':bool(stamp),'direct_matches':direct,'nearby_match':near}
+                if feature:
+                    # OCR and transcript text stay local. Return bounded labels and time offsets.
+                    info['scene_hints']=[dict(seconds=s['seconds'],description=s['description'][:140])
+                                         for s in feature['scenes']]
+                    if score is not None:
+                        info['semantic_score']=score
+                        info['coverage_limit']+=' Jde o pořadí podobnosti vzorků, bez ověření osob či roku.'
+                if archived:
+                    info['captured_at']=archived.get('captured_at')
+                    info['file_created_at']=datetime.fromtimestamp(archived['file_created'],PRAGUE).isoformat() if archived.get('file_created') else None
+                    info['container_created_at']=archived.get('container_created')
                 if _previewable(item, kind, stamp):
-                    token = _locator(grant, item, expires)
+                    token = _locator(grant, item, expires,archived)
                     info['media_id'] = f'wm1_{expires}_{token}_' + _tag(grant, 'file', token, stamp)
                 # The closest contextual match ranks after all direct matches.
-                rank = (bool(near), abs(near['relative_seconds']) if near else 0, -item.stamp, -item.message)
-                found.append((rank, info))
+                rank = (bool(near), abs(near['relative_seconds']) if near else 0, -(item.stamp if item.stamp is not None else -1), -item.message)
+                sha=archived.get('sha') if archived else feature.get('sha') if feature else None
+                found.append(((-score if score is not None else 0,*rank),info,sha))
+    found=_merge_overlaps(found)
     found.sort(key=lambda hit: hit[0])
-    return {'state':'done','mode':'live','coverage':'local_media_metadata','chats_checked':len(chats),
+    return {'state':'done','mode':'live','coverage':'local_media_and_archive' if imported else 'local_media_metadata',
+            'coverage_limit':LIMITATION+(' Významově lze řadit jen již analyzované přílohy.' if query else ''),
+            'analysis_coverage':{'analyzed':analysed,'with_vector':embedded,'semantic_ranking':bool(query)},
+            'complete_history':False,'chats_checked':len(chats),
             'chats_without_media_permission':skipped,'checked':checked,'unknown_senders':unknown,
             'unavailable_matches':missing, 'total_matches':len(found), 'offset':offset,
             'has_more':offset+limit<len(found), 'matches':[row for _,row in found[offset:offset+limit]]}
@@ -220,15 +347,16 @@ def _resolve(connector, key, reference):
         if len(chats) != 1 or chat not in chats:
             scope_error()
         folders = media_folders(phone, grant)
-        for item, kind in _rows(db, chat, phone is None, 0, 253402300799 - APPLE_EPOCH):
-            token = _locator(grant, item, expires)
+        archive=fetch(connector,grant,True,include_undated=True)
+        for item, kind, archived in _items(db,chat,phone is None,0,253402300799-APPLE_EPOCH,archive):
+            token = _locator(grant, item, expires,archived)
             if not hmac.compare_digest(token, reference[2]):
                 continue
-            stamp = local_stamp(item.relative, item.size, folders)
+            stamp = available(archived) if archived else local_stamp(item.relative,item.size,folders)
             if not _previewable(item, kind, stamp) or not hmac.compare_digest(
                     _tag(grant, 'file', token, stamp), reference[3]):
                 _expired()
-            return item, kind, stamp, folders, alias
+            return item, kind, stamp, folders, alias, archived
     _expired()
 
 
@@ -241,11 +369,13 @@ def preview_media(connector, args):
         _invalid()
     key = _alias(args['contact_alias']).casefold()
     resolved = _resolve(connector, key, reference)
-    item, kind, stamp, folders, alias = resolved
-    with checked_file(item.relative, item.size, folders, stamp) as source:
+    item, kind, stamp, folders, alias, archived = resolved
+    context = original(archived) if archived else checked_file(item.relative,item.size,folders,stamp)
+    with context as source:
         result = make_preview(source, kind, item.duration)
     # Re-open both databases after decoding. Discard a changed message, file or permission.
     if _resolve(connector, key, reference) != resolved:
         _expired()
     return {'state':'done','mode':'live','media_type':kind,'chat_alias':alias,
-            'sent_at':_timestamp(item.stamp),'coverage':'preview_only',**result}
+            'sent_at':_timestamp(item.stamp) if item.stamp is not None else None,
+            'coverage':'preview_only','available_locally':True,**_origin(archived),**result}

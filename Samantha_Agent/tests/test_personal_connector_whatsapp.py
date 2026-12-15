@@ -978,3 +978,289 @@ class SearchHistoryTests(unittest.TestCase):
         token=result['matches'][0]['media_id']
         self.assertIn('preview',run('preview_whatsapp_media',{'contact_alias':'Team','media_id':token}))
         self.assertFalse(self.wa.pending_drafts())
+
+    def test_history_diagnostics_compare_raw_and_visible_counts_and_local_state(self):
+        from app.personal_connector_history import diagnose
+        self.media_fixture()
+        self.toggle(self.gid)
+        self.db.execute("UPDATE ZWAMEDIAITEM SET ZVCARDSTRING='application/was' WHERE Z_PK=77")
+        self.db.commit()
+        payload=dict(action='history_diagnostics',from_date='2001-01-01',to_date='2001-01-01')
+        data=diagnose(self.connector,payload)
+        self.assertFalse(data['complete_history'])
+        self.assertFalse(data['iphone_compared'])
+        results={r['alias']:r for r in data['chats']}
+        self.assertEqual(set(results),{'Team','Fixture'})
+        self.assertIsNone(results['Fixture']['media'])
+        self.assertGreater(results['Fixture']['raw_text']['records'],results['Fixture']['text']['records'])
+        group=results['Team']
+        self.assertEqual(group['text']['in_period'],group['text']['records'])
+        self.assertEqual(group['media']['video']['searchable'],1)
+        self.assertEqual(group['media']['video']['bad_link'],1)
+        self.assertEqual(group['media']['video']['no_path'],2)
+        self.assertEqual(group['media']['photo']['local'],1)
+        self.assertEqual(group['media']['photo']['local_in_period'],1)
+        self.assertEqual(group['media']['audio']['searchable'],0)
+        self.assertTrue(group['rows']['first'].endswith('+01:00'))
+        for secret in ('Media/','private','12345@','report.pdf','@g.us','snippet','local.jpg','message_id'):
+            self.assertNotIn(secret,json.dumps(data))
+        none=diagnose(self.connector,dict(payload,from_date='2023-01-01',to_date='2024-08-31'))
+        self.assertTrue(all(c['rows']['records'] and not c['rows']['in_period'] for c in none['chats']))
+        for extra in ({'all_allowed':True},{'from_date':'2024-02-31'},{'to_date':None},{'path':'file'}):
+            with self.assertRaises(ConnectorError): diagnose(self.connector,{**payload,**extra})
+
+    def test_history_diagnostics_reject_revocation_during_file_check(self):
+        from app import personal_connector_history as history
+        self.media_fixture()
+        self.toggle(self.gid)
+        def revoke(*args):
+            self.toggle(self.gid,False)
+        with patch.object(history,'local_stamp',side_effect=revoke),self.assertRaises(ConnectorError):
+            history.diagnose(self.connector,dict(action='history_diagnostics'))
+
+    def export_fixture(self):
+        from app.personal_connector_archive import archive_control
+        self.media_fixture()
+        self.toggle(self.gid)
+        self.toggle(self.cid)
+        self.export=self.store.parent/'iPhone.zip'
+        self.txt=self.store.parent/'_chat.txt'
+        self.content=('[10. 4. 2023 08:04:00] Test: Žlutý archiv\nDruhý řádek\n'
+                      '[10. 4. 2023 08:05:00] Eva: ‎<příloha: snímek.jpg> Modrá brána\n'
+                      '[10. 4. 2023 08:06:00] Test: <attached: voice.opus>\n'
+                      '[10. 4. 2023 08:07:00] Test: <attached: soubor.pdf>\n'
+                      '[10. 4. 2023 08:09:00] Test: <attached: nedostupny.mov>\n')
+        self.txt.write_text(self.content)
+        self.local=lambda **data: archive_control(self.connector,data)
+        self.save_archive=lambda plan:self.local(action='archive_import',token=plan['token'],confirmed=True)
+        self.write_zip()
+
+    def write_zip(self,extra=None):
+        import zipfile
+        with zipfile.ZipFile(self.export,'w') as archive:
+            archive.writestr('_chat.txt',self.content)
+            archive.write(self.image,'snímek.jpg')
+            archive.writestr('voice.opus',b'fixture')
+            archive.writestr('soubor.pdf',b'Synthetic document')
+            archive.writestr('other.png',b'unrelated')
+            for name in extra or []: archive.writestr(name,b'test')
+
+    def check_export(self,path,alias='Team',me='',external=False):
+        with patch('app.personal_connector_archive._pick',return_value=path):
+            return self.local(action='archive_plan',alias=alias,order='dmy',me=me,external=external)
+
+    def test_import_incremental_text_zip_and_live_search(self):
+        from app.personal_connector_history import diagnose
+        self.export_fixture()
+        plan=self.check_export(self.txt,me='Test')
+        self.assertEqual((plan['records'],plan['media_records'],plan['files']),(5,4,0))
+        self.assertFalse((self.connector.private_root/'whatsapp-history.sqlite3').exists())
+        self.assertEqual(self.save_archive(plan)['added'],5)
+        with self.assertRaises(ConnectorError): self.save_archive(plan)
+        plan=self.check_export(self.export,me='Test')
+        self.assertEqual((plan['files'],plan['unreferenced']),(3,1))
+        saved=self.save_archive(plan)
+        self.assertEqual((saved['added'],saved['updated'],saved['unchanged']),(0,3,2))
+        again=self.save_archive(self.check_export(self.export,me='Test'))
+        self.assertEqual((again['added'],again['updated'],again['unchanged']),(0,0,5))
+        self.assertEqual(len(list((self.connector.private_root/'Samantha-WhatsApp').iterdir())),3)
+        query=dict(keywords=['zluty','druhy'],operator='AND',author='Já',from_time='08:04',to_time='08:04')
+        data=self.query(contact_alias='Team',**query)
+        self.assertEqual(data['total_matches'],1)
+        self.assertFalse(data['complete_history'])
+        self.assertIn('Druhý řádek',data['matches'][0]['snippet'])
+        self.assertIn('coverage_limit',data['matches'][0])
+        self.assertEqual(self.search(**query)['total_matches'],0)
+        data=self.media(contact_alias='Team',keywords=['zluty','brana'],operator='AND',
+                        media_type='photo',min_bytes=100,max_bytes=self.image.stat().st_size)
+        self.assertEqual(data['total_matches'],1)
+        row=data['matches'][0]
+        self.assertEqual(row['source'],'iphone_zip')
+        self.assertEqual(row['nearby_match']['relative_seconds'],-60)
+        self.assertEqual(row['file_name'],'snímek.jpg')
+        self.assertEqual(row['sender'],'Eva')
+        self.assertTrue(row['available_locally'])
+        self.assertNotIn('private metadata',json.dumps(row))
+        self.assertEqual(self.preview(row['media_id'])['source'],'iphone_zip')
+        with self.assertRaises(ConnectorError): self.preview(row['media_id'],'Fixture')
+        self.assertEqual(self.media(contact_alias='Team',media_type='audio',from_date='2023-01-01')['matches'][0]['mime_type'],'audio/ogg')
+        self.assertEqual(self.media(contact_alias='Team',keywords=['soubor'],media_type='document')['total_matches'],1)
+        missing=self.media(contact_alias='Team',keywords=['nedostupny'])['matches'][0]
+        self.assertFalse(missing['available_locally'])
+        self.assertNotIn('media_id',missing)
+        self.assertEqual(self.media(contact_alias='Team',keywords=['nedostupny'],local_only=True)['total_matches'],0)
+        report=diagnose(self.connector,dict(action='history_diagnostics',from_date='2023-01-01',to_date='2023-12-31'))
+        group=next(c for c in report['chats'] if c['alias']=='Team')
+        self.assertEqual(group['imports']['media']['in_period'],4)
+        self.assertEqual(group['rows']['in_period'],0)
+        self.assertEqual(self.media(contact_alias='Fixture',media_type='photo',keywords=['brana'])['total_matches'],0)
+
+    def test_export_rejects_malformed_members_and_missing_permission(self):
+        import stat,zipfile
+        from app.personal_connector_export import parse_text
+        self.export_fixture()
+        for names in (['../src'],['TEST.jpg','test.jpg'],['/private.txt'],['dir/../src']):
+            self.write_zip(names)
+            with self.assertRaises(ConnectorError): self.check_export(self.export)
+        entry=zipfile.ZipInfo('link')
+        entry.external_attr=(stat.S_IFLNK|0o777)<<16
+        self.write_zip([entry])
+        with self.assertRaises(ConnectorError): self.check_export(self.export)
+        self.write_zip()
+        self.toggle(self.gid,False)
+        with self.assertRaises(ConnectorError): self.check_export(self.export)
+        with self.assertRaises(ConnectorError): self.check_export(self.export,alias='No chat')
+        with self.assertRaises(ConnectorError): self.local(action='archive_plan',path=str(self.export))
+        with self.assertRaises(ConnectorError): self.actions.execute('archive_import',{})
+        for content in [b'no export',b'\xff',b'[31.02.2024 12:00] Test: invalid']:
+            with self.assertRaises(ConnectorError): parse_text(content)
+        rows,_,_=parse_text(b'[04/30/24, 9:15:00 PM] Test: English','mdy')
+        self.assertEqual(rows[0]['body'],'English')
+
+    def test_archive_rechecks_source_consent_and_revoked_token(self):
+        self.export_fixture()
+        plan=self.check_export(self.txt)
+        self.txt.write_text(self.content+'x')
+        with self.assertRaises(ConnectorError): self.save_archive(plan)
+        plan=self.check_export(self.export)
+        with self.assertRaises(ConnectorError): self.local(action='archive_import',token=plan['token'],confirmed=False)
+        self.toggle(self.gid,False)
+        self.toggle(self.gid)
+        with self.assertRaises(ConnectorError): self.save_archive(plan)
+        self.save_archive(self.check_export(self.export))
+        args=dict(contact_alias='Team',media_type='photo',keywords=['brana'])
+        token=self.media(**args)['matches'][0]['media_id']
+        self.toggle(self.gid,False)
+        self.toggle(self.gid)
+        with self.assertRaises(ConnectorError): self.preview(token)
+        self.assertEqual(self.media(**args)['total_matches'],0)
+        self.revoke()
+        self.grant()
+        self.assertEqual(self.query(contact_alias='Team',keywords=['druhy'])['total_matches'],0)
+
+    def test_archived_file_replacement_unmounted_target_and_undated_items(self):
+        self.export_fixture()
+        with self.assertRaises(ConnectorError): self.check_export(self.export,external=True)
+        plan=self.check_export(self.export)
+        with patch('app.personal_connector_archive.target',return_value={'external':True}), self.assertRaises(ConnectorError):
+            self.save_archive(plan)
+        self.assertFalse((self.connector.private_root/'Samantha-WhatsApp').exists())
+        self.save_archive(self.check_export(self.image))
+        self.assertEqual(self.save_archive(self.check_export(self.image))['unchanged'],1)
+        query=dict(contact_alias='Team',media_type='photo',keywords=['local.jpg'])
+        row=self.media(**query)['matches'][0]
+        self.assertIsNone(row['sent_at'])
+        self.assertIsNone(row['from_me'])
+        self.assertEqual(self.media(**query,to_date='2026-01-01')['total_matches'],0)
+        obj=next((self.connector.private_root/'Samantha-WhatsApp').iterdir())
+        obj.write_bytes(b'j'*obj.stat().st_size)
+        with self.assertRaises(ConnectorError):self.preview(row['media_id'])
+        self.assertFalse(self.media(**query)['matches'][0]['available_locally'])
+
+    def test_merge_identical_live_and_repeated_message_without_collapsing_distinct_occurrences(self):
+        self.export_fixture()
+        self.txt.write_text('[01.01.2001 01:16:40] Fixture: Žlutý most a LED\n'*2)
+        self.save_archive(self.check_export(self.txt,alias='Fixture'))
+        self.assertEqual(self.search(keywords=['zluty'])['total_matches'],2)
+        for payload in ({'operator':'NOT'},{'from_time':'9:00'},{'to_time':'24:00'},{'from_time':'12:00','to_time':'02:00'}):
+            with self.assertRaises(ConnectorError): self.search(**payload)
+        for payload in ({'min_bytes':True},{'max_bytes':-1},{'min_bytes':100,'max_bytes':10},{'operator':[]},{'from_time':'25:03'}):
+            with self.assertRaises(ConnectorError): self.media(all_allowed=True,**payload)
+
+    def test_analysis_is_local_explicit_scoped_and_bound_to_the_file(self):
+        import base64,struct
+        from app import personal_connector_analysis as analysis
+        self.export_fixture()
+        params=dict(action='archive_analyze',alias='Team',media_type='photo',confirmed=True,speech=False)
+        query=dict(contact_alias='Team',media_type='photo',keywords=['Prochazka','stitek'],operator='AND')
+        values=base64.b64encode(struct.pack('<384f',1,*([0]*383))).decode('ascii')
+        sample=[dict(seconds=None,description='Procházka',ocr='Štítek never return raw OCR')]
+        with patch.object(analysis,'_vision',return_value=sample) as vision,patch.object(analysis,'vector',return_value=values):
+            with self.assertRaises(ConnectorError): self.actions.execute('archive_analyze',params)
+            with self.assertRaises(ConnectorError): self.local(**dict(params,confirmed=False))
+            with self.assertRaises(ConnectorError): self.local(**dict(params,alias='other'))
+            with self.assertRaises(ConnectorError): self.local(**dict(params,path='other'))
+            self.assertEqual(self.media(**query)['total_matches'],0)
+            vision.assert_not_called()
+            self.assertTrue(self.local(**params)['semantic'])
+            self.assertEqual(self.local(**params)['indexed'],0)
+            self.assertEqual(vision.call_count,1)
+        result=self.media(**query)
+        self.assertEqual(result['total_matches'],1)
+        self.assertNotIn('never return',json.dumps(result))
+        self.assertNotIn(values,json.dumps(result))
+        self.assertEqual(result['matches'][0]['direct_matches'],dict(description=['Prochazka'],ocr=['stitek']))
+        with patch('app.personal_connector_semantics.vector',return_value=values):
+            result=self.media(**query,semantic_query='film z dovolené')
+            self.assertEqual(result['matches'][0]['semantic_score'],1.0)
+            self.assertEqual(result['analysis_coverage']['with_vector'],1)
+            self.assertEqual(self.media(contact_alias='Fixture',semantic_query='rodina',media_type='photo')['total_matches'],0)
+        with patch('app.personal_connector_semantics.vector',return_value=None):
+            with self.assertRaises(ConnectorError): self.media(**query,semantic_query='film')
+            with self.assertRaises(ConnectorError): self.media(**query,semantic_query=' ')
+        before=self.image.read_bytes()
+        self.image.write_bytes(b'j'*len(before))
+        self.assertEqual(self.media(**query)['total_matches'],0)
+        self.toggle(self.gid,False)
+        with self.assertRaises(ConnectorError): self.local(**params)
+
+    def test_revocation_during_analysis_discards_all_results(self):
+        self.export_fixture()
+        def revoke(*args):
+            self.toggle(self.gid,False)
+            return dict(scenes=[],vector=None,transcript='')
+        with patch('app.personal_connector_analysis._describe',side_effect=revoke),self.assertRaises(ConnectorError):
+            self.local(action='archive_analyze',alias='Team',media_type='photo',confirmed=True,speech=False)
+        self.assertFalse((self.connector.private_root/'whatsapp-history.sqlite3').exists())
+
+    def test_video_keeps_representative_scene_changes_and_local_speech_is_optional(self):
+        from app import personal_connector_analysis as analysis
+        self.export_fixture()
+        black=Image.new('RGB',(320,180),'black')
+        red=Image.new('RGB',(320,180),'red')
+        with patch.object(analysis,'_ffmpeg',return_value='mock'),patch.object(
+                analysis,'_frame',side_effect=[black,black,red,red]):
+            frames=analysis._frames(None,2)
+            self.assertEqual([x[0] for x in frames],[.25,1.25])
+        with self.assertRaises(ConnectorError) as err:
+            self.local(action='archive_analyze',alias='Team',media_type='audio',confirmed=True,speech=True)
+        self.assertEqual(err.exception.code,'SEARCH_INDEX_UNAVAILABLE')
+
+    def test_standalone_enrichment_repeat_and_unassigned_sender(self):
+        self.export_fixture()
+        self.txt.write_text('[10. 4. 2023 08:04:00] Zdeněk: Text bez známého směru\n'
+                            '[10. 4. 2023 08:05:00] Eva: <attached: local.jpg> Fotografie\n')
+        self.save_archive(self.check_export(self.txt,alias='Fixture'))
+        row=self.search(keywords=['text'],author='Zdenek')['matches'][0]
+        self.assertEqual(row['sender'],'Zdeněk')
+        self.assertIsNone(row['from_me'])
+        self.assertEqual(self.save_archive(self.check_export(self.image,alias='Fixture'))['updated'],1)
+        self.assertEqual(self.save_archive(self.check_export(self.image,alias='Fixture'))['unchanged'],1)
+        result=self.media(contact_alias='Fixture',media_type='photo')
+        self.assertEqual(result['total_matches'],1)
+        self.assertTrue(result['matches'][0]['available_locally'])
+        self.assertIsNotNone(result['matches'][0]['sent_at'])
+        self.assertEqual(self.save_archive(self.check_export(self.txt,alias='Fixture',me='Zdeněk'))['updated'],2)
+        self.assertEqual(self.search(keywords=['text'],author='já')['total_matches'],1)
+        self.assertTrue(self.media(contact_alias='Fixture',media_type='photo')['matches'][0]['available_locally'])
+
+    def test_attachment_merge_matches_one_to_one_only_with_evidence(self):
+        from app.personal_connector_media import _merge_overlaps
+        meta=dict(chat_alias='Team',sender='Test',sent_at='2024-01-01T04:05:00+01:00',
+                  media_type='photo',size_bytes=128,available_locally=True,file_name=None,caption=None)
+        a=((1,),dict(meta,source='whatsapp_mac'),'same')
+        b=((2,),dict(meta,source='iphone_zip'),'same')
+        self.assertEqual(len(_merge_overlaps([a,b,b])),2)
+        self.assertEqual(len(_merge_overlaps([a,(*b[:2],'different')])),2)
+        self.assertEqual(len(_merge_overlaps([(*a[:2],None),(*b[:2],None)])),2)
+        self.assertEqual(len(_merge_overlaps([a,(b[0],dict(b[1],sender='Else'),b[2])])),2)
+
+    def test_omitted_placeholder_then_full_zip_has_no_duplicate(self):
+        self.export_fixture()
+        self.txt.write_text('[10. 4. 2023 08:05:00] Eva: image omitted\n')
+        self.save_archive(self.check_export(self.txt))
+        self.assertEqual(self.save_archive(self.check_export(self.export))['updated'],1)
+        self.assertEqual(self.save_archive(self.check_export(self.txt))['unchanged'],1)
+        rows=self.media(contact_alias='Team',media_type='photo',from_date='2023-01-01')['matches']
+        self.assertEqual(len(rows),1)
+        self.assertTrue(rows[0]['available_locally'])

@@ -171,7 +171,7 @@ def make_preview(source, kind, duration):
         if kind == 'video':
             return _video(source, duration)
         if kind == 'photo':
-            with Image.open(source, formats=('JPEG', 'PNG', 'WEBP')) as original:
+            with Image.open(source, formats=('JPEG', 'PNG', 'WEBP', 'HEIF')) as original:
                 if original.width * original.height > 32_000_000:
                     raise ConnectorError('RESOURCE_LIMIT', 'Fotografie je pro náhled příliš velká.')
                 original.thumbnail((960, 960))

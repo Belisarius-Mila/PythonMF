@@ -61,6 +61,32 @@ class PersonalConnectorHttpTests(unittest.TestCase):
         self.assertNotIn(b'innerHTML', raw)
         self.assertFalse(self.connector.private_root.exists())
 
+    def test_diagnostics_are_local_only_not_cached_and_never_automatic(self):
+        path='/api/personal-connector/control'
+        data=dict(action='history_diagnostics',from_date='2023-01-01',to_date='2024-08-31')
+        with patch('app.personal_connector_history.diagnose',return_value={'chats':[]}) as run:
+            self.assertIn(b'historyCheck',self.call('/personal-connector')[2])
+            for origin in (None,'https://example.test'):
+                self.assertEqual(self.call(path,data,origin=origin)[0],403)
+            self.assertEqual(self.call(path,data,extra_headers={'X-Forwarded-For':'127.0.0.1'})[0],403)
+            run.assert_not_called()
+            code,headers,body=self.call(path,data)
+            self.assertEqual((code,json.loads(body)),(200,{'chats':[]}))
+            self.assertIn('no-store',headers['Cache-Control'])
+            run.assert_called_once_with(self.connector,data)
+
+    def test_archive_controls_are_loopback_only(self):
+        with patch('app.personal_connector_archive.archive_control',return_value={'indexed':1}) as run:
+            for action in ('archive_plan','archive_import','archive_analyze'):
+                data=dict(action=action)
+                for kwargs in ({'origin':None},{'origin':'https://example.test'},
+                               {'extra_headers':{'X-Forwarded-For':'127.0.0.1'}}):
+                    self.assertEqual(self.call('/api/personal-connector/control',data,**kwargs)[0],403)
+                run.assert_not_called()
+                self.assertEqual(self.call('/api/personal-connector/control',data)[0],200)
+                run.assert_called_once_with(self.connector,data)
+                run.reset_mock()
+
     def test_configure_enable_list_and_kill_switch(self):
         Image.new('RGB', (12, 12)).save(self.photos / 'sample.jpg')
         for action, extra in [('configure', {'root': str(self.photos)}), ('enable', {})]:
