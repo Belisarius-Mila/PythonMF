@@ -1,5 +1,51 @@
 # Samantha external backup
 
+## 2026-12-15 17:51 CET — Dvě ověřené zálohy po úklidu na Faltě
+
+Míla zvolil dvě poslední dokončené zálohy a přesnou globální větou
+potvrdil jednorázový úklid na šifrovaném obrazu na Faltě. Ponechat
+`20261209_080534` a `20261215_135802` a jejich vlastní doplňky z týchž dnů.
+Schváleno je 37 starších úplných projektových snímků do 2. prosince včetně,
+nedokončený `20260729_153749` a osm starých doplňků do 2. prosince včetně.
+Zachovat všechny ostatní složky včetně podkladů k obnově. Živý archiv
+a služba jsou mimo zásah. Tato akce nepovoluje budoucí automatické mazání.
+
+Výchozí stav ve svazku byl 171,29 GB obsazeno a 365,20 GB volno.
+Samotné historické doplňky zabíraly 51,66 GB. Posledních devět mělo podle
+manifestů stejný obsah. Složky projektu sdílejí pevné odkazy. Nelze sčítat
+velikosti jednotlivých generací jako odhad uvolněného místa. Měřit zvlášť
+vnitřní APFS a disk Falta. Obraz ručně nezmenšovat.
+
+Registrovaný Python nástroj `preview_backup_retention` ověřuje cíl a sestaví
+otisk zahrnující oba svazky, identity složek a otisky manifestů.
+`prune_backup_snapshots` vyžaduje kontrolovaný otisk, přesnou větu a seznam
+nedokončených snímků. Postup v `technical/capability_routing_rules.md`.
+Před každou složkou se kontroluje připojení obrazu, seznam, ochrana obou
+generací a vazby doplňků. Práce je relativní k otevřeným adresářům,
+symbolické odkazy se nenásledují. Po přerušení nejprve přečíst místní
+soukromý plán a stav, nezačínat nový úklid naslepo.
+
+Před spuštěním prošlo 80 cílených testů. U obou ponechávaných snímků ověřeno
+po šesti vzorcích projektu včetně náhledu obnovy a otisků, výluky auth
+a autosave, na obou doplňcích 1 647 ze 1 647 souborů podle SHA-256.
+
+**Výsledek 15. 12. 2026**
+Úklid běžel 16:37–17:44 CET. Soukromá účtenka `backup_retention` pod
+otiskem `c3616fa4…` má stav completed, přesně 46 jedinečných odstraněných
+složek ve shodě s plánem. Po dokončení souhlasí identity i manifesty
+všech čtyř chráněných složek. Další náhled nenašel žádného kandidáta.
+Znovu načteno 12 projektových vzorků se shodou otisků a ověřeny všechny
+3 294 souborové otisky obou doplňků. Celá instalace se neobnovovala.
+
+- APFS uvnitř obrazu hlásí obsazení 171,29 → 43,36 GB. Volné místo
+  stouplo z 365,20 na 493,14 GB, rozdíl 127,93 GB.
+- Na Faltě volné místo stouplo z 2 046,21 na 2 147,96 GB, rozdíl
+  101,75 GB. Přidělená velikost sparsebundle klesla ze 171,57 na 69,83 GB.
+  Hodnoty v GB jsou desetinné, zaokrouhlené jednotlivě. Bez ruční komprese,
+  odpojování či změny nastavení obrazu.
+- Nevznikla nová záloha ani index. Další zápis a úklid jsou samostatné
+  operace. Původní pokyn k připojení disku není souhlas s další zálohou.
+
 ## 2026-12-15 15:55 CET — Indexy zálohy Samanthy a Codexu
 
 Míla zmrazil Camino. Toto rozhodnutí nahrazuje starší návrhy další

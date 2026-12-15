@@ -29,6 +29,18 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-148 — Volné místo po úklidu záloh ve sparsebundle
+
+- Problém: zálohy sdílejí pevné odkazy a šifrovaný obraz zabírá na vnějším
+  disku jiný prostor než data uvnitř APFS.
+- Typ: opakující se
+- Řešení nalezeno: 15122026
+- Řešení: před úklidem a po něm změřit volné místo uvnitř i na vnějším
+  disku a přidělenou velikost obrazu. Nesčítat velikosti jednotlivých záloh.
+  Ponechané snímky a odkazy na doplňky ověřit proti původnímu seznamu.
+- Ověření: po 46 složkách bylo v obrazu volných o 127,93 GB více, na
+  samotné Faltě o 101,75 GB více. Otisky ponechaných vzorků se shodovaly.
+
 ### LL-147 — Ověření nezměněných souborů v záloze
 
 - Problém: velikost a mtime mohou zůstat stejné po změně obsahu. Pevný

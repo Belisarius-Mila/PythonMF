@@ -3290,3 +3290,38 @@ ověřila čtyři rozdílné snímky z umělého videa v JPEG 640 × 360 o velik
 28 925 B. Na Macu se ověřovala jen metadata, žádné soukromé video se
 nedekódovalo. Ověřeno odmítnutí změněné přílohy a starého odkazu po
 odebrání a opětovném povolení přístupu. Žádné skutečné odeslání.
+
+## 2026-12-15 17:51 CET — Dokončený úklid záloh na Faltě a příprava p+n
+
+**Hotovo**
+Na Faltě zůstaly zálohy z 9. a 15. prosince včetně obou doplňků.
+Uvnitř obrazu se uvolnilo 127,93 GB, na samotné Faltě 101,75 GB.
+Místní nástroj umí zkontrolovat seznam a uchovat průběžnou účtenku.
+Současně byl do main začleněn Datův commit 7a719e42 s podporou hledání
+příloh WhatsAppu na straně Macu.
+
+**Rozhodnutí**
+Míla zvolil dvě nejnovější dokončené zálohy. Přesnou globální větou
+potvrdil jednorázové odstranění 37 starších dokončených záloh, jedné
+nedokončené z 29. července a osmi starších doplňků. Automatické mazání
+není zapnuté. Živý archiv a služba Camina zůstaly beze změny.
+Následně schválil p+n všeho připraveného pro GitHub napříč repozitářem.
+Soukromý plugin ChatGPT ani oprávnění k přílohám tato dávka nemění.
+
+**Další krok**
+Ověřit výsledek společného p+n z účtenky registrovaného vydání.
+Při obnovení relace zkontrolovat GitHub a běžící Cockpit před jakoukoli
+další akcí. Dokončený úklid neopakovat.
+
+**Navrhované další kroky**
+Při příští schválené záloze vytvořit první index, vyzkoušet obnovu
+a samostatně změřit další běh s indexem.
+
+**Technický důkaz**
+Úklid skončil v 17:44 CET. Soukromá účtenka pod otiskem c3616fa4 potvrzuje
+46 z 46 odstraněných složek. Následný náhled má nula dalších kandidátů.
+Před úklidem i po něm souhlasí 12 projektových vzorků a 3 294 otisků
+SHA-256 obou doplňků. Kompletní obnova Macu se neprováděla.
+Před připojením Datovy větve prošlo 798 testů brány. Podrobnosti jsou
+v `projects/samantha_external_backup.md`. Převzetí 7a719e42 proběhlo
+přímým posunem z 10357844 při zachování rozpracovaných zápisů.

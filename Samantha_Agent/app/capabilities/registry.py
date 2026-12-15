@@ -1518,6 +1518,21 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         notes="Restores only a safe relative path after preview; sensitive paths require extra recovery wording.",
     ),
     CapabilityRecord(
+        capability_id="preview_backup_retention", label="Ověřit seznam starých záloh na Faltě",
+        risk=RiskLevel.READ_ONLY, reads=("encrypted target, snapshot identities and manifests",),
+        writes=(), tool="app.backup.retention.preview", audit=AuditPolicy.REDACTED,
+        voice_allowed=VoicePolicy.BLOCKED, mobile_allowed=MobilePolicy.BLOCKED,
+    ),
+    CapabilityRecord(
+        capability_id="prune_backup_snapshots", label="Odstranit schválené staré zálohy na Faltě",
+        risk=RiskLevel.DESTRUCTIVE, reads=("reviewed inventory, manifests and mounted image",),
+        writes=("delete exact approved old snapshots and supplements", "local private receipts"),
+        tool="app.backup.retention.prune", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_PHRASE, audit=AuditPolicy.REDACTED,
+        voice_allowed=VoicePolicy.BLOCKED, mobile_allowed=MobilePolicy.BLOCKED,
+        notes="Manual only. Keep the two newest complete generations in each group. No scheduled deletion.",
+    ),
+    CapabilityRecord(
         capability_id="list_backup_snapshots",
         label="List backup snapshots",
         risk=RiskLevel.READ_ONLY,

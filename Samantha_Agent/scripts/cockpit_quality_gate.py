@@ -621,6 +621,7 @@ TEST_MODULES = (
     "tests.test_family_calendar_cockpit",
     "tests.test_backup_activity_state",
     "tests.test_backup_incremental",
+    "tests.test_backup_retention",
     "tests.test_project_audit_report",
     "tests.test_open_cockpit",
     "tests.test_restart_cockpit",

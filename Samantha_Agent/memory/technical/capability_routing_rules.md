@@ -1,3 +1,19 @@
+## Ruční úklid záloh Samanthy na Faltě (2026-12-15)
+
+`preview_backup_retention` volá `app.backup.retention.preview()`. Ověří
+šifrovaný obraz na Faltě, vrátí přesný seznam, dvě chráněné generace v každé
+skupině a otisk seznamu. Zkontroluj vazby doplňků, obnovitelnost ponechaných
+snímků a výslovný rozsah včetně případných nedokončených adresářů.
+
+Pouze po souhlasu s daným rozsahem a přesné větě z `global_safety_brake.md`
+lze terminálově použít `prune_backup_snapshots` přes `app.backup.retention.prune`
+s potvrzením, otiskem a seznamem schválených nedokončených záloh v `incomplete`. Změna
+seznamu zastaví předání. Průběh je v soukromé účtence `backup_retention`
+pod otiskem plánu. Po přerušení nejprve ověř účtenku a skutečný stav,
+neopakuj akci naslepo. Dokončený požadavek vrací uložený výsledek.
+Změř zvlášť volné místo na svazku a na vnějším disku. Bez plánovače,
+automatického mazání po záloze či zmenšování obrazu.
+
 ## Osobní konektor po přihlášení k Macu (2026-12-15)
 
 `personal_connector_service_status` čte stav vlastního LaunchAgentu,
