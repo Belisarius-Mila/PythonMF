@@ -268,14 +268,16 @@ def _list_snapshots(backup_root: Path) -> list[BackupSnapshot]:
     snapshots: list[BackupSnapshot] = []
     for path in sorted(item for item in snapshots_dir.iterdir() if item.is_dir()):
         pythonmf_path = path / "PythonMF"
-        if not pythonmf_path.exists():
+        marker = path / "backup_manifest.txt"
+        if (path.is_symlink() or pythonmf_path.is_symlink() or not pythonmf_path.is_dir()
+                or marker.is_symlink() or not marker.is_file()):
             continue
         snapshots.append(
             BackupSnapshot(
                 snapshot_id=path.name,
                 path=path,
                 pythonmf_path=pythonmf_path,
-                manifest_path=path / "backup_manifest.txt",
+                manifest_path=marker,
             )
         )
     return snapshots

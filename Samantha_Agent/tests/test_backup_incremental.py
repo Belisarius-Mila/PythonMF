@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.backup.activity_state import record_backup_completed
+from app.backup import incremental as backup
 from app.backup.incremental import run_backup
 
 
@@ -100,13 +101,14 @@ class BackupIncrementalTests(unittest.TestCase):
                   patch("app.backup.incremental._copy_codex_home"),
                   patch("app.backup.incremental.RECOVERY_GUIDE", base / "missing"),
                   patch("app.backup.incremental.record_backup_completed") as completed,
+                  patch("app.backup.camino.encrypted_target"),
                   patch("app.backup.camino.backup_camino") as camino):
                 camino.return_value = {"state": "completed", "snapshot_id": "verified-camino"}
                 run_backup(mode="execute", profile="recovery", backup_root=target,
                            source_root=source, timestamp="one", progress_every=0)
                 manifest = target / "snapshots/one/backup_manifest.txt"
                 self.assertIn("Camino supplement: verified-camino", manifest.read_text())
-                camino.assert_called_once_with(backup_root=target, mode="execute")
+                camino.assert_called_once_with(backup_root=target, mode="execute", use_clones=True)
                 completed.reset_mock()
                 camino.side_effect = RuntimeError("copy failed")
                 with self.assertRaises(RuntimeError):
@@ -160,6 +162,150 @@ class BackupIncrementalTests(unittest.TestCase):
             self.assertTrue(copied.exists())
             self.assertFalse(ignored.exists())
             self.assertEqual(copied.stat().st_ino, previous_file.stat().st_ino)
+
+    @contextmanager
+    def _tree(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir).resolve()
+            source = base / "source"
+            source.mkdir()
+            target = base / "backup"
+
+            def run(stamp, mode="execute", profile="safe"):
+                return run_backup(mode=mode, profile=profile, backup_root=target, source_root=source,
+                                  timestamp=stamp, progress_every=0)
+
+            with (patch.object(backup, "SAMANTHA_DIR", source / "Samantha_Agent"),
+                  patch.object(backup.Path, "home", return_value=base / "home"),
+                  patch.object(backup, "record_backup_completed")):
+                yield source, target / "snapshots", run
+
+    def test_index_hit_and_same_size_change_with_restored_mtime(self):
+        with self._tree() as (source, snapshots, run):
+            path = source / "contents"
+            path.write_bytes(b"old")
+            before = path.stat()
+            run("01")
+            with patch.object(backup, "_same_contents", side_effect=AssertionError):
+                self.assertIn("index hits: 1", run("02"))
+            other = source / "replacement"
+            other.write_bytes(b"new")
+            os.utime(other, ns=(before.st_atime_ns, before.st_mtime_ns))
+            other.replace(path)
+            self.assertIn("files copied: 1", run("03"))
+            for name in ("01", "02", "03"):
+                self.assertEqual((snapshots / name / "PythonMF/contents").read_bytes(),
+                                 b"new" if name == "03" else b"old")
+
+    def test_same_inode_rewrite_with_restored_mtime_invalidates_index(self):
+        with self._tree() as (source, snapshots, run):
+            path = source / "file"
+            path.write_bytes(b"abc")
+            before = path.stat()
+            run("01")
+            path.write_bytes(b"xyz")
+            os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+            self.assertEqual(before.st_ino, path.stat().st_ino)
+            self.assertIn("index hits: 0", run("02"))
+            self.assertEqual((snapshots / "02/PythonMF/file").read_bytes(), b"xyz")
+            self.assertEqual((snapshots / "01/PythonMF/file").read_bytes(), b"abc")
+
+    def test_previous_symlink_must_not_replace_regular_source(self):
+        with self._tree() as (source, snapshots, run):
+            item = source / "file"
+            item.write_bytes(b"abc")
+            old = snapshots / "01/PythonMF"
+            old.mkdir(parents=True)
+            (old / "file").symlink_to(item)
+            (old.parent / "backup_manifest.txt").write_text("complete")
+            self.assertIn("files copied: 1", run("02"))
+            self.assertFalse((snapshots / "02/PythonMF/file").is_symlink())
+
+    def test_indexed_preview_skips_old_tree_but_execute_rechecks_destination(self):
+        with self._tree() as (source, snapshots, run):
+            (source / "file").write_bytes(b"abc")
+            run("01")
+            prior_tree = snapshots / "01/PythonMF"
+            prior_tree.rename(snapshots / "01/unavailable")
+            preview = run("02", "dry-run")
+            self.assertIn("Preview uses source identities only", preview)
+            self.assertIn("index hits: 1", preview)
+            self.assertIn("files copied: 0", preview)
+            result = run("02")
+            self.assertIn("files copied: 1", result)
+            self.assertEqual((snapshots / "02/PythonMF/file").read_bytes(), b"abc")
+
+    def test_bad_index_and_legacy_snapshot_compare_bytes_on_equal_metadata(self):
+        with self._tree() as (source, snapshots, run):
+            path = source / "file"
+            path.write_bytes(b"abc")
+            run("01")
+            (snapshots / "01/file-identities-v1.bin").write_bytes(b"!" * 64)
+            before = path.stat()
+            path.write_bytes(b"xyz")
+            os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+            self.assertIn("SHA-256 comparisons: 1", run("02"))
+            self.assertEqual((snapshots / "02/PythonMF/file").read_bytes(), b"xyz")
+            self.assertEqual((snapshots / "01/PythonMF/file").read_bytes(), b"abc")
+
+    def test_changed_previous_file_is_not_reused(self):
+        with self._tree() as (source, snapshots, run):
+            (source / "file").write_bytes(b"abc")
+            run("01")
+            prior = snapshots / "01/PythonMF/file"
+            before = prior.stat()
+            prior.write_bytes(b"xyz")
+            os.utime(prior, ns=(before.st_atime_ns, before.st_mtime_ns))
+            self.assertIn("files copied: 1", run("02"))
+            self.assertEqual((snapshots / "02/PythonMF/file").read_bytes(), b"abc")
+
+    def test_unsupported_clone_uses_link_and_preview_counts_only_candidates(self):
+        with self._tree() as (source, snapshots, run):
+            (source / "file").write_bytes(b"unchanged")
+            run("01")
+            preview = run("02", "dry-run")
+            self.assertIn("preview reuse candidates (metadata only): 1", preview)
+            self.assertIn("files copied: 0", preview)
+            self.assertIn("files hard-linked: 0", preview)
+            self.assertIn("seconds total:", preview)
+            self.assertFalse((snapshots / "02").exists())
+            with patch.object(backup, "clone_file", return_value=False):
+                result = run("02")
+            self.assertIn("files hard-linked: 1", result)
+            self.assertTrue((snapshots / "02/PythonMF/file").samefile(snapshots / "01/PythonMF/file"))
+
+    def test_filters_preserve_exclusions_and_symlinks(self):
+        with self._tree() as (source, snapshots, run):
+            for name in (".env", ".env.private", ".venv_test/a", "Samantha_Agent/data/email/a",
+                         "Samantha_Agent/data/session_autosave/x", "nested/a.pyc", "nested/.DS_Store",
+                         "Tax/old", "nested/build/x", "nested/keep"):
+                path = source / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"sample")
+            (source / "link").symlink_to("nested/keep")
+            result = run("01")
+            self.assertIn("files seen: 2", result)
+            self.assertIn("symlinks copied: 1", result)
+            self.assertEqual(os.readlink(snapshots / "01/PythonMF/link"), "nested/keep")
+            self.assertEqual((snapshots / "01/PythonMF/nested/keep").read_bytes(), b"sample")
+
+    def test_unsafe_recovery_mount_rejected_before_first_write(self):
+        with self._tree() as (_, snapshots, run):
+            with (patch.object(backup, "_is_secure_recovery_target", return_value=True),
+                  patch("app.backup.camino.encrypted_target", side_effect=ValueError("not mounted")),
+                  self.assertRaisesRegex(ValueError, "not mounted")):
+                run("01", profile="recovery")
+            self.assertFalse(snapshots.exists())
+
+    def test_no_manifest_for_failed_copy_or_unsafe_name(self):
+        with self._tree() as (source, snapshots, run):
+            (source / "sample").write_bytes(b"abc")
+            with self.assertRaises(ValueError):
+                run("../unsafe")
+            with patch.object(backup, "_copy_file_chunked", side_effect=OSError), self.assertRaises(OSError):
+                run("01")
+            self.assertFalse((snapshots / "01/backup_manifest.txt").exists())
+            self.assertIsNone(backup._latest_completed_snapshot(snapshots.parent))
 
     def test_dry_run_does_not_create_snapshot(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

@@ -24,6 +24,19 @@ class BackupRestoreToolsTests(unittest.TestCase):
             self.assertIn("profile=recovery", result)
             self.assertIn("nic neobnovuje", result)
 
+    def test_latest_ignores_partial_snapshot_and_manifest_symlink(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            complete = _write_snapshot(root, "20261215_000001", {"example.txt": "ok"})
+            incomplete = root / "snapshots/20261215_000002"
+            (incomplete / "PythonMF").mkdir(parents=True)
+            for _ in range(2):
+                result = preview_backup_restore_text("example.txt", backup_root=str(root))
+                self.assertIn(complete.name, result)
+                self.assertNotIn(incomplete.name, result)
+                if not (incomplete / "backup_manifest.txt").is_symlink():
+                    (incomplete / "backup_manifest.txt").symlink_to(complete / "backup_manifest.txt")
+
     def test_preview_rejects_unsafe_paths(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "SamanthaBackups"

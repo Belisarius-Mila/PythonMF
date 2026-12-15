@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import plistlib
+import re
 import shutil
 import sqlite3
 import stat
@@ -17,6 +18,8 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
+from app.backup.reuse import clone_file
+from app.file_persistence import atomic_create_text
 from camino.server.service_safety import readonly
 from scripts import camino_service_control as service
 from scripts.camino_service_prepare import archive_evidence
@@ -75,13 +78,65 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def write_json(path: Path, value: dict) -> None:
-    with path.open('x', encoding='utf-8') as stream:
-        os.chmod(path, 0o600)
-        json.dump(value, stream, ensure_ascii=False, indent=2)
-        stream.write('\n')
-        stream.flush()
-        os.fsync(stream.fileno())
+@contextmanager
+def timed(seconds: dict, name: str):
+    started = time.perf_counter()
+    try:
+        yield
+    finally:
+        seconds[name] = seconds.get(name, 0.0) + (time.perf_counter() - started)
+
+
+class FileDigests:
+    """One verification pass only. Never reuse source hashes on a destination."""
+
+    def __init__(self, seconds: dict, label: str):
+        self.seconds, self.label = seconds, label
+        self.values = {}
+
+    def __call__(self, path: Path) -> str:
+        def identity():
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("expected regular file")
+            return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+        before = identity()
+        cached = self.values.get(path)
+        if cached is not None:
+            if cached[0] != before:
+                raise ValueError("file changed during verification")
+            return cached[1]
+        with timed(self.seconds, self.label):
+            value = digest(path)
+        if identity() != before:
+            raise ValueError("file changed while hashing")
+        self.values[path] = before, value
+        return value
+
+
+def previous_media(parent: Path) -> tuple[Path | None, dict]:
+    """Only take hints from a completed sibling. Its data must pass readback."""
+    if not parent.exists():
+        return None, {}
+    if parent.is_symlink() or parent.resolve() != parent or parent.stat().st_mode & 0o077:
+        raise ValueError("private backup parent required")
+    for folder in sorted(parent.iterdir(), reverse=True):
+        if not re.fullmatch(r"[0-9]{8}_[0-9]{6}-[a-f0-9]{8}", folder.name):
+            continue
+        manifest = folder / "backup_manifest.json"
+        if folder.is_symlink() or manifest.is_symlink() or not manifest.is_file():
+            continue
+        try:
+            if manifest.stat().st_size > 64 * 1024**2:
+                continue
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (isinstance(data, dict) and data.get("schema") == 1
+                and data.get("scope") == "camino-recovery" and isinstance(data.get("files"), dict)):
+            return folder, data["files"]
+    return None, {}
 
 
 @contextmanager
@@ -94,10 +149,14 @@ def lock(path: Path):
         os.close(descriptor)
 
 
-def inventory(root: Path) -> dict[Path, tuple[int, int]]:
+def inventory(root: Path) -> dict[Path, tuple[int, int, int, int]]:
     """Never follow symlinks or silently skip unknown source file types."""
     files = {}
-    for folder, directories, names in os.walk(root, followlinks=False):
+
+    def fail_walk(error: OSError) -> None:
+        raise error
+
+    for folder, directories, names in os.walk(root, followlinks=False, onerror=fail_walk):
         base = Path(folder)
         for name in list(directories):
             path = base / name
@@ -113,7 +172,7 @@ def inventory(root: Path) -> dict[Path, tuple[int, int]]:
             mode = path.lstat()
             if not stat.S_ISREG(mode.st_mode):
                 raise ValueError('source must contain regular files only')
-            files[path.relative_to(root)] = (mode.st_size, mode.st_mtime_ns)
+            files[path.relative_to(root)] = (mode.st_size, mode.st_mtime_ns, mode.st_ctime_ns, mode.st_ino)
     return files
 
 
@@ -146,24 +205,62 @@ def copy_database(source: Path, target: Path) -> None:
         os.fsync(stream.fileno())
 
 
-def copy_files(source: Path, target: Path, files: dict, databases: set[Path]) -> dict:
+def copy_files(source: Path, target: Path, files: dict, databases: set[Path], *,
+               seconds: dict, counts: dict, source_digest: FileDigests,
+               media_roots=(), previous=None) -> dict:
     entries = {}
     target.mkdir(parents=True, mode=0o700)
+    prior_bundle, prior_files = previous or (None, {})
     for relative in files:
         original, destination = source / relative, target / relative
         destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        reused = False
         if original in databases:
-            copy_database(original, destination)
+            with timed(seconds, "databases"):
+                copy_database(original, destination)
+                expected = digest(destination)
         else:
-            with original.open('rb') as src, destination.open('xb') as dst:
-                os.chmod(destination, 0o700 if original.stat().st_mode & 0o100 else 0o600)
-                shutil.copyfileobj(src, dst, 1024 * 1024)
-                dst.flush()
-                os.fsync(dst.fileno())
-            if digest(original) != digest(destination):
-                raise ValueError('copied file hash mismatch')
-        entries[relative.as_posix()] = {'bytes': destination.stat().st_size,
-                                       'sha256': digest(destination)}
+            mode = 0o700 if original.stat().st_mode & 0o100 else 0o600
+            size = files[relative][0]
+            is_media = any(original.is_relative_to(folder) for folder in media_roots)
+            if is_media and prior_bundle is not None:
+                name = "Camino/Service/" + relative.as_posix()
+                hint = prior_files.get(name)
+                prior = prior_bundle / name
+                if isinstance(hint, dict) and hint.get("bytes") == size and prior.resolve() == prior:
+                    try:
+                        old = prior.lstat()
+                    except FileNotFoundError:
+                        old = None
+                    if (old and stat.S_ISREG(old.st_mode) and old.st_size == size
+                            and stat.S_IMODE(old.st_mode) == mode):
+                        expected = source_digest(original)
+                        if hint.get("sha256") == expected:
+                            with timed(seconds, "media_clone"):
+                                reused = clone_file(prior, destination)
+            if reused:
+                counts["media_reused"] += 1
+                counts["media_bytes_reused"] += size
+            else:
+                # Hash the source during the copy. verify_bundle independently
+                # reads the saved bytes, including any filesystem clones.
+                checksum = hashlib.sha256()
+                with timed(seconds, "file_copy"):
+                    with original.open('rb') as src, destination.open('xb') as dst:
+                        os.fchmod(dst.fileno(), mode)
+                        while chunk := src.read(1024 * 1024):
+                            checksum.update(chunk)
+                            dst.write(chunk)
+                        dst.flush()
+                        os.fsync(dst.fileno())
+                expected = checksum.hexdigest()
+        saved_size = destination.stat().st_size
+        if original not in databases and saved_size != files[relative][0]:
+            raise ValueError("unexpected file size after copy")
+        if not reused:
+            counts["files_copied"] += 1
+            counts["bytes_copied"] += saved_size
+        entries[relative.as_posix()] = {"bytes": saved_size, "sha256": expected}
     return entries
 
 
@@ -203,7 +300,7 @@ def health(root: Path, timeout: float = 90) -> None:
     raise RuntimeError('owned service did not return healthy')
 
 
-def verify_bundle(bundle: Path, manifest: dict | None = None) -> dict:
+def verify_bundle(bundle: Path, manifest: dict | None = None, *, seconds: dict | None = None) -> dict:
     """Read back every byte/hash and all DB integrity checks, without starting a service."""
     if bundle.is_symlink():
         raise ValueError('backup directory symlink refused')
@@ -211,11 +308,12 @@ def verify_bundle(bundle: Path, manifest: dict | None = None) -> dict:
     manifest = manifest or json.loads((bundle / 'backup_manifest.json').read_text())
     if manifest.get('schema') != 1 or manifest.get('scope') != 'camino-recovery':
         raise ValueError('unknown Camino backup manifest')
+    readback = FileDigests({} if seconds is None else seconds, 'readback_sha256')
     for relative, evidence in manifest['files'].items():
         path = bundle / relative
         if (Path(relative).is_absolute() or '..' in Path(relative).parts
                 or path.resolve() != path or not path.is_file()
-                or path.stat().st_size != evidence['bytes'] or digest(path) != evidence['sha256']):
+                or path.stat().st_size != evidence['bytes'] or readback(path) != evidence['sha256']):
             raise ValueError('backup file verification failed')
     references = [*manifest['layout'].values(), *manifest['databases']]
     for relative in references:
@@ -233,7 +331,7 @@ def verify_bundle(bundle: Path, manifest: dict | None = None) -> dict:
                 raise ValueError('backup database integrity failed')
         finally:
             connection.close()
-    result = archive_evidence(mapped)
+    result = archive_evidence(mapped, file_digest=readback)
     if result != manifest['archive']:
         raise ValueError('restored archive differs')
     return {'verified': True, 'files': len(manifest['files']),
@@ -241,8 +339,12 @@ def verify_bundle(bundle: Path, manifest: dict | None = None) -> dict:
 
 
 def backup_camino(*, backup_root: Path = BACKUP_ROOT, mode: str = 'dry-run',
-                  root: Path | None = None, controller=None, health_check=health) -> dict:
+                  root: Path | None = None, controller=None, health_check=health,
+                  use_clones: bool = True) -> dict:
     """Create a separate immutable supplement, also called by regular recovery backups."""
+    started = time.perf_counter()
+    seconds = {}
+    counts = dict(media_reused=0, media_bytes_reused=0, files_copied=0, bytes_copied=0)
     if mode not in ('dry-run', 'execute'):
         raise ValueError('unknown backup mode')
     controller = controller or RuntimeController()
@@ -267,29 +369,36 @@ def backup_camino(*, backup_root: Path = BACKUP_ROOT, mode: str = 'dry-run',
     if isinstance(controller, RuntimeController):
         service.require_private_network(runner=service_command)
     source_files, release_files = inventory(root), inventory(release)
-    needed = sum(size for size, _ in (*source_files.values(), *release_files.values()))
+    needed = sum(item[0] for item in (*source_files.values(), *release_files.values()))
     if shutil.disk_usage(backup_root).free < needed + 1024**3:
         raise ValueError('insufficient backup space')
+    seconds['preflight'] = time.perf_counter() - started
     if mode == 'dry-run':
-        return {'state': 'preview', 'files': len(source_files) + len(release_files),
+        return {'state': 'preview', 'timings': seconds, 'files': len(source_files) + len(release_files),
                 'bytes': needed, 'will_pause_service': before['loaded'], 'copied': False}
     bundle = backup_root / 'camino_snapshots' / (datetime.now().strftime('%Y%m%d_%H%M%S') + '-' + uuid4().hex[:8])
     attempted_stop = False
     manifest = None
     with ExitStack() as stack:
         stack.enter_context(lock(backup_root / '.camino-backup.lock'))
+        with timed(seconds, 'previous_manifest'):
+            previous = previous_media(bundle.parent) if use_clones else None
+        source_digest = FileDigests(seconds, 'source_sha256')
         film = root / 'film-projects'
         if film.exists():
             stack.enter_context(lock(film / '.closure-lock'))
         try:
             if before['loaded']:
                 attempted_stop = True
-                controller.control('stop', root)
-                wait_stopped(controller, root)
+                pause_started = time.perf_counter()
+                with timed(seconds, 'stop'):
+                    controller.control('stop', root)
+                    wait_stopped(controller, root)
             with controller.offline(config):
                 # All supported writers are now excluded. Inventory only this frozen interval.
                 source_files, release_files = inventory(root), inventory(release)
-                archive = archive_evidence(config)
+                with timed(seconds, 'source_check'):
+                    archive = archive_evidence(config, file_digest=source_digest)
                 if (bundle.parent.is_symlink() or bundle.parent.resolve() != bundle.parent
                         or (bundle.parent.exists() and bundle.parent.stat().st_mode & 0o077)):
                     raise ValueError('private backup parent required')
@@ -299,14 +408,18 @@ def backup_camino(*, backup_root: Path = BACKUP_ROOT, mode: str = 'dry-run',
                 readers = root / 'readers.sqlite'
                 if readers.exists():
                     databases.add(readers)
-                files = copy_files(root, bundle / 'Camino/Service', source_files, databases)
+                files = copy_files(
+                    root, bundle / 'Camino/Service', source_files, databases,
+                    seconds=seconds, counts=counts, source_digest=source_digest,
+                    media_roots=(config['media_root'], config['viewer_media_root']), previous=previous)
                 for key in ('media_root', 'viewer_media_root'):
                     (bundle / 'Camino/Service' / config[key].relative_to(root)).mkdir(
                         parents=True, exist_ok=True, mode=0o700)
                 if film.exists():
                     (bundle / 'Camino/Service/film-projects').mkdir(exist_ok=True, mode=0o700)
                 release_target = Path('Camino/Releases') / release.parent.name / release.name
-                release_entries = copy_files(release, bundle / release_target, release_files, set())
+                release_entries = copy_files(release, bundle / release_target, release_files, set(),
+                                             seconds=seconds, counts=counts, source_digest=source_digest)
                 entries = {'Camino/Service/' + name: value for name, value in files.items()}
                 entries.update({str(release_target / name): value for name, value in release_entries.items()})
                 layout = {key: str(Path('Camino/Service') / config[key].relative_to(root))
@@ -317,10 +430,12 @@ def backup_camino(*, backup_root: Path = BACKUP_ROOT, mode: str = 'dry-run',
                             'databases': [str(Path('Camino/Service') / p.relative_to(root))
                                           for p in sorted(databases)],
                             'source_home': str(Path.home()), 'service_was_running': before['loaded']}
-                verify_bundle(bundle, manifest)
-                if (inventory(root) != source_files or inventory(release) != release_files
-                        or archive_evidence(config) != archive):
-                    raise ValueError('source changed during frozen backup')
+                with timed(seconds, 'verify_frozen'):
+                    verify_bundle(bundle, manifest, seconds=seconds)
+                with timed(seconds, 'source_recheck'):
+                    if (inventory(root) != source_files or inventory(release) != release_files
+                            or archive_evidence(config, file_digest=FileDigests(seconds, 'source_sha256')) != archive):
+                        raise ValueError('source changed during frozen backup')
         finally:
             if attempted_stop:
                 current = controller.control('status', root)
@@ -335,14 +450,24 @@ def backup_camino(*, backup_root: Path = BACKUP_ROOT, mode: str = 'dry-run',
                         controller.checked(['/bin/launchctl', 'enable', controller.target()])
                         health_check(root)
                         raise
-                controller.control('start', root)
-                health_check(root)
+                with timed(seconds, 'restart_health'):
+                    controller.control('start', root)
+                    health_check(root)
+                seconds['service_pause'] = time.perf_counter() - pause_started
         # A failed copy or restart never earns a completed backup manifest.
         encrypted_target(backup_root)
         if backup_root.stat().st_dev != target_device:
             raise ValueError('backup volume changed during copy')
-        write_json(bundle / 'backup_manifest.json', manifest)
-    result = verify_bundle(bundle)
-    result.update(state='completed', snapshot_id=bundle.name,
+        with timed(seconds, 'verify_final'):
+            result = verify_bundle(bundle, manifest, seconds=seconds)
+        encrypted_target(backup_root)
+        if backup_root.stat().st_dev != target_device:
+            raise ValueError('backup volume changed during verification')
+        marker = bundle / 'backup_manifest.json'
+        atomic_create_text(marker, json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+        if json.loads(marker.read_text(encoding="utf-8")) != manifest:
+            raise ValueError('saved manifest differs from verified inventory')
+    seconds['total'] = time.perf_counter() - started
+    result.update(state='completed', snapshot_id=bundle.name, timings=seconds, **counts,
                   service_running_restored=bool(before['loaded']))
     return result

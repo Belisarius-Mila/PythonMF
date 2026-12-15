@@ -1,5 +1,39 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-15 15:40 CET — Zrychlení zálohy Samanthy, etapy 1–3
+
+Priorita: 1
+Stav: rozpracovane
+Pripomenout pri startu: ano
+
+**Hotovo**
+Místní záloha měří jednotlivé fáze, rozpoznává nezměněné soubory pomocí
+indexu a na APFS umí klonovat soubory i nezměněná média Camina. Změnu
+obsahu při zachované velikosti a času ověřují testy. Nová ostrá záloha
+neproběhla. Výchozí měření na Faltě zůstává 42 min 36 s.
+
+**Rozhodnutí**
+Míla zadal etapy 1–3. Původní pořadí zastavení a návratu Camina zůstává.
+Přepínač `--no-clones` ponechá pevné odkazy projektu a plné kopie médií.
+Bez použitelného indexu se shoda kandidátů ověřuje přes SHA-256, první
+přechod ze starého snímku proto může trvat déle.
+
+**Další krok**
+Probrat samostatnou etapu 4, která má zkrátit výpadek Camina.
+
+**Navrhované další kroky**
+Po schválení změřit přechod ze staré zálohy a další běh s indexem zvlášť.
+Ověřit obnovu z obou snímků. Cíl 5–10 minut se zatím nepotvrdil.
+
+**Technický důkaz**
+Čtecí náhled na Faltě bez indexu trval 28 min 6 s. Metadata zabrala
+95,4 % času. Žádné soubory se nekopírovaly, žádná položka se nepřeskočila.
+Nový odhad z indexu je zatím prověřený jen místně.
+92 cílených testů prošlo. Místní APFS, 6 000 nezměněných souborů po 1 KiB,
+medián tří běhů před úpravou 6,71 s a s indexem 2,51 s. Testovací Camino
+převzalo devět médií, databáze vytvořilo znovu. Podrobnosti jsou v
+`projects/samantha_external_backup.md`.
+
 ## 2026-12-15 15:28 CET — Automatické spuštění osobního konektoru
 
 **Hotovo**

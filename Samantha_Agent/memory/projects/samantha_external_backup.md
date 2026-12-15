@@ -1,5 +1,67 @@
 # Samantha external backup
 
+## 2026-12-15 15:40 CET — Zrychlení zálohy Samanthy, etapy 1–3
+
+Míla zadal měření, zrychlení průchodu a přírůstkové ukládání médií Camina.
+Změny jsou lokální. Další ostré spuštění, zkrácení odstávky ani vydání
+nejsou součástí tohoto kroku. Stávající snímky a formát obnovy zůstávají.
+
+- Výstup registrovaného CLI uvádí sekundy pro PythonMF, Codex, Camino,
+  dokončení a celek. Podrobnosti (průchod, filtry, adresáře, metadata,
+  porovnání, kopie, klony, pevné odkazy, index) jsou uvnitř těchto časů.
+  Časy otisků a odstávky se také překrývají s fázemi. Nesčítat všechny
+  řádky. Odstávka je interval od příkazu stop do ověřeného návratu.
+  Náhled rozlišuje kandidáty podle metadat a plánované kopie. Nečte
+  obsah všech kandidátů a nedokládá skutečný počet přenesených bajtů.
+- PythonMF a Codex používají jeden průchod s vyřazením zakázaných větví.
+  Nový pomocný `file-identities-v1.bin` obsahuje 64 B na běžný soubor,
+  bez čitelných cest. Manifest obsahuje SHA-256 indexu. Otisk váže cestu
+  zdroje, jeho zařízení a údaje obou souborů (inode, velikost, režim,
+  mtime a ctime v ns). Index není kontrolním součtem obsahu. Při shodě
+  lze převzít APFS klon. Bez indexu, při chybě kontrolního součtu indexu
+  nebo při změně identity se u kandidáta kontrolují SHA-256 obou obsahů.
+  Přechod může být nákladný. Shodné soubory bez záznamu dostanou pevný
+  odkaz, při jeho nedostupnosti vznikne nová kopie. Starší snímky se
+  nepřepisují. Neúplný adresář bez manifestu se nenabízí jako poslední.
+- Kontrola připojeného šifrovaného obrazu předchází prvnímu zápisu
+  recovery. Camino může klonovat výhradně média z dokončeného doplňku
+  se shodou cesty, velikosti, režimu a SHA-256 zdroje s manifestem.
+  Každá ověřovací fáze samostatně přečte cílová data a v jejím rámci
+  použije tentýž čerstvý otisk i proti mediální účtence. Před restartem
+  a po něm proběhnou nezávislé kontroly. SQLite včetně WAL se kopíruje
+  přes backup API při zachování zámků a kontrol. Až po závěrečném
+  ověření vzniká atomicky manifest Camina.
+- Bez podpory klonů nebo s `--no-clones` použije projekt pevné odkazy
+  a Camino samostatné úplné kopie médií. Přepínač mají oba zálohovací
+  skripty. Při chybě prověřit příčinu a původní snímky, nepokračovat
+  automatickým opakováním. Samotná obnova pomocný index nepotřebuje.
+
+Místní ověření zahrnulo 92 testů zálohování, obnovy a řízení Camina.
+Regrese pokrývají i stejný čas a velikost při změně obsahu, poškozený
+index a klon, symlinky, výměnu média během kopírování, restart po chybě,
+WAL a výběr posledního úplného snímku. Na interním APFS se 60 složkami
+po 100 souborech o 1 KiB byly časy tří opakovaných záloh původně
+8,256/6,030/6,714 s, s indexem 2,969/2,473/2,514 s. V testovacím Caminu
+s osmi 4MiB náhledy a malým originálem převzala druhá záloha devět médií
+za celkových 0,313 s oproti 0,734 s původně. Jediný malý test neslouží
+k extrapolaci na Faltu. Referenční ostrá recovery je stále 20261215_135802.
+
+Dnešní čtecí náhled nad PythonMF a Codexem proti starému snímku bez
+indexu na šifrovaném obrazu na Faltě zabral 1 686,399 s (28 min 6 s).
+Z toho 1 608,891 s připadlo na metadata zdroje a cíle dohromady (95,4 %).
+Prošlo 290 581 položek, z toho 289 944 kandidátů, 428 plánovaných kopií,
+209 symbolických odkazů a žádná vynechaná položka. Žádné kopírování,
+změna obrazu ani zastavení Camina. Poslední dokončený snímek zůstal
+stejný. Náhled není součástí výchozích 42 min 36 s ostré zálohy.
+
+Na základě měření má konečná verze zvlášť čas metadat zdroje a cíle.
+S platným indexem čtecí náhled pouze odhaduje shodu podle identity zdroje
+a vynechá procházení cílového stromu po souborech. Na testovací sadě
+6 000 souborů se zkrátil z 1,066 s na 0,295 s. Při ostré záloze se
+údaje uloženého souboru kontrolují vždy, i při shodě v náhledu. Ověřeno
+také zmizení původního stromu při platném indexu. Na Faltě zatím žádný
+index nevznikl. Skutečná rychlost zápisu zůstává otevřená.
+
 ## 2026-12-15 14:45 CET — Výchozí měření pro plán zrychlení
 
 Ostrý běh recovery `20261215_135802` začal ve 13:58:02 a manifest vznikl

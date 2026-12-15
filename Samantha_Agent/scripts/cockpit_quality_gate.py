@@ -465,6 +465,7 @@ TEST_MODULES = (
     "tests.test_speech_azure_tts_mp3",
     "tests.test_backup_camino",
     "tests.test_backup_run_tools",
+    "tests.test_backup_restore_tools",
     "tests.test_cockpit_quality_gate",
     "tests.test_validation_policy",
     "tests.test_validation_domains",

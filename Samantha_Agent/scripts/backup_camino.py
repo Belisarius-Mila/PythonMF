@@ -16,10 +16,11 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--dry-run', action='store_true')
     mode.add_argument('--execute', action='store_true')
+    parser.add_argument('--no-clones', action='store_true', help='Copy all media without APFS clones.')
     args = parser.parse_args()
     os.environ.setdefault('TAILSCALE_BE_CLI', '1')
     try:
-        result = backup_camino(mode='execute' if args.execute else 'dry-run')
+        result = backup_camino(mode='execute' if args.execute else 'dry-run', use_clones=not args.no_clones)
         # Identity digests stay in the encrypted manifest, alongside private filenames.
         print(json.dumps({k: v for k, v in result.items()
                           if k not in ('identity_sha256', 'trips_sha256')}, ensure_ascii=False))

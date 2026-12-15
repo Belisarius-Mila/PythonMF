@@ -1,4 +1,4 @@
-- [PRIPOMENOUT] 15. 12. 2026 — Po /new připravit pouze plán zrychlení zálohy Samantha SDK. Výchozí čas 42 min 36 s, Camino mimo provoz přibližně 9 min. `handoffs/workstreams/project-samantha-infrastructure.md`, `projects/samantha_external_backup.md`, `tvbcp/workstreams/project-samantha-infrastructure.md`.
+- [PRIPOMENOUT] 15. 12. 2026 — Záloha Samanthy má lokálně etapy 1–3. První běh bez indexu může být pomalejší. Další krok je dohoda o etapě 4 pro odstávku Camina. `handoffs/workstreams/project-samantha-infrastructure.md`, `projects/samantha_external_backup.md`, `tvbcp/workstreams/project-samantha-infrastructure.md`.
 
 - 2026-12-09 — UcitelFrancouzstiny: převzat Datův dokumentační checkpoint da732a38. Původní zastavený pokus 67a831d4 z 2.12. je zachován v historii. Rozšíření bylo následně vydáno v c1b45ca7. Dnes živá učebna a API HTTP 200, 131 sloves, 9 časů/způsobů, 7 okruhů. Kód už je v mainu a nové vydání kvůli výsledkovému zápisu není potřeba. Handoff/TVBCP project-ucitel-francouzstiny a projects/ucitel_francouzstiny.md. Zbývá fyzická přejímka výuky a hlasu.
 

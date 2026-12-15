@@ -33,7 +33,7 @@ RELEASE_PATHS = (
 )
 
 
-def archive_evidence(state: dict) -> dict:
+def archive_evidence(state: dict, *, file_digest=None) -> dict:
     """Read-only counts and hashes. No migration, private content or credentials in output."""
     db = readonly(Path(state["metadata_db"]))
     try:
@@ -74,9 +74,14 @@ def archive_evidence(state: dict) -> dict:
             path = Path(state["media_root"]) / "objects" / (asset_id + ".bin")
             if path.is_symlink() or not path.is_file() or path.stat().st_size != receipt["byte_count"]:
                 raise ValueError("verified medium missing or changed")
-            with path.open("rb") as stream:
-                if hashlib.file_digest(stream, "sha256").hexdigest() != receipt["sha256"]:
-                    raise ValueError("verified medium hash mismatch")
+            if file_digest is None:
+                with path.open("rb") as stream:
+                    actual = hashlib.file_digest(stream, "sha256").hexdigest()
+            else:
+                # A backup verifier can share its fresh read of this exact file.
+                actual = file_digest(path)
+            if actual != receipt["sha256"]:
+                raise ValueError("verified medium hash mismatch")
             count += 1
             total += receipt["byte_count"]
         result.update(verified_assets=count, verified_bytes=total)

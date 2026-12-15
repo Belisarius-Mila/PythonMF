@@ -2,6 +2,7 @@
 import fcntl
 import hashlib
 import json
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -234,6 +235,129 @@ class CaminoBackupTests(unittest.TestCase):
         self.assertEqual(len(list(first.parent.iterdir())), 2)
         self.assertEqual((first / 'backup_manifest.json').read_bytes(), manifest_before)
         self.assertTrue(backup.verify_bundle(first)['verified'])
+
+    def _snapshot(self, result):
+        return self.target / 'camino_snapshots' / result['snapshot_id']
+
+    def test_media_reused_only_when_content_matches_databases_always_fresh(self):
+        viewer = self.root / 'viewer-copies/sample.bin'
+        viewer.write_bytes(b'old')
+        before = viewer.stat()
+        first = self._snapshot(self.run_backup())
+        viewer.write_bytes(b'new')
+        os.utime(viewer, ns=(before.st_atime_ns, before.st_mtime_ns))
+
+        def independent_copy(source, destination):
+            backup.shutil.copy2(source, destination)
+            return True
+
+        with (patch.object(backup, 'clone_file', side_effect=independent_copy) as clone,
+              patch.object(backup, 'copy_database', wraps=backup.copy_database) as copy_db):
+            result = self.run_backup()
+        self.assertEqual(copy_db.call_count, 4)
+        self.assertEqual(result['media_reused'], 1)
+        self.assertEqual(result['media_bytes_reused'], self.original.stat().st_size)
+        self.assertEqual(result['files_copied'] + result['media_reused'], result['files'])
+        self.assertEqual(clone.call_count, 1)
+        second = self._snapshot(result)
+        for folder, expected in ((first, b'old'), (second, b'new')):
+            self.assertEqual((folder / 'Camino/Service/viewer-copies/sample.bin').read_bytes(), expected)
+            self.assertTrue(backup.verify_bundle(folder)['verified'])
+        relative = self.original.relative_to(self.root)
+        (second / 'Camino/Service' / relative).write_bytes(b'changed')
+        self.assertTrue(backup.verify_bundle(first)['verified'])
+        self.assertTrue({'stop', 'restart_health', 'service_pause', 'total', 'databases',
+                         'verify_final', 'media_clone', 'source_sha256'} <= result['timings'].keys())
+        self.assertNotIn(str(self.root), json.dumps(result['timings']))
+
+    def test_unavailable_clone_copies_and_reads_every_file_back(self):
+        self.run_backup()
+        with patch.object(backup, 'clone_file', return_value=False) as clone:
+            result = self.run_backup()
+        self.assertEqual(clone.call_count, 1)
+        self.assertEqual(result['media_reused'], 0)
+        self.assertEqual(result['files_copied'], result['files'])
+        self.assertTrue(backup.verify_bundle(self._snapshot(result))['verified'])
+
+    def test_corrupt_clone_does_not_pass_or_damage_previous_snapshot(self):
+        prior = self._snapshot(self.run_backup())
+
+        def damaged(source, target):
+            target.write_bytes(b'x' * source.stat().st_size)
+            return True
+
+        with patch.object(backup, 'clone_file', side_effect=damaged), self.assertRaisesRegex(
+                ValueError, 'verification failed'):
+            self.run_backup()
+        self.assertTrue(self.controller.loaded)
+        self.assertTrue(backup.verify_bundle(prior)['verified'])
+        self.assertEqual(list(prior.parent.glob('*/backup_manifest.json')), [prior / 'backup_manifest.json'])
+
+    def test_one_hash_per_medium_per_independent_check(self):
+        with patch.object(backup, 'digest', wraps=backup.digest) as read:
+            result = self.run_backup()
+        saved = self._snapshot(result) / 'Camino/Service' / self.original.relative_to(self.root)
+        reads = [args.args[0] for args in read.call_args_list]
+        self.assertEqual(reads.count(saved), 2)
+        self.assertEqual(reads.count(self.original), 2)
+
+    def test_invalid_prior_manifest_and_symlink_are_ignored(self):
+        first = self._snapshot(self.run_backup())
+        prior = first / 'Camino/Service' / self.original.relative_to(self.root)
+        prior.rename(prior.with_suffix('.original'))
+        prior.symlink_to(self.original)
+        partial = first.parent / '99991231_235959-01234567'
+        partial.mkdir()
+        (partial / 'backup_manifest.json').write_text('{')
+        with patch.object(backup, 'clone_file', side_effect=AssertionError):
+            result = self.run_backup()
+        self.assertEqual(result['media_reused'], 0)
+        self.assertTrue(result['verified'])
+
+    def test_during_copy_same_size_viewer_replacement_prevents_completion(self):
+        viewer = self.root / 'viewer-copies/sample.bin'
+        viewer.write_bytes(b'old')
+        before = viewer.stat()
+        original = backup.copy_files
+
+        def copy_then_replace(*args, **kwargs):
+            result = original(*args, **kwargs)
+            if args[0] == self.root:
+                replacement = self.base / 'replacement.bin'
+                replacement.write_bytes(b'new')
+                os.utime(replacement, ns=(before.st_atime_ns, before.st_mtime_ns))
+                replacement.replace(viewer)
+            return result
+
+        with patch.object(backup, 'copy_files', side_effect=copy_then_replace), self.assertRaisesRegex(
+                ValueError, 'source changed'):
+            self.run_backup()
+        self.assertTrue(self.controller.loaded)
+        self.assertFalse((self.bundle() / 'backup_manifest.json').exists())
+
+    def test_no_clones_uses_full_copies_without_reading_previous_media(self):
+        self.run_backup()
+        with patch.object(backup, 'previous_media', side_effect=AssertionError):
+            result = backup.backup_camino(backup_root=self.target, mode='execute', root=self.root,
+                                          controller=self.controller, health_check=lambda _: None,
+                                          use_clones=False)
+        self.assertEqual(result['media_reused'], 0)
+        self.assertEqual(result['files_copied'], result['files'])
+        self.assertTrue(result['verified'])
+
+    def test_failed_final_verification_never_publishes_manifest(self):
+        original = backup.verify_bundle
+
+        def check(*args, **kwargs):
+            if self.controller.loaded:
+                raise ValueError('final check failed')
+            return original(*args, **kwargs)
+
+        with patch.object(backup, 'verify_bundle', side_effect=check), self.assertRaisesRegex(
+                ValueError, 'final check failed'):
+            self.run_backup()
+        self.assertTrue(self.controller.loaded)
+        self.assertFalse((self.bundle() / 'backup_manifest.json').exists())
 
     def test_backup_parent_symlink_cannot_redirect_credentials(self):
         elsewhere = self.base / 'elsewhere'
