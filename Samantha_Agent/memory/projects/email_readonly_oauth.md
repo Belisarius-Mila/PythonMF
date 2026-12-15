@@ -1,3 +1,17 @@
+## 2026-12-15 21:30 CET — Příjem ověřen v provozu, koncepty místně
+
+Po vydání df5217ec proběhlo připojení jediné schránky, první a opakovaná
+synchronizace metadat. Automatická obnova uspěla i po restartu Cockpitu.
+Testing zůstává, ověření osmého dne a fyzické uspání Macu jsou otevřené.
+
+Lokálně přibyly filtry P1 a místní šifrované koncepty P2. Další kód nepřidává
+oprávnění Googlu, nepředává text modelu ani nezapisuje do sdíleného kalendáře.
+Šablonu zpřístupní až přesná spárovaná adresa bez konfliktů. Podpis je
+v soukromé konfiguraci. Přání se označuje ručně. Koncept patří účtu, zprávě,
+vláknu a verzi, nejvýše sedm dní od posledního uložení a po dobu zařazení
+v místním seznamu. Obnova nebo vyčištění může zprávu i koncept vyřadit.
+Před živým přijetím P2 ověřit vydání, Klíčenku a otevření uloženého konceptu.
+
 ## 2026-12-15 20:53 CET — Připojení Pošty Samanthy na Macu
 
 P0/P1 byly nasazeny. Oddělený klient Desktop je v režimu Testing s jediným

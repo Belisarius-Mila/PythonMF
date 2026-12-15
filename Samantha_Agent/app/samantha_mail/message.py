@@ -8,9 +8,10 @@ from html.parser import HTMLParser
 from . import MailError
 
 HEADER_NAMES = ("From", "Subject", "Reply-To", "Auto-Submitted", "List-Id",
-                "Content-Type", "Content-Disposition")
+                "Content-Type", "Content-Disposition", "Sender", "List-Unsubscribe", "Precedence")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 PREVIEW_LIMIT = 8000
+UNKNOWN = "Neznámá adresa. Zobrazené jméno nepotvrzuje totožnost."
 
 
 def clean(text, limit=400):
@@ -56,17 +57,26 @@ def metadata(message, known=()):
         reply = ""
     elif sender.lower() != reply.lower():
         warnings.append("Reply-To se liší od odesílatele. Ověř adresu.")
-    if sender.lower() not in known:
-        warnings.append("Neznámá adresa. Zobrazené jméno nepotvrzuje totožnost.")
-    if (re.search(r"no[-_.]?reply", sender + reply, re.I) or headers(part, "List-Id")
-            or any(v.lower() != "no" for v in headers(part, "Auto-Submitted"))):
+    if headers(part, "Sender") and address(part, "Sender")[1].lower() != sender.lower():
+        warnings.append("Hlavička Sender neodpovídá adrese From. Ověř původ zprávy.")
+    if (re.search(r"(?:no|do[-_.]?not)[-_.]?reply", sender + reply, re.I)
+            or headers(part, "List-Id") or headers(part, "List-Unsubscribe")
+            or any(v.strip().lower() in {"bulk", "list", "junk"} for v in headers(part, "Precedence"))
+            or any(v.strip().lower() != "no" for v in headers(part, "Auto-Submitted"))):
         warnings.append("Automatická nebo hromadná zpráva. Na tuto adresu neodpovídej.")
     subjects = headers(part, "Subject")
     if len(subjects) > 1:
         warnings.append("Více předmětů zprávy.")
+    pairable = bool(sender and reply and not warnings)
+    if sender.lower() not in known:
+        warnings.append(UNKNOWN)
+    thread = message.get("threadId", "")
+    if not isinstance(thread, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", thread):
+        thread = ""
     subject = clean(str(policy.default.header_factory("Subject", clean(subjects[0], 1024)))) if subjects else ""
     mime = " ".join(headers(part, "Content-Type") + headers(part, "Content-Disposition")).lower()
     return dict(name=name, sender=sender, reply=reply, warnings=warnings, subject=subject,
+                thread=thread, pairable=pairable,
                 utc=int(message["internalDate"]) // 1000, size=int(message.get("sizeEstimate", 0)),
                 possible_files="mixed" in mime or "attachment" in mime or "filename" in mime,
                 unread="UNREAD" in message["labelIds"])

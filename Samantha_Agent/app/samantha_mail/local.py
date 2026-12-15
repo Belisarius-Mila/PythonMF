@@ -66,9 +66,11 @@ def redeem(root, code, clock=time.time):
 
 
 class Keychain:
+    service = "cz.samantha.mail.gmail.readonly"
+
     def __init__(self, address, run=subprocess.run):
         self.run = run
-        self.args = ["-s", "cz.samantha.mail.gmail.readonly", "-a", digest(address)]
+        self.args = ["-s", self.service, "-a", digest(address)]
 
     def _call(self, *args, data=None):
         try:

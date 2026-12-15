@@ -4272,3 +4272,31 @@ Ověřit obnovení po spánku a výzvu k souhlasu po vypršení testovacího př
 
 Dva testy ověřily kontrolu jména serveru, certifikátů a zastavení při
 chybě kořenů. Oba servery odpověděly přes ověřené TLS bez údajů účtu.
+
+## 2026-12-15 21:30 CET — Pošta Samanthy, hledání a místní odpovědi
+
+**Hotovo**
+
+Pošta v Cockpitu přijímá metadata i po restartu. Místní vývoj doplnil hledání,
+filtry, označení přání a editaci konceptu ze šablony i vlastního textu.
+
+**Rozhodnutí**
+
+Míla zadal P1 a potom P2. Přístup ke Gmailu zůstává pouze pro čtení.
+Odpovědi se připravují místně bez odeslání. U neznámé nebo rozporné adresy
+se příjemce nepředvyplní.
+
+**Další krok**
+
+Po vydání vyzkoušet na Macu uložení a opětovné otevření místního konceptu.
+
+**Navrhované další kroky**
+
+Ověřit obnovu po fyzickém uspání a po vypršení přístupu v režimu Testing.
+P3 a P4 mají samostatný plán.
+
+**Technický důkaz**
+
+WebKit v šířkách 390 a 1160 ověřil hledání, českou odpověď, uložení,
+opětovné otevření a vyčištění panelu po zamčení na syntetických zprávách.
+Koncept končí s místní položkou nebo nejpozději sedm dní od uložení.

@@ -31,8 +31,15 @@ Před návratem pozastavit obnovy a volbou Odpojit odstranit výhradně toto spo
 - Krátké pokusy čtení po 429 nebo 5xx respektují Retry-After. Delší odklad se ukládá. Náhled má limit 8 000 znaků, 64 MIME částí a hloubku 10. U [odhadu velikosti](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages) do 2 MB má příjem celé JSON odpovědi ještě limit 3 MB. HTML se v prohlížeči nikdy nespouští.
 - `.venv/bin/python -B -m unittest tests.test_samantha_mail tests.test_samantha_mail_http` prošlo 29/29. `node --check app/frontend/samantha_mail/app.js` prošel. Lokální WebKit s dočasným profilem a serverem ověřil kód, demo, šest položek, inertní text HTML a opětovné zamčení. Testy 01–06 používají syntetická data. Google a Klíčenka jsou simulované, skutečný loopback testuje HTTP rozhraní i jednorázový callback. Živý souhlas a fyzické uspání Macu zůstávají otevřené. Závěrečná selektivní brána je `.venv/bin/python -B scripts/validation_gate.py`.
 
+## P1 a P2 · 15. prosince 2026
+
+Živá P1 na Macu ověřila Google, Klíčenku pro přístupový token a obnovu metadat včetně obnovení po restartu Cockpitu. Fyzické uspání a osmý den nejsou ověřené. Lokální rozšíření přidává hledání v metadatech a filtry.
+
+P2 má ruční text, tři místní šablony a ručně potvrzené párování přesné adresy. Datum 6. února nebo 14. března ±2 dny v Praze pouze napovídá. Přání označuje uživatel. Sdílený kalendář, kontakty systému, externí AI ani další oprávnění se nepoužívají.
+
+V indexu jsou šifrované koncepty AES-256-GCM. Ověřovaná data zahrnují účet, zprávu, vlákno, verzi, revizi a expiraci. Klíč má samostatnou službu Klíčenky. Demo používá jen dočasný klíč v paměti. Server kontroluje verzi pod stejným zámkem jako obnovu schránky. Obsah konceptu vrací jen odemčenému editoru na vyžádání. Testy P2 používají syntetickou poštu a náhradu Klíčenky.
+
 ## Další etapy jsou pouze plán
 
-- **P2** po samostatném zadání přidat ruční koncept a šablonu bez zápisu do Gmailu. Lokální šifrování, verze a vlákno, expirace sedm dnů, rozpoznatelný podpis Samanthy. Model volitelně bez nástrojů a bez třetích stran. Přesná ručně spárovaná adresa, při konfliktu žádné předvyplnění. Přání vyžaduje obsah nebo ruční označení. Čtení profilu z kalendáře pro 6. únor a 14. březen v okně ±2 dny dle Prahy až se souhlasem, nikdy sdílení textu. Ověřit scénář 07.
 - **P3** vyžaduje nové písemné rozhodnutí a nový souhlas. Schválení jediného příjemce a přesných neměnných bajtů vázat na relaci, verzi a otisk na nejvýše pět minut. Jeden transakční vítěz, jediné odeslání. Nejasný výsledek zablokovat a jen dohledat. Nejprve simulace 08–11, živý test jen s potvrzením konkrétní adresy a obsahu.
 - **P4** nejprve ověřit aktuální protokol soukromého konektoru, podmínky Googlu, zpracovatele a oprávnění k přenosu. Začít stavem a počty. Obsah a návrhy pouze po samostatném schválení, serverové ověření i na Macu a krátkodobé reference. Bez vzdáleného odesílání. Test 12 mimo domácí Wi-Fi, spící Mac a regrese starších nástrojů.

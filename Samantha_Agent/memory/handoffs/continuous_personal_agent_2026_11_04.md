@@ -1,3 +1,10 @@
+## 2026-12-15 21:30 CET — Samostatná Pošta Samanthy
+
+Živá P1 synchronizuje metadata i po restartu. Filtry a místní koncepty P2
+ověřeny na syntetické poště. Zůstávají oddělené od ostatních schránek
+a hodinového agenta. Ověřit vydání před živou přejímkou konceptů.
+Podrobnosti v handoffu a TVBCP project-cockpit.
+
 ## 2026-12-15 20:53 CET — Gmail pouze pro čtení
 
 Oddělený panel P0/P1 je nasazený, klient Desktop je na Macu. Oprava TLS

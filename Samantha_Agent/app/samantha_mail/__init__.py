@@ -13,7 +13,7 @@ class MailError(Exception):
         self.code = code if code in {
             "account", "scope", "consent", "state", "client", "keychain", "reauth",
             "offline", "busy", "limit", "missing", "private", "invalid", "cancelled",
-            "forbidden", "storage", "protocol", "expired",
+            "forbidden", "storage", "protocol", "expired", "draft_key", "conflict", "pairing",
         } else "protocol"
         self.retry_after = retry_after
         super().__init__(self.code)

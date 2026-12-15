@@ -52,15 +52,30 @@
         </div>
       </div>
       <div class="grid">
-        <section class="inbox">
-          <h2>Doručené <span id="count"></span></h2>
+        <section class="inbox" aria-label="Doručené zprávy">
+          <div class="inbox-tools">
+            <h2>Doručené <span id="count" aria-live="polite"></span></h2>
+            <input id="search" type="search" aria-label="Hledat v načtené poště" placeholder="Jméno, e-mail nebo předmět"
+                   autocomplete="off" spellcheck="false" maxlength="160">
+            <div class="actions">
+              <select id="filter" aria-label="Zobrazit zprávy">
+                <option value="all">Všechny načtené</option>
+                <option value="drafted">Rozepsané</option>
+                <option value="wish">Přání pro Sami</option>
+                <option value="unread">Nepřečtené v Gmailu</option>
+                <option value="new">Nové v Cockpitu</option>
+                <option value="files">Možná příloha</option>
+              </select>
+              <button id="clearFilter" hidden>Zrušit filtr</button>
+            </div>
+          </div>
           <div id="list"></div>
           <button data-action="more" hidden>Načíst starší</button>
         </section>
         <article>
           <div id="placeholder">Vyber zprávu ze seznamu.</div>
           <div id="detail" hidden>
-            <small id="date"></small>
+            <div class="line"><small id="date"></small><small id="readState"></small></div>
             <h2 id="subject"></h2>
             <p id="sender"></p>
             <p id="reply"></p>
@@ -68,6 +83,43 @@
             <div id="text" dir="auto"></div>
             <p id="files"></p>
             <small>Obsah zprávy je nedůvěryhodný. Otevření v panelu nemění stav přečtení v Gmailu.</small>
+            <section id="workspace" aria-label="Místní zpracování zprávy">
+              <p id="occasion" class="muted" hidden></p>
+              <div class="actions">
+                <button id="compose" class="primary">Rozepsat odpověď</button>
+                <button id="wish" aria-pressed="false">Označit jako přání pro Sami</button>
+              </div>
+              <small id="composeHelp"></small>
+              <div id="editor" hidden>
+                <div class="line"><h2>Místní koncept</h2><button id="closeEditor">Zavřít</button></div>
+                <p id="recipient"></p>
+                <div id="pairing" hidden>
+                  <label for="pairAddress">Ověř adresu jinou cestou a ručně ji zadej pro spárování</label>
+                  <div class="actions">
+                    <input type="email" id="pairAddress" maxlength="320" spellcheck="false" autocomplete="off" placeholder="Ověřená adresa">
+                    <button id="pair">Spárovat adresu</button>
+                  </div>
+                </div>
+                <button id="unpair" hidden>Zrušit párování</button>
+                <div class="actions" id="templates" hidden>
+                  <select id="template" aria-label="Místní šablona">
+                    <option value="thanks">Poděkování za zprávu</option>
+                    <option value="clarify">Prosba o upřesnění</option>
+                    <option value="greeting" id="greetingTemplate">Poděkování za přání</option>
+                  </select>
+                  <button id="suggest">Navrhnout odpověď</button>
+                </div>
+                <label for="draftText">Text odpovědi</label>
+                <textarea id="draftText" rows="7" maxlength="2000" autocomplete="off" spellcheck="false"></textarea>
+                <p id="editorError" role="alert" hidden></p>
+                <div class="line"><small id="draftState" role="status"></small><small id="length"></small></div>
+                <div class="actions">
+                  <button id="saveDraft" class="primary">Uložit koncept</button>
+                  <button id="discard" class="danger" hidden>Smazat koncept</button>
+                </div>
+                <small id="draftInfo"></small>
+              </div>
+            </section>
           </div>
         </article>
       </div>
@@ -77,10 +129,12 @@
         <div class="actions">
           <button data-action="content">Povolit náhled na vyžádání</button>
           <button data-action="strict">Pouze metadata</button>
+        </div>
+        <p>Při vyčištění zmizí i místní koncepty a označení přání. Odpojení navíc odebere přístup z Klíčenky a místní párování. Zprávy v Gmailu zůstanou beze změny.</p>
+        <div class="actions">
           <button data-action="clear">Vyčistit místní seznam</button>
           <button class="danger" data-action="disconnect">Odpojit Gmail</button>
         </div>
-        <p>Odpojení odstraní zdejší token a seznam. Odvolání oprávnění u Googlu může ovlivnit i další oprávnění stejného projektu.</p>
         <a href="https://myaccount.google.com/connections" rel="noopener noreferrer" target="_blank">Spravovat přístup u Googlu ↗</a>
       </details>
     </section>

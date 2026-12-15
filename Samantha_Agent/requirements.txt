@@ -1,5 +1,6 @@
 openai-agents
 certifi
+cryptography>=42
 Pillow
 pillow-heif
 python-dotenv

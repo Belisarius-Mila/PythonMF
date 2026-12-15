@@ -7,6 +7,7 @@ import ssl
 import threading
 import time
 import unittest
+from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -17,6 +18,7 @@ import certifi
 
 from app.file_persistence import atomic_write_json
 from app.samantha_mail import demo, MailError, SCOPE
+from app.samantha_mail.drafts import decorate, DraftKeychain, PRAGUE, TTL
 from app.samantha_mail.gmail import Gmail, request, retry_seconds
 from app.samantha_mail.local import Keychain, read_private
 from app.samantha_mail.message import metadata, preview
@@ -302,7 +304,12 @@ class SyncTests(Fixture):
         self.api.message.assert_called_with("m1", full=True)
         self.assertNotIn("krásných", self.mail.path.read_text())
         self.api.message.side_effect = lambda mid: dict(demo.example(5, NOW), id=mid)
-        self.assertEqual(self.mail.command("open", ref), {"notice": "large"})
+        detail = self.mail.command("open", ref)
+        self.assertEqual(detail["notice"], "large")
+        # The second fixture changed the thread. Old draft references must no longer work.
+        self.assertNotEqual(detail["current_ref"], ref)
+        with self.assertRaisesRegex(MailError, "expired"):
+            self.mail.command("draft", ref)
         self.mail.command("clear")
         self.assertFalse(self.mail.status()["rows"])
         self.assertTrue(self.mail.status()["connected"])
@@ -343,6 +350,168 @@ class SyncTests(Fixture):
         self.assertFalse(data["audit"])
         retain(data, NOW + 30 * DAY)
         self.assertFalse(data["rows"])
+
+
+class DraftTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.now = NOW
+        self.secret = None
+        self.keys = Mock()
+        self.keys.store.side_effect = lambda value: setattr(self, "secret", value)
+
+        def unlock():
+            if not self.secret:
+                raise MailError("reauth")
+            return self.secret
+        self.keys.load.side_effect = unlock
+        self.provider = Mock(history_id="history")
+        self.provider.inbox.return_value = {"messages": [{"id": "m1"}, {"id": "m2"}]}
+        self.provider.message.side_effect = lambda mid: dict(demo.example(0, NOW), id=mid)
+        self.provider.history.return_value = {"historyId": "after"}
+        self.mail = self.create()
+        self.mail.command("live")
+        self.mail.command("connect")
+        self.mail.command("refresh")
+        self.ref = self.mail.status()["rows"][0]["ref"]
+        self.provider.reset_mock()
+
+    def create(self):
+        return MailService(self.root, clock=lambda: self.now, start=lambda job: job(),
+                           provider=lambda *args: self.provider, vault=lambda address: self.vault,
+                           draft_vault=lambda address: self.keys)
+
+    def edit(self, action, **values):
+        return self.mail.command(action, self.ref, fields=values)
+
+    def test_ciphertext_version_account_and_restart(self):
+        self.assertNotEqual(DraftKeychain(ADDRESS).args, Keychain(ADDRESS).args)
+        atomic_write_json(self.root / "account.json", {"account": ADDRESS, "signature": "Místní podpis"})
+        draft = self.edit("save_draft", text="Díky za krásné přání!", revision="")
+        self.assertEqual(draft["signature"], "Místní podpis")
+        self.assertNotIn("Místní podpis", self.mail.path.read_text())
+        self.assertEqual((draft["version"], draft["until"]), (1, NOW + TTL))
+        self.assertNotIn("krásné", self.mail.path.read_text())
+        self.assertNotIn(self.secret, self.mail.path.read_text())
+        self.assertNotIn("krásné", json.dumps(self.mail.status(), ensure_ascii=False))
+        self.assertNotIn("thread", self.mail.status()["rows"][0])
+        self.mail = self.create()
+        self.ref = self.mail.status()["rows"][0]["ref"]
+        self.assertEqual(draft, self.edit("draft"))
+        with self.assertRaisesRegex(MailError, "conflict"):
+            self.edit("save_draft", revision="", text="stará karta")
+        updated = self.edit("save_draft", text="Upraveno", revision=draft["revision"])
+        self.assertEqual(updated["version"], 2)
+        with self.assertRaisesRegex(MailError, "conflict"):
+            self.edit("discard_draft", revision=draft["revision"], confirm=True)
+        self.edit("discard_draft", revision=updated["revision"], confirm=True)
+        self.assertFalse(self.mail.status()["rows"][0]["drafted"])
+        self.provider.message.assert_not_called()
+        self.keys.store.assert_called_once()
+        self.vault.store.assert_not_called()
+
+    def test_wrong_message_or_modified_ciphertext_cannot_be_opened(self):
+        self.edit("save_draft", text="Cizí zpráva", revision="")
+        data = read_private(self.mail.path)
+        drafts = data["notes"]["drafts"]
+        drafts["m2"] = dict(drafts["m1"])
+        drafts["m1"]["version"] += 1
+        atomic_write_json(self.mail.path, data)
+        for row in self.mail.status()["rows"]:
+            with self.assertRaisesRegex(MailError, "draft_key"):
+                self.mail.command("draft", row["ref"])
+        self.assertFalse(self.mail.status()["error"])
+        self.assertNotIn("Cizí", self.mail.path.read_text())
+
+    def test_expiry_prunes_while_disabled_and_no_key_fallback(self):
+        self.edit("save_draft", text="Test", revision="")
+        self.secret = None
+        with self.assertRaisesRegex(MailError, "draft_key"):
+            self.edit("draft")
+        self.keys.store.assert_called_once()
+        self.mail.command("disable")
+        self.now += TTL
+        self.mail.tick()
+        self.assertEqual(read_private(self.mail.path)["notes"]["drafts"], {})
+        self.provider.ready.assert_not_called()
+
+    def test_migration_metadata_only_thread_binding_and_clear(self):
+        data = read_private(self.mail.path)
+        data["rows"]["m1"].pop("thread")
+        atomic_write_json(self.mail.path, data)
+        old = self.mail.status()["rows"][0]["ref"]
+        detail = self.mail.command("open", old)
+        self.assertEqual(detail["notice"], "metadata")
+        self.provider.message.assert_called_once_with("m1")
+        with self.assertRaisesRegex(MailError, "expired"):
+            self.mail.command("draft", old)
+        self.ref = detail["current_ref"]
+        self.edit("save_draft", text="Ahoj", revision="")
+        self.edit("wish", marked=True)
+        self.mail.command("clear")
+        self.assertFalse(read_private(self.mail.path)["notes"]["drafts"])
+        self.assertFalse(read_private(self.mail.path)["notes"]["wishes"])
+
+    def test_pairing_requires_exact_sender_and_manual_confirmation(self):
+        self.assertFalse(self.mail.status()["rows"][0]["recipient"])
+        for user, confirm in [(demo.KNOWN, False), ("other@example.test", True)]:
+            with self.assertRaises(MailError):
+                self.edit("pair", address=user, confirm=confirm)
+        self.edit("pair", address=demo.KNOWN, confirm=True)
+        self.assertEqual(self.mail.status()["rows"][0]["recipient"], demo.KNOWN)
+        self.edit("unpair", confirm=True)
+        self.assertFalse(self.mail.status()["rows"][0]["recipient"])
+        self.assertNotIn("@", str(read_private(self.mail.path)["audit"]))
+
+    def test_disconnect_and_demo_never_mix_local_work(self):
+        self.edit("save_draft", text="jen soukromě", revision="")
+        self.edit("wish", marked=True)
+        self.edit("pair", address=demo.KNOWN, confirm=True)
+        self.mail.command("disable")
+        self.mail.command("demo")
+        row = self.mail.status()["rows"][0]
+        self.assertFalse(row["drafted"] or row["wish"])
+        self.mail.command("save_draft", row["ref"], fields={"text": "ukázka", "revision": ""})
+        self.mail.command("disable")
+        self.mail.command("live")
+        self.ref = self.mail.status()["rows"][0]["ref"]
+        self.assertEqual(self.edit("draft")["text"], "jen soukromě")
+        self.mail.command("disconnect")
+        self.assertFalse(read_private(self.mail.path)["notes"])
+
+    def test_untrusted_or_automatic_headers_never_prefill(self):
+        from app.samantha_mail.local import digest
+        for key, value in (("Reply-To", "other@example.test"), ("Sender", "wrong@example.test"),
+                           ("Auto-Submitted", "auto-replied"), ("List-Id", "news"),
+                           ("Precedence", "bulk"), ("From", demo.KNOWN)):
+            msg = demo.example(0, NOW)
+            msg["payload"]["headers"].append(dict(name=key, value=value))
+            view = decorate(metadata(msg), {"paired": [digest(demo.KNOWN)]}, "0", ADDRESS)
+            self.assertFalse(view["recipient"], key)
+            self.assertFalse(view["pairable"], key)
+        own = decorate(metadata(demo.example(0, NOW)), {"paired": [digest(demo.KNOWN)]}, "0", demo.KNOWN)
+        self.assertFalse(own["recipient"])
+
+    def test_date_never_marks_a_greeting_on_its_own(self):
+        for month, day, expected in ((2, 6, True), (3, 14, True), (3, 16, True), (3, 17, False)):
+            row = metadata(demo.example(1, datetime(2026, month, day, 12, tzinfo=PRAGUE).timestamp()))
+            view = decorate(row, {}, "1", ADDRESS)
+            self.assertEqual(bool(view["occasion"]), expected)
+            self.assertFalse(view["wish"])
+        self.edit("wish", marked=True)
+        self.assertTrue(self.mail.status()["rows"][0]["wish"])
+        self.edit("wish", marked=False)
+        self.assertFalse(self.mail.status()["rows"][0]["wish"])
+
+    def test_size_limits_and_failed_write_never_acknowledge(self):
+        for text in ("", " ", "č" * 2001, "a\x00b", "😎" * 1600):
+            with self.assertRaisesRegex(MailError, "invalid"):
+                self.edit("save_draft", text=text, revision="")
+        self.keys.store.assert_not_called()
+        with patch("app.samantha_mail.service.atomic_write_json", side_effect=OSError("private")):
+            with self.assertRaisesRegex(MailError, "storage"):
+                self.edit("save_draft", text="Nový koncept", revision="")
+        self.assertFalse(self.mail.status()["rows"][0]["drafted"])
 
 
 class MimeTests(unittest.TestCase):

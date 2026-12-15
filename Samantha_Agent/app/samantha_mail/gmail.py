@@ -160,4 +160,4 @@ class Gmail:
         if full:
             return self._get("messages/" + mid, format="full", fields="id,labelIds,payload", limit=3_000_000)
         return self._get("messages/" + mid, format="metadata", metadataHeaders=HEADER_NAMES,
-                         fields="id,internalDate,labelIds,sizeEstimate,payload/headers", limit=128_000)
+                         fields="id,threadId,internalDate,labelIds,sizeEstimate,payload/headers", limit=128_000)

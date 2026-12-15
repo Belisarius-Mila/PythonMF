@@ -1,5 +1,17 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-15 21:30 CET — Pošta Samanthy, P1 a P2
+
+Živá P1 po opravě TLS ověřila profil, Klíčenku a opakované čtení metadat
+i po restartu Cockpitu. Na Macu zůstává režim čtení. Poslední p+n Knihovny
+ověřilo již shodný df5217ec před dalším vývojem pošty.
+
+Místně jsou nové filtry, editor, ruční párování, označení přání a šifrované
+koncepty se samostatným klíčem. Syntetická zkouška ve WebKitu ověřila
+úpravu, uložení, filtr a opětovné otevření konceptu a zamčení. Po vydání
+otestovat místní koncept na Macu s Klíčenkou. Při smazání místního seznamu
+se odstraní i koncepty. Bez oprávnění k odeslání. Viz docs/samantha_mail/NAVOD.md.
+
 ## 2026-12-15 20:53 CET — Pošta Samanthy po návratu z Googlu
 
 Nasazené P0/P1 a soukromý klient Desktop jsou připravené. Výměna kódu

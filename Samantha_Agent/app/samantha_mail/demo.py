@@ -4,6 +4,7 @@ from base64 import urlsafe_b64encode
 from .message import metadata
 
 KNOWN = "eva@example.test"
+ADDRESS = "sami@example.test"
 EXAMPLES = (
     ("Eva Malá <eva@example.test>", "Všechno nejlepší, Sami!", "Milá Sami,\nať máš spoustu krásných dní. Eva"),
     ("Eva Malá <jina@example.test>", "Jen krátký pozdrav", "Stejné jméno, jiná adresa."),
@@ -25,7 +26,7 @@ def example(index, now):
         values["Reply-To"] = "zmena@example.test"
     payload = {"headers": [{"name": k, "value": v} for k, v in values.items()],
                "mimeType": kind, "body": {"data": urlsafe_b64encode(text.encode()).decode()}}
-    return {"id": str(index), "labelIds": ["INBOX", "UNREAD"], "payload": payload,
+    return {"id": str(index), "threadId": f"example-{index}", "labelIds": ["INBOX", "UNREAD"], "payload": payload,
             "sizeEstimate": 15000000 if index == 5 else 1024, "internalDate": str((int(now) - 3500*index)*1000)}
 
 

@@ -19,6 +19,9 @@
     limit: "Náhled přesahuje bezpečný limit. Otevři zprávu ručně v Gmailu.",
     private: "Zkontroluj soukromá oprávnění složky a souborů na Macu.",
     expired: "Zpráva už není v tomto seznamu. Obnov ho.",
+    draft_key: "Koncept nelze bezpečně odemknout. Zkontroluj Klíčenku na Macu.",
+    conflict: "Koncept se změnil nebo vypršel. Zavři editor a načti ho znovu.",
+    pairing: "Adresa nesouhlasí s ověřovaným odesílatelem nebo ji nelze spárovat.",
     storage: "Místní stav se nepodařilo bezpečně načíst nebo uložit.",
     forbidden: "Panel je zamčený. Použij nový kód v místním prohlížeči na Macu.",
     cancelled: "Akce byla zastavena.",
@@ -31,23 +34,129 @@
     metadata: "Zobrazuji jen metadata. Pro obsah je nutné aktivní spojení a povolení náhledu."
   };
   const confirmations = {
-    clear: "Vyčistit místní seznam a pozastavit obnovy? Pošta v Gmailu zůstane beze změny.",
-    disconnect: "Zastavit obnovy, odstranit místní seznam a token této schránky z Klíčenky?",
+    clear: "Vyčistit seznam včetně místních konceptů a označení přání a pozastavit obnovy?",
+    disconnect: "Odpojit Gmail a odstranit místní seznam, koncepty, označení přání, párování a přístupový token?",
+    discard_draft: "Smazat tento místní koncept včetně případných neuložených úprav?",
+    pair: "Spárovat zadanou adresu pro tuto schránku? Totožnost odesílatele ověř nezávisle.",
+    unpair: "Zrušit párování této adresy u všech zpráv schránky?",
     content: "Při otevření malé zprávy se přenese její obsah, případně včetně vložených dat. Povolit náhled?"
   };
   let session = "", timer, expiry, current = "", pending = false, epoch = 0;
+  let inbox = null;
+  let draft = null;
+  const localActions = new Set(["draft","save_draft","discard_draft","pair","unpair","wish"]);
+  const selectedRow = () => inbox?.rows.find(row => row.ref === current);
+  const dirty = () => draft && draft.text !== el("draftText").value;
+  const mayLeave = () => !dirty() || window.confirm("Zahodit neuložené úpravy konceptu?");
+  function closeEditor() {
+    draft = null;
+    el("editor").hidden = true;
+    el("compose").hidden = false;
+    el("draftText").value = el("pairAddress").value = "";
+    for (const id of ["recipient","draftState","length","draftInfo"]) el(id).textContent = "";
+  }
+  function draftState() {
+    if (!draft) return;
+    const text = el("draftText").value;
+    el("length").textContent = text.length + " / 2 000";
+    el("draftState").textContent = dirty() ? "Neuložené úpravy"
+      : draft.version ? "Uloženo · verze " + draft.version + " · do " + date(draft.until) : "Nový koncept";
+    el("saveDraft").disabled = pending || !dirty() || !text.trim() || Boolean(inbox?.busy);
+    el("discard").hidden = !draft.version;
+  }
+  function showWork(row, data, action) {
+    const demo = data.mode === "demo";
+    el("occasion").hidden = !row.occasion;
+    el("occasion").textContent = row.occasion ? "V tomto období má Sami " + row.occasion +
+      ". Jako přání označ jen zprávu určenou jí." : "";
+    el("wish").textContent = row.wish ? "Odebrat z přání pro Sami" : "Označit jako přání pro Sami";
+    el("wish").setAttribute("aria-pressed", String(row.wish));
+    el("compose").textContent = row.drafted ? "Otevřít koncept" : "Rozepsat odpověď";
+    el("composeHelp").textContent = row.can_write ? "Označení přání zůstává jen u položky v místním seznamu."
+      : "Chybí údaje vlákna. Po připojení zprávu otevři znovu.";
+    if (action === "discard_draft") closeEditor();
+    if (data.editor?.revision !== undefined) {
+      draft = data.editor;
+      el("draftText").value = draft.text;
+      el("editor").hidden = false;
+      el("compose").hidden = true;
+      if (action === "draft") {
+        el("template").value = row.wish ? "greeting" : "thanks";
+        el("draftText").focus();
+      }
+    }
+    for (const button of el("workspace").querySelectorAll("button")) button.disabled = Boolean(data.busy);
+    el("compose").disabled = Boolean(data.busy) || !row.can_write;
+    if (!draft) return;
+    el("draftInfo").textContent = demo ? "Ukázka v paměti. Vypnutím dema se koncepty zahodí."
+      : "Šifrovaně na Macu nejvýše 7 dní od uložení a jen po dobu zprávy v přehledu. Do Gmailu nic nezapisujeme.";
+    el("recipient").textContent = row.recipient ? "Spárovaná adresa · " + row.recipient
+      : "Příjemce neurčen. Adresu je třeba ověřit ručně.";
+    el("pairing").hidden = !row.pairable || row.paired;
+    el("unpair").hidden = el("templates").hidden = !row.paired;
+    el("greetingTemplate").disabled = !row.wish;
+    if (!row.wish && el("template").value === "greeting") el("template").value = "thanks";
+    if (action === "pair" || action === "unpair") el("pairAddress").value = "";
+    draftState();
+  }
+  el("draftText").oninput = draftState;
+  el("closeEditor").onclick = () => { if (!pending && mayLeave()) closeEditor(); };
+  el("suggest").onclick = () => {
+    const row = selectedRow();
+    if (pending || !draft || !row?.paired || !row.recipient) return;
+    const template = el("template").value;
+    if (template === "greeting" && !row.wish) return;
+    if (el("draftText").value && !window.confirm("Nahradit text místní šablonou?")) return;
+    const text = {
+      thanks: "Děkuji za zprávu. Přeji hezký den!",
+      clarify: "Děkuji za zprávu. Můžeš mi prosím napsat trochu víc podrobností?",
+      greeting: "Děkuji za milé přání! Mám radost, že na mě myslíš."
+    }[template];
+    el("draftText").value = text + "\n\n" + draft.signature;
+    draftState();
+    el("draftText").focus();
+  };
+  const work = (action, fields = {}) => request(action, {ref: current, ...fields});
+  el("wish").onclick = () => work("wish", {marked: !selectedRow().wish});
+  el("compose").onclick = () => work("draft");
+  el("saveDraft").onclick = () => work("save_draft", {text: el("draftText").value, revision: draft.revision});
+  el("discard").onclick = () => work("discard_draft", {revision: draft.revision});
+  el("pair").onclick = () => work("pair", {address: el("pairAddress").value.trim()});
+  el("unpair").onclick = () => work("unpair");
+  const folded = text => String(text).normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("cs");
+  function resetFilter() {
+    el("search").value = "";
+    el("filter").value = "all";
+  }
+  function hideDetail() {
+    closeEditor();
+    el("occasion").textContent = "";
+    el("composeHelp").textContent = "";
+    el("detail").hidden = true;
+    el("placeholder").hidden = false;
+    for (const id of ["date","readState","subject","sender","reply","warning","text","files"]) {
+      el(id).textContent = "";
+    }
+  }
   function showError(text) {
     el("error").textContent = text;
     el("error").hidden = !text;
+    el("editorError").textContent = text;
+    el("editorError").hidden = !text;
   }
   function reset() {
     epoch++;
+    pending = false;
+    el("draftText").readOnly = false;
     session = current = "";
     clearTimeout(timer);
     clearTimeout(expiry);
     el("code").value = "";
     el("list").replaceChildren();
-    for (const id of ["mailbox","status","last","count","date","subject","sender","reply","warning","text","files"]) {
+    inbox = null;
+    resetFilter();
+    hideDetail();
+    for (const id of ["mailbox","status","last","count"]) {
       el(id).textContent = "";
     }
     for (const id of ["badge", "lock", "off", "panel", "detail"]) el(id).hidden = true;
@@ -62,36 +171,64 @@
     return node;
   }
   function listItem(row, busy) {
-    const button = span("button", "", "item");
+    const button = span("button", "", row.unread ? "item unread" : "item");
     button.setAttribute("aria-pressed", String(current === row.ref));
     button.disabled = Boolean(busy);
     const line = span("span", "", "line");
     line.append(span("b", row.name || "Bez jména"), span("small", date(row.utc)));
-    const state = row.new ? "Nové" : row.unread ? "Nepřečteno" : "Doručeno";
+    const state = [row.drafted && "Rozepsané", row.wish && "Přání", row.new && "Nové",
+      row.unread && "Nepřečteno", row.possible_files && "Možná příloha"];
     button.append(line, span("span", row.sender || "Neověřená adresa", "muted"),
       span("span", row.subject || "Bez předmětu", "subject"),
-      span("small", state + (row.possible_files ? " · Možná příloha" : "")));
+      span("small", state.filter(Boolean).join(" · ") || "Doručeno"));
     button.onclick = () => {
-      if (pending) return;
+      if (pending || !mayLeave()) return;
+      hideDetail();
       current = row.ref;
       request("open", {ref: row.ref});
     };
     return button;
   }
+  function renderList(resetScroll = false) {
+    if (!inbox) return;
+    const query = folded(el("search").value.trim()), filter = el("filter").value;
+    const active = query || filter !== "all";
+    const rows = inbox.rows.filter(row => {
+      if (filter === "unread" && !row.unread) return false;
+      if (filter === "new" && !row.new) return false;
+      if (filter === "files" && !row.possible_files) return false;
+      if (filter === "wish" && !row.wish) return false;
+      if (filter === "drafted" && !row.drafted) return false;
+      return !query || [row.name, row.sender, row.subject].some(value => folded(value || "").includes(query));
+    }).sort((a, b) => b.utc - a.utc);
+    el("clearFilter").hidden = !active;
+    el("count").textContent = active ? rows.length + " z " + inbox.rows.length : String(rows.length);
+    const list = el("list"), scroll = resetScroll ? 0 : list.scrollTop;
+    list.replaceChildren(...rows.map(row => listItem(row, inbox.busy)));
+    if (!rows.length) {
+      const empty = active ? "Žádná z načtených zpráv neodpovídá filtru."
+        : !inbox.connected && inbox.mode === "live" ? "Nejdřív připoj Gmail."
+        : inbox.paused ? "Obnova je pozastavená." : inbox.last ? "Za posledních 30 dní tu nejsou žádné zprávy."
+        : "Pro načtení doručených zpráv zvol Obnovit.";
+      list.append(span("p", empty, "muted"));
+    }
+    list.scrollTop = scroll;
+  }
+  el("search").oninput = el("filter").onchange = () => renderList(true);
+  el("clearFilter").onclick = () => { resetFilter(); renderList(true); el("search").focus(); };
   function displayDetail(row, detail) {
     el("detail").hidden = false;
     el("placeholder").hidden = true;
     el("subject").textContent = row.subject || "Bez předmětu";
     el("date").textContent = date(row.utc);
+    el("readState").textContent = row.unread ? "Nepřečteno" : "Přečteno";
     el("sender").textContent = "Od · " + (row.name || "Bez jména") + " · " + (row.sender || "Neověřeno");
-    el("reply").textContent = "Adresa pro odpověď · " + (row.reply || "Nelze bezpečně určit");
-    el("warning").hidden = !row.warnings.length;
-    el("warning").textContent = row.warnings.join("\n");
+    el("reply").textContent = "Adresa z hlaviček pro odpověď · " + (row.reply || "Nelze bezpečně určit");
     el("text").textContent = notices[detail.notice] || (detail.text || "Bez textového náhledu.") +
       (detail.truncated ? "\n\n… Náhled zkrácen na 8 000 znaků." : "");
     el("files").textContent = detail.files?.length ? "Přílohy (" + detail.files.length + ") · " + detail.files.join(" · ") : "";
   }
-  function render(data) {
+  function render(data, action) {
     const demo = data.mode === "demo", off = data.mode === "disabled", live = data.mode === "live";
     const ready = live && data.connected, busy = Boolean(data.busy);
     el("gate").hidden = true;
@@ -99,7 +236,7 @@
     el("off").hidden = !off;
     el("panel").hidden = el("badge").hidden = off;
     el("badge").textContent = demo ? "DEMO · smyšlené zprávy" : "Gmail · pouze čtení";
-    showError(data.error ? errors[data.error] || errors.protocol : "");
+    showError(data.error && !busy ? errors[data.error] || errors.protocol : "");
     el("mailbox").textContent = data.mailbox || "";
     el("status").textContent = data.busy === "connect" ? "Dokonči přihlášení v prohlížeči na Macu."
       : busy ? "Obnovuji seznam…" : demo ? "Ukázka bez spojení s Googlem"
@@ -126,21 +263,21 @@
     for (const button of document.querySelectorAll("[data-action]")) {
       button.disabled = busy && !["pause","disconnect","disable"].includes(button.dataset.action);
     }
-    el("count").textContent = String(data.rows.length);
+    if (data.detail?.current_ref) current = data.detail.current_ref;
+    if (inbox?.mode !== data.mode || off) resetFilter();
+    inbox = {rows: data.rows, busy, mode: data.mode, connected: ready, paused: data.paused, last: data.last};
+    renderList();
     const selected = data.rows.find(row => row.ref === current);
     if (!selected) current = "";
-    const list = el("list");
-    const scroll = list.scrollTop;
-    list.replaceChildren(...data.rows.map(row => listItem(row, busy)));
-    list.scrollTop = scroll;
-    if (!data.rows.length) list.append(span("p", ready ? "Zatím žádné zprávy. Použij Obnovit po připojení."
-      : "Připoj Gmail a pak vyber Obnovit.", "muted"));
     if (selected && data.detail && (!data.error || data.detail.notice)) displayDetail(selected, data.detail);
-    if (!selected || (data.error && !data.detail?.notice) || data.detail?.notice === "missing") {
-      el("placeholder").hidden = false;
-      el("detail").hidden = true;
-      el("text").textContent = "";
+    if (!selected || data.detail?.notice === "missing") {
+      hideDetail();
       if (data.detail?.notice === "missing") showError(notices.missing);
+    } else if (!el("detail").hidden) {
+      el("warning").hidden = !selected.warnings.length;
+      el("warning").textContent = selected.warnings.join("\n");
+      el("workspace").hidden = typeof selected.can_write !== "boolean";
+      if (!el("workspace").hidden) showWork(selected, data, action);
     }
     clearTimeout(timer);
     if (busy || (ready && !data.paused && !data.blocked)) {
@@ -149,14 +286,18 @@
   }
   async function request(action, extra = {}) {
     if (pending && action !== "lock") return;
+    const leave = !localActions.has(action) && !["open", "status", "lock"].includes(action);
+    if (leave && !mayLeave()) return;
     if (confirmations[action]) {
       if (!window.confirm(confirmations[action])) return;
       extra.confirm = true;
     }
-    if (!["open", "status"].includes(action)) current = "";
+    if (leave) { current = ""; hideDetail(); }
     const version = epoch;
     pending = true;
+    el("draftText").readOnly = localActions.has(action);
     clearTimeout(timer);
+    timer = null;
     try {
       const response = await fetch("/api/samantha-mail", {
         method: "POST", cache: "no-store", credentials: "omit", redirect: "error",
@@ -171,10 +312,19 @@
         session = data.session;
         expiry = setTimeout(reset, 900000);
       }
-      if (!data.locked) render(data);
+      if (!data.locked) render(data, action);
     } catch {
       if (version === epoch) showError("Cockpit se neozval. Ověř stav před dalším pokusem.");
-    } finally { pending = false; }
+    } finally {
+      if (version === epoch) {
+        pending = false;
+        el("draftText").readOnly = false;
+        draftState();
+        if (session && !timer && inbox?.connected && !inbox.paused) {
+          timer = setTimeout(() => request("status"), 30000);
+        }
+      }
+    }
   }
   el("unlock").onsubmit = event => {
     event.preventDefault();

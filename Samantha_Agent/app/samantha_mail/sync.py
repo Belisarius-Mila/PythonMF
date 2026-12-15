@@ -1,5 +1,6 @@
 """Build the next complete snapshot without modifying the committed one."""
 from . import MailError
+from .drafts import retain_notes
 from .message import metadata
 
 DAY = 86400
@@ -7,11 +8,14 @@ DAY = 86400
 
 def retain(data, now):
     rows = data.get("rows", {})
+    previous_count = len(rows) + len(data["audit"])
     recent = sorted(rows.items(), key=lambda pair: pair[1]["utc"], reverse=True)
     data["rows"] = {mid: row for mid, row in recent[:100] if now - 30 * DAY < row["utc"] <= now + 300}
     data["audit"] = [e for e in data.get("audit", []) if now - 7 * DAY < e["utc"]][-200:]
     if len(data["rows"]) >= 100:
         data["page"] = ""
+    pruned = retain_notes(data.get("notes", {}), data["rows"], now)
+    return pruned or len(data["rows"]) + len(data["audit"]) != previous_count
 
 
 def current(api, mid):

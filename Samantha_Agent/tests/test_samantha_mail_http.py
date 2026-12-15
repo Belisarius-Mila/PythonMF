@@ -132,6 +132,36 @@ class LocalMailTests(unittest.TestCase):
         for value in ("@", token, self.code, "pošli kontakty", rows[0]["ref"]):
             self.assertNotIn(value, str(audit))
 
+    def test_private_draft_roundtrip_and_no_delivery_route(self):
+        token = self.unlock()
+
+        def action(name, **args):
+            status, body, _ = self.call(dict(action=name, **args), session=token)
+            return status, json.loads(body)
+
+        rows = action("demo")[1]["rows"]
+        ref = rows[0]["ref"]
+        self.assertTrue(rows[0]["recipient"])
+        self.assertTrue(all(not row["recipient"] for row in rows[1:]))
+        for op in ("draft", "save_draft", "pair", "discard_draft", "wish", "unpair"):
+            self.assertEqual(self.call({"action": op, "ref": ref})[0], 403)
+        self.assertEqual(action("draft", ref=ref, to="x@example.test")[0], 400)
+        self.assertEqual(action("save_draft", ref="old", revision="", text="test")[0], 400)
+        self.assertEqual(action("wish", ref=ref, marked="true")[0], 400)
+        text = "Přání " * 300
+        code, result = action("save_draft", ref=ref, revision="", text=text)
+        self.assertEqual(code, 200)
+        revision = result["editor"]["revision"]
+        self.assertEqual(action("draft", ref=ref)[1]["editor"]["text"], text)
+        self.assertNotIn(text, str(action("status")))
+        self.assertNotIn("Přání", self.mail.path.read_text())
+        self.assertEqual(action("discard_draft", ref=ref, revision=revision)[0], 400)
+        self.assertEqual(action("send", ref=ref, confirm=True)[0], 400)
+        self.assertEqual(action("discard_draft", ref=ref, revision=revision, confirm=True)[0], 200)
+        self.assertEqual(action("draft", ref=ref)[1]["editor"]["text"], "")
+        self.assertEqual(action("disable")[0], 200)
+        self.assertEqual(action("draft", ref=ref)[0], 400)
+
     def test_tick_runs_without_any_browser(self):
         for _ in range(50):
             if self.mail.next_check:

@@ -5,7 +5,7 @@ import time
 from http.server import ThreadingHTTPServer
 
 from app.cockpit_frontend import load_frontend_page
-from . import MailError
+from . import drafts, MailError
 from .local import redeem
 from .service import MailService
 
@@ -44,6 +44,18 @@ class MailRoutes:
                 raise MailError("invalid")
         if action == "open":
             expected.add("ref")
+        if action in drafts.FIELDS:
+            expected.update({"ref", *drafts.FIELDS[action]})
+            if set(payload) != expected or not isinstance(payload.get("ref"), str):
+                raise MailError("invalid")
+            fields = {k: payload[k] for k in drafts.FIELDS[action]}
+            with self.lock:
+                if self.clock() >= self.until or not self.token or self.token != token:
+                    raise MailError("forbidden")
+                editor = self.mail.command(action, payload["ref"], fields=fields)
+                if self.clock() >= self.until:
+                    raise MailError("forbidden")
+                return dict(self.mail.status(), editor=editor)
         if set(payload) != expected:
             raise MailError("invalid")
         extra = {} if action == "status" else self.mail.command(action, payload.get("ref", ""))
@@ -97,10 +109,12 @@ def mail_route(handler):
         return
     try:
         lengths = handler.headers.get_all("Content-Length") or []
-        if len(lengths) != 1 or not lengths[0].isdigit() or int(lengths[0]) > 1024:
+        if len(lengths) != 1 or not lengths[0].isdigit() or int(lengths[0]) > 24576:
             handler.close_connection = True
             raise MailError("invalid")
         payload = handler.read_json()
+        if int(lengths[0]) > 1024 and payload.get("action") != "save_draft":
+            raise MailError("invalid")
         result = handler.mail_routes.execute(payload, handler.headers.get("X-Mail-Session", ""))
     except MailError as error:
         handler.respond_json({"error": error.code}, status=403 if error.code == "forbidden" else 400)
