@@ -1,5 +1,120 @@
 # Samantha Personal Connector
 
+## 2026-12-16 22:06 CET — Ověření původu při změně regionálního serveru
+
+**Stav**
+Kontrola z iPhonu v MCP 0.9.6 potvrdila shodu úplného UUID a tvar delegovaného
+SAS. Původ zůstal zablokovaný. Nový otisk se podařilo přiřadit regionálnímu
+účtu, starší zůstává neurčený. Lokálně připraven soukromý MCP 0.9.7 (083c628),
+SDK a worker s ověřením organizace přes HTTPS před použitím podepsané adresy.
+Žádný další staticky povolený účet. Produkce zůstala na 0.9.6.
+
+**Důkaz**
+Na dvou veřejných koncových bodech odpovídajících novému otisku potvrdily
+anonymní dotazy přes TLS 1.3 stejnou autoritu jako veřejná metadata OpenAI
+u Microsoftu. Bez adresy souboru, skutečného ID nebo SAS. Prošlo 61 testů
+pluginu, sestavení a zkouška 12 nástrojů v místním Workeru, 31 testů SDK
+a shoda obou validátorů u 4 668 regionálních variant. Šest lokálních importů
+testovacího PNG se simulovaným HTTPS. Změna serveru při opakování téhož
+požadavku vrátila stejnou účtenku bez druhého stažení. Žádné odeslání.
+
+**Rizika a další krok**
+Vstupní kontrola nedokazuje platnost podpisu. Skutečný import z iPhonu zatím
+neověřen. Po samostatném schválení vydat jen konektor, aktualizovat worker
+a soukromý plugin. Začít inspekcí, ke skutečnému importu vyžádat výslovný
+pokyn. Podrobnosti jsou v personal_connector_sdk_relay.md.
+
+## 2026-12-16 21:49 CET — Delegované SAS a porovnání UUID souboru
+
+**Stav**
+Po schválení pouze soukromého pluginu vydán MCP 0.9.6 (166aa2a, verze
+Sites 17). Živý ping potvrdil 0.9.6 a online Mac, zůstal jen účet vlastníka.
+Odpovídající změna SDK je lokální. Žádné nasazení na Mac ani push na GitHub.
+Azure nemá povolený žádný server.
+
+**Důkaz**
+V 0.9.5 se na testovacím odkazu s UUID a scid zopakovala kombinace
+missing a invalid_fields z iPhonu. Tyto příčiny u originálu nejsou potvrzeny.
+Prošlo 60 testů pluginu, sestavení, lokální Worker s 12 nástroji a 16 testů
+importu v SDK. Shoda 330 starších případů a 2 120 variant Azure včetně
+odmítnutí změny jediného znaku. Pět lokálních importů testovacího PNG
+se simulovaným HTTPS, shodou SHA-256 a stejnou účtenkou při opakování.
+Nepoužita skutečná příloha. Žádné návrhy ani odeslání WhatsApp.
+
+**Rizika a další krok**
+V původním chatu pouze inspect_chatgpt_file, předat výhradně bezpečnou
+diagnostiku. Prověřit blob_path_shape, blob_binding a blob_sas_issue.
+Nezávisle doložit původ přesného účtu před jakýmkoli povolením. Hostitele
+nelze potvrdit ze stejného otisku ani z názvu rodiny účtů.
+Viz personal_connector_sdk_relay.md.
+
+## 2026-12-16 21:35 CET — Původ odkazu a ověření souboru v Azure Blob
+
+**Stav**
+Soukromý MCP 0.9.4 (8081c32) byl vydán pro vlastníka. Kontrola z iPhonu
+rozpoznala sediment ID a Azure Blob, v první části cesty a parametrech
+ID nenalezla. Skutečný účet a vazba původního obrázku zůstávají neověřené.
+Lokální MCP 0.9.5 (899e2d1) a SDK nyní kontrolují celý název serveru,
+přesné ID za kontejnerem a krátkodobé čtení jediného objektu.
+Obě nastavení pro Azure jsou prázdná. Žádný nový původ nebyl povolen.
+
+**Důkaz**
+58 testů pluginu, sestavení, 12 nástrojů v lokálním Workeru a 15 testů
+importu v SDK. Shoda 330 starších případů a 1 040 případů pro Azure
+s testovacím účtem. Čtyři izolované importy testovacího PNG, u každého
+jedno simulované stažení, shodné SHA-256 a stejná účtenka při opakování.
+Bez skutečného přenosu, návrhu nebo odeslání.
+
+**Rizika a další krok**
+Po samostatném vydání MCP spustit jen inspect_chatgpt_file nad původní
+přílohou. Bez nezávislého ověření konkrétního účtu a jednoznačné vazby
+na soubor ponechat přístup uzavřený. Nepřebírat soukromé URL ani ID.
+Podrobnosti v personal_connector_sdk_relay.md.
+
+## 2026-12-16 21:09 CET — Ověření sediment ID a diagnostika serveru
+
+**Stav**
+Živý plugin 0.9.3 přijal při kontrole na iPhonu sediment_uri a other_https.
+Soukromý zdroj 8081c32 pro 0.9.4 umí rozpoznat jednoduché sediment ID
+a ověřit jeho shodu s odkazem. Do SDK předává běžné ID. Diagnostika
+rozlišuje server a shodu bez stažení či předání na Mac. Jediným povoleným
+serverem pro stažení zůstává files.oaiusercontent.com.
+
+**Důkaz**
+Prošlo 56 testů MCP a sestavení. Všech 330 dřívějších případů zůstalo
+shodných s 0.9.3 i SDK. Tři izolované importy testovacího PNG včetně
+sediment ID ověřily po jednom stažení, shodu SHA-256 a stejnou účtenku
+při opakování. Žádné skutečné stažení, návrh ani odeslání.
+
+**Rizika a další krok**
+Po samostatném vydání pluginu vyzkoušet jen inspect_chatgpt_file na
+původní příloze. Pro identifikaci serveru použít výhradně bezpečnou
+diagnostiku. Původní výsledek neumožňuje zjistit konkrétní server.
+Další hostitel vyžaduje samostatné doložení důvěryhodnosti a shody ID.
+Podrobnosti viz personal_connector_sdk_relay.md.
+
+## 2026-12-16 20:51 CET — Rozlišení odkazů na přílohu bez importu
+
+**Stav**
+Mac 773ec31b a soukromý MCP 0.9.2 jsou online. Vydání ověřilo
+348 testů a 5 provozních kontrol. Mobilní zkouška skončila před frontou.
+ID začínalo schématem URI. Odkaz ke stažení neměl povolenou předponu.
+Přesné schéma ani doménu z této odpovědi nelze určit.
+
+**Důkaz**
+Šest různých syntetických dvojic vyvolalo v 0.9.2 stejnou odpověď.
+Lokální MCP 0.9.3 (e2dd1f7) přidává inspect_chatgpt_file se stejnou
+validací jako import. Prošlo 53 testů a sestavení. Ve 330 případech se
+stará i nová pravidla a SDK shodly. Kontrola nepřistupuje k databázi ani
+k síti. Původní pokus se neopakoval. Žádné skutečné odeslání.
+
+**Rizika a další krok**
+Po samostatném vydání pluginu v původním chatu vyzkoušet jen
+inspect_chatgpt_file na konkrétní příloze. Pro vyhodnocení stačí
+diagnostika bez ID, cest a adres. Neodvozovat adresu ze schématu,
+neměnit povolené zdroje, nic automaticky neimportovat ani neposílat.
+Viz personal_connector_sdk_relay.md.
+
 ## 2026-12-16 20:11 CET — Kontrola ID příloh z ChatGPT
 
 **Stav**

@@ -1,12 +1,14 @@
 """Synthetic files, private temporary state and mock HTTPS/WhatsApp only."""
 import hashlib
+from contextlib import nullcontext
 import io
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
-from unittest.mock import patch, Mock
+from unittest.mock import ANY, call, patch, Mock
 from uuid import uuid4
 
 from PIL import Image
@@ -229,6 +231,219 @@ class ImportTests(unittest.TestCase):
         self.assertNotIn(b'sig=synthetic', self.pc.database.read_bytes())
         self.sink.assert_not_called()
 
+    def test_blob_validation_never_trusts_the_family_the_query_or_the_request(self):
+        host = 'oaisdmntprfixture.blob.core.windows.net'
+        target = '/private/nested/file_mock/raw'
+        end = time.strftime('%Y-%m-%dT%H%%3A%M%%3A%SZ', time.gmtime(time.time() + 1800))
+        grant = f'?sv=2023-11-03&sr=b&sp=r&spr=https&se={end}&sig=' + 'A' * 43 + '%3D'
+
+        def source(path=target, query=grant, origin='https://' + host):
+            return dict(self.source, download_url=origin + path + query)
+
+        self.rejected('INVALID_SOURCE', self.request, file=source())
+        with patch.object(inbox, 'APPROVED_BLOB_HOST', host):
+            for wrong in ('http://' + host, 'https://' + host + ':443', 'https://' + host + '.example.com',
+                          'https://' + host + '@example.org', 'https://oaisdmntprfixture2.blob.core.windows.net'):
+                self.rejected('INVALID_SOURCE', self.request, file=source(origin=wrong))
+            for path in ('/private/hidden', '/private/file_other', '/private/file_mock.png.exe',
+                         '/private/file_mock2', target + '/file_other', target + '/file_mock'):
+                self.rejected('FILE_CHANGED', self.request, file=source(path))
+            self.rejected('FILE_CHANGED', self.request, file=source('/private/hidden', grant + '&id=file_mock'))
+            for path in ('/private/%2Ffile_mock', '/private//file_mock', '/private/%2e/file_mock',
+                         '/private/folder/../file_mock', '/file_mock/raw', '/private/file_mock/%252F'):
+                self.rejected('INVALID_SOURCE', self.request, file=source(path))
+            for bad in (grant + '&id=file_mock', grant + '&sp=r', grant + '&snapshot=old',
+                        grant + '&comp=metadata', grant + '&SIG=x', grant.replace('sp=r', 'sp=rw'),
+                        grant.replace('sr=b', 'sr=c'), grant.replace('spr=https', 'spr=http'),
+                        grant.replace(end, '2000-01-01T00:00:00Z'), grant.replace(end, '2099-01-01T00:00:00Z'),
+                        grant.replace('sig=', 'sig=x'), grant + '&st=%zz', grant + '&st=%ff'):
+                self.rejected('INVALID_SOURCE', self.request, file=source(query=bad))
+            self.fetch.assert_not_called()
+            self.assertEqual(inbox._source(source('/private/file_mock.png')), (host, '/private/file_mock.png' + grant))
+            result = self.request(file=source())
+            self.fetch.assert_called_once_with((host, target + grant))
+            self.assertEqual(result['sha256'], hashlib.sha256(self.photo).hexdigest())
+            self.assertNotIn(grant.encode(), self.pc.database.read_bytes())
+            self.assertEqual(self.wa.pending_drafts(), [])
+            self.sink.assert_not_called()
+
+    def test_blob_delegation_and_exact_uuid_binding_are_independent(self):
+        host = 'oaisdmntprfixture.blob.core.windows.net'
+        guid = '00000000-1020-3040-abcd-00000000ffff'
+        file_id = 'file_' + guid.replace('-', '')
+        path = f'/files/{guid}/raw'
+
+        def stamp(minutes):
+            return time.strftime('%Y-%m-%dT%H%%3A%M%%3A%SZ', time.gmtime(now + minutes * 60))
+
+        now = time.time()
+        grant = (f'?sv=2024-08-04&sr=b&sp=r&se={stamp(30)}&scid=11111111-2222-4333-84a4-555555555555'
+                 '&skoid=12345678-9abc-4def-8888-222222222222&sktid=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+                 f'&skt={stamp(-15)}&ske={stamp(480)}&sks=b&skv=2024-08-04&sig=' + 'A' * 43 + '%3D')
+
+        def source(route=path, query=grant, ident=file_id):
+            return dict(self.source, file_id=ident, download_url='https://' + host + route + query)
+
+        self.rejected('BLOB_TENANT_MISMATCH', self.request, file=source())
+        with patch.object(inbox, 'APPROVED_BLOB_HOST', host):
+            for bad in (path.replace('abcd', 'abce'), path.replace('abcd', 'ABCD'), path + '/' + file_id,
+                        path.replace('files', 'private'), path.replace('/raw', '/other'), path + '/other',
+                        path.replace('-', ''), path.replace('abcd', 'abce') + '/' + file_id):
+                self.rejected('FILE_CHANGED', self.request, file=source(bad))
+            for bad in (file_id[:-1], file_id + '0', file_id.replace('_', '-'), file_id.replace('abcd', 'abce')):
+                self.rejected('FILE_CHANGED', self.request, file=source(ident=bad))
+            self.rejected('FILE_CHANGED', self.request, file=source(
+                path.replace('abcd', 'abce'), grant.replace('11111111-2222-4333-84a4-555555555555', guid)))
+            for bad in (grant + '&id=' + file_id, grant + '&scid=' + guid, grant + '&extra=x',
+                        grant.replace('scid=', 'scid=bad'), grant.replace('skoid=', 'skoid=x'),
+                        grant.replace('&sks=b', ''), grant.replace('sks=b', 'sks=q'),
+                        grant.replace('skv=2024-08-04', 'skv=2023-02-29'),
+                        grant.replace('sv=2024-08-04', 'sv=2020-01-01'),
+                        grant.replace(stamp(480), stamp(5)), grant.replace(stamp(-15), stamp(2)),
+                        grant.replace(stamp(480), stamp(8 * 1440))):
+                self.rejected('INVALID_SOURCE', self.request, file=source(query=bad))
+            self.fetch.assert_not_called()
+            self.assertEqual(inbox._source(source()), (host, path + grant))
+            result = self.request(file=source())
+            self.fetch.assert_called_once_with((host, path + grant))
+            self.assertEqual(result['sha256'], hashlib.sha256(self.photo).hexdigest())
+            self.assertNotIn(guid.encode(), self.pc.database.read_bytes())
+            self.assertNotIn(b'scid=', self.pc.database.read_bytes())
+            self.sink.assert_not_called()
+
+    def test_blob_https_rechecks_account_requires_block_blob_and_rejects_bad_integrity(self):
+        self.mock.stop()
+        host = 'oaisdmntprfixture.blob.core.windows.net'
+        target = '/private/file_mock?sig=synthetic'
+        with patch.object(inbox.http.client, 'HTTPSConnection') as client:
+            self.rejected('INVALID_SOURCE', inbox._download, (host, target))
+            client.assert_not_called()
+            with patch.object(inbox, 'APPROVED_BLOB_HOST', host):
+                response = client.return_value.getresponse.return_value.__enter__.return_value
+                headers = {'Content-Length': '4', 'x-ms-blob-type': 'BlockBlob',
+                           'Content-MD5': '4vxxTEcn7pOV8yTNLn8zHw=='}
+                response.getheader.side_effect = headers.get
+                for status, kind, checksum, error in (
+                        (302, 'BlockBlob', '', 'DOWNLOAD_UNAVAILABLE'),
+                        (403, 'BlockBlob', '', 'DOWNLOAD_UNAVAILABLE'),
+                        (200, 'PageBlob', '', 'DOWNLOAD_UNAVAILABLE'),
+                        (200, 'BlockBlob', 'bad', 'FILE_CHANGED'),
+                        (200, 'BlockBlob', '4vxxTEcn7pOV8yTNLn8zHw==', '')):
+                    client.reset_mock()
+                    response.status = status
+                    headers.update({'x-ms-blob-type': kind, 'Content-MD5': checksum})
+                    response.read1.side_effect = [b'abcd', b'']
+                    if error:
+                        self.rejected(error, inbox._download, (host, target))
+                    else:
+                        self.assertEqual(inbox._download((host, target))[0], b'abcd')
+                    client.assert_called_once_with(host, timeout=8, context=ANY)
+                    client.return_value.request.assert_called_once_with('GET', target,
+                                                                       headers={'Accept-Encoding': 'identity'})
+
+    def _regional_source(self):
+        def stamp(minutes):
+            return time.strftime('%Y-%m-%dT%H%%3A%M%%3A%SZ', time.gmtime(time.time()+60*minutes))
+        guid = '00000000-1020-3040-abcd-00000000ffff'
+        tenant = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+        grant = (f'?sv=2024-08-04&sr=b&sp=r&se={stamp(30)}&scid=11111111-2222-4333-84a4-555555555555'
+                 f'&skoid=12345678-9abc-4def-8888-222222222222&sktid={tenant}'
+                 f'&skt={stamp(-15)}&ske={stamp(480)}&sks=b&skv=2024-08-04&sig=' + 'A' * 43 + '%3D')
+        url = f'https://oaisdmntprfixture.blob.core.windows.net/files/{guid}/raw' + grant
+        return dict(self.source, file_id='file_'+guid.replace('-', ''), download_url=url), tenant
+
+    def test_regional_identity_precedes_signed_get_and_is_not_cached_on_rotation(self):
+        self.mock.stop()
+        source, tenant = self._regional_source()
+        prefix = 'Bearer authorization_uri=https://login.microsoftonline.com/'
+        suffix = '/oauth2/authorize resource_id=https://storage.azure.com'
+        proof = prefix + tenant + suffix
+        pin = hashlib.sha256(tenant.encode()).hexdigest()
+
+        def response(status, challenges=()):
+            r = Mock(status=status)
+            r.headers.get_all.return_value = list(challenges)
+            r.getheader.side_effect = {'x-ms-blob-type':'BlockBlob', 'Content-Length':str(len(self.photo)),
+                                       'Content-Type':'image/png'}.get
+            r.read1.side_effect = [self.photo, b'']
+            return nullcontext(r)
+
+        def server(*responses):
+            srv = Mock()
+            srv.getresponse.side_effect = responses
+            return srv
+
+        with patch.object(inbox, '_ISSUER_PIN', pin), patch.object(inbox, '_https') as connect:
+            for bad in (source['download_url'].replace(tenant, '0'+tenant[1:]),
+                        source['download_url'].replace('fixture.', 'fixture.evil.'),
+                        source['download_url'].replace('fixture.', 'fixture:443.'),
+                        source['download_url'].replace('/files/', '/private/'),
+                        source['download_url'].replace('abcd-', 'abce-')):
+                with self.assertRaises(ConnectorError):
+                    self.request(file=dict(source, download_url=bad))
+            connect.assert_not_called()
+            for region in ('fixture', 'replica2'):
+                url = source['download_url'].replace('fixture.',region+'.')
+                companion = server(response(401,[proof]))
+                peer = server(response(401,[proof]),response(200))
+                connect.reset_mock()
+                connect.side_effect = [companion,peer]
+                result = self.request(file=dict(source,download_url=url))
+                self.assertEqual(result['sha256'],hashlib.sha256(self.photo).hexdigest())
+                self.assertEqual(connect.call_args_list,[
+                    call('sdmntpr'+region+'.oaiusercontent.com'), call('oaisdmntpr'+region+'.blob.core.windows.net')])
+                probe = call('HEAD',inbox._PROBE_PATH,headers={'x-ms-version':'2023-11-03'})
+                self.assertEqual(companion.request.call_args_list,[probe])
+                self.assertEqual(peer.request.call_args_list,[probe,call('GET','/'+url.split('/',3)[3],
+                                                                         headers={'Accept-Encoding':'identity'})])
+                self.assertIs(peer.auto_open, False)
+                self.assertNotIn(tenant.encode(),self.pc.database.read_bytes())
+            for status, headers in ((302,[proof]), (200,[proof]), (401,[]), (401,[proof,proof]),
+                                    (401,[proof.replace(tenant,'0'+tenant[1:])]),
+                                    (401,[proof.replace('.com/', '.com.example.org/')]),
+                                    (401,[proof+' unexpected'])):
+                for step in (0,1):
+                    peers = [server(response(401,[proof])) for _ in range(step)]
+                    peers.append(server(response(status,headers)))
+                    connect.side_effect=peers
+                    self.rejected('BLOB_ORIGIN_UNVERIFIED', self.request, file=source)
+                    for peer in peers:
+                        self.assertEqual(peer.request.call_args_list,[probe])
+                        peer.close.assert_called_once()
+            dead = server(response(401,[proof]))
+            dead.sock = None
+            connect.side_effect=[server(response(401,[proof])),dead]
+            self.rejected('BLOB_ORIGIN_UNVERIFIED',self.request,file=source)
+            self.assertEqual(dead.request.call_args_list,[probe])
+            # Revocation during authority discovery must stop before any credential leaves.
+            peer = server(response(401,[proof]))
+            def revoke():
+                self.allow()
+                return response(401,[proof])
+            peer.getresponse.side_effect=revoke
+            connect.side_effect=[server(response(401,[proof])),peer]
+            self.rejected('FILES_DISABLED',self.request,file=source)
+            self.assertEqual(peer.request.call_args_list,[probe])
+            self.sink.assert_not_called()
+
+    def test_regional_verifier_negotiation_is_backward_compatible(self):
+        client = Mock()
+        worker = ConnectorWorker(client,self.pc)
+        client.call.return_value = {'import_protocol':1}
+        worker._heartbeat()
+        self.assertNotIn('blob_verifier', client.call.call_args.args[1]['import_key'])
+        client.call.return_value = {'import_protocol':1, 'blob_verifier':1}
+        worker._heartbeat()
+        worker._heartbeat()
+        self.assertEqual(client.call.call_args.args[1]['import_key']['blob_verifier'],1)
+        client.call.side_effect = ConnectorError('RELAY_UNAVAILABLE','offline')
+        self.rejected('RELAY_UNAVAILABLE',worker._heartbeat)
+        client.call.side_effect = None
+        client.call.return_value = {'import_protocol':1}
+        worker._heartbeat()
+        self.assertEqual(client.call.call_args_list[-2],call('heartbeat',{}))
+        self.assertNotIn('blob_verifier',client.call.call_args.args[1]['import_key'])
+
     def test_source_revoked_during_download(self):
         def revoke(_):
             self.allow()
@@ -305,7 +520,11 @@ class DownloadTests(unittest.TestCase):
                     self.assertEqual(err.exception.code, code)
                 else:
                     self.assertEqual(inbox._download('/fixture?sig=x')[0], b'abcd')
-                client.assert_called_once_with(inbox.HOST, timeout=8)
+                client.assert_called_once_with(inbox.HOST, timeout=8, context=ANY)
+                ctx = client.call_args.kwargs['context']
+                self.assertTrue(ctx.check_hostname)
+                self.assertEqual(ctx.verify_mode, inbox.ssl.CERT_REQUIRED)
+                self.assertGreater(ctx.cert_store_stats()['x509_ca'], 0)
                 client.return_value.request.assert_called_once_with('GET', '/fixture?sig=x',
                                                                    headers={'Accept-Encoding': 'identity'})
                 client.return_value.close.assert_called_once()

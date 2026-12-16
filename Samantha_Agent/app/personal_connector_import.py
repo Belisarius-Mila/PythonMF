@@ -1,5 +1,6 @@
 """One-use, recipient-bound ChatGPT imports. Never persist a download credential."""
 import base64
+from datetime import datetime
 import hashlib
 import hmac
 import http.client
@@ -9,10 +10,13 @@ import os
 from pathlib import Path
 import re
 import secrets
+import ssl
 import stat
 import time
 from urllib.parse import urlsplit, parse_qs, unquote
 import zipfile
+
+import certifi
 
 from app.file_persistence import FileLockTimeoutError, exclusive_file_lock
 from app.personal_connector import ConnectorError, MAX_BYTES, REFERENCE_TTL
@@ -82,6 +86,113 @@ class ImportChannel:
         return ingest(whatsapp, args, job['expires_at'])
 
 
+# No static account is enabled. Regional candidates require independent proof.
+APPROVED_BLOB_HOST = ''
+# SHA-256 of the lowercase tenant GUID in the issuer of Microsoft's public
+# https://login.microsoftonline.com/openai.com/v2.0/.well-known/openid-configuration
+# Revalidate this pin independently of any file URL before changing it.
+_ISSUER_PIN = 'c239d6096cbcdf2b605df3f1afc41fb00a1dc3d39d4fb58cf73ba08f24b2474d'
+_REGIONAL = re.compile(r'oaisdmntpr([a-z0-9]{1,14})\.blob\.core\.windows\.net')
+_PROBE_PATH = '/files/00000000-0000-0000-0000-000000000000/raw'
+_BEARER = re.compile(
+    r'Bearer +authorization_uri=https://login\.microsoftonline\.com/([a-fA-F0-9-]{36})/oauth2/authorize'
+    r',? +resource_id=https://storage\.azure\.com/?', re.ASCII)
+_BLOB_FIELDS = frozenset(('sv sr sp se sig st spr sip skoid sktid skt ske sks skv scid '
+                          'rscc rscd rsce rscl rsct').split())
+_DELEGATE_KEYS = frozenset(('skoid', 'sktid', 'skt', 'ske', 'sks', 'skv'))
+_GUID = re.compile(r'[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}', re.ASCII | re.I)
+
+
+def _approved_blob(host):
+    return host == APPROVED_BLOB_HOST and bool(re.fullmatch(r'[a-z0-9]{3,24}\.blob\.core\.windows\.net', host))
+
+
+def _blob_time(value):
+    if not re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,7})?Z', value, re.ASCII):
+        fail('INVALID_SOURCE')
+    try:
+        return datetime.fromisoformat(value[:-1] + '+00:00').timestamp()
+    except (ValueError, OverflowError, OSError):
+        raise ConnectorError('INVALID_SOURCE', 'Neplatná doba přístupu.') from None
+
+
+def _blob_version(value):
+    if not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', value):
+        return False
+    try:
+        datetime.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _check_delegation(fields, now, end):
+    if not _DELEGATE_KEYS.intersection(fields) and 'scid' not in fields:
+        return
+    if (not _DELEGATE_KEYS.issubset(fields) or not _GUID.fullmatch(fields['skoid'])
+            or not _GUID.fullmatch(fields['sktid']) or fields['sks'] != 'b'
+            or not _blob_version(fields['skv']) or min(fields['sv'], fields['skv']) < '2018-11-09'):
+        fail('INVALID_SOURCE')
+    # scid only correlates audits. It cannot identify either the file or a trusted host.
+    if 'scid' in fields and (fields['sv'] < '2020-02-10' or not _GUID.fullmatch(fields['scid'])):
+        fail('INVALID_SOURCE')
+    start_key, end_key = _blob_time(fields['skt']), _blob_time(fields['ske'])
+    if not start_key <= now < end <= end_key or end_key - start_key > 7 * 86400:
+        fail('INVALID_SOURCE')
+
+
+def _issuer_matches(tenant):
+    return bool(_GUID.fullmatch(tenant)) and hmac.compare_digest(
+        hashlib.sha256(tenant.lower().encode('ascii')).hexdigest(), _ISSUER_PIN)
+
+
+def _check_blob(parts, source_id, *, regional=False):
+    # A blob SAS covers the canonical resource. Do not bind through query parameters.
+    _, container, *segments = parts.path.split('/')
+    if (not LEGACY_FILE_ID.fullmatch(source_id)
+            or not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,61}[a-z0-9]', container) or '--' in container
+            or not segments or any(not re.fullmatch(r'[-A-Za-z0-9_.~]+', s) or s.endswith('.') for s in segments)):
+        fail('INVALID_SOURCE')
+    if regional and container != 'files':
+        fail('INVALID_SOURCE')
+    if regional or (container == 'files' and any(_GUID.fullmatch(s) for s in segments)):
+        # Compare all 128 bits in order. Never infer a missing ID, use a substring,
+        # or fall back to another marker appended to a conflicting UUID route.
+        if (len(segments) != 2 or segments[1] != 'raw' or not _GUID.fullmatch(segments[0])
+                or not re.fullmatch(r'file_[0-9a-f]{32}', source_id)
+                or segments[0].replace('-', '') != source_id[5:]):
+            fail('FILE_CHANGED')
+    else:
+        markers = [s for s in segments if s.lower().startswith(('file_', 'file-'))]
+        if len(markers) != 1 or not (markers[0] == source_id or
+                (markers[0] == segments[-1] and re.fullmatch(re.escape(source_id) + r'\.[A-Za-z0-9]{1,8}', markers[0]))):
+            fail('FILE_CHANGED')
+    fields = {}
+    for pair in parts.query.split('&'):
+        key, _, raw = pair.partition('=')
+        if key not in _BLOB_FIELDS or key in fields or not raw or re.search(r'%(?![a-fA-F0-9]{2})', raw):
+            fail('INVALID_SOURCE')
+        try:
+            value = unquote(raw, errors='strict')
+        except UnicodeDecodeError:
+            raise ConnectorError('INVALID_SOURCE', 'Neplatný parametr přístupu.') from None
+        if re.search(r'[\x00-\x1f\x7f]', value):
+            fail('INVALID_SOURCE')
+        fields[key] = value
+    if (fields.get('sp') != 'r' or fields.get('sr') != 'b' or fields.get('spr', 'https') != 'https'
+            or not _blob_version(fields.get('sv', ''))
+            or not re.fullmatch(r'[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=', fields.get('sig', ''))):
+        fail('INVALID_SOURCE')
+    now = time.time()
+    start = _blob_time(fields['st']) if 'st' in fields else now
+    end = _blob_time(fields.get('se', ''))
+    if not start <= now < end or end - start > 86400:
+        fail('INVALID_SOURCE')
+    _check_delegation(fields, now, end)
+    if regional and not _issuer_matches(fields.get('sktid', '')):
+        fail('BLOB_TENANT_MISMATCH')
+
+
 def _source(file):
     if (not isinstance(file, dict) or set(file) - {'download_url', 'file_id', 'file_name', 'mime_type'}
             or not all(isinstance(v, str) for v in file.values())):
@@ -92,12 +203,25 @@ def _source(file):
                        or source_id.lower() == 'chat_upload'):
         fail('INVALID_ARGUMENTS')
     url = file.get('download_url', '')
-    if (not url.startswith('https://' + HOST + '/') or len(url) > 8192
+    if (not url.startswith('https://') or len(url) > 8192
             or re.search(r'[^\x21-\x7e]|[\\#]', url)):
         fail('INVALID_SOURCE')
-    parts = urlsplit(url)
-    if parts.netloc != HOST or not parts.query or parts.path.startswith('//'):
+    host, slash, _ = url[8:].partition('/')
+    pinned = _approved_blob(host)
+    regional = not pinned and bool(_REGIONAL.fullmatch(host))
+    blob = pinned or regional
+    if not slash or not (host == HOST or blob):
         fail('INVALID_SOURCE')
+    parts = urlsplit(url)
+    if parts.netloc != host or not parts.query or parts.path.startswith('//'):
+        fail('INVALID_SOURCE')
+    name = file.get('file_name', '')
+    if name and (len(name) > 255 or name.startswith('.') or re.search(r'[\\/:\x00-\x1f\x7f]', name)
+                 or Path(name).suffix.lower() not in TYPES):
+        fail()
+    if blob:
+        _check_blob(parts, source_id, regional=regional)
+        return (parts.netloc, parts.path + '?' + parts.query)
     # Validate the sealed reference independently. Decode only to compare,
     # leaving the exact signed request target intact for HTTPS.
     query = parse_qs(parts.query, keep_blank_values=True)
@@ -116,21 +240,71 @@ def _source(file):
         ids.append(first)
     if (not legacy and not ids) or any(value != source_id for value in ids):
         fail('FILE_CHANGED')
-    name = file.get('file_name', '')
-    if name and (len(name) > 255 or name.startswith('.') or re.search(r'[\\/:\x00-\x1f\x7f]', name)
-                 or Path(name).suffix.lower() not in TYPES):
-        fail()
     return parts.path + '?' + parts.query
 
 
-def _download(path):
-    # Direct TLS to a fixed host. No cookies, proxy, redirects, URL logs or relay credentials.
-    conn = http.client.HTTPSConnection(HOST, timeout=8)
+def _https(host):
+    # Framework Python on macOS may have no default CA store. No trust bypass.
+    return http.client.HTTPSConnection(host, timeout=8, context=ssl.create_default_context(cafile=certifi.where()))
+
+
+def _check_authority(conn):
+    # Anonymous Microsoft Entra authority discovery. Never include a real file ID,
+    # signature, user-supplied path, Authorization header or caller cookies.
+    conn.request('HEAD', _PROBE_PATH, headers={'x-ms-version': '2023-11-03'})
+    with conn.getresponse() as response:
+        challenge = response.headers.get_all('WWW-Authenticate', [])
+        if response.status != 401 or len(challenge) != 1:
+            fail('BLOB_ORIGIN_UNVERIFIED')
+        match = _BEARER.fullmatch(challenge[0])
+        if not match or not _issuer_matches(match[1]):
+            fail('BLOB_ORIGIN_UNVERIFIED')
+
+
+def _regional_connection(host):
+    # A matching prefix permits only these anonymous checks, never a download.
+    region = _REGIONAL.fullmatch(host)
+    if not region:
+        fail('INVALID_SOURCE')
+    companion = _https('sdmntpr' + region[1] + '.oaiusercontent.com')
+    try:
+        _check_authority(companion)
+    finally:
+        companion.close()
+    conn = _https(host)
+    try:
+        _check_authority(conn)
+        if conn.sock is None:
+            fail('BLOB_ORIGIN_UNVERIFIED')
+        conn.auto_open = False  # Never silently reconnect after checking the peer.
+        return conn
+    except Exception:
+        conn.close()
+        raise
+
+
+def _download(path, *, before_get=None):
+    # Direct TLS. No cookies, proxy, redirects, URL logs or relay credentials.
+    blob = isinstance(path, tuple)
+    host = HOST
+    regional = False
+    if blob:
+        host, path = path
+        if not _approved_blob(host):
+            if not _REGIONAL.fullmatch(host) or before_get is None:
+                fail('INVALID_SOURCE')
+            regional = True
+    conn = None
     start = time.monotonic()
     try:
+        conn = _regional_connection(host) if regional else _https(host)
+        if regional:
+            before_get()
         conn.request('GET', path, headers={'Accept-Encoding': 'identity'})
         with conn.getresponse() as response:
             if response.status != 200 or response.getheader('Content-Encoding', 'identity') != 'identity':
+                fail('DOWNLOAD_UNAVAILABLE')
+            if blob and response.getheader('x-ms-blob-type') != 'BlockBlob':
                 fail('DOWNLOAD_UNAVAILABLE')
             length = response.getheader('Content-Length')
             if length is None and not response.chunked:
@@ -149,13 +323,20 @@ def _download(path):
                     fail('RESOURCE_LIMIT')
             if not raw or (length is not None and int(length) != len(raw)):
                 fail('FILE_CHANGED')
+            md5 = response.getheader('Content-MD5') if blob else None
+            if md5 is not None:
+                # Optional transport integrity only. The stored digest is SHA-256.
+                checksum = base64.b64encode(hashlib.md5(raw, usedforsecurity=False).digest()).decode('ascii')
+                if not md5.isascii() or not hmac.compare_digest(md5, checksum):
+                    fail('FILE_CHANGED')
             return raw, response.getheader('Content-Type', '')
     except ConnectorError:
         raise
     except (OSError, ValueError, http.client.HTTPException):
         raise ConnectorError('DOWNLOAD_UNAVAILABLE', 'Soubor z ChatGPT není dostupný.') from None
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
 
 
 def _format(file, raw, header):
@@ -245,7 +426,18 @@ def ingest(whatsapp, args, deadline):
         binding = _check(con, config, epoch, cid, TYPES[hint][0] if hint else None)
     if pc.clock() >= deadline:
         fail('EXPIRED')
-    raw, header = _download(path)
+    if isinstance(path, tuple) and not _approved_blob(path[0]):
+        def recheck():
+            if pc.clock() >= deadline:
+                fail('EXPIRED')
+            if _source(file) != path:
+                fail('FILE_CHANGED')
+            with pc._db() as con:
+                if binding != _check(con, pc._config(con), epoch, cid, TYPES[hint][0] if hint else None):
+                    fail('CONTACT_CHANGED')
+        raw, header = _download(path, before_get=recheck)
+    else:
+        raw, header = _download(path)
     digest = hashlib.sha256(raw).hexdigest()
     if args['expected_sha256'] and not hmac.compare_digest(args['expected_sha256'], digest):
         fail('FILE_CHANGED')

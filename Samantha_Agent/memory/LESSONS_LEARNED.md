@@ -40,6 +40,16 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - **Doplnění 16. 12. 2026.** Pokud v relay ani na Macu nevznikla úloha, ověřit vstup nástroje. Obecné INVALID_ARGUMENTS v 0.9.0 nerozlišovalo více příčin. V 0.9.1 vracet pouze bezpečné diagnostic.reason a tvar reference. Mobilní zástupnou hodnotu nelze zaměnit za soubor. Test pouze importu nesmí připravit návrh ani aktivovat odesílač.
 - **Doplnění 16. 12. 2026 po zkoušce z iPhonu.** Příklad ID v dokumentaci neurčuje povinnou předponu. Při INVALID_FILE_ID zkontrolovat filtr v MCP i SDK. U dalších tvarů vyžadovat přesnou shodu s odkazem a nezávislé ověření po dešifrování. Přítomnost řetězce download_url sama nedokládá jeho platnost. Testovat i rozdílná a opakovaná ID bez přístupu k síti.
 
+- **Doplnění 16. 12. 2026 k URI.** id_issue popisuje file_id, has_allowed_origin kontroluje začátek download_url. Kombinace uri a false v 0.9.2 nerozlišuje interní URI od jiné HTTPS adresy. Použít pouze inspect_chatgpt_file v 0.9.3, bez přenosu do SDK. Nesbírat identifikátory ani podepsané adresy.
+
+- **Doplnění 16. 12. 2026 k sediment.** Samotná kategorie sediment_uri neprokazuje formát vnitřního ID. Převzít jen přesně rozpoznané ID se shodou v povoleném odkazu. other_https neidentifikuje server. Pro porovnání kandidáta použít jen název kategorie a SHA-256 kanonického hostitele z inspect_chatgpt_file. Otisk sám nepovoluje přístup.
+
+- **Doplnění 16. 12. 2026 k Azure.** U Blob je první část cesty kontejner. Při inspekci hledat přesné ID v dalších segmentech, údaj v dotazu nepovažovat za důkaz. Zvlášť ověřit účet, rozsah SAS a odpověď služby. Samotné rozpoznání názvu ani otisku nesmí přidat povolený server.
+
+- **Doplnění 16. 12. 2026 k SAS.** Při missing a invalid_fields oddělit tvar cesty od parametrů. Test s plným UUID a scid reprodukuje oba příznaky. Na přesné cestě porovnat všech 128 bitů, scid používat výhradně jako korelační údaj v rámci delegace. Bez skutečné diagnostiky neurčovat příčinu podle reprodukce.
+
+- **Doplnění 16. 12. 2026 k regionálním účtům.** Otisk serveru se může měnit. Shoda UUID, SAS a deklarované organizace dovoluje pouze navazující ověření. Před předáním SAS ověřit autoritu anonymním HEAD bez uživatelských údajů na obou jménech proti nezávislému vydavateli a zachovat stejné TLS spojení s Azure. Při nejasnosti zastavit přenos.
+
 ### LL-158 — WhatsApp může doručit zprávu i při výsledku unknown
 
 - **Problém.** Potvrzení v okně může uniknout a dřívější worker po odevzdání výsledku ztratil vazbu na návrh.

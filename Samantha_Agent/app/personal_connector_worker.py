@@ -77,6 +77,7 @@ class ConnectorWorker:
         self.actions=PersonalConnectorActions(self.connector)
         self.import_channel = ImportChannel()
         self.import_protocol = False
+        self.blob_verifier = False
 
     def _schema(self,con):
         con.execute('CREATE TABLE IF NOT EXISTS pc_worker_receipts (job TEXT PRIMARY KEY, digest TEXT NOT NULL, state TEXT NOT NULL, result TEXT, draft TEXT, expires REAL NOT NULL)')
@@ -139,15 +140,21 @@ class ConnectorWorker:
     def _heartbeat(self):
         with self.connector._db() as con:
             config = self.connector._config(con)
-        if not self.import_protocol:
+        negotiating = not self.import_protocol
+        if negotiating:
             reply = self.client.call('heartbeat', {})
             self.import_protocol = isinstance(reply, dict) and reply.get('import_protocol') == 1
-            if self.import_protocol:
-                advertised = self.import_channel.advertise(config)
-                if advertised:
-                    self.client.call('heartbeat', advertised)
-        else:
-            self.client.call('heartbeat', self.import_channel.advertise(config))
+            self.blob_verifier = self.import_protocol and reply.get('blob_verifier') == 1
+        advertised = self.import_channel.advertise(config) if self.import_protocol else {}
+        if advertised or not negotiating:
+            if advertised and self.blob_verifier:
+                advertised['import_key']['blob_verifier'] = 1
+            # A downgraded relay can reject this key. Renegotiate with a plain
+            # heartbeat next time, without replaying a file request.
+            self.import_protocol = False
+            reply = self.client.call('heartbeat', advertised)
+            self.import_protocol = isinstance(reply, dict) and reply.get('import_protocol') == 1
+            self.blob_verifier = self.import_protocol and reply.get('blob_verifier') == 1
         with self.connector._db(write=True) as con:
             con.execute('CREATE TABLE IF NOT EXISTS pc_relay_state (singleton INTEGER PRIMARY KEY CHECK(singleton=1), body TEXT NOT NULL)')
             heartbeat = {'last_success': self.connector.clock(), 'pid': os.getpid(),

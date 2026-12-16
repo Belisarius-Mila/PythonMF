@@ -1,5 +1,167 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Ověření původu při střídání serverů v MCP 0.9.7
+
+Při diagnostice z 16. 12. 2026 odpovídá nový otisk jménu regionálního
+účtu Azure. Původní jméno se nepodařilo určit. Změna otisku hostitele
+sama o sobě nic nevypovídá o bajtech souboru.
+
+- V inspekci se nepoužívá síť, fronta ani Mac. Pro regionální účet se vyžaduje
+  přesná cesta /files/UUID/raw, shoda všech 128 bitů, časově omezený delegovaný
+  SAS pouze ke čtení jednoho objektu a shoda deklarované organizace s otiskem
+  veřejného vydavatele. Hodnota blob_tenant=claim_matches ověřuje pouze údaj
+  v odkazu. Při file_input_valid=true a origin_status=requires_mac_verification
+  zůstává origin_verified=false. Kontrola nemá pravomoc potvrdit podpis.
+- Při výslovném importu smí relay zašifrovat regionální odkaz jen pro klíč,
+  u kterého aktualizovaný worker potvrdil blob_verifier=1. Jinak vrátí
+  MAC_VERIFIER_UNAVAILABLE ještě před vložením do fronty. Staré verze
+  vyjednají původní přenos bez této schopnosti.
+- SDK ověří oprávnění a pravidla odkazu nezávisle. Z názvu účtu odvodí
+  odpovídající regionální jméno na oaiusercontent.com. Ověří certifikáty
+  a na obou adresách pošle HEAD na pevnou testovací cestu s nulovým UUID
+  bez podpisu, cookies, ID uživatele a bez následování přesměrování.
+  Vyžaduje právě jednu odpověď WWW-Authenticate na každém serveru se stavem
+  401, očekávaným zdrojem Azure Storage a autoritou shodnou s nezávisle
+  ověřenou organizací. Vychází z [postupu Microsoftu](https://learn.microsoft.com/en-us/rest/api/storageservices/authorize-with-azure-active-directory#bearer-challenge).
+  Otisk je SHA-256 malými písmeny zapsaného GUID v issuer
+  [veřejných metadat](https://login.microsoftonline.com/openai.com/v2.0/.well-known/openid-configuration).
+  Aktualizovat pouze po samostatném ověření, nikdy podle vstupního souboru.
+- Před GET musí stále platit oprávnění, vazba na kontakt, odkaz i termín.
+  Použije se totéž ověřené spojení s Azure bez nového připojení. O přijetí
+  podpisu rozhoduje služba. K úspěchu je nutné také ověření obsahu v SDK.
+  Chybějící nebo nejednoznačná autorita, uzavřené spojení či změna oprávnění
+  import zastaví. Shodné ID požadavku se stejnou vazbou na příjemce a UUID
+  při změně serveru nevytvoří druhou operaci. Import nikdy nespouští odeslání.
+
+## Delegované SAS a vazba UUID v MCP 0.9.6
+
+Na iPhonu kontrola 0.9.5 zaznamenala sediment_pattern, missing
+a invalid_fields. Reprodukce na smyšleném příkladu ukázala jednu
+z možných příčin. Tato kombinace sama neurčuje pole ani cestu.
+Vydán pouze soukromý MCP. SDK je místně připravené. Povolené servery
+se nezměnily. Diagnostika nevytváří žádnou operaci na Macu.
+
+- V přesné cestě /files/<UUID>/raw se kontroluje všech 32 malých hexadecimálních
+  číslic za file_ ve stejném pořadí. Povoleno je jen rozdělení UUID 8-4-4-4-12.
+  Při shodě vychází blob_binding=files_uuid a id_binding=match. S jiným nebo
+  zkráceným ID, alternativním koncem či dalším segmentem se shoda neuzná.
+  Neodvozovat chybějící ID ani nepřepisovat podepsanou adresu.
+- [SAS v dokumentaci Azure](https://learn.microsoft.com/en-us/rest/api/storageservices/create-user-delegation-sas)
+  popisuje scid jako volitelný údaj pro propojení auditních záznamů.
+  Podporujeme omezenou podmnožinu s GUID a kompletní delegací. Kontrolují se
+  skoid, sktid, skt, ske, sks, skv a verze služby. Oprávnění musí být na čtení
+  jednoho objektu, časově platné a uvnitř expirace klíče.
+  scid nikdy neslouží k určení souboru nebo vlastníka. Kontrola tvaru odkazu
+  neprokazuje platnost kryptografického podpisu.
+- blob_sas_fields uvádí jen názvy z pevného seznamu. blob_sas_issue rozlišuje
+  mimo jiné chybný formát, neznámé pole, duplicitu, rozsah, verzi a neúplnou
+  delegaci. blob_path_shape a blob_id_shape obsahují pouze pevné kategorie.
+  Nepředávat původní adresu, UUID, účet, hodnoty polí ani podpis.
+- Pokud žádné srovnatelné ID v cestě není, [rozhraní OpenAI pro soubory](https://developers.openai.com/plugins/reference#file-apis)
+  popisuje získání čerstvého odkazu pro dané ID přes window.openai.getFileDownloadUrl
+  ve widgetu. Jde o možnou další variantu. Samotný server MCP k tomuto rozhraní
+  nemá přístup. Widget zde nebyl přidán ani vyzkoušen na iPhonu.
+
+## Kontrola Azure Blob v MCP 0.9.5 a SDK
+
+V 0.9.4 chybějící vazba znamenala, že první segment cesty ani parametry
+id a file_id neposkytly důkaz. Azure Blob má v první části cesty kontejner.
+V 0.9.5 se u Azure hodnotí samostatně následující vlastnosti.
+
+| Pole | Význam |
+| --- | --- |
+| blob_account | approved vyžaduje přesný schválený název. sediment_pattern, other a invalid jsou pouze klasifikace. |
+| blob_binding | segment znamená právě jeden přesný výskyt ID v cestě za kontejnerem. filename připouští navíc jednoduchou příponu u poslední části. suffix_only, missing, mismatch, ambiguous, invalid_path a unchecked nepovolují přenos. |
+| blob_sas | read_blob_shape znamená jen vyhovující formát dočasného oprávnění k objektu. Ostatní výsledky znamenají nepoužitelné parametry. Platnost podpisu lokálně nelze prokázat. |
+
+[OpenAI fileParams](https://developers.openai.com/plugins/reference#define-file-inputs)
+předává dvojici odkazu a ID. [Dokumentace podpisu SAS](https://learn.microsoft.com/en-us/rest/api/storageservices/create-service-sas)
+popisuje kanonickou cestu podepsaného prostředku. Přidané id v dotazu
+nezajišťuje vazbu. Parser vyžaduje jediný identifikátor ve správném tvaru,
+odmítá kódované a prázdné části cesty, neznámé nebo opakované parametry,
+zápis, podpis celého kontejneru a neplatné časové okno. Pro tuto verzi
+je místní limit okna 24 hodin od začátku nebo od kontroly, pokud začátek
+chybí. Jde o konzervativní podmnožinu SAS pro jediný objekt se sp=r a sr=b.
+
+V obou zdrojích zůstává jediná volitelná položka pro přesný název Azure
+prázdná (approvedBlobHost, APPROVED_BLOB_HOST). K aktivaci vyžadovat
+nezávisle doloženou příslušnost účtu k poskytovateli a souhlas vlastníka.
+Otisk jména, podobná předpona nebo přítomnost sig nestačí. Nepřebírat
+hodnotu z požadavku. Po schválení ověřit nejprve SDK, potom MCP.
+Při nevysvětlitelné vazbě použít samostatně ověřené předání přílohy,
+nezískávat ID z názvu obrázku nebo z výstupu modelu.
+
+Inspekce nevolá Mac, DNS ani úložiště. Při povoleném importu SDK znovu
+vyhodnotí pravidla a připojí se přímo přes HTTPS ke schválenému serveru.
+Vyžaduje 200 a BlockBlob, bez přesměrování. Pokud server vrátí Content-MD5,
+porovná navíc přenosový součet. Identitu obsahu dále kontroluje SHA-256.
+Do otisku požadavku pro Azure vstupuje také přesný server a cesta, bez
+dočasného podpisu. Výměna podpisu tak při stejném request_id nezakládá
+druhý import. Vše ověřeno pouze se syntetickou přílohou a simulovaným HTTPS.
+
+## Ověření sediment ID a serveru v soukromém MCP 0.9.4
+
+Mobilní zkouška v 0.9.3 doložila sediment_uri a other_https. První údaj
+označuje začátek sediment:, druhý začátek HTTPS mimo rozpoznané předpony.
+Neznáme zbytek ID, název hostitele ani skutečnou dostupnost souboru.
+[Rozhraní souborů OpenAI](https://developers.openai.com/plugins/reference#define-file-inputs)
+uvádí file_id a download_url jako povinné řetězce. Příklad dvojice
+sediment://file_1 a file_1 je v [testech OpenAI](https://github.com/openai/codex/blob/main/codex-rs/codex-api/src/files.rs).
+
+MCP rozpozná jedinou předponu sediment:// následovanou přesným file_…
+nebo file-… podle dosavadního formátu. Vnitřní ID zachovává velikost písmen.
+Nesestavuje se z něj žádná URL. Nový tvar vyžaduje explicitní shodu ID
+v cestě /ID či /ID/raw nebo v parametru id nebo file_id na podporované
+cestě. Rozporné výskyty, nejednoznačné cesty a chybějící shoda import zastaví.
+Při úspěchu se pro šifrování i idempotenci použije stejné prosté ID
+jako dříve. Podepsaná cesta a dotaz se nemění. SDK znovu kontroluje
+předané údaje. Změny na Macu ani migrace databáze nejsou potřeba.
+
+Pouze inspect_chatgpt_file doplňuje následující údaje bez DNS nebo stažení.
+
+| Pole | Význam |
+| --- | --- |
+| sediment_format | file_id značí podporované zabalené ID, unsupported jiný tvar se schématem sediment. |
+| download_server | Pevně vyjmenovaný server, skupina domén či nerozpoznaný původ. Kategorie není oprávnění. |
+| host_sha256 | SHA-256 výhradně názvu DNS malými písmeny v ASCII, bez protokolu, lomítka, portu a dotazu. Nevytváří se u IP, přihlašovacích údajů ani nestandardní autority. |
+| id_binding | match, mismatch, missing nebo unchecked podle rozpoznaných údajů v odkazu. Shoda sama nepovoluje stažení. |
+
+Pro porovnání kandidáta spočítat lokálně SHA-256 jeho veřejného názvu
+bez odřádkování. Otisk potvrzuje jen shodu názvu. Před případným rozšířením
+ověřit přesný server, podporovaný způsob předání i kontrolu příslušnosti
+souboru. [Síťová doporučení OpenAI](https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps)
+nejsou oprávněním k obecnému stahování z poddomén. Stále platí HTTPS
+výhradně pro files.oaiusercontent.com bez přesměrování.
+
+## Diagnostika bez importu v soukromém MCP 0.9.3
+
+V 0.9.2 je id_issue=uri výsledek testu začátku file_id na schéma URI.
+Příznak has_allowed_origin=false znamená, že download_url nezačíná
+povoleným HTTPS původem včetně lomítka. Ani jedno neurčuje konkrétní
+doménu, stažitelnost, shodu obou hodnot nebo původ od klienta či modelu.
+Při INVALID_FILE_ID se další validace URL neprovádí. Vstupy se neukládají.
+
+inspect_chatgpt_file má stejný [vstup souboru OpenAI](https://developers.openai.com/plugins/reference#define-file-inputs)
+jako import. Přijímá jen file a vyžaduje ověřeného volajícího. Předává se
+reference soukromému MCP. Nástroj nekontaktuje Mac, nečte obsah a nevytváří
+žádnou operaci. Výsledek inspected a file_input_valid hodnotí pouze formát.
+Po kontrole vždy skončit. Stejné kategorie jsou dostupné i při odmítnutí
+importu s oběma předanými neprázdnými položkami.
+
+| Pole | Vyhodnocení |
+| --- | --- |
+| id_kind a download_kind | Pevné kategorie obou polí. Neznámé schéma nebo cizí HTTPS se nikdy nevypisuje doslova. |
+| same_reference | Obě neprázdné hodnoty jsou totožné. Samo o sobě to nevypovídá o dostupnosti souboru. |
+| files_https | Povolená předpona. Stále platí ostatní kontroly URL, identity a obsahu. |
+| chatgpt_content_https, chatgpt_https a other_https | HTTPS mimo povolenou doménu. Nepředávat cookies, neodvozovat náhradní URL a nepovolovat další domény podle názvu. |
+| sediment_uri, file_service_uri, blob_uri, sandbox_uri a další URI | Klasifikace tvaru. Nepřevádět na cestu Macu, nestahovat. |
+
+Ověřit na totožné dostupné příloze v původním chatu. Pokud ji klient
+neumí předat, zaznamenat omezení. Pro případný výběr přes widget ověřit
+dostupnost window.openai.selectFiles a getFileDownloadUrl dle
+[dokumentace OpenAI](https://developers.openai.com/plugins/reference#file-apis).
+Tato varianta není součástí 0.9.3 a vyžadovala by výběr souboru uživatelem.
+
 ## Shoda ID a odkazu v MCP 0.9.2 a SDK
 
 [Specifikace OpenAI](https://developers.openai.com/plugins/reference#define-file-inputs)
