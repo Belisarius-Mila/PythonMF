@@ -4524,3 +4524,20 @@ Ověřit doručení jediného dotazu při novém přeposlání běžné žádost
 
 **Technický důkaz**
 Živý audit ukázal přečtení bez odpovědi. V simulovaném Gmailu skutečná Terra vybrala otázku u běžné žádosti a přeskočila rizikovou. S krátkým pokynem ChatGPT přesunul v umělém DOCX termín z pondělí na středu a zachoval cenu 300 Kč. Podrobnosti byly pouze v přeposlané zprávě.
+
+## 2026-12-16 20:26 CET — Pošta Samanthy, ověření výsledku a sazba životopisu
+
+**Hotovo**
+Lokální rozlišení kroků zpracování a důvodů odmítnutí. Sazba po řádcích a možnost shrnout doložené přednosti přímo v životopisu.
+
+**Rozhodnutí**
+Zachovat nezávislou kontrolu a počet modelových relací. Při chybě odeslat vlastníkovi pevné vysvětlení bez neověřených dat. Neopakovat starší zprávu.
+
+**Další krok**
+Po výslovném schválení vydat změnu pošty.
+
+**Navrhované další kroky**
+Ověřit novou přílohu v provozu a zkontrolovat stránkování ve Wordu.
+
+**Technický důkaz**
+Původní živý záznam potvrzuje načtení vstupu a souhrnný stav review. Na umělém dokumentu se podařilo rozlišit neúplné řešení. Po doplnění profilu se zdrojovými řádky prošla práce i nezávislá kontrola. Simulované odeslání pouze vlastníkovi, výsledný DOCX ověřen i přes textutil. Prošlo 48 testů práce s dokumenty.

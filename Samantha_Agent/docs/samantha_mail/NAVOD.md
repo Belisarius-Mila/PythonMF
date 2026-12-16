@@ -92,6 +92,10 @@ U jednoduchého DOCX můžeš výslovně požádat i o grafickou úpravu. Např�
 
 Samantha upraví písmo, barvy, členění nadpisů a mezery v nové kopii. Při samotné změně vzhledu ověří shodu textu. Pokud požádáš o přeformulování, zkontroluje i upravené znění. Před dalším použitím si otevři výsledek ve Wordu a ověř fakta i stránkování. U vlastní grafické úpravy bez dalšího pisatele nemusí být přiložen návrh odpovědi.
 
+Když chceš při úpravě vzhledu zároveň přizpůsobit životopis konkrétní práci nebo vyzdvihnout silné stránky, Samantha může pod úvodní údaje přidat stručný profesní profil. Terra zkontroluje, zda ho dokládají původní řádky životopisu. Jméno a kontaktní údaje mohou mít různou velikost písma i v jediném odstavci s ručními zalomeními.
+
+Když výsledek neprojde kontrolou, v e-mailu a Cockpitu uvidíš, kde se zpracování zastavilo. Může například chybět část řešení nebo se nepodaří ověřit fakta. V takovém případě Samantha neposílá neověřenou přílohu. Otevřený úkol se sám při další kontrole schránky nezopakuje.
+
 Pošta čte i text za přílohou. Při opakování přilož dokument znovu a napiš, že chceš tentýž úkol zopakovat. Ve stejném vlákně může Samantha ověřit úplnou citaci tvého původního zadání proti jedné dřívější neúspěšné žádosti ze stejné adresy. Cizí přeposlaná zpráva ani samotná citace úkol nespustí. Nejjistější je napsat celý vlastní pokyn před citaci.
 
 Když přepošleš běžnou žádost bez vlastního pokynu, Terra shrne, co pisatel potřebuje. Samantha se tě jednou zeptá, co má udělat. V Poště Samanthy uvidíš **Čekám na upřesnění zadání**. Samotný dotaz je bez kopie a bez přílohy. V nové zprávě připoj potřebný soubor i původní text a nad něj napiš svůj pokyn. Starší zpráva se sama nespustí. U rizikové nebo neověřené zprávy se dotaz neposílá.

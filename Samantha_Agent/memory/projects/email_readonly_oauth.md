@@ -1,3 +1,11 @@
+## 2026-12-16 20:26 CET — Pošta Samanthy, ověření výsledku a sazba životopisu
+
+Po vydání 1e933c01 prošlo pět provozních kontrol a běží pětiminutové čtení. Živý audit dalšího pokusu prokázal rozpoznání žádosti o obsahovou i grafickou úpravu, přečtení souboru a přijetí obou podání Gmailem. Výsledek nebyl přiložen. Původní stav review sdružuje více příčin, konkrétní důvod už nelze vyčíst.
+
+Lokálně se odlišuje selhání při získání návrhu, kontrole odpovědi, vytvoření kopie a posouzení výsledku. V Cockpitu i poště se použije pevná zpráva. Záporné nebo rozporné hodnocení nikdy nevydá neověřenou kopii. Dvě modelové relace a dosavadní omezení příjemce i opakování zůstávají.
+
+Při úpravě životopisu pro cílovou práci lze vložit krátký profil s doloženými zdroji z původních řádků. Členění i písmo lze řídit po řádcích v rámci odstavce. Znovu otevřená kopie se porovná s původními klíči. U umělého dokumentu Terra zjistila, že stylistická úprava sama nesplňuje zadání. Zkouška s profilem prošla oběma modely, simulovaným Gmailem a textutil. Na skutečném tvaru vstupu místně ověřena sazba a zachování textu. Před nasazením je nutné schválení p+n. Ověřit stránkování ve Wordu a novou odpověď v provozu.
+
 ## 2026-12-16 19:58 CET — Pošta Samanthy, čtení přeposlané žádosti bez vlastního zadání
 
 Po vydání 61d515e2 živý audit ověřil přijetí a přečtení vnořené žádosti Terrou. Při prázdném vlastním zadání končilo vyhodnocení před povolením dotazu. Příloha se neotevřela, odpověď nevznikla.

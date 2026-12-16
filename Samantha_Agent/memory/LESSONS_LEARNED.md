@@ -61,6 +61,7 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - **Řešení.** Po úpravě ověřit znovu načtenou kopii proti skutečným změnám a nezměněným hodnotám. Čísla porovnávat podle typu a hodnoty. Při zkoušce použít i nezávislý nástroj. Prázdné nastavení ochrany sešitu a konkrétní místní metadata macOS lze připustit bez povolení zamčených sešitů či externích odkazů.
 - **Ověření.** Textutil načetl upravený DOCX, openpyxl ověřil číslo, formát ceny i zachování vzorce. Kontrola příjemce a návrhu zůstala oddělená od formátu souboru.
 - **Doplnění 16. 12. 2026.** Word může mít v témže textovém úseku více řádků oddělených ručním zalomením. Zpracovat textové uzly v pořadí XML a oddělit je podle zalomení. Otestovat více řádků uvnitř úseku i mezi úseky a zachování prázdného řádku při změně sousedního textu.
+- **Doplnění ke kontrole 16. 12. 2026.** Oddělit neúspěch při návrhu, zápisu kopie a kontrole obsahu pevnými důvody bez textu dokumentu. U ručně zalomeného záhlaví ověřit styly jednotlivých řádků i ve společném textovém úseku. Po vložení odstavce porovnat všechny původní klíče po přepočtu pozic.
 
 ### LL-155 — WhatsApp může zobrazovat skupinu bez uloženého názvu
 

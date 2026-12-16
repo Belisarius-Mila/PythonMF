@@ -1,4 +1,5 @@
 """A bounded DOCX redesign. The model picks roles, never XML, fonts or paths."""
+from .message import CONTROL
 from .office import Document, WORD, archive, elements, require
 
 # Font, size in half-points, colour, space before/after in twips.
@@ -8,6 +9,7 @@ PALETTE = {
     "section": ("Calibri", 26, "11685E", 180, 90),
     "position": ("Calibri", 23, "173552", 100, 40),
     "detail": ("Calibri", 20, "41576B", 0, 55),
+    "profile": ("Calibri", 23, "095B55", 100, 110),
     "body": ("Calibri", 22, "213347", 0, 65),
     "blank": ("Calibri", 10, "213347", 0, 0),
 }
@@ -44,13 +46,54 @@ def _set(props, nodes, order):
             props.insertBefore(node, after)
 
 
-def _paragraph(doc, paragraph, role):
-    font, size, colour, before, after = PALETTE[role]
+def _style(doc, style, role):
+    font, size, colour, _, _ = PALETTE[role]
+    changes = {"rFonts":_element(doc,"rFonts",ascii=font,hAnsi=font,cs=font),
+               "sz":_element(doc,"sz",val=size), "szCs":_element(doc,"szCs",val=size),
+               "color":_element(doc,"color",val=colour)}
+    if role in ("title", "section", "position"):
+        changes["b"] = _element(doc,"b")
+    _set(style,changes,"rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow "
+         "emboss imprint noProof snapToGrid vanish webHidden color spacing w kern position sz szCs "
+         "highlight u effect bdr shd fitText vertAlign rtl cs em lang eastAsianLayout specVanish "
+         "oMath rPrChange")
+
+
+def _line_runs(paragraph):
+    """Split runs, never paragraphs. A single run can contain a name, breaks and contacts."""
+    line = 1
+    for run in list(elements(paragraph, WORD, "r")):
+        props = _properties(run, "rPr")
+        current = run
+        start = line
+        # Clone from unstyled properties each time, so heading bold does not leak
+        # into contact lines after a break in the same Word run.
+        original = props.cloneNode(True)
+        for node in list(run.childNodes):
+            if node is props:
+                continue
+            if start != line:
+                following = run.cloneNode(False)
+                following.appendChild(original.cloneNode(True))
+                run.parentNode.insertBefore(following, current.nextSibling)
+                yield start, current
+                current, start = following, line
+            if current is not run:
+                current.appendChild(node)
+            if node.namespaceURI == WORD and node.localName in ("br", "cr"):
+                line += 1
+        yield start, current
+
+
+def _paragraph(doc, paragraph, role, lines):
+    before, after = PALETTE[role][-2:]
     props = _properties(paragraph, "pPr")
     heading = role in ("title", "section", "position")
     changes = {"spacing":_element(doc,"spacing",before=before,after=after,line=264,lineRule="auto")}
     if heading:
         changes.update(keepNext=_element(doc,"keepNext"), keepLines=_element(doc,"keepLines"))
+    if role == "profile":
+        changes["keepLines"] = _element(doc,"keepLines")
     if role == "section":
         border = _element(doc,"pBdr")
         border.appendChild(_element(doc,"bottom",val="single",sz=5,space=3,color="A1C7C2"))
@@ -60,31 +103,46 @@ def _paragraph(doc, paragraph, role):
          "topLinePunct autoSpaceDE autoSpaceDN bidi adjustRightInd snapToGrid spacing ind "
          "contextualSpacing mirrorIndents suppressOverlap jc textDirection textAlignment "
          "textboxTightWrap outlineLvl divId cnfStyle rPr sectPr pPrChange")
-    targets = [_properties(r,"rPr") for r in elements(paragraph,WORD,"r")]
-    targets.append(_properties(props,"rPr"))
-    for style in targets:
-        changes = {"rFonts":_element(doc,"rFonts",ascii=font,hAnsi=font,cs=font),
-                   "sz":_element(doc,"sz",val=size), "szCs":_element(doc,"szCs",val=size),
-                   "color":_element(doc,"color",val=colour)}
-        if heading:
-            changes["b"] = _element(doc,"b")
-        _set(style,changes,"rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow "
-             "emboss imprint noProof snapToGrid vanish webHidden color spacing w kern position sz szCs "
-             "highlight u effect bdr shd fitText vertAlign rtl cs em lang eastAsianLayout specVanish "
-             "oMath rPrChange")
+    _style(doc, _properties(props,"rPr"), role)
+    for line, run in _line_runs(paragraph):
+        _style(doc, _properties(run,"rPr"), lines.get(line, "body" if lines else role))
 
 
-def design(source, changes, layout):
+def _insert_profile(doc, paragraphs, roles, profile, values):
+    require(isinstance(profile,dict) and set(profile)=={"text","sources"})
+    text, refs = profile["text"], profile["sources"]
+    if text == "" and refs == []:
+        return 0
+    require(isinstance(text,str) and text.strip() and len(text)<=280 and not CONTROL.search(text)
+            and all(c not in text.lower() for c in ("\n","\t","@","://","www.","mailto:","<",">")))
+    require(isinstance(refs,list) and 1<=len(refs)<=8
+            and all(isinstance(k,str) and values.get(k,"").strip() for k in refs)
+            and len(set(refs))==len(refs))
+    title = next(k for k,role in roles.items() if role=="title")
+    index = int(title.split(".")[0])
+    require(index == int(next(k for k,v in values.items() if v.strip()).split(".")[0]))
+    anchor = paragraphs[index-1]
+    parent = anchor.parentNode
+    require(parent.namespaceURI==WORD and parent.localName=="body" and not elements(anchor,WORD,"sectPr"))
+    paragraph = _element(doc,"p")
+    run = paragraph.appendChild(_element(doc,"r"))
+    run.appendChild(_element(doc,"t")).appendChild(doc.createTextNode(text))
+    _paragraph(doc, paragraph, "profile", {1:"profile"})
+    parent.insertBefore(paragraph, anchor.nextSibling)
+    return index+1
+
+
+def design(source, changes, layout, profile=None):
     require(source.ext == "docx" and isinstance(layout,list) and 1 <= len(layout) <= 200)
     roles = {}
     for item in layout:
         require(isinstance(item,dict) and set(item)=={"id","role"} and item["role"] in ROLES)
         key = item["id"]
         require(isinstance(key,str) and source.values.get(key,"").strip())
-        index = int(key.split(".")[0])
-        require(index not in roles)
-        roles[index] = item["role"]
+        require(key not in roles)
+        roles[key] = item["role"]
     require(list(roles.values()).count("title")==1)
+    original = source.values
     if changes != []:
         (_, raw), _ = source.edited(changes)
         source = Document("docx",raw)
@@ -92,25 +150,50 @@ def design(source, changes, layout):
     doc.documentElement.setAttribute("xmlns:w", WORD)
     paragraphs = elements(doc,WORD,"p")
     require(len(paragraphs)<=1500)
-    nonempty = {int(k.split(".")[0]) for k,v in source.values.items() if v.strip()}
-    require(roles.keys() <= nonempty)
-    assigned = {}
+    require(all(source.values[key].strip() for key in roles))
+    by_paragraph = {}
+    for key, text in source.values.items():
+        if text.strip():
+            index, _, line = key.partition(".")
+            by_paragraph.setdefault(int(index), {})[int(line or 1)] = key
+    assigned = dict(roles)
     for i, paragraph in enumerate(paragraphs,1):
-        role = roles.get(i,"body" if i in nonempty else "blank")
-        _paragraph(doc,paragraph,role)
-        if i in roles:
-            assigned[str(i)] = role
+        keys = by_paragraph.get(i,{})
+        first = next(iter(keys.values()), None)
+        role = roles.get(first, "body" if first else "blank")
+        if role in ("title","position"):
+            for key in keys.values():
+                assigned.setdefault(key,"detail")
+        lines = {n:assigned.get(key,"body") for n,key in keys.items()}
+        _paragraph(doc,paragraph,role,lines)
+    added = _insert_profile(doc, paragraphs, roles, profile, original) if profile is not None else 0
     parts = dict(source.parts)
     parts["word/document.xml"] = doc.toxml(encoding="utf-8")
     raw = archive(parts)
     reopened = Document("docx",raw)
-    require(reopened.values == source.values)
+    # Keep the original identifiers for comparison. Only the inserted row is extra.
+    def saved_key(key):
+        index, dot, line = key.partition(".")
+        return str(int(index)+1)+dot+line if added and int(index)>=added else key
+    expected = {saved_key(k):v for k,v in source.values.items()}
+    if added:
+        expected[str(added)] = profile["text"]
+    require(reopened.values == expected)
     saved = elements(reopened.trees["word/document.xml"],WORD,"p")
-    require(len(saved)==len(paragraphs))
-    for index, role in roles.items():
-        p = saved[index-1]
+    require(len(saved)==len(paragraphs)+bool(added))
+    styles = {saved_key(k):role for k,role in assigned.items()}
+    if added:
+        styles[str(added)] = "profile"
+    for key, role in styles.items():
         _, size, colour, _, _ = PALETTE[role]
-        for tag, val in (("sz",str(size)), ("color",colour)):
-            props = elements(p,WORD,tag)
-            require(props and all(v.getAttributeNS(WORD,"val")==val for v in props))
-    return ("upraveno.docx",raw), dict(reopened.payload(),layout=assigned)
+        for node in reopened.locations[key]:
+            run = node.parentNode
+            require(run.namespaceURI == WORD and run.localName == "r")
+            for tag, val in (("sz",str(size)), ("color",colour)):
+                props = elements(run,WORD,tag)
+                require(len(props)==1 and props[0].getAttributeNS(WORD,"val")==val)
+    result = dict(reopened.payload(), layout=assigned)
+    if added:
+        result["values"] = {k:reopened.values[saved_key(k)] for k in source.values}
+        result["profile"] = dict(text=reopened.values[str(added)],sources=profile["sources"])
+    return ("upraveno.docx",raw), result

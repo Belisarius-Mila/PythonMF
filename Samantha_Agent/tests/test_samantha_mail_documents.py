@@ -111,12 +111,46 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual(result["values"],original.values)
         self.assertEqual(office.package(copy,"docx")["word/document.xml"].count(b"<w:br/>"),3)
         for layout in ([],[title,title],[title,dict(id="4",role="detail")],
-                       [title,dict(id="2.1",role="section"),dict(id="2.2",role="detail")],
+                       [title,dict(id="2.1",role="section"),dict(id="2.1",role="detail")],
+                       [title,dict(id="2.1",role="title")],
                        [dict(title,xml="<w:p/>")],[title,dict(id="2.1",role="<w:t>")]):
             with self.subTest(layout=layout), self.assertRaises(ValueError):
                 design(office.Document("docx",raw),[],layout)
         with self.assertRaises(ValueError):
             design(office.Document("txt",b"Data"),[],[title])
+
+    def test_title_and_details_have_independent_styles_across_manual_breaks(self):
+        from app.samantha_mail.word_design import design
+        for separator in ('<w:br/>', '<w:cr/>', '</w:r><w:r><w:br/></w:r><w:r>'):
+            with self.subTest(separator=separator):
+                original = office.Document("docx", word_with_breaks(separator))
+                layout = [dict(id="2.1",role="title"),dict(id="2.4",role="subtitle")]
+                (_, raw), result = design(original,[edit("2.2","Středa")],layout)
+                self.assertEqual(result["layout"],{"2.1":"title","2.2":"detail","2.4":"subtitle"})
+                copy = office.Document("docx", raw)
+                self.assertEqual(copy.values,{**original.values,"2.2":"Středa"})
+                for key, size in (("2.1","48"),("2.2","20"),("2.4","26")):
+                    for node in copy.locations[key]:
+                        sz, = office.elements(node.parentNode,office.WORD,"sz")
+                        self.assertEqual(sz.getAttributeNS(office.WORD,"val"),size)
+                        self.assertEqual(bool(office.elements(node.parentNode,office.WORD,"b")),key=="2.1")
+
+    def test_profile_is_an_extra_paragraph_with_evidence_and_stable_review_keys(self):
+        from app.samantha_mail.word_design import design
+        layout = [dict(id="1",role="title"),dict(id="2.1",role="section")]
+        profile = dict(text="Zkušenost s přípravou termínů.",sources=["2.1","2.2"])
+        original = office.Document("docx",word_with_breaks())
+        (_, raw), result = design(original,[edit("2.2","Středa")],layout,profile)
+        actual = office.Document("docx",raw)
+        self.assertEqual(actual.values,{"1":"Nadpis","2":profile["text"],"3.1":"Termín",
+                                        "3.2":"Středa","3.4":"Cena","4":"Konec"})
+        self.assertEqual(result["profile"],profile)
+        self.assertEqual(result["values"],{**original.values,"2.2":"Středa"})
+        self.assertEqual(result["layout"],{"1":"title","2.1":"section"})
+        for update in (dict(text=""),dict(sources=[]),dict(sources=["2.3"]),dict(sources=["1","1"]),
+                       dict(text="A\nB"),dict(text="x"*281),dict(text="a@example.test"),dict(xml="test")):
+            with self.subTest(update=update), self.assertRaises(ValueError):
+                design(office.Document("docx",word_with_breaks()),[],layout,{**profile,**update})
 
     def test_edit_line_in_word_preserves_neighbours_and_blank_lines(self):
         for separator in ('<w:br/>', '<w:br w:type="textWrapping"/>', '<w:cr/>',
@@ -218,7 +252,8 @@ class OfficeTests(unittest.TestCase):
         driver = terra.Terra(lambda:nullcontext(client))
         role = {"model":"fixture","reasoning_effort":"high"}
         check = Mock()
-        responses = [dict(ok=True,draft=DRAFT,summary=SUMMARY,changes=[edit("1","Středa")]),dict(ok=True)]
+        responses = [dict(ok=True,draft=DRAFT,summary=SUMMARY,changes=[edit("1","Středa")]),
+                     dict(ok=True,issue="none")]
         client.send_text.side_effect = [SimpleNamespace(delivered=True,answer=json.dumps(v)) for v in responses]
         with patch.object(terra,"identity",return_value="account"),patch.object(terra,"selection",return_value=role), \
              patch.object(document_task.agent_roles,"assert_current"):
@@ -235,6 +270,26 @@ class OfficeTests(unittest.TestCase):
             self.assertFalse(cfg["permissions"][opts["permission_profile"]]["network"]["enabled"])
         payload = json.loads(client.send_text.call_args.kwargs["text"])
         self.assertEqual(payload["result"]["values"]["1"],"Středa")
+
+    def test_checker_requires_consistent_verdict_and_only_known_reasons(self):
+        client = Mock()
+        client.start_thread.return_value = "review"
+        driver = terra.Terra(lambda:nullcontext(client))
+        role = {"model":"fixture","reasoning_effort":"high"}
+        with patch.object(terra,"identity",return_value="account"),patch.object(terra,"selection",return_value=role), \
+             patch.object(document_task.agent_roles,"assert_current"),patch.object(document_task,
+                 "start_data_only_thread",return_value=dict(thread_id="review",permission_profile="restricted")):
+            for ok,issue in [(False,v) for v in document_task.ISSUES]+[
+                    (True,"facts"),(False,"none"),(True,"private@example.test"),(1,"none")]:
+                client.send_text.return_value = SimpleNamespace(
+                    delivered=True,answer=json.dumps(dict(ok=ok,issue=issue)))
+                with self.subTest(ok=ok,issue=issue), self.assertRaises(MailError) as caught:
+                    document_task.turn(driver,dict(role=role,account="account"),document_task.CHECK,
+                                       document_task.CHECK_SCHEMA,{},Mock())
+                if not ok and issue in document_task.ISSUES:
+                    self.assertEqual(caught.exception.stage,issue)
+                    self.assertIn(issue,documents.PROBLEMS)
+                self.assertNotIn("private",str(caught.exception))
 
 
 class DocumentTests(ReplyFixture):
@@ -422,7 +477,8 @@ class DocumentTests(ReplyFixture):
         part["headers"][1]["value"]="Podklady"
         part["parts"].append(dict(mimeType="text/plain",body={
             "data":base64.urlsafe_b64encode("a vylepši vzhled dokumentu.".encode()).decode()}))
-        self.output.update(layout=[dict(id="1",role="title"),dict(id="2",role="section")], draft="")
+        self.output.update(layout=[dict(id="1",role="title"),dict(id="2",role="section")],
+                           profile=dict(text="",sources=[]),draft="")
         self.advance()
         self.assertEqual(self.writer.send.call_count,2)
         worker, checker = self.turns.call_args_list
@@ -732,6 +788,47 @@ class DocumentTests(ReplyFixture):
         self.assertFalse(msg.is_multipart())
         self.assertTrue(self.new()["task"])
         self.assertEqual(self.new()["work_status"],"review")
+
+    def test_rejected_content_gets_one_fixed_reason_without_data_or_retry(self):
+        self.enable_docs()
+        self.forward()
+        self.turns.side_effect=[self.output,document_task.DocumentFailure("facts")]
+        self.advance()
+        self.advance()
+        self.assertEqual(self.turns.call_count,2)
+        self.assertEqual(self.writer.send.call_count,2)
+        msg = unpack(self.writer.send.call_args.args[0])
+        self.assertEqual(msg["To"],OWNER)
+        self.assertFalse(msg.is_multipart())
+        self.assertIn(documents.PROBLEMS["facts"],msg.get_content())
+        for text in (DRAFT,SUMMARY,"upřesni","cizi@example.test"):
+            self.assertNotIn(text,msg.get_content())
+        self.assertEqual(self.new()["work_status"],"facts")
+        self.assertTrue(self.new()["task"])
+
+    def test_invalid_layout_is_not_reported_as_owner_error(self):
+        self.enable_docs()
+        self.mode = "format_document"
+        self.forward(body="Uprav vzhled a vrať mi kopii.")
+        self.messages["new"]["payload"]["headers"][1]["value"]="Podklady"
+        self.output.update(layout=[dict(id="9",role="title")],profile=dict(text="",sources=[]),draft="")
+        self.advance()
+        self.turns.assert_called_once()
+        self.assertEqual(self.new()["work_status"],"copy")
+        msg = unpack(self.writer.send.call_args.args[0])
+        self.assertFalse(msg.is_multipart())
+        self.assertIn(documents.PROBLEMS["copy"],msg.get_content())
+
+    def test_worker_refusal_precedes_copy_and_review(self):
+        self.enable_docs()
+        self.forward()
+        self.turns.side_effect=MailError("unverified")
+        self.advance()
+        self.turns.assert_called_once()
+        self.assertEqual(self.new()["work_status"],"worker")
+        msg = unpack(self.writer.send.call_args.args[0])
+        self.assertFalse(msg.is_multipart())
+        self.assertIn(documents.PROBLEMS["worker"],msg.get_content())
 
     def test_stale_settings_or_forged_recipient_rejected(self):
         routes = MailRoutes(self.mail,clock=lambda:self.now)

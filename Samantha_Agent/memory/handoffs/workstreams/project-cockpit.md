@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-16 20:26 CET — Pošta Samanthy, ověření výsledku a sazba životopisu
+
+Verze 1e933c01 vydána. Živá žádost správně přečtena včetně přílohy. Kód review neumožňuje zpětně určit důvod odmítnutí. Místní oprava rozlišuje příčiny chyb a formátuje jednotlivé řádky Wordu. Při obsahové úpravě životopisu lze doplnit profesní profil podložený původními údaji.
+
+Při zkoušce na umělém dokumentu skutečná Terra nezávisle schválila výsledek, textutil přečetl přílohu ze simulovaného odeslání. Proces neopakuje staré podání. Po schválení vydat, ověřit na novém požadavku a zkontrolovat stránkování.
+
 ## 2026-12-16 19:58 CET — Pošta Samanthy, čtení přeposlané žádosti bez vlastního zadání
 
 Po vydání 61d515e2 Terra přečetla přeposlanou žádost. Prázdný úvod znemožnil doptání. Místní oprava umožňuje shrnout potřeby pisatele včetně vnořených citací a poslat ověřenému vlastníkovi jednu otázku. Pro zpracování stačí krátké zadání odkazující na přeposlaný text.

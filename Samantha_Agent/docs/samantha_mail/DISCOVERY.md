@@ -77,7 +77,11 @@ U neúplné bezpečné žádosti může Terra vybrat clarify. Pevný dotaz vlast
 
 U zprávy složené jen z přeposlaného textu dostává Terra i citace v rámci stávajícího limitu náhledu. Shrnuje potřeby pisatele včetně relevantních termínů. Samostatné schéma dovolí pouze dotaz na upřesnění nebo vynechání odpovědi. Místní kontrola navíc odmítne jiný výstup i při chybném rozhodnutí. K vyřízení stačí vlastníkův krátký pokyn odkazující na podrobnosti v přeposlaném e-mailu. V tom případě dostane původní text pracovní i kontrolní relace, příjemcem zůstává vlastník.
 
-Pro výslovné zadání změny vzhledu Wordu vrací ChatGPT vedle změn textu jen role odstavců. Písmo, velikosti, barvy a mezery určí místní kód. Před nezávislou kontrolou Terrou se znovu otevře výsledný DOCX, porovná text i zvýraznění. Automatická kontrola nehodnotí obraz stránky ve Wordu.
+Při výslovném zadání změny vzhledu Wordu vrací ChatGPT role jednotlivých textových řádků. Písmo, velikosti, barvy a mezery určí místní kód. U obsahové úpravy životopisu pro cílovou práci či ke zdůraznění předností lze doplnit jeden profesní profil do 280 znaků s odkazy na 1 až 8 původních řádků. Vkládá se za úvodní odstavec s názvem či jménem. U ostatních úloh zůstane prázdný.
+
+Před nezávislou kontrolou Terrou se znovu otevře výsledný DOCX a porovná se text, vložený odstavec i formátování vybraných řádků. Původní klíče pro porovnání se zachovají i po vložení profilu. Terra ověřuje také věcnou oporu profilu. Obraz stránky ve Wordu se neposuzuje. Počet modelových relací se nemění.
+
+Při neúspěchu se rozlišuje čtení vstupu, získání návrhu, kontrola průvodního textu, sestavení kopie a posouzení výsledku. Terra smí vrátit jen pevný kód důvodu a rozhodnutí. K vydání je nutné kladné rozhodnutí bez výhrad. Obsah návrhu ani volný modelový komentář se neukládají do evidence chyb. Starší souhrnný stav review zpětně přesnější důvod neprokazuje.
 
 ## Dřívější návrh pro širší okruh pisatelů
 

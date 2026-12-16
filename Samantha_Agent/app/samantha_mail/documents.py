@@ -21,7 +21,14 @@ BOUNDARY = re.compile(
 PROBLEMS = {
     "input":"Podklad se mi nepodařilo bezpečně přečíst. Pošli prosím jedinou jednoduchou přílohu "
             "DOCX, XLSX, TXT nebo textové PDF do 900 kB, bez maker, hesla a externích odkazů.",
-    "review":"Nepodařilo se mi ověřit úplné řešení. Zkontroluj prosím zadání i podklady a upřesni je.",
+    "worker":"Zadání jsem přečetla, ale od ChatGPT jsem nezískala použitelný výsledek.",
+    "response":"Připravené shrnutí nebo návrh odpovědi neprošly kontrolou. Výsledek proto neposílám.",
+    "copy":"Podklad jsem přečetla, ale z navržených změn se mi nepodařilo vytvořit a ověřit kopii souboru.",
+    "facts":"Při kontrole jsem nedokázala ověřit, že návrh zachovává původní fakta. Výsledek proto neposílám.",
+    "layout":"Při kontrole jsem našla problém v členění upraveného dokumentu. Kopii proto neposílám.",
+    "incomplete":"Připravený návrh nesplnil celé zadání. Neúplný výsledek proto neposílám.",
+    "safety":"Návrh neprošel bezpečnostní kontrolou. Výsledek proto neposílám.",
+    "review":"Návrh vznikl, ale závěrečná kontrola nepotvrdila jeho správnost. Výsledek proto neposílám.",
     "service":"Zpracování se přerušilo. Ověř prosím stav úkolu v Poště Samanthy.",
 }
 
@@ -284,7 +291,11 @@ def run(mail, mid, job, mode):
             try:
                 result = document_task.perform(mail.reviewer.driver,job["binding"],mode,request,context,
                                                doc,authorized)
-            except (MailError,ValueError):
+            except document_task.DocumentFailure as exc:
+                problem = exc.stage
+            except MailError as exc:
+                problem = "review" if exc.code=="unverified" else "service"
+            except ValueError:
                 problem = "review"
             except Exception:
                 problem = "service"
