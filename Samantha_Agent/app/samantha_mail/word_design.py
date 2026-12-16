@@ -85,12 +85,12 @@ def _line_runs(paragraph):
         yield start, current
 
 
-def _paragraph(doc, paragraph, role, lines):
+def _paragraph(doc, paragraph, role, lines, *, join_next=False):
     before, after = PALETTE[role][-2:]
     props = _properties(paragraph, "pPr")
     heading = role in ("title", "section", "position")
     changes = {"spacing":_element(doc,"spacing",before=before,after=after,line=264,lineRule="auto")}
-    if heading:
+    if heading or join_next:
         changes.update(keepNext=_element(doc,"keepNext"), keepLines=_element(doc,"keepLines"))
     if role == "profile":
         changes["keepLines"] = _element(doc,"keepLines")
@@ -157,6 +157,7 @@ def design(source, changes, layout, profile=None):
             index, _, line = key.partition(".")
             by_paragraph.setdefault(int(index), {})[int(line or 1)] = key
     assigned = dict(roles)
+    styles = {}
     for i, paragraph in enumerate(paragraphs,1):
         keys = by_paragraph.get(i,{})
         first = next(iter(keys.values()), None)
@@ -165,7 +166,21 @@ def design(source, changes, layout, profile=None):
             for key in keys.values():
                 assigned.setdefault(key,"detail")
         lines = {n:assigned.get(key,"body") for n,key in keys.items()}
-        _paragraph(doc,paragraph,role,lines)
+        styles[i] = (role,lines)
+    # Keep short job descriptions together instead of stranding the last
+    # bullet on the next page. Long descriptions can flow normally.
+    join_next = set()
+    for i,(role,_) in styles.items():
+        if role != "position":
+            continue
+        end = i+1
+        while end in styles and styles[end][0] in ("body","detail") and end <= i+4:
+            end += 1
+        if 2 <= end-i-1 <= 3 and sum(len(source.values[k]) for n in range(i+1,end)
+                                      for k in by_paragraph[n].values()) <= 450:
+            join_next.update(range(i+1,end-1))
+    for i, paragraph in enumerate(paragraphs,1):
+        _paragraph(doc,paragraph,*styles[i],join_next=i in join_next)
     added = _insert_profile(doc, paragraphs, roles, profile, original) if profile is not None else 0
     parts = dict(source.parts)
     parts["word/document.xml"] = doc.toxml(encoding="utf-8")

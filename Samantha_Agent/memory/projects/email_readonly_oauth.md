@@ -1,3 +1,9 @@
+## 2026-12-16 21:18 CET — Pošta Samanthy, původní příloha při upřesnění
+
+Míla schválil převzetí dokumentu z původní žádosti, společné vydání s opravou 4ef71adb a jednorázové vyřízení zastaveného upřesnění s doručením pouze sobě. Nová příloha má přednost. Jinak se musí prokázat jediná příloha, stejná ověřená adresa, otevřený původní úkol a přímá odpověď na přesný dotaz Samanthy v závěru vlákna. Obsah staré zprávy není novým zadáním. Samostatná kontrola skutečného návrhu před podáním je u ručního navázání povinná.
+
+Zkouška se skutečnou Terrou a simulovaným Gmailem načetla původní Word a vrátila ověřenou kopii. Při čtení reálného vlákna se potvrdilo proměnlivé attachmentId, stabilní část MIME a stejný soubor. Při sazbě držet krátký popis práce pohromadě. Ověřit účtenku p+n a potom podání výsledku. Nejisté odeslání ani zahájenou práci neopakovat.
+
 ## 2026-12-16 20:59 CET — Pošta Samanthy, ověření vlákna a chybějící příloha
 
 Po vydání 2782e948 živá kontrola ověřila rozpoznání upřesňující odpovědi. Soubor byl pouze v předchozí zprávě. Gmail přijal potvrzení, ale ve vrácené hlavičce References přibyla mezera před prvním identifikátorem. Ověření proto zastavilo úkol ještě před otevřením podkladu. Doručení do cílové schránky a zobrazení klientem se ověřují odděleně.

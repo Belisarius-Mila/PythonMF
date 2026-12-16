@@ -33,7 +33,8 @@ def text(value, relative):
     if value == "clarify" and not relative:
         return ("Ahoj Mílo,\n\nzprávu jsem dostala. Co přesně mám udělat a co ti mám poslat zpět? "
                 "Stačí mi krátká věta nad přeposlanou zprávou. Třeba „Sami, připrav mi návrh odpovědi.“ "
-                "Pokud mám pracovat se souborem, přilož ho k nové zprávě znovu.")
+                "Pokud už jsi mi poslal jeden soubor, odpověz přímo na tuto zprávu ze stejné adresy. "
+                "Jinak ho prosím přilož k zadání.")
     if value not in KINDS:
         raise MailError("invalid")
     body = ("Ahoj,\n\nděkuji, zpráva mi v pořádku dorazila." if relative else

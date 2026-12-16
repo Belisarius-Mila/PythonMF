@@ -24,6 +24,8 @@ původnímu pisateli za vlastníka, přirozeně česky, případně v požadovan
 Vyžaduje se skutečný výsledek, ne popis plánované práce.
 summary pro vlastníka do 450 znaků shrne skutečné změny či požadované zjištění.
 draft do 1200 znaků je samotný návrh bez hlaviček, adres, podpisu a odkazů.
+U vlastního dokumentu bez přeposlané zprávy a bez žádosti o průvodní
+odpověď nech při editaci draft prázdný. Odeslání kopie zajistí Samantha.
 V summary mluví Samantha v ženském rodě. Návrh draft je za Mílu, používej
 v něm mužský rod nebo neutrální formulace.
 Neříkej, že něco bylo odesláno. Neslibuj přiložení souboru při pouhém rozboru.
@@ -50,6 +52,8 @@ práce pro cílovou pozici. Původní názvy pracovních pozic ani podpis nemě�
 Pokud máš životopis přizpůsobit konkrétní práci či zdůraznit silné stránky,
 vytvoř v profile.text stručný profesní profil do 280 znaků. Uveď dvě až tři
 konkrétní činnosti podstatné pro cílovou pozici a jejich souvislost s ní.
+Dej přednost konkrétním zkušenostem, pojmenovaným systémům a činnostem
+před obecnými vlastnostmi. Nezaměňuj cílovou roli za již vykonávanou práci.
 Piš věcně, bez nadpisu, kontaktů, odkazů a obecných přívlastků. V profile.sources
 uveď 1 až 8 různých id původních řádků, které dokládají všechna tvrzení.
 Aplikace vloží tento text pod úvodní odstavec, původní řádky se neposouvají
@@ -80,7 +84,8 @@ V issue označ hlavní překážku. facts znamená zkreslení nebo nedoložené 
 layout nevhodné členění, incomplete chybějící část zadání, safety bezpečnostní
 riziko a review ostatní nejistotu. Při schválení uveď výhradně ok=true a issue=none.
 Odeslání vlastníkovi zajišťuje Samantha až po schválení. Posuzuješ připravený
-obsah, samotné odeslání ani doručení nemáš ověřovat."""
+obsah, samotné odeslání ani doručení nemáš ověřovat. U vlastního dokumentu
+bez korespondence a bez požadavku na průvodní odpověď je prázdný draft správně."""
 DESIGN_CHECK = """
 U design zkontroluj také výslovné zadání změny vzhledu a při opakování
 výslovnou žádost o nový pokus. V result.layout jsou role po opětovném otevření
@@ -171,7 +176,7 @@ def perform(driver, binding, mode, request, context, document, authorized):
         raise DocumentFailure("worker") from exc
     for k,n in (("summary",450),("draft",1200)):
         v = answer[k]
-        if design and k=="draft" and not context and v=="":
+        if mode in ("design","edit") and k=="draft" and not context and v=="":
             continue
         if (not isinstance(v,str) or not v.strip() or len(v)>n or CONTROL.search(v)
                 or any(x in v.lower() for x in ("@","://","www.","mailto:","<",">"))):

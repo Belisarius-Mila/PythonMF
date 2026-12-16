@@ -1,12 +1,14 @@
-"""Opt-in owner-only work on one fresh incoming message. No backlog or replay."""
+"""Owner-only document work. A verified clarification may use one prior attachment."""
 import base64
 import hashlib
 import json
 import re
 import secrets
+from email import policy
+from email.parser import BytesParser
 
 from app.file_persistence import atomic_write_json, exclusive_file_lock
-from . import delivery, document_task, family, hourly, office, MailError
+from . import delivery, document_task, family, hourly, office, receipts, MAX_SIZE, MailError
 from .local import account, digest
 from .message import headers, in_inbox, preview
 
@@ -163,17 +165,18 @@ def _one_part(part):
     return leaf
 
 
-def read_input(writer, mid, original):
+def _payload(writer, mid, original=None):
     msg = writer.message(mid, full=True)
     if msg.get("id") != mid or not in_inbox(msg):
         raise MailError("changed")
     payload = msg["payload"]
     detail = preview(payload)
-    if detail.get("truncated") or detail["text"] != original:
+    if detail.get("truncated") or (original is not None and detail["text"] != original):
         raise MailError("changed")
-    leaf = _one_part(payload)
-    if not leaf:
-        return None, ""
+    return payload
+
+
+def _file_type(leaf):
     name = leaf.get("filename","")
     office.require(re.fullmatch(r"[^/\\\x00-\x1f]{1,180}\.(docx|xlsx|pdf|txt)",name,re.I))
     ext = name.rsplit(".",1)[-1].lower()
@@ -181,6 +184,13 @@ def read_input(writer, mid, original):
     body = leaf["body"]
     size = body["size"]
     office.require(type(size) is int and 0 < size <= office.MAX_BYTES)
+    return ext
+
+
+def _read_file(writer, mid, leaf):
+    ext = _file_type(leaf)
+    body = leaf["body"]
+    size = body["size"]
     if "attachmentId" in body:
         office.require(not body.get("data"))
         body = writer.attachment(mid, body["attachmentId"])
@@ -192,7 +202,96 @@ def read_input(writer, mid, original):
     return office.Document(ext, raw), hashlib.sha256(raw).hexdigest()
 
 
-def _verify(mail, data, mid, job, token):
+def read_input(writer, mid, original):
+    leaf = _one_part(_payload(writer, mid, original))
+    return _read_file(writer, mid, leaf) if leaf else (None, "")
+
+
+def _open_question(data, original, row):
+    prior = data["rows"].get(original)
+    entry = data["terra"]["entries"].get(digest(original), {})
+    return bool(prior and prior["thread"] == row["thread"] and prior["sender"].lower() == row["sender"].lower()
+                and data["documents"]["since"] < prior["utc"] < row["utc"]
+                and entry.get("state") == "ready" and entry.get("task") and not entry.get("closed")
+                and entry.get("thread") == row["thread"] and entry.get("automatic")
+                and not entry.get("work_token") and not data.get("notes",{}).get("drafts",{}).get(original))
+
+
+def _linked_file(mail, data, mid, writer, text, *, acknowledged):
+    """Prove original -> our exact question -> direct reply, never search by subject."""
+    from .sync import current
+    row = data["rows"][mid]
+    out = mail.outbox
+    ledger = out.records(mail)
+    thread = writer.thread(row["thread"])
+    size = 4 if acknowledged else 3
+    tail = [x["id"] for x in thread["messages"][-size:]]
+    if thread["id"] != row["thread"] or len(tail) != size or tail[2] != mid or len(set(tail)) != size:
+        raise MailError("changed")
+    original, question = tail[:2]
+    if acknowledged:
+        ack = ledger.get(out.key(data,mid,receipt=True),{})
+        if ack.get("gmail_id") != digest(tail[3]) or ack.get("state") != "accepted" or ack.get("receipt") != "solution":
+            raise MailError("changed")
+    record = ledger.get(out.key(data,original,receipt=True),{})
+    if (not _open_question(data,original,row) or out.key(data,original) in ledger
+            or record.get("state") != "accepted" or record.get("receipt") != "clarify"
+            or record.get("gmail_id") != digest(question) or record.get("thread") != digest(row["thread"])):
+        raise MailError("changed")
+    mailbox = account(mail.root)
+    for key in (original,mid):
+        check = current(writer,key,receipt_mailbox=mailbox)
+        if (not check or not check["verified_direct"] or not check["pairable"] or not family.owner(data,check)
+                or check["sender"].lower() != row["sender"].lower() or check["reply"].lower() != row["sender"].lower()
+                or check["thread"] != row["thread"] or check["utc"] != data["rows"][key]["utc"]
+                or not 0 < check["size"] <= MAX_SIZE):
+            raise MailError("changed")
+    sent = out._matching_sent(writer,record,receipt_id=question)
+    if not sent:
+        raise MailError("changed")
+    ask = BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(sent["raw"]+"==="))
+    reply = _payload(writer,mid,text)
+    parent = str(ask["Message-ID"])
+    refs = headers(reply,"References")
+    if (not delivery.ID.fullmatch(parent) or headers(reply,"In-Reply-To") != [parent]
+            or (refs and (len(refs)!=1 or refs[0].split()[-1:] != [parent]))
+            or _one_part(reply) is not None):
+        raise MailError("changed")
+    payload = _payload(writer,original)
+    if (str(ask["In-Reply-To"]) != delivery.reference(payload)
+            or str(ask["To"]).lower() != row["sender"].lower() or ask.get("Cc")
+            or str(ask["From"]).lower() != mailbox.lower()):
+        raise MailError("changed")
+    leaf = _one_part(payload)
+    if not leaf:
+        raise MailError("changed")
+    _file_type(leaf)
+    # Gmail rotates attachmentId even between two reads of one message.
+    # Bind the immutable message + MIME part and all other metadata. Use
+    # the current download handle only for this read and hash the bytes.
+    stable = leaf
+    if "attachmentId" in leaf["body"] and re.fullmatch(r"[0-9]+(?:\.[0-9]+)*",leaf.get("partId","")):
+        stable = dict(leaf,body={k:v for k,v in leaf["body"].items() if k!="attachmentId"})
+    return (original,question,digest(json.dumps(stable,sort_keys=True))), leaf
+
+
+def link_question(mail,data,mid,source):
+    """Only the current instruction and a file flag enter classification."""
+    row = data["rows"][mid]
+    request, _ = split(source["text"])
+    if (not request or not source.get("clarification_allowed") or source.get("clarification_only")
+            or not any(_open_question(data,key,row) for key in data["rows"])):
+        return None
+    try:
+        link, _ = _linked_file(mail,data,mid,mail.outbox.ready(mail,data),source["text"],acknowledged=False)
+    except (MailError, ValueError, TypeError, KeyError):
+        return None
+    source.update(work=dict(request=request, files=True, forwarded=False, clarification=True),
+                  allow_proposal=False)
+    return link
+
+
+def _verify(mail, data, mid, job, token, *, resume=False):
     cfg = data.get("documents")
     state = data.get("terra",{})
     entry = state.get("entries",{}).get(digest(mid),{})
@@ -208,7 +307,8 @@ def _verify(mail, data, mid, job, token):
             or not family.owner(data,row) or family.member(data,row) or not row["pairable"]
             or entry.get("state")!="ready" or not entry.get("task") or entry.get("closed")
             or entry.get("work_token")!=token or entry.get("picture")
-            or entry.get("work_status")!=("running" if token else "waiting")
+            or entry.get("work_status")!=("running" if token else "stopped" if resume else "waiting")
+            or (job.get("link") and not _open_question(data,job["link"][0],row))
             or entry.get("thread")!=row["thread"] or not entry["until"]>now
             or data.get("notes",{}).get("drafts",{}).get(mid) or mail.stop.is_set()):
         raise MailError("cancelled")
@@ -233,6 +333,12 @@ def _source(mail, data, mid):
 def _finish(mail, data, mid, job, token, result, problem):
     entry = _verify(mail,data,mid,job,token)
     ledger,writer,row,part = _source(mail,data,mid)
+    if job.get("link"):
+        link, _ = _linked_file(mail,data,mid,writer,job["source"]["text"],acknowledged=True)
+        if link != job["link"]:
+            raise MailError("changed")
+        # Recheck the end of the conversation after looking up the original.
+        ledger,writer,row,part = _source(mail,data,mid)
     if problem:
         result = ("Ahoj Mílo,\n\n"+PROBLEMS[problem]+"\n\nÚkol zůstává otevřený.\n\nSamantha · AI asistentka",None)
     text, attachment = result
@@ -243,10 +349,47 @@ def _finish(mail, data, mid, job, token, result, problem):
     entry["work_status"] = problem or status
     if problem or status!="accepted":
         entry["attention"] = True
+    elif job.get("link"):
+        data["terra"]["entries"][digest(job["link"][0])]["closed"] = True
     atomic_write_json(mail.path,data)
 
 
+def resume_clarification(mail, mid, original, *, confirmed, inspect_copy):
+    """Terminal only: finish a confirmed, stopped clarification before its first claim."""
+    if confirmed is not True or not callable(inspect_copy):
+        raise MailError("forbidden")
+    with exclusive_file_lock(mail.root / "transaction",timeout=40):
+        data = mail._load()
+        row = data["rows"].get(mid)
+        entry = data.get("terra",{}).get("entries",{}).get(digest(mid),{})
+        if (not row or not data.get("documents") or not hourly.active(data)
+                or entry.get("work_status")!="stopped" or "work_token" in entry or "work_input" in entry
+                or not entry.get("automatic") or not entry.get("acknowledge") or not entry.get("task")
+                or entry.get("closed") or not family.owner(data,row)):
+            raise MailError("changed")
+        assessment = mail.reviewer.detail(data,mid,account(mail.root)).get("assessment",{})
+        mode = MODES.get(assessment.get("deliverable"))
+        if (mode not in ("edit","design") or assessment.get("handling")!="routine"
+                or assessment.get("decision")!="reply" or receipts.kind(assessment)!="solution"):
+            raise MailError("unverified")
+        _,writer,_,_ = _source(mail,data,mid)
+        text = preview(_payload(writer,mid))["text"]
+        request, _ = split(text)
+        link, _ = _linked_file(mail,data,mid,writer,text,acknowledged=True)
+        if not request or link[0]!=original:
+            raise MailError("changed")
+        source = dict(owner=True, text=text, work=dict(request=request,files=True,clarification=True))
+        job = dict(source=source,documents=data["documents"]["generation"],link=link,
+                   authority=hourly.binding(data,mid),candidate=True,binding=data["terra"]["binding"])
+        _verify(mail,data,mid,job,None,resume=True)
+    _run(mail,mid,job,mode,inspect_copy=inspect_copy)
+
+
 def run(mail, mid, job, mode):
+    _run(mail,mid,job,mode,inspect_copy=None)
+
+
+def _run(mail, mid, job, mode, *, inspect_copy):
     """Claim once under the mailbox lock. No lock during parsing and inference."""
     token = secrets.token_hex(16)
     lock = mail.root / "transaction"
@@ -255,7 +398,7 @@ def run(mail, mid, job, mode):
     try:
         with exclusive_file_lock(lock,timeout=40):
             data = mail._load()
-            entry = _verify(mail,data,mid,job,None)
+            entry = _verify(mail,data,mid,job,None,resume=inspect_copy is not None)
             _,writer,_,_ = _source(mail,data,mid)
             entry.update(work_token=token,work_status="running")
             atomic_write_json(mail.path,data)
@@ -264,7 +407,15 @@ def run(mail, mid, job, mode):
             authorized()
             source = job["source"]
             request, context = split(source["text"])
-            doc, file_hash = read_input(writer,mid,source["text"])
+            if job.get("link"):
+                link, leaf = _linked_file(mail,mail._load(),mid,writer,source["text"],acknowledged=True)
+                if link != job["link"] or mode not in ("edit","design") or job.get("repeat"):
+                    raise MailError("changed")
+                authorized()
+                doc, file_hash = _read_file(writer,link[0],leaf)
+                context = ""
+            else:
+                doc, file_hash = read_input(writer,mid,source["text"])
             if (not request or request!=source["work"]["request"] or (mode in ("edit","design") and doc is None)
                     or (source["work"]["files"] and not doc and not context)):
                 raise ValueError
@@ -279,7 +430,10 @@ def run(mail, mid, job, mode):
             with exclusive_file_lock(lock, timeout=40):
                 data = mail._load()
                 entry = _verify(mail,data,mid,job,token)
-                entry["work_input"] = digest(json.dumps([mid,mode,request,context,file_hash]))
+                inputs = [mid,mode,request,context,file_hash]
+                if job.get("link"):
+                    inputs.append(job["link"])
+                entry["work_input"] = digest(json.dumps(inputs))
                 atomic_write_json(mail.path,data)
         except MailError as exc:
             if exc.code in ("cancelled","changed","reauth","scope","account"):
@@ -299,6 +453,11 @@ def run(mail, mid, job, mode):
                 problem = "review"
             except Exception:
                 problem = "service"
+        if inspect_copy is not None:
+            if problem:
+                raise document_task.DocumentFailure(problem)
+            if not result or not result[1] or inspect_copy(*result) is not True:
+                raise MailError("unverified")
         with exclusive_file_lock(lock,timeout=40):
             _finish(mail,mail._load(),mid,job,token,result,problem)
     except Exception:
@@ -313,3 +472,5 @@ def run(mail, mid, job, mode):
                     atomic_write_json(mail.path,data)
         except Exception:
             pass
+        if inspect_copy is not None:
+            raise

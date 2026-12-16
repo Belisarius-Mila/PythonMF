@@ -4558,3 +4558,20 @@ Ověřit nový požadavek s přiloženým souborem a doručení odpovědi v cíl
 
 **Technický důkaz**
 Původní potvrzení prošlo místním čtením po sjednocení mezer v References. Testy blokují změny obsahu, pořadí a cizí identifikátor. Skutečná Terra se simulovanou poštou vyvolala při chybějící příloze jediný dotaz bez stažení souboru či spuštění práce.
+
+## 2026-12-16 21:18 CET — Pošta Samanthy, původní příloha při upřesnění
+
+**Hotovo**
+Přímá odpověď na ověřený dotaz Samanthy může využít jedinou původní přílohu stejného vlastníka. Nový soubor má přednost. Krátké popisy pracovních pozic se při sazbě drží pohromadě.
+
+**Rozhodnutí**
+Míla schválil oba související commity k vydání a jeden ověřený výsledek předchozího zastaveného požadavku. K navázání je nutné potvrzené přijetí bez dosavadního pokusu o zpracování dokumentu či odeslání výsledku.
+
+**Další krok**
+Ověřit vydání obou oprav a provést schválenou zkoušku s kontrolou kopie před odesláním.
+
+**Navrhované další kroky**
+Po ověření výsledného podání porovnat příjem v cílové schránce včetně nevyžádané pošty. Neopakovat podání.
+
+**Technický důkaz**
+92 testů dokumentů a obrázků. Při simulaci pošty se skutečnou Terrou byla jednou použita původní příloha a schválená kopie prošla kontrolou textutil. Přístup k příloze selže při jiné adrese, změně vlákna, nejednoznačnosti nebo chybějícím potvrzení. Místní ověření totožnosti zdroje při opakovaném načtení prošlo.

@@ -75,7 +75,13 @@ Pro multipart/mixed se berou textové úseky v pořadí zprávy, u alternativ m�
 
 U neúplné bezpečné žádosti může Terra vybrat clarify. Pevný dotaz vlastníkovi používá stejnou evidenci, kontrolu vlákna a limity jako potvrzení příjmu. Nestahuje přílohu ani neslibuje výsledek. Vyžaduje aktivní práci s dokumenty a přímou ověřenou vlastní adresu.
 
-Při požadavku na změnu souboru kontroluje aplikace dostupnost přílohy v rozebrané zprávě. Hlavička multipart/mixed sama přítomnost souboru nedokládá. Chybí-li soubor, místo příslibu se použije jediná pevná žádost o přílohu pouze vlastníkovi. Pracovní relace se nespouštějí.
+Při požadavku na změnu souboru kontroluje aplikace dostupnost přílohy v rozebrané zprávě. Hlavička multipart/mixed sama přítomnost souboru nedokládá. Přednost má nová příloha. Chybí-li ověřený soubor, místo příslibu se použije jediná pevná žádost o přílohu pouze vlastníkovi. Pracovní relace se nespouštějí.
+
+U přímé odpovědi na dotaz k zadání lze použít jedinou přílohu původní otevřené žádosti ze stejné ověřené adresy po zapnutí dokumentů. Konec vlákna musí obsahovat po sobě původní zprávu, potvrzený dotaz Samanthy a novou odpověď přes In-Reply-To. Po potvrzení nové žádosti se ověřuje i čtvrtá zpráva. Shoda předmětu nestačí. Při výběru souboru se pracovnímu modelu nepřidává text dřívější zprávy. Použije se aktuální pokyn bez citace dotazu.
+
+Před čtením i odesláním se znovu ověří oba zdroje, podání a vazba souboru na zprávu a část MIME. Gmail může měnit attachmentId, proto se při stabilním partId používá aktuální údaj ke stažení. Obsah stažené přílohy vstupuje do otisku úlohy. Úspěšné podání uzavře i původní dotaz.
+
+Terminálové resume_clarification vyžaduje samostatné potvrzení, konkrétní dvojici zpráv a prohlídku hotové kopie před podáním. Smí navázat pouze na zastavené vyřízení s prokázaným potvrzením a bez pokusu o otevření souboru či podání výsledku. Ověření se neopakuje z fronty. Chybějící či nejisté potvrzení, již převzatý úkol nebo záznam o odeslání navázání zastaví.
 
 U přijatého potvrzení se shodným interním ID Gmailu může být po zalomení hlavičky References odlišný počet mezer či tabulátorů. Aplikace před opětovným porovnáním otisku sjednotí jen tyto oddělovače platných identifikátorů. Změna jejich hodnot či pořadí, adresáta nebo těla zprávy ověření zastaví. U nejistého odeslání se tato úprava nepoužije.
 

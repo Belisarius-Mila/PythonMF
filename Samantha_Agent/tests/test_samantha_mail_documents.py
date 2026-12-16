@@ -186,6 +186,16 @@ class OfficeTests(unittest.TestCase):
             with self.subTest(update=update), self.assertRaises(ValueError):
                 design(office.Document("docx",word_with_breaks()),[],layout,{**profile,**update})
 
+    def test_short_position_description_keeps_its_last_line(self):
+        from app.samantha_mail.word_design import design
+        layout = [dict(id="1",role="title"),dict(id="2",role="position"),dict(id="5",role="section")]
+        doc=office.Document("docx",office.plain_word("Životopis\nTechnik\nŠkolení\nOpravy\nKurzy"))
+        (_, raw),_ = design(doc,[],layout)
+        saved = office.Document("docx",raw)
+        paragraphs = office.elements(saved.trees["word/document.xml"],office.WORD,"p")
+        self.assertTrue(office.elements(paragraphs[2],office.WORD,"keepNext"))
+        self.assertFalse(office.elements(paragraphs[3],office.WORD,"keepNext"))
+
     def test_edit_line_in_word_preserves_neighbours_and_blank_lines(self):
         for separator in ('<w:br/>', '<w:br w:type="textWrapping"/>', '<w:cr/>',
                           '</w:r><w:r><w:br/></w:r><w:r>'):
@@ -602,6 +612,199 @@ class DocumentTests(ReplyFixture):
         self.assertFalse(delivered.is_multipart())
         self.assertIn(DRAFT,delivered.get_content())
         self.writer.attachment.assert_not_called()
+
+    def question_thread(self, *, new_file=False):
+        from app.samantha_mail.local import digest
+        from app.samantha_mail.message import metadata
+        from copy import deepcopy
+        self.enable_docs()
+        self.forward(body="Podklad k úpravě")
+        original = deepcopy(self.messages["new"])
+        original.update(id="original",internalDate=str((self.now+20)*1000))
+        for h in original["payload"]["headers"]:
+            if h["name"]=="Message-ID":
+                h["value"]="<original@example.test>"
+        prior=metadata(original)
+        data=self.mail._load()
+        data["rows"]["original"]=prior
+        data["terra"]["entries"][digest("original")]=dict(state="ready",task=True,utc=prior["utc"],
+            thread=prior["thread"],automatic=True,until=self.now+3600)
+        atomic_write_json(self.mail.path,data)
+        envelope,ask=delivery.compose(ADDRESS,prior,original["payload"],"Co mám upravit?","",
+                                     "ask",self.now+30,True)
+        self.question = dict(envelope,id="question",labelIds=["SENT"])
+        key=self.mail.outbox.key(data,"original",receipt=True)
+        receipt=dict(state="accepted",receipt="clarify",thread=digest(prior["thread"]),utc=self.now+30,
+                     proof=delivery.body_digest(ask),message_id=str(ask["Message-ID"])[1:-1],
+                     gmail_id=digest("question"))
+        atomic_write_json(self.root/"deliveries.json",{key:receipt})
+        self.messages["original"]=original
+        self.forward(body="Uprav text i vzhled Wordu a vrať mi ho.\n> Co mám upravit?",file=new_file)
+        part = self.messages["new"]["payload"]
+        part["headers"][1]["value"] = "Re: Podklady"
+        part["headers"].extend([dict(name=n,value=str(ask["Message-ID"])) for n in ("References","In-Reply-To")])
+        self.tail[:0]=[{"id":"original"},{"id":"question"}]
+        self.writer.sent.side_effect=lambda mid,gmail_id: (self.question if gmail_id=="question"
+                                                            else self.writer.sent.return_value)
+        self.mode="format_document"
+        self.output.update(layout=[dict(id="1",role="title")],profile=dict(text="",sources=[]),draft="")
+
+    def test_direct_answer_uses_the_one_original_only_after_verified_receipt(self):
+        from app.samantha_mail.local import digest
+        self.question_thread()
+        self.advance()
+        self.advance()
+        source=self.model.read.call_args.args[1]
+        self.assertTrue(source["work"]["clarification"])
+        self.assertNotIn("Podklad k úpravě",json.dumps(source,ensure_ascii=False))
+        self.assertEqual(self.writer.send.call_count,2)
+        self.writer.attachment.assert_called_once_with("original","file1")
+        self.assertEqual(self.turns.call_count,2)
+        for call in self.turns.call_args_list:
+            self.assertEqual(call.args[4]["context"],"")
+            self.assertNotIn("Co mám upravit",call.args[4]["request"])
+        msg=unpack(self.writer.send.call_args.args[0])
+        self.assertEqual(msg["To"],OWNER)
+        self.assertIsNone(msg["Cc"])
+        self.assertIsNone(msg["Bcc"])
+        part,=msg.iter_attachments()
+        self.assertEqual(office.Document("docx",part.get_payload(decode=True)).values["2"],"Středa")
+        self.assertTrue(self.mail._load()["terra"]["entries"][digest("original")]["closed"])
+
+    def test_unrelated_or_ambiguous_prior_document_is_never_fetched(self):
+        from copy import deepcopy
+        from app.samantha_mail.local import digest
+        from app.samantha_mail.message import metadata,preview
+        self.question_thread()
+        messages,tail=deepcopy(self.messages),deepcopy(self.tail)
+        data=self.mail._load()
+        data["rows"]["new"]=metadata(self.messages["new"])
+        text=preview(self.messages["new"]["payload"])["text"]
+        for fault in ("wrong_parent","stranger","missing","extra","closed","newer","unverified","changed_file",
+                      "other_thread","expired_consent","different_receipt"):
+            self.messages,self.tail=deepcopy(messages),deepcopy(tail)
+            d=deepcopy(data)
+            original=self.messages["original"]
+            if fault=="wrong_parent":
+                self.messages["new"]["payload"]["headers"][-1]["value"]="<unrelated@example.test>"
+            elif fault=="stranger":
+                original["payload"]["headers"][0]["value"]="another@example.test"
+            elif fault=="missing":
+                original["payload"]["parts"].pop()
+            elif fault=="extra":
+                original["payload"]["parts"].append(deepcopy(original["payload"]["parts"][-1]))
+            elif fault=="closed":
+                d["terra"]["entries"][digest("original")]["closed"]=True
+            elif fault=="newer":
+                self.tail.append({"id":"other"})
+            elif fault=="unverified":
+                original["labelIds"]=["TRASH"]
+            elif fault=="changed_file":
+                original["payload"]["parts"][-1]["filename"]="unsafe.docm"
+            elif fault=="other_thread":
+                original["threadId"]="other"
+            elif fault=="expired_consent":
+                d["documents"]["since"]=self.now+50
+            else:
+                self.tail[1]["id"]="other"
+            with self.subTest(fault=fault):
+                source=dict(text=text,clarification_allowed=True)
+                self.assertIsNone(documents.link_question(self.mail,d,"new",source))
+                self.assertNotIn("work",source)
+        self.writer.attachment.assert_not_called()
+        self.writer.send.assert_not_called()
+
+    def test_new_attachment_always_takes_priority_over_question(self):
+        self.question_thread(new_file=True)
+        self.output["draft"]=DRAFT
+        self.advance()
+        self.writer.attachment.assert_called_once_with("new","file1")
+        self.assertNotIn("clarification",self.model.read.call_args.args[1]["work"])
+
+    def test_link_change_after_review_keeps_result_private(self):
+        self.question_thread()
+        def intervene(*args):
+            answer=self.turn(*args)
+            if self.turns.call_count==2:
+                self.tail.append({"id":"intervening"})
+            return answer
+        self.turns.side_effect=intervene
+        self.advance()
+        self.assertEqual(self.turns.call_count,2)
+        self.writer.send.assert_called_once()
+
+    def test_confirmed_resume_never_repeats_a_send_or_claim(self):
+        from app.samantha_mail.local import digest
+        self.question_thread()
+        with patch.object(documents,"_source",side_effect=MailError("changed")):
+            self.advance()
+        self.assertEqual(self.mail._load()["terra"]["entries"][digest("new")]["work_status"],"stopped")
+        inspect=Mock(return_value=True)
+        def resume(confirmed=True):
+            documents.resume_clarification(self.mail,"new","original",confirmed=confirmed,inspect_copy=inspect)
+        with self.assertRaises(MailError):
+            resume(False)
+        with self.assertRaises(MailError):
+            documents.resume_clarification(self.mail,"new","other",confirmed=True,inspect_copy=inspect)
+        self.writer.send.assert_called_once()
+        self.writer.attachment.assert_not_called()
+        resume()
+        inspect.assert_called_once()
+        with self.assertRaises(MailError):
+            resume()
+        self.writer.attachment.assert_called_once_with("original","file1")
+        self.assertEqual(self.writer.send.call_count,2)
+        self.assertEqual(self.turns.call_count,2)
+
+    def test_rejected_inspection_is_never_delivered_or_reclaimed(self):
+        self.question_thread()
+        with patch.object(documents,"_source",side_effect=MailError("changed")):
+            self.advance()
+        for approved in (False,True):
+            with self.assertRaises(MailError):
+                documents.resume_clarification(self.mail,"new","original",confirmed=True,
+                                               inspect_copy=lambda *_:approved)
+        self.writer.attachment.assert_called_once_with("original","file1")
+        self.writer.send.assert_called_once()
+        self.assertEqual(self.turns.call_count,2)
+
+    def test_change_in_original_file_after_receipt_prevents_work(self):
+        self.question_thread()
+        leaf=self.messages["original"]["payload"]["parts"][-1]
+        leaf["partId"]="1.2"
+        def substitute(envelope):
+            status=self.send(envelope)
+            leaf["partId"]="2.2"
+            return status
+        self.writer.send.side_effect=substitute
+        self.advance()
+        self.writer.attachment.assert_not_called()
+        self.turns.assert_not_called()
+        self.writer.send.assert_called_once()
+
+    def test_attachment_handle_can_rotate_on_the_exact_gmail_part(self):
+        self.question_thread()
+        leaf=self.messages["original"]["payload"]["parts"][-1]
+        leaf["partId"]="1.2"
+        def rotate(envelope):
+            status=self.send(envelope)
+            leaf["body"]["attachmentId"]="fresh-download-id"
+            return status
+        self.writer.send.side_effect=rotate
+        self.advance()
+        self.writer.attachment.assert_called_once_with("original","fresh-download-id")
+        self.assertEqual(self.writer.send.call_count,2)
+        self.assertEqual(self.turns.call_count,2)
+
+    def test_edit_after_question_does_not_require_a_letter_to_self(self):
+        self.question_thread()
+        self.mode="edit_document"
+        self.advance()
+        self.writer.attachment.assert_called_once_with("original","file1")
+        self.assertEqual(self.writer.send.call_count,2)
+        msg=unpack(self.writer.send.call_args.args[0])
+        self.assertNotIn("Návrh odpovědi",msg.get_body().get_content())
+        self.assertEqual(len(list(msg.iter_attachments())),1)
 
     def test_reply_without_requested_word_asks_for_file_once_without_promise(self):
         self.enable_docs()

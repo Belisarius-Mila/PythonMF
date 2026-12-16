@@ -98,9 +98,11 @@ Když výsledek neprojde kontrolou, v e-mailu a Cockpitu uvidíš, kde se zpraco
 
 Pošta čte i text za přílohou. Při opakování přilož dokument znovu a napiš, že chceš tentýž úkol zopakovat. Ve stejném vlákně může Samantha ověřit úplnou citaci tvého původního zadání proti jedné dřívější neúspěšné žádosti ze stejné adresy. Cizí přeposlaná zpráva ani samotná citace úkol nespustí. Nejjistější je napsat celý vlastní pokyn před citaci.
 
-Když přepošleš běžnou žádost bez vlastního pokynu, Terra shrne, co pisatel potřebuje. Samantha se tě jednou zeptá, co má udělat. V Poště Samanthy uvidíš **Čekám na upřesnění zadání**. Samotný dotaz je bez kopie a bez přílohy. V nové zprávě připoj potřebný soubor i původní text a nad něj napiš svůj pokyn. Starší zpráva se sama nespustí. U rizikové nebo neověřené zprávy se dotaz neposílá.
+Když přepošleš běžnou žádost bez vlastního pokynu, Terra shrne, co pisatel potřebuje. Samantha se tě jednou zeptá, co má udělat. V Poště Samanthy uvidíš **Čekám na upřesnění zadání**. Samotný dotaz je bez kopie a bez přílohy. U rizikové nebo neověřené zprávy se dotaz neposílá.
 
-Pokud požádáš o úpravu dokumentu a v odpovědi chybí samotný soubor, Samantha si ho vyžádá. V Cockpitu uvidíš **Čekám na přílohu k zadání**. Pošli zadání a dokument společně, i když původní přílohu stále vidíš ve vlákně. Samotný návrh odpovědi na přeposlaný text přílohu nevyžaduje.
+Pokud už jsi poslal jeden dokument a Samantha se zeptala na zadání, použij **Odpovědět** přímo na její dotaz ze stejné vlastní adresy. Napiš úplný pokyn k úpravě. Samantha dohledá původní soubor i v případě, že telefon přílohu do odpovědi nevloží. Nová příloha má vždy přednost. Výsledek přijde pouze tobě.
+
+Obě zprávy musí stále být v doručené poště, ve stejném vlákně a bez další zprávy mezi nimi a dotazem. Pokud vazbu nelze ověřit, Samantha si místo příslibu výsledku vyžádá soubor. V Cockpitu uvidíš **Čekám na přílohu k zadání**. V takovém případě pošli zadání a přílohu společně. Starší úkol se sám nespustí.
 
 ### Zapnutí a vypnutí
 

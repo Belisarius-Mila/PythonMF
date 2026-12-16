@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-16 21:18 CET — Pošta Samanthy, původní příloha při upřesnění
+
+Schváleno převzetí jediné přílohy při přímé odpovědi vlastníka na dotaz Samanthy, p+n obou oprav a jeden konkrétní pokus s kontrolou před podáním. Ověřena vazba skutečného vlákna a opakované čtení metadat při změně identifikátoru ke stažení. Umělý dokument prošel oběma modely a simulovaným odesláním jen vlastníkovi.
+
+U provozního kroku ověřit účtenku vydání, stav původního potvrzení a výsledného podání i doručení. Neopakovat již převzatou úlohu, ani když výsledek není vidět v klientovi.
+
 ## 2026-12-16 20:59 CET — Pošta Samanthy, ověření vlákna a chybějící příloha
 
 Verze 2782e948 vydána. Živé potvrzení se nepodařilo rozpoznat kvůli zalomení References. Místní ověření stejné zprávy nyní prochází s úplnou kontrolou otisku. Další překážkou je chybějící příloha v odpovědi. Při zkoušce se skutečnou Terrou a simulovaným Gmailem Samantha jednou požádala o soubor bez příslibu výsledku.

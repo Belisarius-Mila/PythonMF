@@ -193,8 +193,9 @@ class Hourly:
             source["owner"] = True
         from . import documents
         work = documents.offer(mail,data,row,source,files) if candidate and owner else None
+        link = documents.link_question(mail,data,mid,source) if work and not detail["files"] else None
         return dict(source=source, thread=row["thread"], mailbox=mailbox, binding=data["terra"]["binding"],
-                    documents=work,
+                    documents=work, link=link,
                     relative=relative, files=files, has_attachment=bool(detail["files"]),
                     authority=binding(data, mid), candidate=candidate,
                     create=not any("box" in e for e in data["terra"]["entries"].values()))
@@ -284,7 +285,7 @@ class Hourly:
                     authorized = bool(job.get("documents") and unchanged and job["candidate"]
                                       and job["source"].get("owner") and not job["relative"]
                                       and data.get("documents",{}).get("generation")==job["documents"])
-                    if (authorized and not job["has_attachment"] and receipt=="solution"
+                    if (authorized and not job["has_attachment"] and not job.get("link") and receipt=="solution"
                             and result.get("handling")=="routine" and result.get("decision")=="reply"
                             and result.get("deliverable") in ("edit_document","format_document")):
                         # The model names the requested work. Only the MIME data proves a file exists.
@@ -311,6 +312,8 @@ class Hourly:
                             and result.get("handling")=="routine"):
                         work_mode = documents.MODES.get(result.get("deliverable"))
                         if work_mode:
+                            if work_mode == "read":
+                                job["link"] = None
                             job["repeat"] = result.get("repeat") is True
                             entry["work_status"] = "waiting"
                     entry["safe_image"] = bool(entry["image"] and unchanged and job["candidate"]
