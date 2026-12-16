@@ -195,7 +195,8 @@ class Hourly:
         work = documents.offer(mail,data,row,source,files) if candidate and owner else None
         return dict(source=source, thread=row["thread"], mailbox=mailbox, binding=data["terra"]["binding"],
                     documents=work,
-                    relative=relative, files=files, authority=binding(data, mid), candidate=candidate,
+                    relative=relative, files=files, has_attachment=bool(detail["files"]),
+                    authority=binding(data, mid), candidate=candidate,
                     create=not any("box" in e for e in data["terra"]["entries"].values()))
 
     def reply(self, mail, data, mid, fields):
@@ -210,7 +211,7 @@ class Hourly:
         receipt = receipts.kind(value) if entry.get("acknowledge") else ""
         if entry.get("acknowledge") and not receipt:
             return
-        if receipt == "clarify":
+        if receipt in receipts.QUESTIONS:
             from . import documents
             cfg = data.get("documents", {})
             if (not cfg or cfg["generation"] != fields.get("documents") or data.get("writer_error")
@@ -283,7 +284,15 @@ class Hourly:
                     authorized = bool(job.get("documents") and unchanged and job["candidate"]
                                       and job["source"].get("owner") and not job["relative"]
                                       and data.get("documents",{}).get("generation")==job["documents"])
-                    if receipt=="clarify" and not (authorized and job["source"].get("clarification_allowed")):
+                    if (authorized and not job["has_attachment"] and receipt=="solution"
+                            and result.get("handling")=="routine" and result.get("decision")=="reply"
+                            and result.get("deliverable") in ("edit_document","format_document")):
+                        # The model names the requested work. Only the MIME data proves a file exists.
+                        result.update(kind="request", receipt="message", deliverable="clarify",
+                                      missing_file=True, proposal="", image_brief="",
+                                      reason="Zadání je jasné, v této zprávě chybí soubor k úpravě.")
+                        receipt = receipts.kind(result)
+                    if receipt in receipts.QUESTIONS and not (authorized and job["source"].get("clarification_allowed")):
                         receipt = ""
                     requested = result.get("deliverable", "none") != "none"
                     answer = (same_family and not requested and not job["files"] and bool(result.get("proposal"))

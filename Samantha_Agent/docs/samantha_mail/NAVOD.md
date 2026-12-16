@@ -100,6 +100,8 @@ Pošta čte i text za přílohou. Při opakování přilož dokument znovu a nap
 
 Když přepošleš běžnou žádost bez vlastního pokynu, Terra shrne, co pisatel potřebuje. Samantha se tě jednou zeptá, co má udělat. V Poště Samanthy uvidíš **Čekám na upřesnění zadání**. Samotný dotaz je bez kopie a bez přílohy. V nové zprávě připoj potřebný soubor i původní text a nad něj napiš svůj pokyn. Starší zpráva se sama nespustí. U rizikové nebo neověřené zprávy se dotaz neposílá.
 
+Pokud požádáš o úpravu dokumentu a v odpovědi chybí samotný soubor, Samantha si ho vyžádá. V Cockpitu uvidíš **Čekám na přílohu k zadání**. Pošli zadání a dokument společně, i když původní přílohu stále vidíš ve vlákně. Samotný návrh odpovědi na přeposlaný text přílohu nevyžaduje.
+
 ### Zapnutí a vypnutí
 
 1. V **Poště Samanthy** rozbal nastavení odpovědí. Potřebuješ zapnutou Terru, odesílání, potvrzování příjmu a rozpoznávání vlastních adres.

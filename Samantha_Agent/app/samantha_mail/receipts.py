@@ -7,6 +7,7 @@ from .local import digest
 from .message import headers
 
 KINDS = ("message", "information", "solution")
+QUESTIONS = ("clarify", "attachment")
 TASKS = {"information", "solution"}
 
 
@@ -16,14 +17,19 @@ def kind(result):
             or result.get("decision") == "review"):
         return ""
     if result.get("deliverable") == "clarify":
-        return "clarify" if (value == "message" and result.get("handling")=="routine"
-                              and result.get("kind")=="request" and result.get("decision")=="reply") else ""
+        if (value == "message" and result.get("handling")=="routine"
+                and result.get("kind")=="request" and result.get("decision")=="reply"):
+            return "attachment" if result.get("missing_file") else "clarify"
+        return ""
     if result.get("handling") == "chatgpt" and value == "message":
         return "solution"
     return value
 
 
 def text(value, relative):
+    if value == "attachment" and not relative:
+        return ("Ahoj Mílo,\n\nzadání jsem dostala, ale v této zprávě mi chybí soubor k úpravě. "
+                "Pošli mi prosím zadání i přílohu společně v jednom e-mailu.")
     if value == "clarify" and not relative:
         return ("Ahoj Mílo,\n\nzprávu jsem dostala. Co přesně mám udělat a co ti mám poslat zpět? "
                 "Stačí mi krátká věta nad přeposlanou zprávou. Třeba „Sami, připrav mi návrh odpovědi.“ "

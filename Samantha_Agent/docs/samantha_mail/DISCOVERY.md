@@ -75,6 +75,10 @@ Pro multipart/mixed se berou textové úseky v pořadí zprávy, u alternativ m�
 
 U neúplné bezpečné žádosti může Terra vybrat clarify. Pevný dotaz vlastníkovi používá stejnou evidenci, kontrolu vlákna a limity jako potvrzení příjmu. Nestahuje přílohu ani neslibuje výsledek. Vyžaduje aktivní práci s dokumenty a přímou ověřenou vlastní adresu.
 
+Při požadavku na změnu souboru kontroluje aplikace dostupnost přílohy v rozebrané zprávě. Hlavička multipart/mixed sama přítomnost souboru nedokládá. Chybí-li soubor, místo příslibu se použije jediná pevná žádost o přílohu pouze vlastníkovi. Pracovní relace se nespouštějí.
+
+U přijatého potvrzení se shodným interním ID Gmailu může být po zalomení hlavičky References odlišný počet mezer či tabulátorů. Aplikace před opětovným porovnáním otisku sjednotí jen tyto oddělovače platných identifikátorů. Změna jejich hodnot či pořadí, adresáta nebo těla zprávy ověření zastaví. U nejistého odeslání se tato úprava nepoužije.
+
 U zprávy složené jen z přeposlaného textu dostává Terra i citace v rámci stávajícího limitu náhledu. Shrnuje potřeby pisatele včetně relevantních termínů. Samostatné schéma dovolí pouze dotaz na upřesnění nebo vynechání odpovědi. Místní kontrola navíc odmítne jiný výstup i při chybném rozhodnutí. K vyřízení stačí vlastníkův krátký pokyn odkazující na podrobnosti v přeposlaném e-mailu. V tom případě dostane původní text pracovní i kontrolní relace, příjemcem zůstává vlastník.
 
 Při výslovném zadání změny vzhledu Wordu vrací ChatGPT role jednotlivých textových řádků. Písmo, velikosti, barvy a mezery určí místní kód. U obsahové úpravy životopisu pro cílovou práci či ke zdůraznění předností lze doplnit jeden profesní profil do 280 znaků s odkazy na 1 až 8 původních řádků. Vkládá se za úvodní odstavec s názvem či jménem. U ostatních úloh zůstane prázdný.

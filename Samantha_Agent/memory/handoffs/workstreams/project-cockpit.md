@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-16 20:59 CET — Pošta Samanthy, ověření vlákna a chybějící příloha
+
+Verze 2782e948 vydána. Živé potvrzení se nepodařilo rozpoznat kvůli zalomení References. Místní ověření stejné zprávy nyní prochází s úplnou kontrolou otisku. Další překážkou je chybějící příloha v odpovědi. Při zkoušce se skutečnou Terrou a simulovaným Gmailem Samantha jednou požádala o soubor bez příslibu výsledku.
+
+Starší zprávy zůstaly beze změny. Po schválení vydání ověřit novou zprávu se zadáním i přílohou. Stav doručení u příjemce ověřovat i ve složce nevyžádané pošty.
+
 ## 2026-12-16 20:26 CET — Pošta Samanthy, ověření výsledku a sazba životopisu
 
 Verze 1e933c01 vydána. Živá žádost správně přečtena včetně přílohy. Kód review neumožňuje zpětně určit důvod odmítnutí. Místní oprava rozlišuje příčiny chyb a formátuje jednotlivé řádky Wordu. Při obsahové úpravě životopisu lze doplnit profesní profil podložený původními údaji.

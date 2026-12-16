@@ -1,3 +1,11 @@
+## 2026-12-16 20:59 CET — Pošta Samanthy, ověření vlákna a chybějící příloha
+
+Po vydání 2782e948 živá kontrola ověřila rozpoznání upřesňující odpovědi. Soubor byl pouze v předchozí zprávě. Gmail přijal potvrzení, ale ve vrácené hlavičce References přibyla mezera před prvním identifikátorem. Ověření proto zastavilo úkol ještě před otevřením podkladu. Doručení do cílové schránky a zobrazení klientem se ověřují odděleně.
+
+Místní oprava kontroluje stejné identifikátory ve stejném pořadí a úplný otisk po normalizaci oddělovačů jen u přijatého potvrzení vázaného na interní ID Gmailu. Skutečné potvrzení prošlo opraveným čtením bez dalšího odeslání. Při chybějícím souboru k úpravě se ověřenému vlastníkovi místo příslibu vrátí žádost o přílohu. Samotný návrh odpovědi zůstává dostupný bez souboru.
+
+Umělá odpověď bez přílohy prošla skutečnou Terrou a simulovaným Gmailem. Jeden dotaz, žádný přenos dokumentu ani následný modelový krok. Původní úkol nebyl opakován. Po schválení vydání ověřit na novém zadání včetně přílohy.
+
 ## 2026-12-16 20:26 CET — Pošta Samanthy, ověření výsledku a sazba životopisu
 
 Po vydání 1e933c01 prošlo pět provozních kontrol a běží pětiminutové čtení. Živý audit dalšího pokusu prokázal rozpoznání žádosti o obsahovou i grafickou úpravu, přečtení souboru a přijetí obou podání Gmailem. Výsledek nebyl přiložen. Původní stav review sdružuje více příčin, konkrétní důvod už nelze vyčíst.

@@ -79,6 +79,40 @@ def pdf_bytes():
 
 
 class OfficeTests(unittest.TestCase):
+    def test_pinned_gmail_receipt_preserves_order_and_all_reference_ids(self):
+        from app.samantha_mail.local import digest
+        previous = "<" + "a"*52 + "@mail.gmail.com>"
+        original = "<" + "b"*36 + "@example.test>"
+        headers = [{"name":"Message-ID","value":original},{"name":"References","value":previous}]
+        _, expected = delivery.compose(ADDRESS,dict(sender=OWNER,thread="case",subject="Re: Test"),
+            dict(headers=headers),"Potvrzení","","case",1750000000,True)
+        record = dict(proof=delivery.body_digest(expected),message_id=str(expected["Message-ID"])[1:-1],
+                      receipt="solution",state="accepted",gmail_id=digest("pinned"),utc=1750000000)
+        def verify(refs, *, info=record, change=None):
+            from copy import deepcopy
+            message = deepcopy(expected)
+            message.replace_header("Message-ID","<changed@mail.gmail.com>")
+            if change:
+                message.replace_header(*change)
+            message.replace_header("References",refs)
+            return delivery.sent_matches(message,info,receipt_id="pinned")
+        for space in (" ","  ","\t"):
+            self.assertTrue(verify(space+previous+" "+original))
+            self.assertTrue(verify(previous+space+original))
+        folded = " "+previous+" "+original
+        for wrong in (original+" "+previous,previous+" "+previous,previous+" <new@example.test>",
+                      original,previous,folded+" <other@example.test>",previous+"\u00a0"+original):
+            self.assertFalse(verify(wrong))
+        for update in (dict(gmail_id=""),dict(gmail_id=digest("another")),dict(state="unknown"),
+                       dict(receipt=""),dict(utc=1750000005)):
+            self.assertFalse(verify(folded,info={**record,**update}))
+        self.assertFalse(verify(folded,change=("To","other@example.test")))
+        self.assertFalse(verify(folded,change=("Subject","Re: Other")))
+        expected.replace_header("References",original)
+        record["proof"] = delivery.body_digest(expected)
+        self.assertTrue(verify(" " + original))
+        self.assertFalse(verify(folded))
+
     def test_forward_classification_accepts_only_question_or_silence(self):
         answer = dict(action="clarify", summary="Přeposlaná žádost", reason="Chybí pokyn", important=False)
         def read(**updates):
@@ -568,6 +602,51 @@ class DocumentTests(ReplyFixture):
         self.assertFalse(delivered.is_multipart())
         self.assertIn(DRAFT,delivered.get_content())
         self.writer.attachment.assert_not_called()
+
+    def test_reply_without_requested_word_asks_for_file_once_without_promise(self):
+        self.enable_docs()
+        self.mode = "format_document"
+        self.forward(body="Uprav text i vzhled Wordu a vrať mi ho.\n> Co mám upravit?",file=False)
+        part = self.messages["new"]["payload"]
+        part["headers"][1]["value"] = "Re: Podklady"
+        part["headers"].extend([dict(name="References",value="<first@example.test> <ask@example.test>"),
+                                dict(name="In-Reply-To",value="<ask@example.test>")])
+        self.advance()
+        self.advance()
+        self.writer.send.assert_called_once()
+        self.writer.attachment.assert_not_called()
+        self.turns.assert_not_called()
+        msg = unpack(self.writer.send.call_args.args[0])
+        self.assertEqual(msg["To"],OWNER)
+        self.assertIsNone(msg["Cc"])
+        self.assertIsNone(msg["Bcc"])
+        self.assertFalse(msg.is_multipart())
+        self.assertIn("chybí soubor", msg.get_content())
+        self.assertNotIn("Řešení",msg.get_content())
+        self.assertEqual(self.new()["receipt_kind"],"attachment")
+        self.assertEqual(self.new()["work_status"],"")
+        self.assertTrue(self.new()["task"])
+
+    def test_mixed_without_file_does_not_count_as_an_attachment(self):
+        self.enable_docs()
+        self.forward()
+        self.messages["new"]["payload"]["parts"].pop()
+        self.advance()
+        self.assertEqual(self.new()["receipt_kind"],"attachment")
+        self.writer.send.assert_called_once()
+        self.turns.assert_not_called()
+
+    def test_missing_file_question_still_checks_authority_before_send(self):
+        self.enable_docs()
+        self.forward(file=False)
+        original = self.mail.reviewer.reply
+        def stop(mail,data,mid,fields):
+            data.pop("documents")
+            return original(mail,data,mid,fields)
+        self.mail.reviewer.reply = stop
+        self.advance()
+        self.writer.send.assert_not_called()
+        self.turns.assert_not_called()
 
     def test_inline_works_and_never_fetches_remote_content(self):
         self.enable_docs()

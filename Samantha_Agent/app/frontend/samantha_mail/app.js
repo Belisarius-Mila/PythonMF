@@ -152,10 +152,13 @@
     unknown: "Nejasný výsledek odeslání. Znovu neposíláme."};
   const receiptLabels = {accepted: "Gmail přijal potvrzení příjmu", failed: "Gmail odmítl potvrzení příjmu",
     unknown: "Odeslání potvrzení je nejisté. Znovu ho neposíláme."};
-  const receiptLabel = row => row.receipt_kind === "clarify"
-    ? ({accepted:"Čekám na upřesnění zadání", failed:"Gmail odmítl dotaz na upřesnění",
-        unknown:"Odeslání dotazu na upřesnění je nejisté."})[row.receipt]
-    : receiptLabels[row.receipt];
+  const questionLabels = {
+    attachment: {accepted:"Čekám na přílohu k zadání", failed:"Gmail odmítl žádost o přílohu",
+      unknown:"Odeslání žádosti o přílohu je nejisté."},
+    clarify: {accepted:"Čekám na upřesnění zadání", failed:"Gmail odmítl dotaz na upřesnění",
+      unknown:"Odeslání dotazu na upřesnění je nejisté."}
+  };
+  const receiptLabel = row => (questionLabels[row.receipt_kind] || receiptLabels)[row.receipt];
   const promised = {information: "Slíbila jsem zaslat požadované informace.", solution: "Slíbila jsem zaslat řešení."};
   const documentStates = {
     waiting:"Ověřuji potvrzení příjmu.", running:"Zpracovávám zadání a kontroluji výsledek.",

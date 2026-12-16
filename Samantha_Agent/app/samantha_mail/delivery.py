@@ -67,7 +67,8 @@ def sent_matches(message, record, *, receipt_id):
     if body_digest(message) == record["proof"]:
         return True
     actual = str(message.get("Message-ID", ""))
-    if (not receipt_id or record.get("state") != "accepted" or record.get("receipt") not in (*receipts.KINDS,"clarify")
+    if (not receipt_id or record.get("state") != "accepted"
+            or record.get("receipt") not in (*receipts.KINDS, *receipts.QUESTIONS)
             or not ID.fullmatch(actual) or not actual.endswith("@mail.gmail.com>")
             or message.is_multipart() or message.get_all("Auto-Submitted") != ["auto-replied"]
             or message.get_all("X-Auto-Response-Suppress") != ["All"]
@@ -77,11 +78,21 @@ def sent_matches(message, record, *, receipt_id):
     # Gmail can stamp the next second on acceptance. Only a pinned Gmail
     # message gets that allowance. Legacy receipts still require exact time.
     delay = message["Date"].datetime.timestamp() - record.get("receipt_date", record["utc"])
-    if delay != 0 and not (delay == 1 and record.get("gmail_id") == digest(receipt_id)):
+    pinned = record.get("gmail_id") == digest(receipt_id)
+    if delay != 0 and not (delay == 1 and pinned):
         return False
-    # Normalize only this header in the in-memory copy. The complete original
-    # digest must still match, including recipients, references and body.
     message.replace_header("Message-ID", "<" + record["message_id"] + ">")
+    if body_digest(message) == record["proof"]:
+        return True
+    # Gmail can fold before the first reference or between references. compose()
+    # always joins IDs with one space. Preserve every ID and its order.
+    refs = str(message.get("References", ""))
+    if not pinned or not refs or message["References"].defects:
+        return False
+    ids = re.split(r"[ \t]+", refs.strip(" \t"))
+    if not 1 <= len(ids) <= 41 or any(len(v)>255 or not ID.fullmatch(v) for v in ids):
+        return False
+    message.replace_header("References", " ".join(ids))
     return body_digest(message) == record["proof"]
 
 
@@ -254,7 +265,7 @@ class Delivery:
             raise MailError("duplicate")
         writer = self.ready(mail, data)
         row, part, copy = self.source(mail, data, mid, writer, auto=True, receipt=bool(receipt))
-        if receipt=="clarify" and (text or copy or not family.owner(data,row) or family.member(data,row)):
+        if receipt in receipts.QUESTIONS and (text or copy or not family.owner(data,row) or family.member(data,row)):
             raise MailError("unverified")
         if (text and not copy) or (not text and not receipt):
             raise MailError("family")

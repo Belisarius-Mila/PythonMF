@@ -4541,3 +4541,20 @@ Ověřit novou přílohu v provozu a zkontrolovat stránkování ve Wordu.
 
 **Technický důkaz**
 Původní živý záznam potvrzuje načtení vstupu a souhrnný stav review. Na umělém dokumentu se podařilo rozlišit neúplné řešení. Po doplnění profilu se zdrojovými řádky prošla práce i nezávislá kontrola. Simulované odeslání pouze vlastníkovi, výsledný DOCX ověřen i přes textutil. Prošlo 48 testů práce s dokumenty.
+
+## 2026-12-16 20:59 CET — Pošta Samanthy, ověření vlákna a chybějící příloha
+
+**Hotovo**
+Místní oprava kontroly References a pevná žádost o chybějící soubor při úpravě dokumentu.
+
+**Rozhodnutí**
+Zachovat shodu příjemce, pořadí identifikátorů, těla a vazbu na přijaté potvrzení. Samotný druh multipart/mixed nedokládá přílohu. Původní podání se neopakuje.
+
+**Další krok**
+Po schválení vydat změnu pošty.
+
+**Navrhované další kroky**
+Ověřit nový požadavek s přiloženým souborem a doručení odpovědi v cílové schránce.
+
+**Technický důkaz**
+Původní potvrzení prošlo místním čtením po sjednocení mezer v References. Testy blokují změny obsahu, pořadí a cizí identifikátor. Skutečná Terra se simulovanou poštou vyvolala při chybějící příloze jediný dotaz bez stažení souboru či spuštění práce.
