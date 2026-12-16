@@ -4507,3 +4507,20 @@ Při novém požadavku ověřit doručení a rozložení upraveného dokumentu v
 
 **Technický důkaz**
 156 testů pošty a ověření stavu v Edge. Skutečná Terra rozlišila opakování, zrušení a žádost k upřesnění. Umělý Word prošel skutečným modelovým zpracováním, kontrolou a vykreslením. Odeslání bylo simulované.
+
+## 2026-12-16 19:58 CET — Pošta Samanthy, čtení přeposlané žádosti bez vlastního zadání
+
+**Hotovo**
+Místní oprava doptání při přeposlání bez vlastního textu. Terra shrne požadavek i z vnořené citace. Dotaz neotevírá přílohu ani neslibuje výsledek.
+
+**Rozhodnutí**
+Míla požaduje čtení e-mailu původního pisatele. Detaily může převzít ChatGPT při krátkém zadání vlastníka. Výsledek se vrací jen vlastníkovi.
+
+**Další krok**
+Po schválení vydat opravu. Dřívější zprávy se automaticky neopakují.
+
+**Navrhované další kroky**
+Ověřit doručení jediného dotazu při novém přeposlání běžné žádosti bez úvodu a výsledek při krátkém vlastním zadání.
+
+**Technický důkaz**
+Živý audit ukázal přečtení bez odpovědi. V simulovaném Gmailu skutečná Terra vybrala otázku u běžné žádosti a přeskočila rizikovou. S krátkým pokynem ChatGPT přesunul v umělém DOCX termín z pondělí na středu a zachoval cenu 300 Kč. Podrobnosti byly pouze v přeposlané zprávě.

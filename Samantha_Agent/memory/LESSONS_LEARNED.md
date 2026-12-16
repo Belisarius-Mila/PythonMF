@@ -429,6 +429,7 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - Řešení nalezeno: 04112026
 - Řešení: pro obsahový agentní cyklus použít explicitní úplnou MIME cestu bez ořezu textu a HTML, zachovat dosavadní náhledové limity a testovat unikátní marker až za jejich hranicí přímo ve vstupu modelu. Syntetická zpráva přes 200 000 znaků ověřila text, HTML i původní EML; běžný omezený náhled zůstal zachovaný.
 - **Doplnění 16. 12. 2026.** Poštovní klient může rozdělit vlastní text vloženou přílohou. Zkoušet text před souborem i za ním ve skutečném vstupu modelu, nezaměnit alternativní HTML za pokračování a nevyhodnotit citaci jako samostatný pokyn. Limit délky ověřit po sestavení zprávy.
+- **Doplnění k přeposlání 16. 12. 2026.** Prázdný úvod může předcházet celé žádosti ve vnořené citaci. Testovat zvlášť shrnutí původního textu, možnost doptání bez otevření přílohy a provedení úkolu s krátkým zadáním vlastníka.
 
 ### LL-084 — Výmaz projektu zahrnuje historii fronty a nezařazené pracovní kopie
 

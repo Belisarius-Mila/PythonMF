@@ -271,6 +271,10 @@ class Hourly:
                     state["error"] = "unavailable"
                 elif (result and active(data) and entry.get("state") == "unknown"
                       and data["rows"].get(mid, {}).get("thread") == job["thread"]):
+                    if job["source"].get("clarification_only") and receipts.kind(result) != "clarify":
+                        # Even an inconsistent reviewer must never promise or start quoted work.
+                        result.update(decision="review", receipt="skip", deliverable="none",
+                                      image_brief="", proposal="")
                     if not allowed(data, mid, job["mailbox"]):
                         result["proposal"] = ""
                     unchanged = job["authority"] == binding(data, mid)

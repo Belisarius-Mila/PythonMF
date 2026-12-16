@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-16 19:58 CET — Pošta Samanthy, čtení přeposlané žádosti bez vlastního zadání
+
+Po vydání 61d515e2 Terra přečetla přeposlanou žádost. Prázdný úvod znemožnil doptání. Místní oprava umožňuje shrnout potřeby pisatele včetně vnořených citací a poslat ověřenému vlastníkovi jednu otázku. Pro zpracování stačí krátké zadání odkazující na přeposlaný text.
+
+Na umělé objednávce ověřeno doptání i úprava termínu ve Wordu podle původní zprávy. Použity skutečné modely, odeslání simulované. Po schválení vydat a ověřit doručení u nové zprávy. Staré zprávy znovu nespouštět.
+
 ## 2026-12-16 18:36 CET — Pošta Samanthy, více částí textu a sazba Wordu
 
 Vydání 4e4cdf00 s opravou zalomení ověřeno, pět provozních kontrol prošlo. Další zkouška odhalila samostatný problém s textem za přílohou. Lokálně opraveno načtení, kontrola citované vlastní žádosti, dotaz na upřesnění a formátování jednoduchých DOCX. Do zpracování vstupují jen nové zprávy. Nepřehrávat původní úkol a nerušit ochranu proti dvojímu odeslání.

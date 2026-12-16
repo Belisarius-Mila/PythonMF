@@ -26,7 +26,7 @@ def kind(result):
 def text(value, relative):
     if value == "clarify" and not relative:
         return ("Ahoj Mílo,\n\nzprávu jsem dostala. Co přesně mám udělat a co ti mám poslat zpět? "
-                "Napiš mi prosím celé zadání vlastními slovy nad citaci. "
+                "Stačí mi krátká věta nad přeposlanou zprávou. Třeba „Sami, připrav mi návrh odpovědi.“ "
                 "Pokud mám pracovat se souborem, přilož ho k nové zprávě znovu.")
     if value not in KINDS:
         raise MailError("invalid")

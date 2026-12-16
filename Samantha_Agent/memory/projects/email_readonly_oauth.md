@@ -1,3 +1,11 @@
+## 2026-12-16 19:58 CET — Pošta Samanthy, čtení přeposlané žádosti bez vlastního zadání
+
+Po vydání 61d515e2 živý audit ověřil přijetí a přečtení vnořené žádosti Terrou. Při prázdném vlastním zadání končilo vyhodnocení před povolením dotazu. Příloha se neotevřela, odpověď nevznikla.
+
+Terra má podle Míly číst zprávy původních pisatelů. Místní oprava zachová v přehledu jejich požadavky a termíny v rámci limitu vstupu. U běžné žádosti bez vlastního zadání může Samantha poslat ověřenému vlastníkovi jedinou otázku bez stažení souboru. K práci stačí stručně určit požadovaný výsledek a odkázat na podrobnosti níže. Příjemce určuje ověřená adresa vlastníka.
+
+Na umělých datech skutečná Terra otázku zvolila a rizikovou zprávu přeskočila. S krátkým pokynem ChatGPT změnil den v DOCX podle citace a zachoval cenu. Odeslání simulované. Po schválení vydání ověřit na novém přeposlání. Dřívější zpráva zůstala bez opakování.
+
 ## 2026-12-16 18:36 CET — Čtení více částí zprávy, dotaz na upřesnění a sazba DOCX
 
 Po vydání 4e4cdf00 se Word otevřel. V dalším pokusu model dostal úvod před přílohou bez pokračování. Míla schválil opravu čtení, grafickou úpravu Wordu a doptání. Při opakování se citace lokálně porovnává s původním ověřeným zadáním. Samostatné rozhodnutí Terry je nutné pro výslovný nový pokus. Cizí pokyn z citace se nevykonává.

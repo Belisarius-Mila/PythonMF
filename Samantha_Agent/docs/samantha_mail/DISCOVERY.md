@@ -75,6 +75,8 @@ Pro multipart/mixed se berou textové úseky v pořadí zprávy, u alternativ m�
 
 U neúplné bezpečné žádosti může Terra vybrat clarify. Pevný dotaz vlastníkovi používá stejnou evidenci, kontrolu vlákna a limity jako potvrzení příjmu. Nestahuje přílohu ani neslibuje výsledek. Vyžaduje aktivní práci s dokumenty a přímou ověřenou vlastní adresu.
 
+U zprávy složené jen z přeposlaného textu dostává Terra i citace v rámci stávajícího limitu náhledu. Shrnuje potřeby pisatele včetně relevantních termínů. Samostatné schéma dovolí pouze dotaz na upřesnění nebo vynechání odpovědi. Místní kontrola navíc odmítne jiný výstup i při chybném rozhodnutí. K vyřízení stačí vlastníkův krátký pokyn odkazující na podrobnosti v přeposlaném e-mailu. V tom případě dostane původní text pracovní i kontrolní relace, příjemcem zůstává vlastník.
+
 Pro výslovné zadání změny vzhledu Wordu vrací ChatGPT vedle změn textu jen role odstavců. Písmo, velikosti, barvy a mezery určí místní kód. Před nezávislou kontrolou Terrou se znovu otevře výsledný DOCX, porovná text i zvýraznění. Automatická kontrola nehodnotí obraz stránky ve Wordu.
 
 ## Dřívější návrh pro širší okruh pisatelů

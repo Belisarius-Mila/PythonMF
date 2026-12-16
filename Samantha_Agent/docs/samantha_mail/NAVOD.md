@@ -78,9 +78,9 @@ ChatGPT dostane v oddělené relaci přes App Server pouze krátký popis scény
 
 ## Dokumenty a návrhy odpovědí
 
-Přepošli zprávu běžným způsobem z ověřené vlastní adresy přímo Samanthě bez dalších adresátů. Nad původní zprávu napiš vlastní pokyn, třeba
+Přepošli zprávu z ověřené vlastní adresy přímo Samanthě bez dalších adresátů. Terra čte i text od původního pisatele včetně citací. Konkrétní údaje a termíny nemusíš opisovat. Nad přeposlanou zprávu stačí napsat, co chceš dostat zpět. Například
 
-> Sami, do přiložené tabulky doplň podle zprávy počet kusů. Cenu a vzorce zachovej. Vrať mi upravený soubor s návrhem odpovědi.
+> Sami, uprav přílohu podle požadavků v e-mailu níže a pošli mi ji s návrhem odpovědi.
 
 Při příštím čtení Terra rozliší tvoje zadání a původní korespondenci. Po ověření potvrzení příjmu dostane ChatGPT zadání, přeposlaný text a obsah potřebný k práci. V oddělené relaci Terra zkontroluje výsledek. Samantha pošle shrnutí, návrh za tebe a při úpravě také novou kopii souboru **jen na tvoji ověřenou odesílací adresu**. Bez kopie. Původnímu pisateli odpovídáš ty. U běžné přeposlané zprávy můžeš požádat i jen o návrh odpovědi bez přílohy.
 
@@ -94,7 +94,7 @@ Samantha upraví písmo, barvy, členění nadpisů a mezery v nové kopii. Při
 
 Pošta čte i text za přílohou. Při opakování přilož dokument znovu a napiš, že chceš tentýž úkol zopakovat. Ve stejném vlákně může Samantha ověřit úplnou citaci tvého původního zadání proti jedné dřívější neúspěšné žádosti ze stejné adresy. Cizí přeposlaná zpráva ani samotná citace úkol nespustí. Nejjistější je napsat celý vlastní pokyn před citaci.
 
-Když v bezpečné žádosti z ověřené vlastní adresy chybí jasný pokyn, Samantha ti pošle jeden dotaz bez kopie a přílohy. V Poště Samanthy uvidíš **Čekám na upřesnění zadání**. Odpověz novou zprávou s celým pokynem a potřebným souborem. Starší zpráva se sama nespustí. U rizikové nebo neověřené zprávy se dotaz neposílá.
+Když přepošleš běžnou žádost bez vlastního pokynu, Terra shrne, co pisatel potřebuje. Samantha se tě jednou zeptá, co má udělat. V Poště Samanthy uvidíš **Čekám na upřesnění zadání**. Samotný dotaz je bez kopie a bez přílohy. V nové zprávě připoj potřebný soubor i původní text a nad něj napiš svůj pokyn. Starší zpráva se sama nespustí. U rizikové nebo neověřené zprávy se dotaz neposílá.
 
 ### Zapnutí a vypnutí
 

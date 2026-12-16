@@ -111,9 +111,14 @@ def offer(mail, data, row, source, files):
     except MailError:
         return None
     request, quoted = split(source["text"])
-    if not request:
+    if not request and not quoted:
         return None
     source["clarification_allowed"] = True
+    if not request:
+        # A forward is not authority to act on the quoted text. Only a fixed
+        # question to its verified sender is possible, without opening files.
+        source.update(clarification_only=True, has_files=bool(files), allow_proposal=False)
+        return cfg["generation"]
     if not (files or quoted):
         return cfg["generation"]
     if not quoted and re.match(r"(?i)^(?:fw|fwd|přep|přeposláno)\s*:",row["subject"]):
