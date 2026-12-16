@@ -35,12 +35,12 @@
     protocol: "Gmail nevrátil ověřitelný výsledek. Zkus obnovu později."
   };
   const notices = {
-    large: "Velká zpráva nebo neznámá velikost. Otevři ji ručně v Gmailu. Obsah ani přílohy se nestáhly.",
+    large: "Náhled se nevešel do limitu nebo chybí velikost zprávy. Otevři ji v Gmailu.",
     missing: "Zpráva už není v doručených.",
     metadata: "Zobrazuji jen metadata. Pro obsah je nutné aktivní spojení a povolení náhledu."
   };
   const confirmations = {
-    documents_on: "Povolit pro nové žádosti z ověřených vlastních adres zpracování příloh a automatické vrácení výsledku jen tobě? Původnímu pisateli se návrh neodešle.",
+    documents_on: "Povolit pro nové žádosti z ověřených vlastních adres zpracování příloh do 20 MB a automatické vrácení výsledku jen tobě? Původnímu pisateli se návrh neodešle.",
     owners_on: "Patří ti všechny zobrazené adresy? Zapnout jejich rozpoznávání u přímo doručených a ověřených zpráv?",
     pictures_on: "Povolit pro nové žádosti z uvedených adres tvorbu obrázků přes ChatGPT a automatické odeslání bez dalšího schválení? Maximálně 3 zadání za 60 minut celkem pro všechny adresy. Generování může čerpat kredity.",
     open_task: "Zařadit zprávu mezi otevřené úkoly? Další potvrzení ani odpověď neodejde.",
@@ -164,6 +164,9 @@
     waiting:"Ověřuji potvrzení příjmu.", running:"Zpracovávám zadání a kontroluji výsledek.",
     accepted:"Výsledek jsem předala Gmailu jen pro tebe.",
     input:"Podklad se nepodařilo bezpečně přečíst. Zkontroluj typ, velikost a počet souborů.",
+    size:"Příloha překročila limit 20 MB.",
+    upgrade:"Příloha překročila původní limit 900 kB. Povol přílohy do 20 MB a pošli novou žádost.",
+    scan:"Vyčištěné PDF se nepodařilo bezpečně vytvořit a ověřit.",
     worker:"ChatGPT nevrátil použitelný výsledek.",
     response:"Shrnutí nebo návrh odpovědi neprošly kontrolou.",
     copy:"Nepodařilo se sestavit a ověřit upravenou kopii souboru.",
@@ -492,13 +495,16 @@
     control("pictures_preview").hidden = !canSend || !data.receipts || !(data.family || data.owners) || data.pictures;
     control("pictures_off").hidden = !data.pictures;
     const canWork = canSend && data.owners && data.terra && data.receipts && !data.writer_error;
-    control("documents_preview").hidden = !canWork || data.documents !== false;
+    const upgrade = data.documents && data.documents_upgrade;
+    control("documents_preview").hidden = !canWork || (data.documents !== false && !upgrade);
+    control("documents_preview").textContent = upgrade ? "Povolit přílohy do 20 MB" : "Nastavit práci s dokumenty";
     control("documents_off").hidden = !data.documents;
     el("documentStatus").textContent = data.documents
-      ? (canWork ? "Zapnuto pro tvoje nové přímé žádosti. Návrh i upravenou kopii dostaneš jen ty." : "Pozastaveno.")
+      ? (!canWork ? "Pozastaveno." : upgrade ? "Zapnuto s původním limitem 900 kB."
+        : "Zapnuto pro tvoje nové přímé žádosti do 20 MB. Návrh i upravenou kopii dostaneš jen ty.")
       : canWork ? "Vypnuto. Můžeš si připravit návrh odpovědi i úpravu souboru."
       : "Nejprve připoj odesílání, zapni Terru a potvrzení příjmu a ověř svoje adresy.";
-    if (!canWork || data.documents || action !== "status") clearDocuments();
+    if (!canWork || (data.documents && !upgrade) || action !== "status") clearDocuments();
     if (canWork && action === "documents_preview" && data.operation?.fingerprint) {
       documentFingerprint = data.operation.fingerprint;
       el("documentAddresses").textContent = data.operation.addresses.join("\n");

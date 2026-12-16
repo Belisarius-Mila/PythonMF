@@ -4575,3 +4575,20 @@ Po ověření výsledného podání porovnat příjem v cílové schránce včet
 
 **Technický důkaz**
 92 testů dokumentů a obrázků. Při simulaci pošty se skutečnou Terrou byla jednou použita původní příloha a schválená kopie prošla kontrolou textutil. Přístup k příloze selže při jiné adrese, změně vlákna, nejednoznačnosti nebo chybějícím potvrzení. Místní ověření totožnosti zdroje při opakovaném načtení prošlo.
+
+## 2026-12-16 22:34 CET — Pošta Samanthy, větší přílohy a čištění skenů
+
+**Hotovo**
+Čtečka získá text i za velkou samostatnou přílohou. Při žádosti o vyčištění skenu vytvoří Mac ověřenou obrazovou kopii PDF. Terra pro tuto úpravu nepotřebuje obsah stránek.
+
+**Rozhodnutí**
+Míla schválil tři úpravy a jejich p+n. Zvýšení z 900 kB na 20 MB se váže na ověřené adresy a nové žádosti vlastníka. Zachovat ochranu proti opakování a kontrolu vlákna před odpovědí.
+
+**Další krok**
+Ověřit vydání a aktivaci vyššího limitu v nastavení dokumentů.
+
+**Navrhované další kroky**
+U nové žádosti ověřit doručení PDF a porovnat s originálem jemné čáry i barvy. Ostré přehyby mohou zůstat patrné. Kopie neobsahuje textovou vrstvu.
+
+**Technický důkaz**
+Při čtení skutečné zprávy získán celý text bez změny hodnocení. Skutečná Terra rozpoznala syntetickou žádost. Simulace Gmailu zvládla vstup 20 000 000 bajtů, větší soubor odmítla před stažením. Na dvou stranách ověřeny rozměry, zesvětlení podkladu a zachování barevné značky. Skutečná odpověď během zkoušek neodeslána.

@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-16 22:34 CET — Pošta Samanthy, větší přílohy a čištění skenů
+
+Místně ověřeno čtení úplného textu za samostatnou přílohou, limit dokumentu 20 MB a vrácení obrazového PDF po vyčištění skenu na Macu. Skutečná Terra rozpoznala syntetické zadání. Návrat kopie ověřen se simulovaným Gmailem jen na adresu vlastníka. Při ostrých přehybech může zůstat stín. Bez OCR.
+
+Schváleno p+n a zvýšení limitu pro nové žádosti. Ověřit účtenku, oprávnění a změnu z 900 kB na 20 MB. Živé doručení skenu ověřit na nové zprávě. Dříve vyhodnocenou zprávu nespouštět znovu.
+
 ## 2026-12-16 21:18 CET — Pošta Samanthy, původní příloha při upřesnění
 
 Schváleno převzetí jediné přílohy při přímé odpovědi vlastníka na dotaz Samanthy, p+n obou oprav a jeden konkrétní pokus s kontrolou před podáním. Ověřena vazba skutečného vlákna a opakované čtení metadat při změně identifikátoru ke stažení. Umělý dokument prošel oběma modely a simulovaným odesláním jen vlastníkovi.

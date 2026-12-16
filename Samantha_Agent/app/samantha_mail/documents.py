@@ -8,13 +8,14 @@ from email import policy
 from email.parser import BytesParser
 
 from app.file_persistence import atomic_write_json, exclusive_file_lock
-from . import delivery, document_task, family, hourly, office, receipts, MAX_SIZE, MailError
+from . import delivery, document_task, family, hourly, office, receipts, scan_pdf, MailError
 from .local import account, digest
 from .message import headers, in_inbox, preview
 
 FIELDS = {"documents_preview":set(), "documents_on":{"fingerprint","confirm","training_off"},
           "documents_off":set()}
-MODES = {"edit_document":"edit", "draft_reply":"read", "format_document":"design"}
+MODES = {"edit_document":"edit", "draft_reply":"read", "format_document":"design", "clean_pdf":"scan"}
+PREVIOUS_LIMIT = 900_000
 # Split the common Czech and English inline forward markers before model assessment.
 BOUNDARY = re.compile(
     r"(?im)^[ \t]*(?:[-–—_ ]*(?:(?:začátek )?přepos(?:í)?lané zprávy|"
@@ -22,7 +23,10 @@ BOUNDARY = re.compile(
     r"forwarded message|original message)|(?:from|od|odesílatel|odesláno)\s*:|>)")
 PROBLEMS = {
     "input":"Podklad se mi nepodařilo bezpečně přečíst. Pošli prosím jedinou jednoduchou přílohu "
-            "DOCX, XLSX, TXT nebo textové PDF do 900 kB, bez maker, hesla a externích odkazů.",
+            "DOCX, XLSX, TXT nebo PDF bez maker, hesla a externích odkazů.",
+    **receipts.SIZE_PROBLEMS,
+    "scan":"Nepodařilo se mi bezpečně vyčistit a ověřit sken. Pošli prosím samotné PDF "
+           "do 20 stran bez hesla, formulářů a digitálního podpisu.",
     "worker":"Zadání jsem přečetla, ale od ChatGPT jsem nezískala použitelný výsledek.",
     "response":"Připravené shrnutí nebo návrh odpovědi neprošly kontrolou. Výsledek proto neposílám.",
     "copy":"Podklad jsem přečetla, ale z navržených změn se mi nepodařilo vytvořit a ověřit kopii souboru.",
@@ -35,23 +39,38 @@ PROBLEMS = {
 }
 
 
-def setup(data, root):
+def setup(data, root, *, limit=office.MAX_BYTES):
     owners = family.owner_preview(root)["addresses"]
     if (not owners or sorted(digest(v) for v in owners) != sorted(data.get("notes",{}).get("owner_pins",()))
             or not data.get("terra") or not data.get("receipts") or not data.get("outgoing")):
         raise MailError("pairing")
-    scope = ["owner-documents-v1",data["owner"],owners,data["terra"]["consent"],office.MAX_BYTES,
+    scope = ["owner-documents-v1",data["owner"],owners,data["terra"]["consent"],limit,
              sorted(office.TYPES)]
     return dict(addresses=owners, fingerprint=digest(json.dumps(scope)))
 
 
+def needs_upgrade(data):
+    return bool(data.get("documents") and "max_bytes" not in data["documents"])
+
+
+def approved_limit(data, root):
+    # Old consents pin 900 kB. Never turn a changed setting into consent.
+    cfg = data["documents"]
+    limit = cfg.get("max_bytes", PREVIOUS_LIMIT)
+    if limit not in (PREVIOUS_LIMIT, office.MAX_BYTES) or cfg["fingerprint"] != setup(data, root, limit=limit)["fingerprint"]:
+        raise MailError("pairing")
+    return limit
+
+
 def enable(mail, data, fields):
     if (fields["training_off"] is not True or fields["confirm"] is not True
-            or not hourly.active(data) or data.get("documents") or data.get("writer_error")
+            or not hourly.active(data) or (data.get("documents") and not needs_upgrade(data)) or data.get("writer_error")
             or setup(data,mail.root)["fingerprint"] != fields["fingerprint"]):
         raise MailError("invalid")
+    if needs_upgrade(data):
+        approved_limit(data, mail.root)
     data["documents"] = dict(fingerprint=fields["fingerprint"], since=mail.clock(),
-                             generation=secrets.token_hex(16))
+                             generation=secrets.token_hex(16), max_bytes=office.MAX_BYTES)
 
 
 def split(text):
@@ -95,7 +114,7 @@ def _previous_request(mail, data, row, quoted):
         prior = current(api,mid,receipt_mailbox=account(mail.root))
         if (not prior or not prior["verified_direct"] or not prior["pairable"]
                 or prior["thread"]!=row["thread"] or prior["sender"].lower()!=row["sender"].lower()
-                or not 0 < prior["size"] <= 2_000_000):
+                or prior["size"] <= 0):
             return ""
         msg = api.message(mid,full=True)
         if msg.get("id")!=mid or not in_inbox(msg):
@@ -115,8 +134,7 @@ def offer(mail, data, row, source, files):
             or not data.get("receipts") or not data.get("outgoing") or data.get("writer_error")):
         return None
     try:
-        if cfg["fingerprint"] != setup(data,mail.root)["fingerprint"]:
-            return None
+        approved_limit(data,mail.root)
     except MailError:
         return None
     request, quoted = split(source["text"])
@@ -176,19 +194,29 @@ def _payload(writer, mid, original=None):
     return payload
 
 
-def _file_type(leaf):
+def size_problem(size, limit):
+    if type(size) is int and size > limit:
+        return "size" if size > office.MAX_BYTES else "upgrade"
+    return ""
+
+
+def _file_type(leaf, limit):
     name = leaf.get("filename","")
     office.require(re.fullmatch(r"[^/\\\x00-\x1f]{1,180}\.(docx|xlsx|pdf|txt)",name,re.I))
     ext = name.rsplit(".",1)[-1].lower()
     office.require(leaf.get("mimeType","").lower() in {office.TYPES[ext],"application/octet-stream"})
     body = leaf["body"]
     size = body["size"]
-    office.require(type(size) is int and 0 < size <= office.MAX_BYTES)
+    office.require(type(size) is int and size > 0)
+    if problem := size_problem(size, limit):
+        raise document_task.DocumentFailure(problem)
     return ext
 
 
-def _read_file(writer, mid, leaf):
-    ext = _file_type(leaf)
+def _read_file(writer, mid, leaf, *, limit, scan):
+    ext = _file_type(leaf, limit)
+    if scan and ext != "pdf":
+        raise document_task.DocumentFailure("scan")
     body = leaf["body"]
     size = body["size"]
     if "attachmentId" in body:
@@ -196,15 +224,15 @@ def _read_file(writer, mid, leaf):
         body = writer.attachment(mid, body["attachmentId"])
         office.require(body.get("size")==size)
     encoded = body["data"]
-    office.require(isinstance(encoded,str) and len(encoded)<=1_200_004)
+    office.require(isinstance(encoded,str) and len(encoded)<=4*((size+2)//3))
     raw = base64.b64decode(encoded + "="*(-len(encoded)%4), altchars=b"-_", validate=True)
     office.require(len(raw)==size)
-    return office.Document(ext, raw), hashlib.sha256(raw).hexdigest()
+    return (raw if scan else office.Document(ext, raw)), hashlib.sha256(raw).hexdigest()
 
 
-def read_input(writer, mid, original):
+def read_input(writer, mid, original, *, limit, scan):
     leaf = _one_part(_payload(writer, mid, original))
-    return _read_file(writer, mid, leaf) if leaf else (None, "")
+    return _read_file(writer, mid, leaf, limit=limit, scan=scan) if leaf else (None, "")
 
 
 def _open_question(data, original, row):
@@ -244,7 +272,7 @@ def _linked_file(mail, data, mid, writer, text, *, acknowledged):
         if (not check or not check["verified_direct"] or not check["pairable"] or not family.owner(data,check)
                 or check["sender"].lower() != row["sender"].lower() or check["reply"].lower() != row["sender"].lower()
                 or check["thread"] != row["thread"] or check["utc"] != data["rows"][key]["utc"]
-                or not 0 < check["size"] <= MAX_SIZE):
+                or check["size"] <= 0):
             raise MailError("changed")
     sent = out._matching_sent(writer,record,receipt_id=question)
     if not sent:
@@ -265,7 +293,7 @@ def _linked_file(mail, data, mid, writer, text, *, acknowledged):
     leaf = _one_part(payload)
     if not leaf:
         raise MailError("changed")
-    _file_type(leaf)
+    _file_type(leaf, approved_limit(data, mail.root))
     # Gmail rotates attachmentId even between two reads of one message.
     # Bind the immutable message + MIME part and all other metadata. Use
     # the current download handle only for this read and hash the bytes.
@@ -301,7 +329,6 @@ def _verify(mail, data, mid, job, token, *, resume=False):
             or not row or not cfg["since"] < row["utc"] <= now < row["utc"]+7200
             or not data.get("outgoing") or data.get("writer_error") or not data.get("receipts")
             or data["receipts"].get("interrupted") or now < data["retry"]
-            or cfg["fingerprint"]!=setup(data,mail.root)["fingerprint"]
             or job["authority"]!=hourly.binding(data,mid) or state["binding"]!=job["binding"]
             or not job["source"].get("owner") or not job["candidate"] or not job["source"].get("work")
             or not family.owner(data,row) or family.member(data,row) or not row["pairable"]
@@ -312,6 +339,7 @@ def _verify(mail, data, mid, job, token, *, resume=False):
             or entry.get("thread")!=row["thread"] or not entry["until"]>now
             or data.get("notes",{}).get("drafts",{}).get(mid) or mail.stop.is_set()):
         raise MailError("cancelled")
+    approved_limit(data, mail.root)
     return entry
 
 
@@ -369,7 +397,7 @@ def resume_clarification(mail, mid, original, *, confirmed, inspect_copy):
             raise MailError("changed")
         assessment = mail.reviewer.detail(data,mid,account(mail.root)).get("assessment",{})
         mode = MODES.get(assessment.get("deliverable"))
-        if (mode not in ("edit","design") or assessment.get("handling")!="routine"
+        if (mode not in ("edit","design","scan") or assessment.get("handling")!="routine"
                 or assessment.get("decision")!="reply" or receipts.kind(assessment)!="solution"):
             raise MailError("unverified")
         _,writer,_,_ = _source(mail,data,mid)
@@ -399,6 +427,7 @@ def _run(mail, mid, job, mode, *, inspect_copy):
         with exclusive_file_lock(lock,timeout=40):
             data = mail._load()
             entry = _verify(mail,data,mid,job,None,resume=inspect_copy is not None)
+            limit = approved_limit(data, mail.root)
             _,writer,_,_ = _source(mail,data,mid)
             entry.update(work_token=token,work_status="running")
             atomic_write_json(mail.path,data)
@@ -409,14 +438,14 @@ def _run(mail, mid, job, mode, *, inspect_copy):
             request, context = split(source["text"])
             if job.get("link"):
                 link, leaf = _linked_file(mail,mail._load(),mid,writer,source["text"],acknowledged=True)
-                if link != job["link"] or mode not in ("edit","design") or job.get("repeat"):
+                if link != job["link"] or mode not in ("edit","design","scan") or job.get("repeat"):
                     raise MailError("changed")
                 authorized()
-                doc, file_hash = _read_file(writer,link[0],leaf)
+                doc, file_hash = _read_file(writer,link[0],leaf,limit=limit,scan=mode=="scan")
                 context = ""
             else:
-                doc, file_hash = read_input(writer,mid,source["text"])
-            if (not request or request!=source["work"]["request"] or (mode in ("edit","design") and doc is None)
+                doc, file_hash = read_input(writer,mid,source["text"],limit=limit,scan=mode=="scan")
+            if (not request or request!=source["work"]["request"] or (mode in ("edit","design","scan") and doc is None)
                     or (source["work"]["files"] and not doc and not context)):
                 raise ValueError
             if job.get("repeat"):
@@ -435,13 +464,25 @@ def _run(mail, mid, job, mode, *, inspect_copy):
                     inputs.append(job["link"])
                 entry["work_input"] = digest(json.dumps(inputs))
                 atomic_write_json(mail.path,data)
+        except document_task.DocumentFailure as exc:
+            problem = exc.stage
         except MailError as exc:
             if exc.code in ("cancelled","changed","reauth","scope","account"):
                 raise
             problem = "input"
         except Exception:
             problem = "input"
-        if not problem:
+        if not problem and mode == "scan":
+            authorized()
+            try:
+                cleaned = scan_pdf.clean(doc, limit)
+                result = ("Ahoj Mílo,\n\nposílám vyčištěnou kopii PDF. Zesvětlila jsem pozadí a potlačila "
+                          "stíny papíru. Zkontroluj prosím drobné detaily proti originálu. "
+                          "Kopie je obrazová, bez vyhledávací vrstvy.\n\nSamantha · AI asistentka",
+                          ("upraveno.pdf", cleaned))
+            except Exception:
+                problem = "scan"
+        elif not problem:
             try:
                 result = document_task.perform(mail.reviewer.driver,job["binding"],mode,request,context,
                                                doc,authorized)

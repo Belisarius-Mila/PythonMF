@@ -127,9 +127,10 @@ def _body_text(part, kind):
     return CONTROL.sub("", text.replace("\r\n", "\n").replace("\r", "\n")).strip()
 
 
-def preview(payload):
+def preview(payload, *, include_size=False):
     """Keep ordered body fragments on both sides of files, never the file contents."""
     files = []
+    sizes = []
     count = 0
 
     def visit(part, depth):
@@ -145,6 +146,7 @@ def preview(payload):
                 or (not kind.startswith("multipart/") and kind not in {"text/plain", "text/html"})):
             filename = re.split(r"[/\\]", part.get("filename", ""))[-1]
             files.append(clean(filename, 140) or "Bez názvu")
+            sizes.append(body.get("size"))
             return None
         if not kind.startswith("multipart/"):
             return kind, _body_text(part, kind) if body.get("data") else ""
@@ -182,4 +184,7 @@ def preview(payload):
 
     result = visit(payload, 0)
     text = result[1] if result else ""
-    return {"text": text[:PREVIEW_LIMIT], "truncated": len(text) > PREVIEW_LIMIT, "files": files}
+    detail = {"text": text[:PREVIEW_LIMIT], "truncated": len(text) > PREVIEW_LIMIT, "files": files}
+    if include_size and len(sizes) == 1:
+        detail["attachment_size"] = sizes[0]
+    return detail

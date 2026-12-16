@@ -193,9 +193,13 @@ class Hourly:
             source["owner"] = True
         from . import documents
         work = documents.offer(mail,data,row,source,files) if candidate and owner else None
+        issue = ""
+        if work:  # offer has already verified the approval and its byte limit.
+            limit = data["documents"].get("max_bytes", documents.PREVIOUS_LIMIT)
+            issue = documents.size_problem(detail.get("attachment_size"), limit)
         link = documents.link_question(mail,data,mid,source) if work and not detail["files"] else None
         return dict(source=source, thread=row["thread"], mailbox=mailbox, binding=data["terra"]["binding"],
-                    documents=work, link=link,
+                    documents=work, link=link, size_problem=issue,
                     relative=relative, files=files, has_attachment=bool(detail["files"]),
                     authority=binding(data, mid), candidate=candidate,
                     create=not any("box" in e for e in data["terra"]["entries"].values()))
@@ -216,9 +220,9 @@ class Hourly:
             from . import documents
             cfg = data.get("documents", {})
             if (not cfg or cfg["generation"] != fields.get("documents") or data.get("writer_error")
-                    or not family.owner(data, data["rows"][mid])
-                    or cfg["fingerprint"] != documents.setup(data, mail.root)["fingerprint"]):
+                    or not family.owner(data, data["rows"][mid])):
                 return
+            documents.approved_limit(data, mail.root)
         text = ""
         if entry.get("answer"):
             if value.get("handling") != "routine" or value.get("decision") != "reply" or not value.get("proposal"):
@@ -285,9 +289,17 @@ class Hourly:
                     authorized = bool(job.get("documents") and unchanged and job["candidate"]
                                       and job["source"].get("owner") and not job["relative"]
                                       and data.get("documents",{}).get("generation")==job["documents"])
-                    if (authorized and not job["has_attachment"] and not job.get("link") and receipt=="solution"
+                    if (authorized and job.get("size_problem") and receipt=="solution"
                             and result.get("handling")=="routine" and result.get("decision")=="reply"
-                            and result.get("deliverable") in ("edit_document","format_document")):
+                            and result.get("deliverable") in documents.MODES):
+                        issue = job["size_problem"]
+                        result.update(kind="request", receipt="message", deliverable="clarify", size_problem=issue,
+                                      reason=receipts.SIZE_PROBLEMS[issue], proposal="", image_brief="")
+                        entry["work_status"] = issue
+                        receipt = receipts.kind(result)
+                    elif (authorized and not job["has_attachment"] and not job.get("link") and receipt=="solution"
+                            and result.get("handling")=="routine" and result.get("decision")=="reply"
+                            and result.get("deliverable") in ("edit_document","format_document","clean_pdf")):
                         # The model names the requested work. Only the MIME data proves a file exists.
                         result.update(kind="request", receipt="message", deliverable="clarify",
                                       missing_file=True, proposal="", image_brief="",

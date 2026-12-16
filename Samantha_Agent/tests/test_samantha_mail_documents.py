@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from app.file_persistence import atomic_write_json
-from app.samantha_mail import alerts, delivery, document_task, documents, office, terra, MailError
+from app.samantha_mail import alerts, delivery, document_task, documents, office, scan_pdf, terra, MailError
 from app.samantha_mail.gmail import Writer
 from app.samantha_mail.http import MailRoutes
 from app.samantha_mail.local import issue
@@ -62,6 +62,23 @@ def unpack(envelope):
     return BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(envelope["raw"]))
 
 
+def paper_scan():
+    """Two page sizes, a broad crease, a dark stroke and a color mark. No customer data."""
+    from PIL import Image, ImageDraw
+    Image.init()
+    front = Image.new("RGB", (800, 1000), "#ededed")
+    draw = ImageDraw.Draw(front)
+    for x in range(340, 461):
+        draw.line((x, 0, x, 999), fill=(187 + abs(x-400),) * 3)
+    draw.rectangle((100, 195, 660, 200), fill="black")
+    draw.rectangle((365, 510, 435, 530), fill="#163dc0")
+    back = Image.new("RGB", (1000, 800), "#fcfcfc")
+    ImageDraw.Draw(back).rectangle((130, 695, 900, 705), fill="#302020")
+    out = io.BytesIO()
+    front.save(out, format="PDF", resolution=144, save_all=True, append_images=[back], quality=96)
+    return out.getvalue()
+
+
 def pdf_bytes():
     stream = b"BT /F1 14 Tf 50 700 Td (Test 2026) Tj ET"
     objects = [b"<</Type/Catalog/Pages 2 0 R>>",b"<</Type/Pages/Count 1/Kids[3 0 R]>>",
@@ -79,6 +96,36 @@ def pdf_bytes():
 
 
 class OfficeTests(unittest.TestCase):
+    def test_attachment_transport_and_exact_decoded_limit(self):
+        self.assertEqual(office.MAX_BYTES, 20_000_000)
+        writer = Writer.__new__(Writer)
+        writer._get = Mock(return_value={})
+        writer.attachment("mid", "ref")
+        self.assertGreater(writer._get.call_args.kwargs["limit"], 4*((20_000_000+2)//3))
+        writer.message("mid", full=True)
+        self.assertEqual(writer._get.call_args.kwargs["limit"], 3_000_000)
+        leaf = dict(filename="input.pdf", mimeType="application/pdf", body=dict(size=20_000_000))
+        self.assertEqual(documents._file_type(leaf, office.MAX_BYTES), "pdf")
+        leaf["body"]["size"] += 1
+        with self.assertRaises(document_task.DocumentFailure):
+            documents._file_type(leaf, office.MAX_BYTES)
+
+    def test_scan_rejects_protected_or_excessive_pages(self):
+        import pypdfium2 as pdf
+        with pdf.PdfDocument.new() as source:
+            for _ in range(21):
+                source.new_page(200, 200).close()
+            out = io.BytesIO()
+            source.save(out)
+        with self.assertRaises(ValueError):
+            scan_pdf._rebuild(out.getvalue(), office.MAX_BYTES)
+        with patch.object(pdf.raw, "FPDF_GetSignatureCount", return_value=1), self.assertRaises(ValueError):
+            scan_pdf._rebuild(pdf_bytes(), office.MAX_BYTES)
+        with patch.object(pdf.raw, "FPDF_GetSecurityHandlerRevision", return_value=4), self.assertRaises(ValueError):
+            scan_pdf._rebuild(pdf_bytes(), office.MAX_BYTES)
+        with self.assertRaises(ValueError):
+            scan_pdf.clean(b"not a PDF", office.MAX_BYTES)
+
     def test_pinned_gmail_receipt_preserves_order_and_all_reference_ids(self):
         from app.samantha_mail.local import digest
         previous = "<" + "a"*52 + "@mail.gmail.com>"
@@ -397,6 +444,114 @@ class DocumentTests(ReplyFixture):
         self.writer.attachment.return_value=data
         part.update(mimeType="multipart/mixed",body={},parts=[inline,leaf])
         return leaf
+
+    def scan_request(self, raw, *, sender=OWNER):
+        self.mode = "clean_pdf"
+        leaf = self.forward(sender=sender, body="Sami, vyčisti stíny na skenu a pošli zpět PDF.")
+        msg = self.messages["new"]
+        msg["sizeEstimate"] = 4_100_000
+        msg["payload"]["headers"][1]["value"] = "Sken"
+        msg["payload"]["parts"].reverse()
+        leaf.update(filename="test.pdf", mimeType="application/pdf",
+                    body=dict(size=len(raw), attachmentId="pdf1"))
+        self.writer.attachment.return_value = dict(size=len(raw), data=base64.urlsafe_b64encode(raw).decode())
+        return leaf
+
+    def test_scan_after_large_attachment_returns_verified_pages_once_to_owner(self):
+        import pypdfium2 as pdf
+        self.enable_docs()
+        raw = paper_scan()
+        # A PDF comment before EOF belongs to the file, not to the prompt.
+        raw = raw.replace(b"%%EOF", b"%" + b"x"*2_900_000 + b"\n%%EOF")
+        self.scan_request(raw)
+        self.advance()
+        source = self.model.read.call_args.args[1]
+        self.assertIn("vyčisti", source["work"]["request"])
+        self.assertFalse(source["truncated"])
+        self.assertNotIn("test.pdf", json.dumps(source))
+        self.writer.attachment.assert_called_once_with("new", "pdf1")
+        self.assertEqual(self.new()["work_status"], "accepted")
+        message = unpack(self.writer.send.call_args.args[0])
+        self.assertEqual(message["To"], OWNER)
+        self.assertIsNone(message["Cc"])
+        self.assertIsNone(message["Bcc"])
+        part, = message.iter_attachments()
+        self.assertEqual((part.get_filename(), part.get_content_type()), ("upraveno.pdf", "application/pdf"))
+        result = part.get_payload(decode=True)
+        self.assertLessEqual(len(result), office.MAX_BYTES)
+        self.assertNotIn(b"x"*4096, result)
+        with pdf.PdfDocument(result) as saved:
+            self.assertEqual(len(saved), 2)
+            for idx, size in enumerate(((400, 500), (500, 400))):
+                page = saved[idx]
+                self.assertEqual(page.get_size(), size)
+                bitmap = page.render(scale=2)
+                image = bitmap.to_pil().copy()
+                bitmap.close()
+                page.close()
+                if idx == 0:
+                    self.assertGreater(min(image.getpixel((400, 120))), 235)
+                    self.assertLess(max(image.getpixel((400, 197))), 60)
+                    red, green, blue = image.getpixel((400, 520))
+                    self.assertGreater(blue - red, 120)
+                else:
+                    self.assertLess(max(image.getpixel((300, 700))), 85)
+        self.advance()
+        self.assertEqual(self.writer.send.call_count, 2)
+        self.turns.assert_not_called()
+        self.assertFalse(self.new()["task"])
+
+    def test_scan_blocked_for_foreign_address_even_if_classifier_requests_it(self):
+        self.enable_docs()
+        self.scan_request(b"fake", sender="visitor@example.test")
+        self.advance()
+        self.assertIn("vyčisti", self.model.read.call_args.args[1]["text"])
+        self.writer.attachment.assert_not_called()
+        self.turns.assert_not_called()
+        self.assertFalse(any(unpack(c.args[0]).is_multipart() for c in self.writer.send.call_args_list))
+
+    def test_oversize_still_reads_text_and_explains_without_a_promise_or_fetch(self):
+        self.enable_docs()
+        self.scan_request(b"fake")["body"]["size"] = 20_000_001
+        self.messages["new"]["sizeEstimate"] = 28_000_000
+        self.advance()
+        self.assertIn("vyčisti", self.model.read.call_args.args[1]["text"])
+        self.assertTrue(self.new()["task"])
+        self.assertEqual(self.new()["work_status"], "size")
+        self.writer.send.assert_called_once()
+        text = unpack(self.writer.send.call_args.args[0]).get_content()
+        self.assertIn("20 MB", text)
+        self.assertNotIn("pošlu", text)
+        self.writer.attachment.assert_not_called()
+        self.turns.assert_not_called()
+
+    def test_previous_consent_stays_limited_until_explicit_upgrade(self):
+        self.enable_docs()
+        state = self.mail._load()
+        cfg = state["documents"]
+        cfg.pop("max_bytes")
+        cfg["fingerprint"] = documents.setup(state, self.root, limit=900_000)["fingerprint"]
+        atomic_write_json(self.mail.path, state)
+        self.assertTrue(self.mail.status()["documents_upgrade"])
+        self.scan_request(b"fake")["body"]["size"] = 900_001
+        self.advance()
+        self.assertEqual(self.new()["work_status"], "upgrade")
+        self.writer.attachment.assert_not_called()
+        self.enable_docs()
+        self.assertEqual(documents.approved_limit(self.mail._load(), self.root), 20_000_000)
+        self.assertFalse(self.mail.status()["documents_upgrade"])
+        self.advance()
+        self.writer.send.assert_called_once()
+        self.writer.attachment.assert_not_called()
+
+    def test_scan_cannot_disguise_non_pdf_or_invalid_pdf(self):
+        self.enable_docs()
+        self.scan_request(b"invalid")
+        self.advance()
+        self.assertEqual(self.new()["work_status"], "scan")
+        self.assertTrue(self.new()["task"])
+        self.assertFalse(unpack(self.writer.send.call_args.args[0]).is_multipart())
+        self.turns.assert_not_called()
 
     def test_five_minute_owner_forward_returns_checked_copy_and_draft_once(self):
         self.enable_docs()

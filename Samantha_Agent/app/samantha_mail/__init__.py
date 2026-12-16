@@ -4,7 +4,10 @@ from pathlib import Path
 ROOT = Path.home() / "Library/Application Support/SamanthaMail"
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
-MAX_SIZE = 2_000_000
+# Gmail's sizeEstimate includes MIME-encoded attachments. Bound the actual
+# JSON preview independently from the single authorized document download.
+MAX_PREVIEW_JSON = 3_000_000
+MAX_DOCUMENT = 20_000_000
 
 
 class MailError(Exception):

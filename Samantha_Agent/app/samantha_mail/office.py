@@ -9,9 +9,10 @@ from xml.dom import minidom
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
+from . import MAX_DOCUMENT
 from .message import CONTROL
 
-MAX_BYTES = 900_000
+MAX_BYTES = MAX_DOCUMENT
 MAX_TEXT = 32_000
 TYPES = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -19,7 +20,7 @@ TYPES = {
     "pdf": "application/pdf",
     "txt": "text/plain",
 }
-OUTPUTS = {"upraveno." + ext: mime for ext, mime in TYPES.items() if ext != "pdf"}
+OUTPUTS = {"upraveno." + ext: mime for ext, mime in TYPES.items()}
 WORD = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 SHEET = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -181,6 +182,9 @@ class Document:
         self.values, self.locations, self.trees = {}, {}, {}
         self.sheets, self.numbers, self.formulas = [], [], []
         if ext in ("txt", "pdf"):
+            if ext == "txt":
+                # Bound allocation before splitting. Allow UTF-8 BOM, four-byte characters and CRLF.
+                require(len(raw) <= 3 + 4 * MAX_TEXT + 2 * 1499 and raw.count(b"\n") < 1500)
             text = pdf_text(raw) if ext == "pdf" else raw.decode("utf-8-sig")
             self.values = {str(i):p for i,p in enumerate(text.replace("\r\n","\n").split("\n"),1)}
         else:

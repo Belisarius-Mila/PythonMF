@@ -122,7 +122,7 @@ class DocumentFailure(MailError):
 
     def __init__(self, stage):
         super().__init__("unverified")
-        self.stage = stage if stage in (*ISSUES, "worker", "response", "copy") else "review"
+        self.stage = stage if stage in (*ISSUES, "worker", "response", "copy", "size", "upgrade", "scan") else "review"
 
 
 def turn(driver, binding, instructions, contract, inputs, authorized):

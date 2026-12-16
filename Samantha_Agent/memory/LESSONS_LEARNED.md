@@ -110,6 +110,7 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - **Ověření.** Živá odpověď dorazila do cílové schránky. Testy zastavily změny adresáta, obsahu i novější odpověď během kontroly.
 - **Upřesnění 16. 12. 2026.** Gmail u přijatého potvrzení změnil i čas o jednu sekundu dopředu. Takový posun připustit jen se shodným otiskem interního ID a úplnou kontrolou původního obsahu. Živé ověření bez odeslání prošlo. Záporný posun, dvě sekundy, chybějící vazbu a změnu obsahu testy odmítly.
 - **Doplnění k vláknům 16. 12. 2026.** Gmail může při zalomení References ponechat mezeru před prvním identifikátorem. U potvrzeného podání připnutého na interní ID sjednotit vodorovné mezery jen okolo platných identifikátorů a znovu ověřit celý otisk. Testovat i záměnu pořadí, změnu obsahu a nejistý stav.
+- **Doplnění ke čtení 16. 12. 2026.** Velký odhad sizeEstimate zahrnuje i přílohu dostupnou samostatně. Omezit skutečnou odpověď s náhledem a zvlášť soubor před stažením i po dekódování. Na reálné zprávě ověřen úplný text za přílohou, na syntetických datech přesná hranice a odmítnutí většího souboru.
 
 ### LL-151 — Volitelná pole a původní účtenka WhatsAppu
 

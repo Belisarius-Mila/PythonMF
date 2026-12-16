@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 
 import certifi
 
-from . import MailError, SCOPE, SEND_SCOPE
+from . import MailError, MAX_DOCUMENT, MAX_PREVIEW_JSON, SCOPE, SEND_SCOPE
 from .local import Keychain, read_private
 from .message import HEADER_NAMES
 from .oauth import authorize
@@ -165,7 +165,7 @@ class Gmail:
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", mid):
             raise MailError("protocol")
         if full:
-            return self._get("messages/" + mid, format="full", fields="id,labelIds,payload", limit=3_000_000)
+            return self._get("messages/" + mid, format="full", fields="id,labelIds,payload", limit=MAX_PREVIEW_JSON)
         return self._get("messages/" + mid, format="metadata", metadataHeaders=HEADER_NAMES,
                          fields="id,threadId,internalDate,labelIds,sizeEstimate,payload/headers", limit=128_000)
 
@@ -174,7 +174,7 @@ class Gmail:
                 or not isinstance(aid, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,2048}", aid)):
             raise MailError("protocol")
         return self._get("messages/" + mid + "/attachments/" + aid,
-                         fields="size,data", limit=1_250_000)
+                         fields="size,data", limit=4 * ((MAX_DOCUMENT + 2) // 3) + 4096)
 
 
 class SendKeychain(Keychain):
@@ -219,5 +219,6 @@ class Writer(Gmail):
             gmail_id = rows[0]["id"]
         if not isinstance(gmail_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", gmail_id):
             return None
-        sent = self._get("messages/" + gmail_id, format="raw", fields="id,threadId,labelIds,raw", limit=2_000_000)
+        # A document is encoded twice (MIME lines, then Gmail's base64url).
+        sent = self._get("messages/" + gmail_id, format="raw", fields="id,threadId,labelIds,raw", limit=2 * MAX_DOCUMENT)
         return sent if sent.get("id") == gmail_id else None

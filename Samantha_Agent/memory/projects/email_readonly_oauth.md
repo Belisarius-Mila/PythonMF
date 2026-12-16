@@ -1,3 +1,11 @@
+## 2026-12-16 22:34 CET — Pošta Samanthy, větší přílohy a čištění skenů
+
+Gmail započítává zakódovaný soubor do odhadu velikosti celé zprávy. Čtečka nově omezuje skutečný náhled na 3 MB JSON. Místní čtení ověřilo úplný text za samostatnou přílohou bez změny hodnocení. Vložená data mohou stále náhled přesáhnout.
+
+Míla schválil zvýšení na jeden dokument do 20 000 000 bajtů, čištění skenů a p+n. Původní otisk pro 900 kB zůstává platný jen v původním rozsahu. Po vydání ověřit účet, adresy a zapnout vyšší limit přes nastavení pro nové žádosti. Při překročení limitu u rozpoznané žádosti vlastníka vysvětlit důvod bez dalšího příslibu.
+
+Terra rozpozná úkol z textu. Samotné čištění probíhá na Macu, nejvýše 20 stran bez formulářů, hesla, podpisů a anotací. Obrazová kopie bez OCR se po ověření vrací jen ověřenému vlastníkovi. Zkouška s umělým skenem snížila stíny a zachovala čitelnost drobného písma a barevné značky. Ostré přehyby mohou zůstat. Gmail při odesílání simulován. Staré žádosti se neopakují.
+
 ## 2026-12-16 21:18 CET — Pošta Samanthy, původní příloha při upřesnění
 
 Míla schválil převzetí dokumentu z původní žádosti, společné vydání s opravou 4ef71adb a jednorázové vyřízení zastaveného upřesnění s doručením pouze sobě. Nová příloha má přednost. Jinak se musí prokázat jediná příloha, stejná ověřená adresa, otevřený původní úkol a přímá odpověď na přesný dotaz Samanthy v závěru vlákna. Obsah staré zprávy není novým zadáním. Samostatná kontrola skutečného návrhu před podáním je u ručního navázání povinná.

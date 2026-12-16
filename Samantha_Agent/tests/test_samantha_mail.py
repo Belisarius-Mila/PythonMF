@@ -303,7 +303,11 @@ class SyncTests(Fixture):
         self.assertIn("krásných", self.mail.command("open", ref)["text"])
         self.api.message.assert_called_with("m1", full=True)
         self.assertNotIn("krásných", self.mail.path.read_text())
-        self.api.message.side_effect = lambda mid: dict(demo.example(5, NOW), id=mid)
+        def huge_preview(mid, *, full=False):
+            if full:
+                raise MailError("limit")
+            return dict(demo.example(5, NOW), id=mid)
+        self.api.message.side_effect = huge_preview
         detail = self.mail.command("open", ref)
         self.assertEqual(detail["notice"], "large")
         # The second fixture changed the thread. Old draft references must no longer work.
@@ -814,6 +818,11 @@ class HourlyTests(HourlyFixture):
         self.incoming("automatic", index=3)
         self.incoming("replyTo", index=2)
         self.incoming("large", index=5)
+        def fetch(mid, *, full=False):
+            if mid == "large" and full:
+                raise MailError("limit")
+            return self.messages[mid]
+        self.api.message.side_effect = fetch
         self.incoming("unknown", index=1)
         self.incoming("html", index=4)
         self.incoming("gone")
@@ -829,8 +838,9 @@ class HourlyTests(HourlyFixture):
             self.assertFalse(source["allow_proposal"])
             self.assertNotIn("https:", str(source))
         self.assertEqual([r["review"] for r in self.mail.status()["rows"]].count("skipped"), 1)
-        self.assertFalse(any(c.kwargs.get("full") and c.args[0] in ("large", "gone")
-                             for c in self.api.message.call_args_list))
+        self.api.message.assert_any_call("large", full=True)
+        self.assertFalse(any(c.kwargs.get("full") and c.args[0] == "gone" for c in self.api.message.call_args_list))
+        self.api.attachment.assert_not_called()
         self.mail.command("clear")
         self.assertNotIn("terra", self.mail._load())
 
@@ -1282,6 +1292,11 @@ class ReceiptTests(ReplyFixture):
         part = self.messages["new"]["payload"]
         part["headers"][1]["value"] = "Prosím o vypracování přehledu"
         self.messages["new"]["sizeEstimate"] = 10000000
+        def overflow(mid, *, full=False):
+            if full:
+                raise MailError("limit")
+            return self.messages[mid]
+        self.api.message.side_effect = overflow
         self.receipt = "solution"
         self.advance()
         self.assertIn("Řešení Vám zašlu", self.outgoing().get_content())
@@ -1289,7 +1304,8 @@ class ReceiptTests(ReplyFixture):
         self.assertEqual(source["text"], "")
         self.assertTrue(source["truncated"])
         self.assertFalse(source["allow_proposal"])
-        self.assertFalse(any(c.kwargs.get("full") for c in self.api.message.call_args_list))
+        self.api.message.assert_any_call("new", full=True)
+        self.api.attachment.assert_not_called()
 
     def test_owner_needed_acknowledgement_keeps_attention_and_copy(self):
         self.activate()

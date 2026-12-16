@@ -5,5 +5,7 @@ Pillow
 pillow-heif
 python-dotenv
 pdfplumber
+pypdfium2>=5.0
+numpy
 opencv-python-headless
 google-auth[requests]>=2.40,<3

@@ -32,6 +32,7 @@ COMPILE_PATHS = (
     "app/samantha_mail/document_task.py",
     "app/samantha_mail/documents.py",
     "app/samantha_mail/office.py",
+    "app/samantha_mail/scan_pdf.py",
     "app/samantha_mail/word_design.py",
     "app/samantha_mail/gmail.py",
     "app/samantha_mail/http.py",

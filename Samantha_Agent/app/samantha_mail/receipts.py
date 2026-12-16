@@ -7,7 +7,12 @@ from .local import digest
 from .message import headers
 
 KINDS = ("message", "information", "solution")
-QUESTIONS = ("clarify", "attachment")
+SIZE_PROBLEMS = {
+    "size": "Příloha je větší než 20 MB. Pošli mi prosím menší soubor.",
+    "upgrade": "Příloha překročila původní limit 900 kB. V Poště Samanthy povol dokumenty do 20 MB "
+               "a pošli mi prosím novou zprávu.",
+}
+QUESTIONS = ("clarify", "attachment", *SIZE_PROBLEMS)
 TASKS = {"information", "solution"}
 
 
@@ -19,6 +24,8 @@ def kind(result):
     if result.get("deliverable") == "clarify":
         if (value == "message" and result.get("handling")=="routine"
                 and result.get("kind")=="request" and result.get("decision")=="reply"):
+            if result.get("size_problem") in SIZE_PROBLEMS:
+                return result["size_problem"]
             return "attachment" if result.get("missing_file") else "clarify"
         return ""
     if result.get("handling") == "chatgpt" and value == "message":
@@ -27,6 +34,8 @@ def kind(result):
 
 
 def text(value, relative):
+    if value in SIZE_PROBLEMS and not relative:
+        return "Ahoj Mílo,\n\nzprávu jsem dostala. " + SIZE_PROBLEMS[value]
     if value == "attachment" and not relative:
         return ("Ahoj Mílo,\n\nzadání jsem dostala, ale v této zprávě mi chybí soubor k úpravě. "
                 "Pošli mi prosím zadání i přílohu společně v jednom e-mailu.")

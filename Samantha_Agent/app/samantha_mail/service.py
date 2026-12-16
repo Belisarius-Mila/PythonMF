@@ -5,7 +5,7 @@ import threading
 import time
 
 from app.file_persistence import FileLockTimeoutError, atomic_write_json, exclusive_file_lock
-from . import delivery, demo, documents, drafts, family, hourly, pictures, MailError, MAX_SIZE, ROOT
+from . import delivery, demo, documents, drafts, family, hourly, pictures, MailError, MAX_PREVIEW_JSON, ROOT
 from .gmail import Gmail
 from .local import Keychain, account, digest, private_directory, read_private
 from .message import in_inbox, preview
@@ -90,6 +90,7 @@ class MailService:
             result.update(outgoing=bool(data.get("outgoing")), family=bool(data.get("family")),
                           owners=bool(notes.get("owner_pins")), pictures=bool(data.get("pictures")),
                           documents=bool(data.get("documents")),
+                          documents_upgrade=documents.needs_upgrade(data),
                           receipts=bool(data.get("receipts")),
                           writer_error=data.get("writer_error", ""))
             if state := data.get("terra"):
@@ -466,17 +467,19 @@ class MailService:
             data["rows"][mid] = dict(row, new=data["rows"][mid].get("new", False))
             if data["strict"] or (reviewing and not hourly.eligible(data, mid)):
                 return {"notice": "metadata"}
-        if not 0 < row["size"] <= MAX_SIZE:
+        if row["size"] <= 0 or (simulated and row["size"] > MAX_PREVIEW_JSON):
             return {"notice": "large"}
         if simulated:
             return preview(demo.example(int(mid), data["demo_at"])["payload"])
         try:
             message = api.message(mid, full=True)
         except MailError as error:
+            if error.code == "limit":
+                return {"notice": "large"}
             if error.code != "missing":
                 raise
             message = None
         if not message or message["id"] != mid or not in_inbox(message):
             data["rows"].pop(mid)
             return {"notice": "missing"}
-        return preview(message["payload"])
+        return preview(message["payload"], include_size=reviewing)

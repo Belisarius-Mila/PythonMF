@@ -17,7 +17,7 @@ Příjem Gmailu byl připojen a vyzkoušen na Macu. Pokud už panel ukazuje při
 1. V odemčeném panelu zkontroluj řádek **Terra**. Pokud už ukazuje čas další kontroly, vše je nastavené. Jinak ho rozbal. Zapnutí povolí i náhledy zpráv. Potvrď souhlas s předáním a vypnutý trénink v účtu ChatGPT, který používá Codex. Zvol **Zapnout čtení každých 5 minut**.
 2. Při běžícím Cockpitu se seznam obnovuje každých 5 minut, například ve 14.00, 14.05 a 14.10. Po úspěšné obnově Terra postupně čte nové zprávy od zapnutí, včetně přečtených v Gmailu. Zpráva doručená přesně ve 14.05 přijde na řadu ve 14.10. Dokončení úkolu může trvat déle. Po probuzení nebo návratu sítě se kontrola doplní z dostupného přehledu. Platí limit 100 zpráv za posledních 30 dní. Při větším provozu nebo delším výpadku zkontroluj i Gmail. Bez nových zpráv se model nevolá.
 3. Ve filtru **Přečtené Terrou** otevři zprávu. V detailu najdeš druh zprávy, shrnutí a zdůvodnění doporučení. Zkontroluj je oproti originálu. Přání pro Sami označuješ dál sám. U bezpečně spárované adresy může Terra připojit návrh. **Převzít do konceptu** ho vloží do editoru s místním podpisem. Uprav ho a ulož podle potřeby. Samotné čtení nic neodesílá.
-4. U velké zprávy, přílohy bez textu nebo nečitelné struktury uvidíš informaci o chybějícím náhledu. Při zkrácení textu chybí návrh. Při nedostupném Codexu nebo Klíčence se další kontrola pokusí pokračovat. Při nejasném výsledku po zahájení přenosu se zpráva znovu automaticky nepředá. Ověř ji sám.
+4. U příliš velkého náhledu, přílohy bez textu nebo nečitelné struktury uvidíš informaci o chybějícím náhledu. Při zkrácení textu chybí návrh. Při nedostupném Codexu nebo Klíčence se další kontrola pokusí pokračovat. Při nejasném výsledku po zahájení přenosu se zpráva znovu automaticky nepředá. Ověř ji sám.
 5. **Pozastavit** přeruší další čtení i obnovy, **Pokračovat** je obnoví. **Vypnout Terru** zruší pravidelné předávání a odstraní hodnocení, vlastní koncepty zůstanou. Totéž pro hodnocení platí při přepnutí na **Pouze metadata** nebo vypnutí modulu. Vyčištění seznamu či odpojení odstraní také koncepty. Zamčení karty plán čtení nepřeruší. Probíhající předání nelze vzít zpět.
 
 ### Které údaje opustí Mac
@@ -107,8 +107,8 @@ Obě zprávy musí stále být v doručené poště, ve stejném vlákně a bez 
 ### Zapnutí a vypnutí
 
 1. V **Poště Samanthy** rozbal nastavení odpovědí. Potřebuješ zapnutou Terru, odesílání, potvrzování příjmu a rozpoznávání vlastních adres.
-2. Vyber **Nastavit práci s dokumenty**. Ověř celý seznam svých adres. Funkce je nejprve vypnutá a má samostatný souhlas. Platí jen pro nové žádosti.
-3. Ověř vypnutý trénink v připojeném účtu a svůj souhlas s předáním dat do OpenAI. Stiskni **Zapnout automatické vyřízení** a potvrď. U dokumentů může součástí předání být i citovaná korespondence, osobní údaje, údaje z buněk a výsledek. Dvě další relace čerpají kredity připojeného účtu. Předávej jen obsah, který smíš takto zpracovat.
+2. Vyber **Nastavit práci s dokumenty**. Ověř celý seznam svých adres. Funkce je nejprve vypnutá a má samostatný souhlas. Pokud už platí původní limit 900 kB, vyber **Povolit přílohy do 20 MB**. Změna platí jen pro nové žádosti.
+3. Ověř vypnutý trénink v připojeném účtu a svůj souhlas s předáním dat do OpenAI. Stiskni **Zapnout automatické vyřízení** a potvrď. U dokumentů může součástí předání být i citovaná korespondence, osobní údaje, údaje z buněk a výsledek. U obsahových úprav čerpají dvě další relace kredity připojeného účtu. Předávej jen obsah, který smíš takto zpracovat.
 4. **Vypnout práci s dokumenty** zastaví další zpracování. Pozastavení pošty, změna vlastních adres nebo vypnutí Terry, potvrzení či odesílání také vyžaduje nové zapnutí. Předaný obsah ani už podaný e-mail nelze vzít zpět. Zamčení karty samo pravidelnou kontrolu nevypíná.
 
 ### Jaké soubory použít
@@ -117,10 +117,13 @@ Obě zprávy musí stále být v doručené poště, ve stejném vlákně a bez 
 |---|---|
 | Jednoduchý Word DOCX | Kopie DOCX se zachovaným ručním zalomením řádků (Shift + Enter). Každý upravený odstavec nebo řádek používá formátování svého prvního textového úseku. |
 | Excel XLSX | Kopie XLSX s upravenými hodnotami nebo doplněnými prázdnými buňkami ve stávající oblasti. Podporované prosté vzorce zůstanou beze změny. Výsledek přepočítá Excel při otevření. |
-| Textové PDF do 20 stran | Upravený text jako DOCX bez původní sazby. Skeny bez textové vrstvy vyžadují ruční zpracování. |
+| Textové PDF do 20 stran | Upravený text jako DOCX bez původní sazby. Sken bez textové vrstvy takto přepsat nelze. |
+| Naskenované PDF do 20 stran | Na žádost o vyčištění dostaneš obrazové PDF se zesvětleným pozadím a potlačenými stíny. |
 | TXT v UTF-8 | Upravená textová kopie. |
 
-Použij nejvýše jeden dokument do 900 000 bajtů a zprávu do 2 MB. Náhled zprávy má limit 8 000 znaků. Dokument může mít nejvýše 32 000 znaků a 1 500 textových položek nebo buněk. Krátká úprava může změnit až 200 položek. Vložená korespondence jako soubor EML, obrázkové podpisy navíc, makra, chráněné soubory, externí odkazy uvnitř Office dokumentů, pokročilé vzorce a některé složitější šablony mohou zpracování zastavit.
+U skenu napiš například „Vyčisti prosím stíny po přehybech a vrať mi PDF.“ Terra přečte zadání, stránky zpracuje Mac bez odeslání jejich obsahu modelu. Použij běžné PDF bez hesla, elektronického podpisu, formulářů a poznámek. Originál zůstane beze změny. Kopie nemá textovou vrstvu. Ostré přehyby mohou zůstat viditelné, proto porovnej s originálem hlavně drobné a světlé značky.
+
+Použij nejvýše jeden dokument do 20 MB (20 000 000 bajtů před zakódováním v poště). Text e-mailu může být i za přílohou. Náhled zprávy má limit 8 000 znaků. U obsahových úprav má dokument limit 32 000 znaků a 1 500 textových položek nebo buněk. Krátká úprava může změnit až 200 položek. Vložená korespondence jako soubor EML, obrázkové podpisy navíc, makra, chráněné soubory, externí odkazy uvnitř Office dokumentů, pokročilé vzorce a některé složitější šablony mohou zpracování zastavit.
 
 Při nečitelném souboru či neověřeném výsledku zůstane úkol v **Otevřených úkolech**. Pokud je bezpečné odpovědět do stejného vlákna, přijde ti vysvětlení. Při změně vlákna, neúplném vstupu, rozpracovaném konceptu, odvolání oprávnění nebo nejistém odeslání zkontroluj stav v panelu. Už zahájený úkol se sám nezopakuje. Pro nové zadání pošli novou zprávu.
 
@@ -144,7 +147,7 @@ V režimu External / Testing pro toto oprávnění [obnovovací token po sedmi d
 
 ## Soukromí a vypnutí
 
-- Ve výchozím nastavení jsou zapnutá **pouze metadata**. Pod **Soukromí a místní data** můžeš povolit náhled na vyžádání. Při otevření se přenese malá zpráva včetně případných vložených dat. Běžný náhled ukáže text a dostupné názvy příloh. Samostatnou přílohu stáhne až zvlášť zapnutá práce s dokumenty u ověřeného úkolu. U zpráv s odhadem přes 2 MB nebo neznámou velikostí použij ručně Gmail. Seznam odhaduje možnou přílohu z hlaviček.
+- Ve výchozím nastavení jsou zapnutá **pouze metadata**. Pod **Soukromí a místní data** můžeš povolit náhled na vyžádání. Při otevření se přenese náhled včetně případných vložených dat. Běžný náhled ukáže text a dostupné názvy příloh. Samostatnou přílohu stáhne až zvlášť zapnutá práce s dokumenty u ověřeného úkolu. Samostatná příloha neblokuje čtení textu svou velikostí. Při neznámé velikosti zprávy nebo příliš velkém náhledu (odpověď Gmailu nad 3 MB včetně vložených dat) použij přímo Gmail. Seznam odhaduje možnou přílohu z hlaviček.
 - Otevření nemění příznak přečtení. Párování je pouze ruční. Upozornění „Nové“ je místní značka bez vnější notifikace.
 - **Pozastavit** zastaví další čtení a zachová seznam. **Pokračovat** obnovy povolí. **Vyčistit místní seznam** vyprázdní index a pozastaví čtení. Po obnovení se může seznam sestavit znovu.
 - **Vypnout** zastaví činnost a skryje data. Pro návrat ke spojení vyber **Nastavit Gmail → Pokračovat**. **Zamknout** zamkne pouze kartu, běžící obnovy pokračují.
