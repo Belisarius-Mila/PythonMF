@@ -80,11 +80,19 @@ def control(whatsapp, data):
             policy.update(enabled=data["enabled"], epoch=nonce, since=whatsapp.clock())
         elif action == "wa_directory":
             target = data["directory"]
-            if target not in ("documents", "downloads") or set(allow) - {"video", "document"}:
+            if target == "chatgpt":
+                if set(allow) - {"photo", "video", "document"}:
+                    deny("INVALID_ARGUMENTS")
+                # The native adapter checks draft state at the final send boundary, also for photos.
+                con.execute("""UPDATE wa_drafts SET state='cancelled'
+                               WHERE state IN ('prepared','manual_handoff','sending')
+                               AND EXISTS (SELECT 1 FROM json_each(wa_drafts.body, '$.attachments')
+                                           WHERE json_extract(value,'$.directory')='chatgpt')""")
+            elif target not in ("documents", "downloads") or set(allow) - {"video", "document"}:
                 deny("INVALID_ARGUMENTS")
             folders = policy.setdefault("directories", {})
             if allow:
-                mapping = _photo_mapping(config, target)
+                mapping = config if target == "chatgpt" else _photo_mapping(config, target)
                 if not mapping["enabled"]:
                     deny()
                 folders[target] = {"allow": allow, "epoch": nonce, "generation": mapping["generation"]}

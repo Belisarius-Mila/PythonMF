@@ -16,6 +16,7 @@ from app.personal_connector import (
     DIRECTORY_CHANGED_MESSAGE, DOWNLOADS_CHANGED_MESSAGE, DOWNLOADS_DISABLED_MESSAGE,
     PersonalConnector, ConnectorError,
 )
+from app.personal_connector_import import ImportChannel, cleanup
 from app.personal_connector_actions import PersonalConnectorActions
 from app.personal_connector_send import PersonalWhatsAppSender
 from app.file_persistence import exclusive_file_lock, FileLockTimeoutError
@@ -74,6 +75,8 @@ class ConnectorWorker:
     def __init__(self,client,connector=None):
         self.client=client;self.connector=connector or PersonalConnector()
         self.actions=PersonalConnectorActions(self.connector)
+        self.import_channel = ImportChannel()
+        self.import_protocol = False
 
     def _schema(self,con):
         con.execute('CREATE TABLE IF NOT EXISTS pc_worker_receipts (job TEXT PRIMARY KEY, digest TEXT NOT NULL, state TEXT NOT NULL, result TEXT, draft TEXT, expires REAL NOT NULL)')
@@ -94,7 +97,9 @@ class ConnectorWorker:
             con.execute('INSERT INTO pc_worker_receipts VALUES (?,?,?,?,?,?)',
                         (job['id'],digest,'executing',None,original,job['expires_at']))
         try:
-            if job['kind']=='send_whatsapp':
+            if job['kind'] == 'import_chatgpt_file':
+                result = self.import_channel.receive(self.actions.whatsapp, job)
+            elif job['kind']=='send_whatsapp':
                 # The authenticated relay assigns a five-minute send TTL. A
                 # permission granted after enqueue must not upgrade a queued draft.
                 result=self.actions.execute(job['kind'],job['args'],deadline=job['expires_at'],
@@ -102,7 +107,7 @@ class ConnectorWorker:
             else:
                 result=self.actions.execute(job['kind'],job['args'])
         except ConnectorError as exc:
-            result = {'state': 'expired' if exc.code=='EXPIRED' and job['kind']=='send_whatsapp' else 'failed',
+            result = {'state': 'expired' if exc.code=='EXPIRED' and job['kind'] in ('send_whatsapp', 'import_chatgpt_file') else 'failed',
                       'error': exc.code}
             if job['kind'] in PRIVATE_READS and exc.code in (
                     'SEARCH_DISABLED', 'SEARCH_SCOPE_UNVERIFIED', 'HISTORY_UNAVAILABLE', 'INVALID_ARGUMENTS',
@@ -120,6 +125,8 @@ class ConnectorWorker:
         return result
 
     def once(self, *, heartbeat=True):
+        if heartbeat:
+            cleanup(self.connector)
         if not self.connector.status()['enabled']:
             raise ConnectorError('FORBIDDEN','Konektor je vypnutý; worker nečte složku ani frontu.')
         try:
@@ -130,7 +137,17 @@ class ConnectorWorker:
         except FileLockTimeoutError as exc:raise ConnectorError('BUSY','Relay worker už běží.') from exc
 
     def _heartbeat(self):
-        self.client.call('heartbeat',{})
+        with self.connector._db() as con:
+            config = self.connector._config(con)
+        if not self.import_protocol:
+            reply = self.client.call('heartbeat', {})
+            self.import_protocol = isinstance(reply, dict) and reply.get('import_protocol') == 1
+            if self.import_protocol:
+                advertised = self.import_channel.advertise(config)
+                if advertised:
+                    self.client.call('heartbeat', advertised)
+        else:
+            self.client.call('heartbeat', self.import_channel.advertise(config))
         with self.connector._db(write=True) as con:
             con.execute('CREATE TABLE IF NOT EXISTS pc_relay_state (singleton INTEGER PRIMARY KEY CHECK(singleton=1), body TEXT NOT NULL)')
             heartbeat = {'last_success': self.connector.clock(), 'pid': os.getpid(),
@@ -144,10 +161,16 @@ class ConnectorWorker:
         for row in pending:
             if row['state']=='executing':
                 status=sender.status(row['draft'])
-                if status.get('state') not in ('sent','failed'):
+                if status.get('state') not in ('sent','failed','unknown'):
                     status={'state':'unknown','retry_allowed':False}
             else:
                 status=sender.status_for_draft(row['draft'])
+            if status.get('state')=='unknown' and status.get('draft_id'):
+                # Preserve the existing receipt. Only reread an authorized chat,
+                # never dispatch or claim another message while reconciling.
+                if sender.recheck_unknown(status['draft_id'], status['operation_id']):
+                    continue
+                status = sender.status(status['operation_id'])
             if status.get('state')=='sending':
                 # A local manual sender may still hold the cross-process lock. A
                 # durable marker without a live sender is never permission to retry.
@@ -180,12 +203,13 @@ class ConnectorWorker:
         if (not isinstance(job,dict) or set(job)!={'id','kind','args','expires_at','lease'} or
                 not isinstance(job['id'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',job['id']) or
                 type(job['expires_at']) not in {int,float} or job['expires_at']<=self.connector.clock() or
-                job['kind'] not in PRIVATE_READS | {'get_latest_photo','send_whatsapp','list_whatsapp_files','whatsapp_status'} or not isinstance(job['args'],dict) or
+                job['kind'] not in PRIVATE_READS | {'import_chatgpt_file','get_latest_photo','send_whatsapp','list_whatsapp_files','whatsapp_status'} or not isinstance(job['args'],dict) or
                 not isinstance(job['lease'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',job['lease'])):
             raise ConnectorError('INVALID_ARGUMENTS','Relay vrátil neplatnou nebo vypršelou úlohu.')
         result=self._cached(job)
         self.client.call('result',{'job_id':job['id'],'lease':job['lease'],'result':result})
-        if job['kind']=='send_whatsapp' and result['state'] in {'sent','unknown','failed'}:
+        # Unknown with a draft stays linked until a bounded read-only check.
+        if job['kind']=='send_whatsapp' and result['state'] in {'sent','failed'}:
             with self.connector._db(write=True) as con:
                 con.execute('UPDATE pc_worker_receipts SET draft=NULL WHERE job=?',(job['id'],))
         return {'processed':True,'operation_id':job['id'],'state':result['state']}

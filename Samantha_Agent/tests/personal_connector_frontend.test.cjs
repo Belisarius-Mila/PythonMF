@@ -229,6 +229,22 @@ test('master switch is opt-in and recipient rules and file grants are separate',
  assert.ok(f.posts.every(p=>p.url.endsWith('/control')&&p.body.confirmed===true&&p.body.request_id));
 });
 
+test('ChatGPT is a separate opt-in source with no automatic recipient grant',async()=>{
+ const f=fixture();await f.settle();
+ assert.equal(f.ids.waImports.hidden,true);
+ f.ids.waFolder.value='chatgpt';f.ids.waFolder.handlers.change();
+ assert.equal(f.ids.waImports.hidden,false);
+ assert.equal(f.ids.waFolder_photo.checked,false);
+ f.ids.waFolder_photo.checked=true;
+ await f.ids.waSaveFolder.handlers.click();await f.settle();
+ assert.equal(f.posts[0].body.action,'wa_directory');
+ assert.equal(f.posts[0].body.directory,'chatgpt');
+ assert.deepEqual(f.posts[0].body.allow,['photo']);
+ f.ids.waFolder.value='documents';f.ids.waFolder.handlers.change();
+ assert.equal(f.ids.waImports.hidden,true);
+ assert.equal(f.ids.waFolder_photo.checked,false);
+});
+
 test('text shortcut requires an explicit save and never leaks choices to a second recipient',async()=>{
  const contacts=['A','B'].map(alias=>({alias,display_name:alias,phone_hint:'…0123',contact_id:'contact_'+alias}));
  const f=fixture({contacts,sendPolicy:{enabled:true,recipients:{contact_A:{mode:'auto',allow:['photo','multiple']}}}});

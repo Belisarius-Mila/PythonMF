@@ -29,6 +29,30 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-159 — Soubor z ChatGPT má dvě odlišná ID
+
+- **Problém.** ID souboru v ChatGPT není ověřený odkaz na přílohu v SDK. Uložení odkazu ke stažení v čitelné frontě by vystavilo přístupový údaj.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 16122026
+- **Řešení.** Převzít hostitelskou referenci přes openai/fileParams, zašifrovat ji pro spárovaný Mac a po místní kontrole použít jednorázové ID vázané na příjemce. Při chybějící referenci nic nenahrazovat.
+- **Ověření.** Lokální test MCP a SDK porovnal originál, popisek a syntetickou historii. Opakovaný dotaz nepřidal další odeslání.
+
+### LL-158 — WhatsApp může doručit zprávu i při výsledku unknown
+
+- **Problém.** Potvrzení v okně může uniknout a dřívější worker po odevzdání výsledku ztratil vazbu na návrh.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 16122026
+- **Řešení.** Porovnat původní účtenku, jediný nový odchozí záznam v autorizovaném chatu, čas a přesný obsah. Doručení či přečtení tvrdit pouze se samostatným dokladem. Při nejistotě číst stav stejného požadavku. Opravenou účtenku lze předat přes send-status bez opakování zprávy.
+- **Ověření.** Živý operation_status potvrdil změnu unknown na sent a delivered. Syntetická zkouška opožděného záznamu přes restart doložila jediné volání odesílače.
+
+### LL-157 — Odesílací adaptér WhatsAppu a potvrzení textu
+
+- **Problém.** GUI_UNAVAILABLE může znamenat chybějící přejímku. Viditelná změna AXValue sama v aplikaci WhatsApp 26.49.74 nemusí aktivovat Odeslat.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 16122026
+- **Řešení.** Nejdřív prověřit doklad pro konkrétní otisk, verzi a režim. Po ověření příjemce vložit čistý text do prázdného zaměřeného pole a znovu porovnat bajty. Pokud stav ukazuje jen seznam chatů, vyžadovat současně nový odeslaný záznam stejnému příjemci.
+- **Ověření.** Průchod bez koncového stisku odhalil neaktivní editor. Po samostatném povolení proběhlo jediné odeslání do vlastního chatu. Shoda účtenky, stavu aplikace a historie. Při nejistotě číst původní operaci.
+
 ### LL-156 — Kontrola upravené přílohy před vrácením
 
 - **Problém.** Kontrola pouze vlastním čtečem přehlédne rozdíly v dokumentech z jiného programu. Číselná buňka může mít více rovnocenných textových zápisů.

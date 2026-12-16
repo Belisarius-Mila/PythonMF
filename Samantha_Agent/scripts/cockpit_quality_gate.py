@@ -407,6 +407,8 @@ TEST_MODULES = (
     "tests.test_samantha_mail_pictures",
     "tests.test_samantha_mail_documents",
     "tests.test_personal_connector_whatsapp",
+    "tests.test_personal_connector_receipts",
+    "tests.test_personal_connector_import",
     "tests.test_personal_connector",
     "tests.test_personal_connector_http",
     "tests.test_french_tutor",

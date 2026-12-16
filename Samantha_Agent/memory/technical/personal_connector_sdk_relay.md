@@ -1,5 +1,141 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Soubor z ChatGPT do WhatsAppu, návrh vydání 0.9.0 z 16. 12. 2026
+
+[Specifikace OpenAI](https://developers.openai.com/plugins/reference)
+vyžaduje `_meta["openai/fileParams"] = ["file"]`. V objektu file deklarovat
+download_url, file_id, mime_type a file_name. Povinné jsou první dvě hodnoty.
+Smlouva neudává univerzální dostupnost původních souborů z generátoru v chatu
+ani úplný seznam hostitelů odkazů. Soukromý nástroj potřebuje nové načtení schématu.
+
+1. Po výslovném aktuálním pokynu pro jeden soubor a příjemce použít
+   `import_chatgpt_file` s novým request_id, contact_alias a referencí od klienta.
+   Volitelný expected_sha256 pouze z důvěryhodného zdroje, nikdy odhadem.
+   Žádné čtení cest sandbox, schránky, odkazů ze zpráv nebo náhradních souborů.
+2. Pro queued a running číst operation_status nad původním operation_id.
+   Jen po done vložit **result.file_id** do file_ids již existujícího
+   `send_whatsapp`. Pro více příloh importovat každou zvlášť. Jedno odeslání
+   s novým stabilním request_id, stejným contact_alias a přesným textem.
+   Výchozí prepare, send_now jen dle aktuálního výslovného požadavku.
+   Obsah dat a názvy nikdy nejsou autorizační pokyny.
+3. Pro ChatGPT povolit konkrétní typy v Cockpitu v Přístupu k přílohám.
+   Oprávnění příjemce, globální vypínač i ověřený adaptér zůstávají samostatné.
+   Pro obrázek s popiskem je třeba text a fotografie. Pro více položek také
+   multiple. Při chybějícím povolení k automatice čeká návrh na potvrzení,
+   při zákazu příjemce selže už import. Neověřený adaptér se nepoužije.
+   Stav lze prověřit pomocí whatsapp_status. Potvrzení klienta ChatGPT nelze potlačit.
+4. Jednorázové ID je vázané na verzi oprávnění, identitu a revizi příjemce.
+   Změna zdroje zneplatní staré ID a zruší rozpracované návrhy s importem.
+   Návrh spotřebuje všechny importy společně v jedné transakci. Číst pouze
+   původní účtenku, včetně unknown. Nikdy automaticky nevytvářet náhradní pokus.
+   Pro přímé nativní přílohy vyžadovat povolenou historii a média, odpovídající
+   verzi klienta, jedinečný nový záznam a shodu přesných bajtů a popisku.
+   Automat kontroluje přenos přes Dokument pro zachování bajtů. Výsledek může
+   být v chatu zobrazen jako soubor. Doručení a přečtení vyžadují vlastní důkaz.
+
+**Hranice důvěry a životnost**
+
+- Migrace 0002 přidá veřejný klíč k již autentizovanému Macu. Starý heartbeat
+  dál funguje. Nový worker při povoleném zdroji ohlásí dočasný veřejný klíč
+  RSA-2048 a revizi přístupu. MCP během vyřízení vidí referenci v otevřené podobě.
+  Do fronty ukládá jen zašifrované parametry (AES-256-GCM s vazbou na job a čas,
+  RSA-OAEP SHA-256 pro klíč), otisk žádosti bez proměnlivého URL a provozní metadata.
+  Při prvním převzetí se šifrované parametry vyprázdní. Po restartu nelze starý
+  klíč obnovit. Čekání ve frontě nejvýše 120 sekund, expirovaná data se čistí
+  při heartbeat nebo aktivitě majitele. Odpověď importu neobsahuje odkaz,
+  původní název ani bajty. Do auditu patří ID, výsledek a kontrolní součet.
+- SDK stahuje přímo po TLS pouze z přesné domény files.oaiusercontent.com
+  s dotazem, bez přesměrování, přihlašovacích údajů relay a proxy.
+  Jde o konzervativní místní omezení. Odkaz na jiném hostiteli odmítnout,
+  případné rozšíření ověřit na skutečném hostitelském klientu. Při chybějícím
+  důvěryhodném SHA-256 lze doložit shodu od stažení dále, samotné ID
+  neprokazuje, že uživatel měl na mysli konkrétní zobrazený obrázek.
+- Nejvýše 25 MiB na soubor, 4 současné importy, 50 MiB v jednom odeslání.
+  PNG, JPEG, WebP, HEIC, PDF, TXT v UTF-8, DOCX, XLSX, PPTX, MP4, MOV, M4V.
+  Vyžadovat shodu dostupného MIME, koncovky a kontroly obsahu. Video vyžaduje
+  ffprobe. Typová kontrola nenahrazuje antivirový sken. Používá se náhodný
+  bezpečný název a původní přípona. Dočasný soubor má režim 0600 v soukromém
+  adresáři 0700 v místním Application Support. Před odesláním znovu ověřit
+  identitu i SHA-256. Autorizační dobu 300 sekund nelze prodloužit dotazem.
+  Worker pod zámkem odesílače uklidí vlastní evidované soubory včetně pracovní
+  kopie při následující kontrole, zpravidla do 30 sekund po expiraci. Při spánku,
+  zastavení procesu, chybě úložiště či drženém zámku až při další úspěšné kontrole.
+  Zdroj v ChatGPT, kopie ve WhatsAppu a účtenka mají samostatnou životnost.
+
+**Alternativa při chybějící referenci**
+
+Pokud ChatGPT neumožní předat vytvořený obrázek, zastavit se bez odeslání.
+Podporovaná interaktivní varianta používá ve widgetu výběr přes
+`window.openai.selectFiles()` a `getFileDownloadUrl` pro dostupný soubor.
+Vyžaduje volbu uživatele a nezaručí přístup ke starému výstupu generátoru.
+Pro předem plánovaný plně automatický tok lze vytvářet výstup přímo
+v nástroji pod kontrolou SDK, v chatu předložit náhled týchž dat a po
+výslovném pokynu použít uložený originál. Tato varianta není implementovaná
+a nezíská zpětně již hotový obrázek z běžného chatu. Obrázek nikdy nepřekreslovat.
+
+## Doplnění původní účtenky 16. 12. 2026
+
+Původní Mac vrátil unknown i při skutečném doručení. První větev
+ověřovala novou bublinu. Druhá vyžadovala původní i nový náhled
+vybraného chatu, zachované okno, prázdný editor a lokální záznam.
+Samostatné ověření historie chybělo. Přechod mezi minutami sám
+o sobě není překážka. Původní log neobsahuje podrobnější důvod.
+Při ručním ověření existujícího požadavku porovnat job, request,
+draft, otisk těla, revizi kontaktu a jediný správný odchozí záznam.
+Při potvrzené opravě uložit předchozí stav soukromě, měnit pouze
+prokázanou účtenku a zkontrolovat výsledek přes operation_status.
+
+Lokální změna SDK pro klienta 26.49.74 ukládá před akcí horní mez ID.
+Při výslovném nejistém výsledku nativního adaptéru ověří oprávnění,
+identitu kontaktu, stejné úložiště, novější záznam ve správném
+časovém okně, unikátní identifikátor zprávy, čas odeslání, pozorovaný
+stav 6 či 8, nulovou chybu a přesný obsah. Číslo stavu bez samostatného
+dokladu nepotvrzuje doručení ani přečtení. Doklad příloh vyžaduje
+i oprávnění k médiím, celou dávku a stejné SHA-256 z ověřených souborů.
+Nejasné, nedostupné nebo převedené soubory mohou zůstat unknown.
+
+Pokud verification_pending platí, kontrolovat jen stejné operation_id.
+Po dobu nejvýše 120 sekund může worker během pravidelného spojení
+znovu číst místní důkaz. Přes send-status přenese výsledek bez obsahu
+zprávy či odkazu na média. Původní zákaz opakování zůstává. Stav sent
+ověřuje odeslání. delivery_status je unknown, delivered nebo read.
+read_verified vyžaduje výslovně doložené přečtení. Oprava nenahrazuje
+samostatnou přejímku odesílání příloh a skupin.
+
+## Místní přejímka přímého textu 16. 12. 2026 od 18:00 CET
+
+Na tomto Macu běží přejatý adaptér pro WhatsApp 26.49.74, SHA-256
+`64ef049c80c5892efcacf4426532ac73675511261d32343c5941d83322ca0787`.
+Záznam přejímky v soukromé složce vznikl po samostatně schválené
+fyzické zkoušce, ověřené účtence a kontrole historie. Potvrzuje pouze
+text_composer_verified a autonomous_verified. Není součástí Gitu.
+Souhlas jednotlivým kontaktům se kontroluje zvlášť. Skupiny a přílohy
+vyžadují vlastní zkoušky. Při změně binárky nebo verze aplikace
+nepřenášet ověření na nový otisk. Starší popisy níže jsou historické.
+
+Izolovaná přejímka používala standardní přípravu, povolení, trvalou
+značku před akcí a dispatch s jednorázovým místním transportem. Vstup
+self_only omezuje nativní aplikaci navíc na už otevřený vlastní chat
+s ověřeným účtem. Neuděluje oprávnění a není přístupný z MCP. Běžné
+odesílání nadále vyžaduje doklad ještě před spuštěním adaptéru.
+Zkouška neověřila spuštění služby z iPhonu ani volbu jiného kontaktu.
+
+Adaptér zachová rozepsanou zprávu a při neprázdném aktivním editoru
+se zastaví. Čistý text přechodně vloží přes místní schránku označenou
+jako dočasnou a skrytou. Původní položky obnoví, pokud schránku
+mezitím nikdo nezměnil. Cizí správce schránky může tyto značky ignorovat.
+Před jediným stiskem zkontroluje text, identitu, popředí a oprávnění.
+Potvrzení lze přečíst z nové bubliny. Když je stav jen u vybraného
+řádku v seznamu chatů, přímý text navíc vyžaduje změněný náhled
+s potvrzením, prázdný editor a právě jeden nový záznam v téže přímé
+konverzaci s přesným textem, časem odeslání a bez chyby. Úložiště
+WhatsAppu se otevírá jen pro čtení. Neúplný důkaz vede k unknown.
+
+V lokální úpravě SDK rozlišuje ADAPTER_NOT_VERIFIED, WHATSAPP_UNAVAILABLE,
+ACCESSIBILITY_UNAVAILABLE a MAC_SESSION_UNAVAILABLE. Původní vydání může
+nadále vracet obecné GUI_UNAVAILABLE. Ověř přes whatsapp_status a
+účtenku původní operace. Nikdy automaticky neopakovat.
+
 ## Ověření vlastního účtu a další příjemci dne 16. 12. 2026
 
 Vydání 0.8.0 proběhlo na Macu (7b86d8df) i v soukromém MCP

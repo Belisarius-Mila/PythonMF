@@ -60,7 +60,11 @@ class PersonalConnectorActions:
             config = self.connector._config(con)
         if not config['enabled']:
             raise ConnectorError('FORBIDDEN','Konektor je vypnutý.')
-        return {'state':'done','mac_available':True,'whatsapp':transport.preflight(),
+        from app.personal_connector import MAX_BYTES, REFERENCE_TTL
+        from app.personal_connector_import import permission
+        return {'chatgpt_import_types':permission(config).get('allow', []),
+                'import_max_bytes':MAX_BYTES, 'import_ttl_seconds':REFERENCE_TTL,
+                'state':'done','mac_available':True,'whatsapp':transport.preflight(),
                 'login_status':'not_checked','autonomous_enabled':view(config)['enabled'],
                 'text_adapter_ready':transport.available(text_only=True,extra=['autonomous']),
                 'photo_adapter_ready':transport.available(extra=['autonomous'])}

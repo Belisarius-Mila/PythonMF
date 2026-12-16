@@ -10,7 +10,8 @@ import subprocess
 from app.file_persistence import exclusive_file_lock, FileLockTimeoutError
 from app.personal_connector import ConnectorError
 from app import personal_connector_policy as policy
-from app.personal_connector_whatsapp import PersonalWhatsApp, check_id, encoded
+from app import personal_connector_receipts as receipts
+from app.personal_connector_whatsapp import PersonalWhatsApp, check_id, encoded, fingerprint
 
 
 class NativeWhatsAppTransport:
@@ -55,28 +56,49 @@ class NativeWhatsAppTransport:
         return {'self_verified':True,'sends_performed':0}
 
     def available(self, *, text_only=False, extra=()):
-        if not self.binary.is_file() or self.binary.is_symlink() or not os.access(self.binary,os.X_OK):return False
-        proof=self.binary.parent/'acceptance.json'
         try:
-            if proof.is_symlink():return False
-            value=json.loads(proof.read_text())
-            if not isinstance(value,dict):return False
-            import hashlib
-            accepted=(not proof.is_symlink() and value.get('text_composer_verified' if text_only else 'attachment_preview_verified') is True
-                      and value.get('binary_sha256')==hashlib.sha256(self.binary.read_bytes()).hexdigest())
-            if not accepted or any(value.get(k+'_verified') is not True for k in extra):return False
-            result=subprocess.run([str(self.binary),'--preflight'],capture_output=True,text=True,timeout=5,check=False)
-            status=json.loads(result.stdout)
-            return (result.returncode==0 and status.get('ax_trusted') is True
-                    and (not extra or status.get('session_ready') is True)
-                    and (status.get('app_running') is True or status.get('can_launch') is True)
-                    and status.get('whatsapp_version') not in (None, '', 'unknown')
-                    and value.get('whatsapp_version')==status.get('whatsapp_version'))
-        except (OSError,ValueError,TypeError,subprocess.TimeoutExpired):return False
+            self.require_ready(text_only=text_only, extra=extra)
+            return True
+        except ConnectorError:
+            return False
+
+    def require_ready(self, *, text_only=False, extra=()):
+        """Distinguish local acceptance from access to the active desktop."""
+        import hashlib
+        if not self.binary.is_file() or self.binary.is_symlink() or not os.access(self.binary,os.X_OK):
+            raise ConnectorError('GUI_UNAVAILABLE','Místní adaptér pro WhatsApp není dostupný.')
+        proof = self.binary.parent/'acceptance.json'
+        required = ['text_composer_verified' if text_only else 'attachment_preview_verified']
+        required.extend(key+'_verified' for key in extra)
+        try:
+            value = json.loads(proof.read_text()) if proof.is_file() and not proof.is_symlink() else None
+            if (not isinstance(value,dict) or not all(value.get(key) is True for key in required)
+                    or value.get('binary_sha256') != hashlib.sha256(self.binary.read_bytes()).hexdigest()):
+                value = None
+        except (OSError,ValueError):
+            value = None
+        if value is None:
+            raise ConnectorError('ADAPTER_NOT_VERIFIED','Pro zvolený způsob odeslání chybí platné ověření adaptéru.')
+        try:
+            result = subprocess.run([str(self.binary),'--preflight'],capture_output=True,text=True,timeout=5,check=False)
+            status = json.loads(result.stdout) if result.returncode == 0 else None
+        except (OSError,ValueError,TypeError,subprocess.TimeoutExpired):
+            status = None
+        if not isinstance(status,dict):
+            raise ConnectorError('GUI_UNAVAILABLE','Nepodařilo se zjistit stav místního WhatsAppu.')
+        if status.get('app_running') is not True and status.get('can_launch') is not True:
+            raise ConnectorError('WHATSAPP_UNAVAILABLE','Aplikaci WhatsApp nelze otevřít.')
+        version = status.get('whatsapp_version')
+        if not isinstance(version,str) or version in ('','unknown') or value.get('whatsapp_version') != version:
+            raise ConnectorError('ADAPTER_NOT_VERIFIED','Pro tuto verzi aplikace WhatsApp chybí ověření adaptéru.')
+        if status.get('ax_trusted') is not True:
+            raise ConnectorError('ACCESSIBILITY_UNAVAILABLE','Adaptér nemá přístup ke zpřístupnění macOS.')
+        if extra and status.get('session_ready') is not True:
+            raise ConnectorError('MAC_SESSION_UNAVAILABLE','Je potřeba aktivní odemčená relace Macu.')
+        return version
 
     def __call__(self, payload):
-        if not self.available(text_only='file' not in payload, extra=payload.get('requirements',())):
-            raise ConnectorError('GUI_UNAVAILABLE','Místní WhatsApp adaptér ještě není sestavený a přejatý.')
+        self.require_ready(text_only='file' not in payload, extra=payload.get('requirements',()))
         try:
             result=subprocess.run([str(self.binary)],input=encoded(payload),text=True,
                                   capture_output=True,timeout=60,check=False)
@@ -87,6 +109,11 @@ class NativeWhatsAppTransport:
         # Never pass UI dumps, phone numbers or arbitrary stdout to the caller.
         if result.returncode or not isinstance(value,dict):
             return {'state':'unknown','error':'UNKNOWN_SEND_STATE'}
+        # Only the native adapter's post-effect branch emits this exact envelope.
+        # Neither a killed process nor malformed output proves an attempted send.
+        if (value == {'state':'unknown','error':'UNKNOWN_SEND_STATE','retry_allowed':False}
+                and value['retry_allowed'] is False):
+            return {'state':'unknown','error':'UNKNOWN_SEND_STATE','native_uncertain':True}
         if value.get('state')=='failed' and value.get('send_attempted') is False:
             return {'state':'failed','send_attempted':False}
         if value.get('state')=='sent' and value.get('verified') is True:
@@ -106,11 +133,16 @@ class PersonalWhatsAppSender:
 
     @staticmethod
     def _view(row):
-        delivery = json.loads(row['result'] or '{}').get('delivery_status','unknown')
+        receipt = json.loads(row['result'] or '{}')
+        delivery = receipt.get('delivery_status','unknown')
+        if row['state'] != 'sent' or delivery not in ('delivered', 'read'):
+            delivery = 'unknown'
         return {'operation_id':row['id'],'draft_id':row['draft'],'state':row['state'],
                 'sent':True if row['state']=='sent' else None if row['state'] in {'sending','unknown'} else False,
                 'send_verified':row['state']=='sent','delivery_status':delivery,
-                'delivery_verified':delivery in ('delivered','read'),'retry_allowed':False}
+                'delivery_verified':delivery in ('delivered','read'),'read_verified':delivery=='read',
+                'verification_pending':row['state']=='unknown' and 'pending_proof' in receipt,
+                'retry_allowed':False}
 
     def status(self, operation_id):
         check_id(operation_id)
@@ -197,7 +229,10 @@ class PersonalWhatsAppSender:
             if automatic:
                 extra.add('autonomous')
             requirements = sorted(extra)
-            if hasattr(self.transport, 'available'):
+            version = None
+            if hasattr(type(self.transport), 'require_ready'):
+                version = self.transport.require_ready(text_only=not items,extra=requirements)
+            elif hasattr(self.transport, 'available'):
                 ready = (self.transport.available(text_only=not items,extra=requirements) if extra else
                          self.transport.available() if items else self.transport.available(text_only=True))
                 if not ready:
@@ -219,6 +254,7 @@ class PersonalWhatsAppSender:
                 files = [self._spool(con,config,item,data['request_id'],index) for index,item in enumerate(items)]
                 payload.update(files[0])
                 payload['files'] = files
+            pin = receipts.capture(config, body, version)
             if row['expires'] <= self.wa.clock():
                 raise ConnectorError('EXPIRED','Platnost zprávy skončila.')
             # Committed before any GUI action. A killed process leaves sending,
@@ -233,14 +269,79 @@ class PersonalWhatsAppSender:
                 state = 'sent'
             elif result.get('state') == 'failed' and result.get('send_attempted') is False:
                 state = 'failed'
+        ended = self.wa.clock()
         delivery = result.get('delivery_status') if state == 'sent' else None
         receipt = {'state': state, 'automatic': automatic,
                    'delivery_status': delivery if delivery in ('delivered','read') else 'unknown'}
-        with self.wa._transaction(enabled=False) as (con,_):
+        # A filename in a bubble is not an identity proof for an attachment.
+        # Native direct media need exact new files even after a positive UI result.
+        media_claim = bool(version and items and not group and state == 'sent')
+        uncertain = state == 'unknown' and isinstance(result, dict) and result.get('native_uncertain') is True
+        if media_claim:
+            state = 'unknown'
+            receipt.update(state=state, delivery_status='unknown')
+        if media_claim or uncertain:
+            receipt['proof'] = 'awaiting_history' if pin else 'no_history_snapshot'
+        elif state == 'sent':
+            receipt['proof'] = 'native_ui'
+        if (media_claim or uncertain) and pin:
+            receipt['pending_proof'] = {**pin, 'ended':ended,
+                                        'ui_delivery': delivery if media_claim else None}
+        with self.wa._transaction(enabled=False) as (con,config):
+            if 'pending_proof' in receipt:
+                marker = con.execute('SELECT * FROM wa_sends WHERE id=?', (data['request_id'],)).fetchone()
+                receipt, _ = self._corroborate(con, config, marker, receipt, self.wa.clock())
+                state = receipt['state']
             con.execute('UPDATE wa_sends SET state=?,result=? WHERE id=?',(state,encoded(receipt),data['request_id']))
             con.execute('UPDATE wa_drafts SET state=? WHERE id=?',(state,data['draft_id']))
             row=con.execute('SELECT * FROM wa_sends WHERE id=?',(data['request_id'],)).fetchone()
             return {'recorded':True,**self._view(row)}
+
+    def _corroborate(self, con, config, row, receipt, now):
+        """Return (receipt, wait for a later read). Never invoke a transport."""
+        pin = receipt.get('pending_proof')
+        if not pin or receipt.get('state') != 'unknown':
+            return receipt, False
+        end = pin['ended']
+        wait = end <= now < end + receipts.RECHECK_SECONDS
+        draft = con.execute('SELECT * FROM wa_drafts WHERE id=?', (row['draft'],)).fetchone()
+        if (not wait or not draft or draft['digest'] != row['digest'] or not config['enabled']
+                or draft['generation'] != config['generation'] or draft['state'] != row['state']):
+            return receipt, False
+        try:
+            body = json.loads(draft['body'])
+            if (fingerprint(body) != row['digest']
+                    or policy.recipient(con, config, body['recipient']['contact_id']) != body['recipient']
+                    or (receipt['automatic'] and (not body.get('authorization') or
+                        policy.authorize(config, body, automatic=True) != body['authorization']))):
+                return receipt, False
+        except (ConnectorError, KeyError, TypeError, ValueError):
+            return receipt, False
+        if not receipts.verify(config, body, pin, row['created'], end, now):
+            return receipt, wait
+        delivery = pin.get('ui_delivery')
+        return {'state':'sent', 'automatic':receipt['automatic'], 'proof':'direct_history',
+                'delivery_status':delivery if delivery in ('delivered','read') else 'unknown'}, False
+
+    def recheck_unknown(self, draft_id, operation_id):
+        """Reconcile a delayed local acknowledgement, without reopening the request."""
+        check_id(draft_id)
+        check_id(operation_id)
+        with self.wa._transaction(enabled=False, schema=False) as (con, config):
+            row = con.execute('SELECT * FROM wa_sends WHERE draft=? AND id=?',
+                              (draft_id, operation_id)).fetchone()
+            if not row or row['state'] != 'unknown':
+                return False
+            receipt, waiting = self._corroborate(con, config, row, json.loads(row['result']), self.wa.clock())
+            if receipt['state'] == 'sent':
+                con.execute("UPDATE wa_sends SET state='sent',result=? WHERE id=? AND state='unknown'",
+                            (encoded(receipt), operation_id))
+                con.execute("UPDATE wa_drafts SET state='sent' WHERE id=? AND state='unknown'", (draft_id,))
+            elif not waiting and receipt.pop('pending_proof', None):
+                receipt['proof'] = 'history_unconfirmed'
+                con.execute("UPDATE wa_sends SET result=? WHERE id=? AND state='unknown'",
+                            (encoded(receipt), operation_id))
+            return waiting
 
     def _spool(self, con, config, item, request_id, index):
         # Revalidated bytes are copied into a private, immutable send spool.
@@ -260,5 +361,11 @@ class PersonalWhatsAppSender:
             raise ConnectorError('INVALID_ARGUMENTS','Neplatný název fotografie.')
         path=folder/filename
         fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-        with os.fdopen(fd,'wb') as target:target.write(raw);target.flush();os.fsync(target.fileno())
+        with os.fdopen(fd,'wb') as target:
+            if actual['directory'] == 'chatgpt':
+                from app.personal_connector_import import track_copy
+                track_copy(self.wa.connector, item['file_id'], request_id, os.fstat(fd).st_ino)
+            target.write(raw)
+            target.flush()
+            os.fsync(target.fileno())
         return {'file': str(path.resolve()), 'sha256': item['sha256']}

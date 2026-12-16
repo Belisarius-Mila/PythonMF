@@ -22,6 +22,8 @@ from PIL import Image
 from pillow_heif import register_heif_opener
 
 register_heif_opener()
+# Keep local directory selection unchanged. WebP is accepted only via an import reference.
+IMPORT_ONLY_FORMATS = {'.webp': 'WEBP'}
 FORMATS = {'.jpg': 'JPEG', '.jpeg': 'JPEG', '.png': 'PNG', '.heic': 'HEIF'}
 MAX_BYTES = 25 * 1024 * 1024
 MAX_PIXELS = 40_000_000
@@ -120,6 +122,8 @@ class PersonalConnector:
         # Explicit private stores (e.g. isolated SDK tests) stay self-contained.
         self.archive_root = (Path.home() / 'Library/Application Support/SamanthaWhatsApp/Archive'
                              if private_root is None else self.private_root)
+        self.import_root = (Path.home() / 'Library/Application Support/SamanthaPersonalConnector/Imports'
+                            if private_root is None else self.private_root / 'chatgpt-inbox')
         self.database = self.private_root / 'state.sqlite3'
         self.clock = clock
 
@@ -174,6 +178,7 @@ class PersonalConnector:
                 'automatic_sending': bool(config['enabled'] and config.get('wa_send',{}).get('enabled')),
                 'capabilities': (['get_latest_photo','send_whatsapp','list_latest_photos','whatsapp_prepare',
                                   'list_whatsapp_files','whatsapp_status'] +
+                                 (['import_chatgpt_file'] if 'chatgpt' in config.get('wa_send', {}).get('directories', {}) else []) +
                                  (['search_whatsapp'] if config.get('wa_search') else []) +
                                  (['search_whatsapp_media', 'preview_whatsapp_media']
                                   if any(g.get('media_nonce') for g in config.get('wa_search', {}).values())
@@ -274,7 +279,7 @@ class PersonalConnector:
     def _photo_source(root_fd, name):
         from app.personal_connector_files import EXTENSIONS
         if (Path(name).name != name or name.startswith('.') or any(ord(ch)<32 for ch in name)
-                or Path(name).suffix.lower() not in set(FORMATS).union(*EXTENSIONS.values())):
+                or Path(name).suffix.lower() not in set(FORMATS).union(IMPORT_ONLY_FORMATS, *EXTENSIONS.values())):
             raise ConnectorError('FORBIDDEN', 'Nepovolený soubor.')
         try:
             fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=root_fd)
@@ -321,7 +326,7 @@ class PersonalConnector:
                     with warnings.catch_warnings():
                         warnings.simplefilter('error', Image.DecompressionBombWarning)
                         image = Image.open(source)
-                        if image.format != FORMATS[Path(name).suffix.lower()]:
+                        if image.format != (FORMATS | IMPORT_ONLY_FORMATS)[Path(name).suffix.lower()]:
                             raise ConnectorError('INVALID_PHOTO', 'Obsah neodpovídá povolené fotografii.')
                         if image.width * image.height > MAX_PIXELS:
                             raise ConnectorError('RESOURCE_LIMIT', 'Fotografie má příliš mnoho pixelů.')
@@ -431,6 +436,9 @@ class PersonalConnector:
         expected = json.loads(row['body'])
         # References issued before folder selection always belong to Documents.
         directory = expected.pop('directory', 'documents')
+        if directory == 'chatgpt':
+            from app.personal_connector_import import verify
+            return verify(self, connection, config, row, expected, include_bytes)
         mapping = _photo_mapping(config, directory)
         if row['generation'] != mapping['generation']:
             raise ConnectorError('FORBIDDEN', 'Odkaz už není povolený.')

@@ -211,6 +211,9 @@ class PersonalWhatsApp:
                 expires = min(expires, deadline)
             for file_id in file_ids:
                 actual, validity, _ = self.connector._verified_reference(connection, config, file_id)
+                if actual['directory'] == 'chatgpt':
+                    from app.personal_connector_import import consume
+                    consume(connection, file_id, actual['binding'], contact_id)
                 if photos_only and actual.get('kind', 'photo') != 'photo':
                     raise ConnectorError('INVALID_ARGUMENTS','photo_ids smí obsahovat jen fotografie.')
                 attachments.append({'file_id': file_id, 'kind': actual.get('kind','photo'), 'name': actual['name'], 'directory': actual['directory'],
@@ -222,7 +225,7 @@ class PersonalWhatsApp:
                 raise ConnectorError('EXPIRED', 'Výběr fotografií vypršel; připrav nový.')
             body = {'recipient': recipient, 'text': text, 'attachments': attachments}
             body['file_grants'] = {item['directory']:config['wa_send']['directories'][item['directory']]['epoch']
-                                   for item in attachments if item.get('kind') in ('video','document')}
+                                   for item in attachments if item.get('kind') in ('video','document') or item['directory']=='chatgpt'}
             if send_now:
                 pin = policy.authorize(config, body, automatic=True, issued=issued)
                 if pin:
@@ -389,8 +392,13 @@ class PersonalWhatsApp:
                     send = connection.execute('SELECT state,result FROM wa_sends WHERE draft=?',(row['target'],)).fetchone()
                     if send:
                         state = send['state']
-                        result.update(send_verified=state=='sent',
-                                      delivery_status=json.loads(send['result'] or '{}').get('delivery_status','unknown'))
+                        receipt = json.loads(send['result'] or '{}')
+                        delivery = receipt.get('delivery_status','unknown')
+                        if state != 'sent' or delivery not in ('delivered','read'):
+                            delivery = 'unknown'
+                        result.update(send_verified=state=='sent', delivery_status=delivery,
+                                      verification_pending=state=='unknown' and 'pending_proof' in receipt,
+                                      delivery_verified=delivery in ('delivered','read'), read_verified=delivery=='read')
                 result.update(operation_id=request_id, retry_allowed=False)
                 if state != 'manual_handoff':
                     result.update(delivery_state={'prepared':'awaiting_confirmation','sending':'running',

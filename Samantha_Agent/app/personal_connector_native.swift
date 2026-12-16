@@ -10,6 +10,8 @@ struct Payload: Decodable {
  let phone:String?, group:String?, group_id:String?, text:String
  let file:String?, sha256:String?, files:[FileItem]?, automatic:Bool
  let expires_at: Double, request_id: String, generation: String, digest: String
+ // Optional extra restriction for the local physical acceptance run.
+ var self_only:Bool?=nil
 }
 enum Stop: Error { case unavailable, changed, ambiguous }
 func output(_ value:[String:Any]) { if let d=try? JSONSerialization.data(withJSONObject:value,options:[.sortedKeys]) { print(String(decoding:d,as:UTF8.self)) } }
@@ -400,6 +402,119 @@ func checkSelfOnly()throws {
  try bindSelf(app,expected:nil)
 }
 
+// AXValue can change the visible string without notifying WhatsApp's editor.
+// Paste plain text into that editor only, using the WhatsApp PID, never Return.
+func pasteMessage(_ text:String, into editor:AXUIElement, sameChat:()->Bool)throws {
+ guard let pid=targetPID,
+       let down=CGEvent(keyboardEventSource:nil,virtualKey:9,keyDown:true),
+       let up=CGEvent(keyboardEventSource:nil,virtualKey:9,keyDown:false) else{throw Stop.unavailable}
+ let board=NSPasteboard.general,original=board.changeCount
+ var saved=[NSPasteboardItem]()
+ for item in board.pasteboardItems ?? [] {
+  let snapshot=NSPasteboardItem()
+  for type in item.types {
+   guard let data=item.data(forType:type),snapshot.setData(data,forType:type) else{throw Stop.unavailable}
+  }
+  saved.append(snapshot)
+ }
+ func ready()->Bool {
+  guard sameChat(),frontmost(),let focus=element(attr(AXUIElementCreateApplication(pid),kAXFocusedUIElementAttribute)),
+        CFEqual(focus,editor),string(editor,kAXValueAttribute).isEmpty else{return false}
+  return true
+ }
+ guard ready(),board.changeCount==original else{throw Stop.changed}
+ let plain=NSPasteboardItem()
+ guard plain.setString(text,forType:.string),
+       plain.setData(Data(),forType:NSPasteboard.PasteboardType("org.nspasteboard.TransientType")),
+       plain.setData(Data(),forType:NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")) else{throw Stop.unavailable}
+ var written=board.prepareForNewContents(with:.currentHostOnly)
+ defer {
+  if board.changeCount==written {
+   board.prepareForNewContents(with:.currentHostOnly)
+   if !saved.isEmpty {board.writeObjects(saved)}
+  }
+ }
+ guard board.writeObjects([plain]) else{throw Stop.unavailable}
+ written=board.changeCount
+ guard ready(),board.string(forType:.string)?.utf8.elementsEqual(text.utf8)==true,
+       board.changeCount==written else{throw Stop.changed}
+ down.flags = .maskCommand;up.flags = .maskCommand
+ down.postToPid(pid);up.postToPid(pid)
+ guard waitFor({string(editor,kAXValueAttribute).utf8.elementsEqual(text.utf8) ? true:nil})==true
+       else{throw Stop.changed}
+}
+
+// Some Catalyst versions expose delivery only in the selected conversation's
+// last-message preview. A preview alone (or an old row changing status) never
+// proves a send. For direct text require an independent, fresh outgoing row.
+struct DirectReceipt {
+ let store:String, chat:Int64, last:Int64
+ static func read(_ p:Payload, since:DirectReceipt?=nil, after:Double=0)->DirectReceipt? {
+  guard let phone=p.phone,p.group==nil,p.file==nil,!p.text.isEmpty else{return nil}
+  let path=FileManager.default.homeDirectoryForCurrentUser
+   .appendingPathComponent("Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite").path
+  for suffix in ["","-wal","-shm"] {
+   if (try? FileManager.default.destinationOfSymbolicLink(atPath:path+suffix)) != nil{return nil}
+  }
+  var db:OpaquePointer?
+  defer{sqlite3_close(db)}
+  guard sqlite3_open_v2(path,&db,SQLITE_OPEN_READONLY,nil)==SQLITE_OK,
+        sqlite3_exec(db,"PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN",nil,nil,nil)==SQLITE_OK else{return nil}
+  let sql="""
+   SELECT z.Z_UUID,c.Z_PK,COALESCE((SELECT MAX(Z_PK) FROM ZWAMESSAGE),0)
+   FROM ZWACHATSESSION c CROSS JOIN Z_METADATA z WHERE c.ZCONTACTJID=?
+   AND c.ZSESSIONTYPE=0 AND c.ZREMOVED=0 AND c.ZHIDDEN=0 AND c.ZGROUPINFO IS NULL LIMIT 2
+   """
+  let copy=unsafeBitCast(-1,to:sqlite3_destructor_type.self)
+  var s:OpaquePointer?
+  defer{sqlite3_finalize(s)}
+  guard sqlite3_prepare_v2(db,sql,-1,&s,nil)==SQLITE_OK,
+        sqlite3_bind_text(s,1,digits(phone)+"@s.whatsapp.net",-1,copy)==SQLITE_OK,
+        sqlite3_step(s)==SQLITE_ROW,let uuid=sqlite3_column_text(s,0) else{return nil}
+  let snapshot=DirectReceipt(store:String(cString:uuid),chat:sqlite3_column_int64(s,1),last:sqlite3_column_int64(s,2))
+  guard !snapshot.store.isEmpty,sqlite3_step(s)==SQLITE_DONE else{return nil}
+  guard let since=since else{return snapshot}
+  guard since.store==snapshot.store,since.chat==snapshot.chat,since.last<snapshot.last else{return nil}
+  let query="""
+   SELECT ZTEXT,ZMESSAGEDATE,ZSENTDATE,ZMESSAGEERRORSTATUS,ZMESSAGESTATUS,length(ZSTANZAID)
+   FROM ZWAMESSAGE WHERE Z_PK>? AND ZCHATSESSION=? AND ZISFROMME=1 AND ZMESSAGETYPE=0
+   AND ZTEXT=? COLLATE BINARY LIMIT 2
+   """
+  var row:OpaquePointer?
+  defer{sqlite3_finalize(row)}
+  guard sqlite3_prepare_v2(db,query,-1,&row,nil)==SQLITE_OK,
+        sqlite3_bind_int64(row,1,since.last)==SQLITE_OK,sqlite3_bind_int64(row,2,since.chat)==SQLITE_OK,
+        sqlite3_bind_text(row,3,p.text,Int32(p.text.utf8.count),copy)==SQLITE_OK,
+        sqlite3_step(row)==SQLITE_ROW,
+        sqlite3_column_int(row,5)>0,sqlite3_column_type(row,3)==SQLITE_INTEGER,
+        sqlite3_column_int(row,3)==0,sqlite3_column_int(row,4)>0 else{return nil}
+  let now=Date.timeIntervalSinceReferenceDate
+  let created=sqlite3_column_double(row,1),sent=sqlite3_column_double(row,2)
+  guard created>=after-1,created<=now+1,sent>=after-1,sent<=now+1,sqlite3_step(row)==SQLITE_DONE else{return nil}
+  return snapshot
+ }
+}
+func selectedPreview(_ app:AXUIElement,_ header:String)->String? {
+ guard let window=element(attr(app,kAXFocusedWindowAttribute)),
+       let list=try? one(walk(window),{string($0,kAXIdentifierAttribute)=="ChatListView_TableView"}) else{return nil}
+ let selected=walk(list).filter{attr($0,kAXSelectedAttribute) as? Bool==true && !desc($0).isEmpty}
+ guard !selected.isEmpty,selected.allSatisfy({desc($0)==header}) else{return nil}
+ let values=Set(selected.map{string($0,kAXValueAttribute)}.filter{!$0.isEmpty})
+ return values.count==1 ? values.first:nil
+}
+func previewProof(_ latest:String,_ prior:String,_ header:String,_ p:Payload,own:Bool)->String? {
+ guard !prior.isEmpty,latest != prior,p.phone != nil,p.file==nil else{return nil}
+ // The list can omit the second LRM. Insert just that UI prefix marker.
+ func marked(_ s:String)->String {
+  let prefix="\u{200e}Vaše zpráva, "
+  if s.utf8.starts(with:(prefix+p.text+",").utf8) {
+   return prefix+"\u{200e}"+String(s.dropFirst(prefix.count))
+  }
+  return s
+ }
+ return proof([marked(latest)],[marked(prior)],header,p,own:own)
+}
+
 func execute(_ p:Payload)throws {
  try valid(p)
  guard sessionReady(),AXIsProcessTrusted(),installed() else{throw Stop.unavailable}
@@ -417,8 +532,12 @@ func execute(_ p:Payload)throws {
  targetPID=running.processIdentifier
  // Preserve any existing draft rather than replacing it.
  if let composer=try? byId(app,"ChatBar_ComposerTextView"),!string(composer,kAXValueAttribute).isEmpty{throw Stop.changed}
+ let selfOnly=p.self_only==true
+ if selfOnly {
+  guard p.phone != nil,p.file==nil,p.automatic,ownTitle(desc(try byId(app,"NavigationBar_HeaderViewButton"))) else{throw Stop.changed}
+ }
  running.activate(options:[])
- if let phone=p.phone {
+ if !selfOnly,let phone=p.phone {
   guard let url=URL(string:"whatsapp://send?phone="+digits(phone)) else{throw Stop.changed}
   NSWorkspace.shared.open([url],withApplicationAt:whatsAppURL,configuration:.init(),completionHandler:nil)
  }
@@ -447,6 +566,7 @@ func execute(_ p:Payload)throws {
  let composer=try byId(app,"ChatBar_ComposerTextView");guard string(composer,kAXValueAttribute).isEmpty else{throw Stop.changed}
  let initial=desc(try byId(app,"NavigationBar_HeaderViewButton"))
  let own=p.phone != nil && ownTitle(initial)
+ guard !selfOnly || own else{throw Stop.changed}
  if let phone=p.phone {
   if own {try bindSelf(app,expected:phone)}
   else {try contactInfo(app,expected:phone)}
@@ -467,7 +587,12 @@ func execute(_ p:Payload)throws {
   }
  }
  try verifyGroup()
- let priorCells=elements(app).filter{string($0,kAXIdentifierAttribute)=="WAMessageBubbleTableViewCell"}
+ func bubbles()->[AXUIElement] {
+  guard let table=try? byId(app,"ChatMessagesTableView") else{return []}
+  return walk(table).filter{string($0,kAXIdentifierAttribute)=="WAMessageBubbleTableViewCell"}
+ }
+ let priorCells=bubbles()
+ let priorPreview=p.phone != nil && p.file==nil ? selectedPreview(app,header):nil
  let before=Set(priorCells.map{label($0)})
  try valid(p)
  try verifyGroup()
@@ -476,33 +601,43 @@ func execute(_ p:Payload)throws {
   editor=try attach(app,p,file)
  } else {
   editor=try byId(app,"ChatBar_ComposerTextView")
-  // Set a single AX value. Never type Return or put the message in a URL.
   guard frontmost(),sameChat(),string(editor,kAXValueAttribute).isEmpty,
-        !viewNodes(app).contains(where:{string($0,kAXIdentifierAttribute)=="ChatBar_SendButton"}),
-        let focus=element(attr(app,kAXFocusedUIElementAttribute)),CFEqual(editor,focus)
+        !viewNodes(app).contains(where:{string($0,kAXIdentifierAttribute)=="ChatBar_SendButton"}) else{throw Stop.changed}
+  func focused()->Bool {
+   guard let focus=element(attr(app,kAXFocusedUIElementAttribute)) else{return false}
+   return CFEqual(editor,focus)
+  }
+  if !focused() {
+   _=AXUIElementSetAttributeValue(editor,kAXFocusedAttribute as CFString,kCFBooleanTrue)
+  }
+  guard waitFor({focused() ? true:nil})==true,frontmost(),sameChat(),string(editor,kAXValueAttribute).isEmpty
         else{throw Stop.changed}
-  guard AXUIElementSetAttributeValue(editor,kAXValueAttribute as CFString,p.text as CFString) == .success
-        else{throw Stop.unavailable}
-  guard waitFor({string(editor,kAXValueAttribute).utf8.elementsEqual(p.text.utf8) ? true:nil})==true else{throw Stop.changed}
+  try pasteMessage(p.text,into:editor,sameChat:sameChat)
  }
- let send=try one(viewNodes(app)){string($0,kAXRoleAttribute)==kAXButtonRole &&
+ guard let send=waitFor({try? one(viewNodes(app)){string($0,kAXRoleAttribute)==kAXButtonRole &&
     (p.file != nil || string($0,kAXIdentifierAttribute)=="ChatBar_SendButton") &&
-    ["odeslat","send"].contains(norm(label($0)))}
+    attr($0,kAXEnabledAttribute) as? Bool==true && ["odeslat","send"].contains(norm(label($0)))}}) else{throw Stop.changed}
+ let baseline=priorPreview != nil ? DirectReceipt.read(p):nil
+ if selfOnly && baseline==nil {throw Stop.changed}
  guard sameChat() else{throw Stop.changed}
  try valid(p)
  guard let actual=attr(editor,kAXValueAttribute) as? String,actual.utf8.elementsEqual(p.text.utf8),
        sameChat(),
        frontmost() else{throw Stop.changed}
  try verifyGroup()
+ let pressed=Date.timeIntervalSinceReferenceDate
  mayHaveSent=true
  try press(send) // Sole final Send action. Never repeated.
  let verified=waitFor{()->String? in
   guard frontmost(),sameChat() else{return nil}
-  let messages=elements(app).filter{cell in
-   string(cell,kAXIdentifierAttribute)=="WAMessageBubbleTableViewCell" &&
-    !priorCells.contains(where:{CFEqual($0,cell)})
-  }.map{label($0)}
-  return proof(messages,before,header,p,own:own)
+  let messages=bubbles().filter{cell in !priorCells.contains(where:{CFEqual($0,cell)})}.map{label($0)}
+  if let status=proof(messages,before,header,p,own:own){return status}
+  guard let baseline=baseline,let prior=priorPreview,
+        let bar=try? byId(app,"ChatBar_ComposerTextView"),string(bar,kAXValueAttribute).isEmpty,
+        !viewNodes(app).contains(where:{string($0,kAXIdentifierAttribute)=="ChatBar_SendButton"}),
+        let latest=selectedPreview(app,header),let status=previewProof(latest,prior,header,p,own:own),
+        DirectReceipt.read(p,since:baseline,after:pressed) != nil,frontmost(),sameChat() else{return nil}
+  return status
  }
  guard let status=verified else{throw Stop.unavailable}
  delivery=status

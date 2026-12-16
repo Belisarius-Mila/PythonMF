@@ -292,7 +292,7 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         def message(alias):
             return actions.send_whatsapp(alias,text='Příliš žluťoučký kůň. 🙂',
                                          request_id=request_id(),intent='send_now')
-        with patch.object(NativeWhatsAppTransport, 'available',return_value=True), \
+        with patch.object(NativeWhatsAppTransport, 'require_ready',return_value=None), \
              patch.object(NativeWhatsAppTransport, '__call__',return_value={'state':'sent','verified':True}) as send:
             self.assertEqual(message('Druhý')['state'],'awaiting_confirmation')
             self._rule('wa_permission',recipient_id=second['contact_id'],mode='auto',allow=['text'])
@@ -315,6 +315,24 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         # Compile the actual helpers without the adapter entry point or any UI calls.
         helpers, marker, _ = source.partition('if CommandLine.arguments.count==2')
         self.assertTrue(marker)
+        import sqlite3
+        from contextlib import closing
+        from app.personal_connector_groups import STORE
+        store=self.base/STORE
+        store.parent.mkdir(parents=True)
+        with closing(sqlite3.connect(store)) as db:
+            db.executescript("""
+                CREATE TABLE Z_METADATA (Z_UUID);
+                INSERT INTO Z_METADATA VALUES ('test');
+                CREATE TABLE ZWACHATSESSION (Z_PK, ZCONTACTJID, ZSESSIONTYPE, ZREMOVED, ZHIDDEN, ZGROUPINFO);
+                INSERT INTO ZWACHATSESSION VALUES (1,'12025550123@s.whatsapp.net',0,0,0,NULL);
+                CREATE TABLE ZWAMESSAGE (Z_PK INTEGER PRIMARY KEY,ZCHATSESSION,ZISFROMME,ZMESSAGETYPE,
+                    ZTEXT,ZMESSAGEDATE,ZSENTDATE,ZMESSAGEERRORSTATUS,ZMESSAGESTATUS,ZSTANZAID);
+                INSERT INTO ZWAMESSAGE VALUES (1,1,1,0,'old',0,0,0,8,'old');
+            """)
+        root='FileManager.default.homeDirectoryForCurrentUser'
+        self.assertEqual(helpers.count(root),1)
+        helpers=helpers.replace(root,'URL(fileURLWithPath:CommandLine.arguments[1])')
         sandbox=self.base/'identity.swift'
         sandbox.write_text(helpers+r'''
 let unnamed:[String:Any]=["title":"","untitled":true,"members":3,"binding":String(repeating:"0",count:64)]
@@ -360,10 +378,46 @@ precondition(proof([base+"Vy"],[],title,p,own:true)==nil)
 precondition(proof([base+"Vy, odesláno"],[],title,p,own:true)=="unknown")
 precondition(proof([base+"Vy, doručeno"],[],"Test",p,own:true)==nil)
 precondition(proof([base+"Vy, přečteno příjemcem"],[],title,p,own:true)=="read")
+let previewLine="\u{200e}Vaše zpráva, "+p.text+", 12:00, \u{200e}Odesláno uživateli \u{200e}Vy"
+let seen=previewLine+", \u{200e}Přečteno příjemcem"
+precondition(previewProof(seen,"prior",title,p,own:true)=="read")
+let direct="\u{200e}Vaše zpráva, "+p.text+", 18:12, \u{200e}Odesláno uživateli Test, \u{200e}Doručeno"
+precondition(previewProof(direct,"prior","Test",p,own:false)=="delivered")
+precondition(previewProof(direct,"prior","Other",p,own:false)==nil)
+precondition(previewProof(direct,"","Test",p,own:false)==nil)
+precondition(previewProof(seen,"",title,p,own:true)==nil)
+precondition(previewProof(seen,seen,title,p,own:true)==nil)
+precondition(previewProof(seen,previewLine+", odesláno",title,p,own:true)==nil)
+precondition(previewProof(seen,"prior","Other",p,own:true)==nil)
+precondition(previewProof(previewLine,"prior",title,p,own:true)==nil)
+precondition(previewProof("Citace "+seen,"prior",title,p,own:true)==nil)
+precondition(previewProof(seen.replacingOccurrences(of:"🙂",with:"🙂?"),"prior",title,p,own:true)==nil)
+precondition(previewProof(seen.replacingOccurrences(of:"Vy,",with:"Test,"),"prior","Test",p,own:false)=="read")
+let lower=Date.timeIntervalSinceReferenceDate-10
+let start=DirectReceipt.read(p)!
+precondition(DirectReceipt.read(p,since:start,after:lower)==nil)
+let stub=URL(fileURLWithPath:CommandLine.arguments[1]).appendingPathComponent("Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite")
+var db:OpaquePointer?
+precondition(sqlite3_open_v2(stub.path,&db,SQLITE_OPEN_READWRITE,nil)==SQLITE_OK)
+func sql(_ query:String){precondition(sqlite3_exec(db,query,nil,nil,nil)==SQLITE_OK)}
+func fresh()->Bool {DirectReceipt.read(p,since:start,after:lower) != nil}
+sql("INSERT INTO ZWAMESSAGE VALUES (2,1,1,0,'\(p.text)',\(lower+1),NULL,0,8,'id')")
+precondition(!fresh())
+sql("UPDATE ZWAMESSAGE SET ZSENTDATE=\(lower+2) WHERE Z_PK=2")
+precondition(fresh())
+for (key,bad,good) in [("ZCHATSESSION","2","1"),("ZISFROMME","0","1"),("ZMESSAGEERRORSTATUS","1","0"),("ZMESSAGESTATUS","0","8"),("ZSTANZAID","''","'id'"),("ZTEXT","'wrong'","'\(p.text)'"),("ZMESSAGEDATE","0","\(lower+1)")] {
+ sql("UPDATE ZWAMESSAGE SET \(key)=\(bad) WHERE Z_PK=2")
+ precondition(!fresh())
+ sql("UPDATE ZWAMESSAGE SET \(key)=\(good) WHERE Z_PK=2")
+}
+precondition(fresh())
+sql("INSERT INTO ZWAMESSAGE VALUES (3,1,1,0,'\(p.text)',\(lower+1),\(lower+2),0,8,'id2')")
+precondition(!fresh())
+sqlite3_close(db)
 ''')
         binary=self.base/'verify-identity'
         subprocess.run(['swiftc',str(sandbox),'-lsqlite3','-o',str(binary)],check=True,timeout=90)
-        subprocess.run([str(binary)],check=True,timeout=10,stdin=subprocess.DEVNULL)
+        subprocess.run([str(binary),str(self.base)],check=True,timeout=10,stdin=subprocess.DEVNULL)
 
     def test_self_check_never_dispatches_or_creates_acceptance(self):
         from app.personal_connector_send import NativeWhatsAppTransport
@@ -535,6 +589,30 @@ precondition(proof([base+"Vy, přečteno příjemcem"],[],title,p,own:true)=="re
                     self.assertTrue(self.actions().send_whatsapp(**args,request_id=key)['send_verified'])
             self.assertCode('RATE_LIMIT',lambda:self.actions().send_whatsapp(**args,request_id=request_id()))
             self.assertEqual(sink.call_count,5)
+
+    def test_missing_native_acceptance_identified_before_gui_or_side_effect(self):
+        from app.personal_connector_send import NativeWhatsAppTransport, PersonalWhatsAppSender
+        from app.personal_connector_worker import ConnectorWorker
+        self._auto(['text'])
+        t=NativeWhatsAppTransport(self.connector.private_root)
+        t.binary.parent.mkdir(parents=True)
+        t.binary.write_text('fixture')
+        t.binary.chmod(0o700)
+        rid=request_id()
+        job={'id':request_id(),'kind':'send_whatsapp','args':{'request_id':rid,'contact_alias':'Jana',
+             'text':'Synthetic','intent':'send_now'},'lease':request_id(),'expires_at':self.now+300}
+        relay=Mock()
+        relay.call.side_effect=lambda method,_:{'job':job} if method=='claim' else {}
+        with patch('app.personal_connector_send.subprocess.run') as run:
+            for _ in range(2):
+                result=ConnectorWorker(relay,self.connector).once()
+                self.assertEqual(result['state'],'failed')
+                self.assertEqual(relay.call.call_args.args[0],'result')
+                self.assertEqual(relay.call.call_args.args[1]['result']['error'],'ADAPTER_NOT_VERIFIED')
+                job['lease']=request_id()
+            run.assert_not_called()
+        self.assertFalse(PersonalWhatsAppSender(self.whatsapp).status(rid)['recorded'])
+        self.assertFalse((t.binary.parent/'acceptance.json').exists())
 
     def test_locked_or_unaccepted_adapter_and_expired_job_fail_closed(self):
         self._auto(['text'])
@@ -858,9 +936,18 @@ precondition(proof([base+"Vy, přečteno příjemcem"],[],title,p,own:true)=="re
             proof['text_composer_verified']=True
             (transport.binary.parent/'acceptance.json').write_text(json.dumps(proof))
             self.assertTrue(transport.available(text_only=True))
+            proof['autonomous_verified']=True
+            (transport.binary.parent/'acceptance.json').write_text(json.dumps(proof))
+            check=lambda:transport.require_ready(text_only=True,extra=['autonomous'])
+            self.assertCode('MAC_SESSION_UNAVAILABLE',check)
+            status['session_ready']=True
+            check()
+            self.assertCode('ADAPTER_NOT_VERIFIED',lambda:transport.require_ready(text_only=True,extra=['group']))
             status['ax_trusted']=False;self.assertFalse(transport.available())
+            self.assertCode('ACCESSIBILITY_UNAVAILABLE',check)
             self.assertFalse(transport.available(text_only=True))
             status['ax_trusted']=True;status['whatsapp_version']='fixture-2';self.assertFalse(transport.available())
+            self.assertCode('ADAPTER_NOT_VERIFIED',check)
 
 
     def test_connector_status_requires_fresh_heartbeat_and_current_permission_generation(self):

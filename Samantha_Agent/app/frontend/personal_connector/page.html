@@ -112,10 +112,14 @@
 </fieldset>
 <fieldset><legend>Přístup k přílohám</legend>
 <p>Pro každou složku povol zvlášť, které další soubory smí ChatGPT vyhledat a vybrat. Prohledává se jen první úroveň.</p>
-<label>Složka<select id="waFolder"><option value="documents">Výchozí složka</option><option value="downloads">Stažené soubory</option></select></label>
+<label>Zdroj<select id="waFolder"><option value="documents">Výchozí složka</option><option value="downloads">Stažené soubory</option><option value="chatgpt">Soubory z ChatGPT</option></select></label>
+<div id="waImports" hidden>
+<p>ChatGPT může předat vybraný soubor do 25 MiB pro jednoho příjemce. Odkaz platí 5 minut. Běžící konektor poté odstraní dočasné kopie. Odeslání se řídí oprávněním příjemce.</p>
+<label class="check"><input type="checkbox" id="waFolder_photo">Obrázky PNG, JPEG, WebP a HEIC</label>
+</div>
 <label class="check"><input type="checkbox" id="waFolder_video">Videa MP4, MOV a M4V</label>
 <label class="check"><input type="checkbox" id="waFolder_document">Dokumenty PDF, TXT, DOCX, XLSX a PPTX</label>
-<button id="waSaveFolder" disabled>Uložit přístup ke složce</button>
+<button id="waSaveFolder" disabled>Uložit přístup ke zdroji</button>
 </fieldset>
 <p id="waPolicyNotice" role="status"></p>
 <details><summary>Kontrola vlastního chatu na Macu</summary>

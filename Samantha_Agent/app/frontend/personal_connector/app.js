@@ -38,7 +38,8 @@ function loadPermission() {
 }
 function loadFolder() {
   const grants=sendPolicy.directories?.[el('waFolder').value] || [];
-  for(const k of ['video','document'])el('waFolder_'+k).checked=grants.includes(k);
+  el('waImports').hidden=el('waFolder').value!=='chatgpt';
+  for(const k of ['photo','video','document'])el('waFolder_'+k).checked=grants.includes(k);
   policyControls();
 }
 function renderPolicy(wa) {
@@ -133,7 +134,7 @@ el('waSavePermission').addEventListener('click',()=>updatePolicy({action:'wa_per
   recipient_id:el('waPermissionTarget').value,mode:el('waPermissionMode').value,
   allow:el('waPermissionMode').value==='auto'?waScopes.filter(k=>el('waScope_'+k).checked):[]}));
 el('waSaveFolder').addEventListener('click',()=>updatePolicy({action:'wa_directory',
-  directory:el('waFolder').value,allow:['video','document'].filter(k=>el('waFolder_'+k).checked)}));
+  directory:el('waFolder').value,allow:(el('waFolder').value==='chatgpt'?['photo','video','document']:['video','document']).filter(k=>el('waFolder_'+k).checked)}));
 function canSendDraft() {
   if (!draft || draft.state !== 'prepared' || !connectorEnabled || !previewsReady ||
       !el('waReviewed').checked || draft.expires_at * 1000 <= Date.now() ||

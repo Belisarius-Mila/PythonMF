@@ -1,5 +1,75 @@
 # Samantha Personal Connector
 
+## 2026-12-16 18:52 CET — Import souborů z ChatGPT do WhatsAppu
+
+**Stav**
+V pracovní kopii Data je import jednoho souboru z ChatGPT pro konkrétního
+příjemce. Doprovodný text a přílohy jdou stávající cestou send_whatsapp.
+V Cockpitu je nový zdroj ve výchozím stavu vypnutý. Soukromý MCP 0.9.0
+má samostatný lokální zdroj s migrací 0002. Bez vydání a změny živých oprávnění.
+
+**Důkaz**
+Prošlo 11 izolovaných testů importu a 15 testů rozhraní konektoru.
+Zkouška přes místní MCP a SDK doložila shodu SHA-256, popisku a jediného
+nového odchozího záznamu v syntetické historii. Opakování téhož ID
+nevyvolalo druhou akci. Žádné skutečné odeslání.
+
+**Rizika a další krok**
+Ověřit po samostatném vydání, zda ChatGPT na iPhonu předá konkrétní
+vytvořený obrázek a podporovaný odkaz, nejdřív pouze importem.
+Skutečný adaptér má dosud převzatý přímý text. Přílohy vyžadují
+samostatnou přejímku a přesná oprávnění. Zachovat stávající otisk
+adaptéru. Viz personal_connector_sdk_relay.md.
+
+## 2026-12-16 18:23 CET — WhatsApp, ověření odchozích zpráv
+
+**Stav**
+Autonomní text z běžného ChatGPT prošel až ke skutečnému přímému
+příjemci. Po samostatném souhlasu byla opravena jediná původní účtenka.
+Místní SDK i soukromý MCP nad stejnou operací potvrzují odeslání
+a doručení. Přečtení není prokázáno. Zpráva se neopakovala.
+
+**Důkaz**
+V historii odpovídal právě jeden nový odchozí text s časem odeslání,
+identitou účtu a bez chyby. WhatsApp zobrazil Doručeno. Původní
+adaptér vyžadoval důkaz z okna a SDK dále historii nekontrolovalo.
+Přesná dílčí podmínka v okně nebyla logována. Zdrojový kód opravy
+v Data zavádí ověření přes povolenou přímou historii a pozdní potvrzení
+přes send-status. Beze změny nativního adaptéru či schválených režimů.
+Prošlo 13 izolovaných testů důkazů a 38 testů soukromého MCP a relay.
+
+**Rizika a další krok**
+Nové ověřování zatím nebylo vydáno. Při vydání zachovat již ověřený
+otisk binárky. Bez nové žádosti žádné fyzické odeslání. Přílohy
+prověřeny pouze na syntetických datech. Skupiny a přílohy zůstávají
+mimo fyzicky převzaté režimy. Podrobnosti viz personal_connector_sdk_relay.md.
+
+## 2026-12-16 18:04 CET — WhatsApp, ověřené přímé texty na Macu
+
+**Stav**
+Po vydání 6a684817 mají obě dříve schválené skupiny uložený souhlas
+s textem. Fyzicky je ověřený pouze přímý text ve vlastním chatu.
+Původní GUI_UNAVAILABLE vyvolala chybějící přejímka ještě před spuštěním
+adaptéru. Předchozí ruční zkouška ve WhatsAppu ověřila pouze aplikaci.
+Nový adaptér byl po úspěšné přejímce aktivován na tomto Macu, předchozí
+soubor je zálohovaný. Nové rozlišení chyb v Pythonu je jen v Data.
+Bez publikování či změn oprávnění příjemců.
+
+**Důkaz**
+Po samostatném souhlasu proběhlo jediné skutečné odeslání přes
+PersonalWhatsAppSender.dispatch v izolovaném místním SDK s jediným
+vlastním účtem. Adaptér vrátil sent a read za 21 s. Kontrola historie
+potvrdila jeden odpovídající odchozí záznam ve správném chatu.
+Běžné SDK nad živou konfigurací potvrdilo automatický text a odmítlo
+skupiny i přílohy. MCP 0.8.0 online. Koncept ve vlastním chatu zachován.
+
+**Rizika a další krok**
+Podrobný dotaz na stav přes samostatný požadavek MCP skončil HTTP 401.
+Ověřit whatsapp_status z běžného autorizovaného chatu na iPhonu.
+Odeslání jinému člověku nebylo předmětem zkoušky. Původní operace
+neopakovat. Další text vyžaduje nový výslovný pokyn. Při dalším vydání
+zachovat přesný ověřený soubor adaptéru a zkontrolovat otisk i verzi.
+
 ## 2026-12-16 16:12 CET — WhatsApp, skupiny bez předmětu
 
 **Stav**

@@ -8,6 +8,7 @@ import sys
 import time
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app.personal_connector import ConnectorError
+from app.personal_connector_import import cleanup
 from app.file_persistence import exclusive_file_lock, FileLockTimeoutError
 from app.personal_connector_worker import RelayCredentials,RelayClient,ConnectorWorker,start_pairing
 
@@ -16,8 +17,10 @@ def serve(connector, credentials, *, once=False):
     # Keep a process-wide lock even between polls, including retries after sleep.
     # Worker.once separately locks each transaction against older clients.
     with exclusive_file_lock(connector.private_root / 'relay-process', timeout=0):
+        cleanup(connector)
         while not once and not connector.status()['enabled']:
             time.sleep(10)
+            cleanup(connector)
         worker = ConnectorWorker(RelayClient(credentials.load()), connector)
         if once:
             print(json.dumps(worker.once(), ensure_ascii=False))
@@ -33,7 +36,7 @@ def serve(connector, credentials, *, once=False):
                     print(json.dumps(result, ensure_ascii=False), flush=True)
                 while time.monotonic() < next_heartbeat:
                     time.sleep(4)
-                    if 'search_whatsapp' in connector.status()['capabilities']:
+                    if {'search_whatsapp', 'import_chatgpt_file'}.intersection(connector.status()['capabilities']):
                         break
             except ConnectorError as exc:
                 print(json.dumps({'error':exc.code}),flush=True)
