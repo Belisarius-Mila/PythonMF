@@ -22,11 +22,20 @@ def classify(result, relative):
                 approval=bool(result.get("proposal")), task=handling == "chatgpt" and relative)
 
 
-def flags(entry, delivery, receipt):
+def flags(entry, delivery, receipt, *, reviewing=False):
     sent = delivery.get("state", "")
+    work = entry.get("work_status", "")
+    if "work_problem" in delivery:
+        work = delivery["work_problem"] or sent
+    elif work in {"running","waiting"} and not reviewing:
+        # A previous process may have stopped between the claim and the final POST.
+        work = "stopped"
+    issue = bool(delivery.get("work_problem"))
     pending = entry.get("state") == "ready" and not entry.get("closed") and not sent
-    task = bool(entry.get("task") and not entry.get("closed") and sent != "accepted")
-    return dict(attention=pending and bool(entry.get("attention")),
+    task = bool(entry.get("task") and not entry.get("closed") and (sent != "accepted" or issue))
+    work_attention = bool(task and work and (issue or work in ("stopped","unknown","failed")))
+    return dict(attention=(pending and bool(entry.get("attention"))) or work_attention,
+                work_status=work,
                 approval=pending and bool(entry.get("approval")),
                 task=task,
                 notification_failed=bool(entry.get("notification_failed") and pending),

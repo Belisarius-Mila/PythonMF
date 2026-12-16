@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-156 — Kontrola upravené přílohy před vrácením
+
+- **Problém.** Kontrola pouze vlastním čtečem přehlédne rozdíly v dokumentech z jiného programu. Číselná buňka může mít více rovnocenných textových zápisů.
+- **Typ.** Opakující se.
+- **Řešení nalezeno** 16122026
+- **Řešení.** Po úpravě ověřit znovu načtenou kopii proti skutečným změnám a nezměněným hodnotám. Čísla porovnávat podle typu a hodnoty. Při zkoušce použít i nezávislý nástroj. Prázdné nastavení ochrany sešitu a konkrétní místní metadata macOS lze připustit bez povolení zamčených sešitů či externích odkazů.
+- **Ověření.** Textutil načetl upravený DOCX, openpyxl ověřil číslo, formát ceny i zachování vzorce. Kontrola příjemce a návrhu zůstala oddělená od formátu souboru.
+
 ### LL-155 — WhatsApp může zobrazovat skupinu bez uloženého názvu
 
 - **Problém.** Vyhledávání spárované skupiny funguje, ale nastavení odesílání vrací AMBIGUOUS_CONTACT při prázdném předmětu.
@@ -60,6 +68,7 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - **Řešení nalezeno** 16122026
 - **Řešení.** U přijatého potvrzení ověřit koncovou dvojici ve vlákně a konkrétní zprávu v odeslané poště. U nových odeslání připnout také otisk interního ID od Gmailu. Při změně hlavičky ověřit čas, automatické hlavičky a celý původní otisk po srovnání samotného Message-ID. Nejisté odeslání tímto způsobem neuzavírat.
 - **Ověření.** Živá odpověď dorazila do cílové schránky. Testy zastavily změny adresáta, obsahu i novější odpověď během kontroly.
+- **Upřesnění 16. 12. 2026.** Gmail u přijatého potvrzení změnil i čas o jednu sekundu dopředu. Takový posun připustit jen se shodným otiskem interního ID a úplnou kontrolou původního obsahu. Živé ověření bez odeslání prošlo. Záporný posun, dvě sekundy, chybějící vazbu a změnu obsahu testy odmítly.
 
 ### LL-151 — Volitelná pole a původní účtenka WhatsAppu
 

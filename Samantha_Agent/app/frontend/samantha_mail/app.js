@@ -40,6 +40,7 @@
     metadata: "Zobrazuji jen metadata. Pro obsah je nutné aktivní spojení a povolení náhledu."
   };
   const confirmations = {
+    documents_on: "Povolit pro nové žádosti z ověřených vlastních adres zpracování příloh a automatické vrácení výsledku jen tobě? Původnímu pisateli se návrh neodešle.",
     owners_on: "Patří ti všechny zobrazené adresy? Zapnout jejich rozpoznávání u přímo doručených a ověřených zpráv?",
     pictures_on: "Povolit pro nové žádosti z uvedených adres tvorbu obrázků přes ChatGPT a automatické odeslání bez dalšího schválení? Maximálně 3 zadání za 60 minut celkem pro všechny adresy. Generování může čerpat kredity.",
     open_task: "Zařadit zprávu mezi otevřené úkoly? Další potvrzení ani odpověď neodejde.",
@@ -49,7 +50,7 @@
     family_on: "Potvrzuješ zobrazené adresy a automatické odpovědi s viditelnou kopií od této chvíle?",
     receipts_on: "Potvrzovat nové přímé zprávy i neznámým pisatelům? U úkolu Samantha slíbí pozdější odpověď. Kopie se posílá pouze při zapnutých rodinných odpovědích a jen u rodiny.",
     approve_reply: "Potvrzuješ odeslání přesně této odpovědi uvedeným příjemcům?",
-    terra_enable: "Povolit náhledy a hodinové předávání nových zpráv Samanthy přes Codex do OpenAI pro posouzení Terrou?",
+    terra_enable: "Povolit náhledy a každých 5 minut předávat nové zprávy Samanthy přes Codex do OpenAI k posouzení Terrou?",
     clear: "Vyčistit seznam včetně místních konceptů a označení přání a pozastavit obnovy?",
     disconnect: "Odpojit Gmail a odstranit místní seznam, koncepty, označení přání, párování a přístupový token?",
     discard_draft: "Smazat tento místní koncept včetně případných neuložených úprav?",
@@ -61,6 +62,22 @@
   let inbox = null;
   let draft = null;
   let familyFingerprint = "", approval = "";
+  let documentFingerprint = "";
+  function clearDocuments() {
+    documentFingerprint = "";
+    el("documentTraining").checked = false;
+    el("enableDocuments").disabled = true;
+    el("documentAddresses").textContent = "";
+    el("documentSetup").hidden = true;
+  }
+  el("documentTraining").onchange = () => {
+    el("enableDocuments").disabled = !el("documentTraining").checked || !documentFingerprint;
+  };
+  el("enableDocuments").onclick = () => {
+    if (documentFingerprint && el("documentTraining").checked) {
+      request("documents_on", {fingerprint:documentFingerprint, training_off:true});
+    }
+  };
   const picturePolicy = {limit:3, window_seconds:3600};
   let setupAction = "", setupFingerprint = "", pictureApproval = "", previewVersion = 0;
   function clearTrust() {
@@ -95,7 +112,7 @@
   function showPicture(row, data, action) {
     const ready = data.mode === "live" && row.review === "ready" && !row.delivery;
     el("openTask").hidden = !ready || row.task;
-    const visible = ready && row.task && !awaitingCheck(row);
+    const visible = ready && row.task && !row.work_status && !awaitingCheck(row);
     el("pictureTask").hidden = !visible;
     if (!visible || row.picture !== "ready" || !inbox.canSend || dirty()) clearPicture();
     if (!visible) return;
@@ -136,6 +153,16 @@
   const receiptLabels = {accepted: "Gmail přijal potvrzení příjmu", failed: "Gmail odmítl potvrzení příjmu",
     unknown: "Odeslání potvrzení je nejisté. Znovu ho neposíláme."};
   const promised = {information: "Slíbila jsem zaslat požadované informace.", solution: "Slíbila jsem zaslat řešení."};
+  const documentStates = {
+    waiting:"Ověřuji potvrzení příjmu.", running:"Zpracovávám zadání a kontroluji výsledek.",
+    accepted:"Výsledek a návrh odpovědi jsem předala Gmailu jen pro tebe.",
+    input:"Podklad se nepodařilo bezpečně přečíst. Zkontroluj typ, velikost a počet souborů.",
+    review:"Výsledek se nepodařilo ověřit. Úkol zůstává otevřený.",
+    service:"Zpracování se přerušilo. Ověř podklady.",
+    stopped:"Zpracování se zastavilo. Ověř oprávnění a poslední zprávu ve vlákně.",
+    unknown:"Výsledek odeslání je nejistý. Ověř odeslanou poštu.",
+    failed:"Gmail nepřijal výsledek. Zkontroluj odesílání."
+  };
   const awaitingCheck = row => row.delivery === "unknown" || row.receipt === "unknown";
   const queueNames = {attention: "Pro mě", approval: "Ke schválení", task: "Otevřené úkoly"};
   for (const id of Object.keys(queueNames)) {
@@ -332,6 +359,8 @@
     el("gate").hidden = false;
     el("settings").open = false;
     el("terra").open = false;
+    clearDocuments();
+    el("documentStatus").textContent = "";
     clearTrust();
     clearFamily();
     el("outgoing").open = false;
@@ -435,11 +464,11 @@
     const canSend = canRead && data.outgoing && !data.strict && !data.error;
     el("outgoing").hidden = !ready;
     const automatic = [data.family && "Rodinné odpovědi s kopií", data.receipts && "Potvrzení příjmu",
-      data.pictures && "Automatické obrázky"].filter(Boolean);
+      data.pictures && "Automatické obrázky", data.documents && "Dokumenty"].filter(Boolean);
     el("writerStatus").textContent = automatic.length ? automatic.join(" · ") + (canSend ? " · aktivní" : " · pozastaveno")
       : data.outgoing ? "Odpovědi · pouze po schválení" : "Odesílání je vypnuté";
     el("writerError").textContent = data.writer_error ? errors[data.writer_error] || errors.outbox
-      : data.strict ? "Nejprve povol náhledy nebo hodinové čtení." : "";
+      : data.strict ? "Nejprve povol náhledy nebo čtení každých 5 minut." : "";
     control("connect_writer").hidden = !canRead || data.strict || (data.outgoing && !data.writer_error);
     control("writer_off").hidden = !data.outgoing;
     control("family_preview").hidden = !canSend || !data.terra || data.family;
@@ -448,6 +477,19 @@
     control("owners_off").hidden = !data.owners;
     control("pictures_preview").hidden = !canSend || !data.receipts || !(data.family || data.owners) || data.pictures;
     control("pictures_off").hidden = !data.pictures;
+    const canWork = canSend && data.owners && data.terra && data.receipts && !data.writer_error;
+    control("documents_preview").hidden = !canWork || data.documents !== false;
+    control("documents_off").hidden = !data.documents;
+    el("documentStatus").textContent = data.documents
+      ? (canWork ? "Zapnuto pro tvoje nové přímé žádosti. Návrh i upravenou kopii dostaneš jen ty." : "Pozastaveno.")
+      : canWork ? "Vypnuto. Můžeš si připravit návrh odpovědi i úpravu souboru."
+      : "Nejprve připoj odesílání, zapni Terru a potvrzení příjmu a ověř svoje adresy.";
+    if (!canWork || data.documents || action !== "status") clearDocuments();
+    if (canWork && action === "documents_preview" && data.operation?.fingerprint) {
+      documentFingerprint = data.operation.fingerprint;
+      el("documentAddresses").textContent = data.operation.addresses.join("\n");
+      el("documentSetup").hidden = false;
+    }
     if (!canRead || action !== "status") clearTrust();
     if (action === "pictures_preview" && (data.operation?.limit !== picturePolicy.limit ||
         data.operation?.window_seconds !== picturePolicy.window_seconds)) {
@@ -482,7 +524,7 @@
     control("resume").hidden = !ready || !data.paused;
     el("settings").hidden = !live;
     el("policy").textContent = data.strict ? "Zapnutá jsou jen metadata. Těla zpráv se nestahují."
-      : data.terra ? "Náhledy a hodinové čtení jsou povolené. Volba Pouze metadata vypne Terru a odstraní hodnocení."
+      : data.terra ? "Náhledy a čtení každých 5 minut jsou povolené. Volba Pouze metadata vypne Terru a odstraní hodnocení."
       : "Malé zprávy lze otevřít na vyžádání. Text se trvale neukládá.";
     control("strict").hidden = data.strict;
     control("content").hidden = !data.strict;
@@ -494,10 +536,10 @@
     }
     const terra = data.terra;
     el("terra").hidden = !ready;
-    el("terraStatus").textContent = !terra ? "Terra · hodinové čtení je vypnuté"
+    el("terraStatus").textContent = !terra ? "Terra · čtení každých 5 minut je vypnuté"
       : "Terra · " + (data.paused || data.error ? "čtení pozastaveno"
         : terra.error ? "kontrola nedokončena, ověř Codex a Klíčenku"
-        : terra.reading ? "čtu nové zprávy" : "další kontrola " + date(terra.next))
+        : terra.reading ? "čtu nové zprávy" : "každých 5 minut · další kontrola " + date(terra.next))
         + (terra.checked ? " · poslední kontrola schránky " + date(terra.checked) : "");
     if (terra || !ready || data.paused || data.error) el("trainingOff").checked = false;
     el("terraConsent").hidden = Boolean(terra) || !canRead || Boolean(data.error);
@@ -523,8 +565,10 @@
       el("resolveReview").hidden = !(selected.attention || selected.approval || selected.manual || selected.task);
       el("verifyDelivery").hidden = !canSend || !awaitingCheck(selected);
       if (selected.delivery || awaitingCheck(selected) || !canSend) clearApproval();
-      const note = [receiptLabels[selected.receipt], sentLabels[selected.delivery],
-        selected.task && selected.receipt === "accepted" && promised[selected.receipt_kind],
+      const note = [receiptLabels[selected.receipt], documentStates[selected.work_status],
+        !selected.work_status && sentLabels[selected.delivery],
+        selected.work_status && selected.delivery && selected.delivery !== "accepted" && sentLabels[selected.delivery],
+        !selected.work_status && selected.task && selected.receipt === "accepted" && promised[selected.receipt_kind],
         selected.is_owner && "Ověřená adresa vlastníka",
         selected.task && "Úkol čeká na vyřízení.",
         selected.notification_failed && "Oznámení na Macu se nepodařilo zobrazit.",
@@ -539,7 +583,8 @@
     }
     clearTimeout(timer);
     if (busy || (ready && !data.paused && !data.blocked)) {
-      timer = setTimeout(() => request("status"), busy ? 1000 : selected?.picture === "running" ? 3000 : 30000);
+      timer = setTimeout(() => request("status"), busy ? 1000 :
+        selected?.picture === "running" || ["waiting","running"].includes(selected?.work_status) ? 3000 : 30000);
     }
   }
   async function request(action, extra = {}) {

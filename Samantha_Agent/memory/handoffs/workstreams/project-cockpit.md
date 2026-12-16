@@ -1,5 +1,23 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-16 17:08 CET — Pošta Samanthy každých pět minut
+
+Po vydání změn jiného projektu jsou opravy potvrzení a dokumenty z 19f68802 a 3aaa19d2 převzaty na aktuální main. Terra čte po pěti minutách. Limit obrázků zůstává tři za posledních 60 minut. Prošlo 142 testů pošty a kontrola přepínače v Edge se simulovanou schránkou.
+
+Míla schválil p+n a zapnutí skutečných příloh pro nové vlastní žádosti. Před opakováním zkontrolovat účtenku Luny a aktuální stav Pošty Samanthy. Ověřit obě adresy vlastníka, samostatný souhlas a čas další kontroly. Bez dokladu o doručení skutečné přílohy nepovažovat živou přejímku za dokončenou.
+
+## 2026-12-16 16:13 CET — Pošta Samanthy a dokumenty vlastníka
+
+Místní implementace má samostatný souhlas a přijímá nové žádosti z ověřených adres vlastníka. Jeden DOCX, XLSX, textové PDF nebo TXT, případně návrh odpovědi na běžnou přeposlanou zprávu. Upravená kopie a návrh se vrací výhradně vlastníkovi. U neověřeného výsledku zůstává otevřený úkol. Rozsah vyobrazení osob ani limit obrázků se nemění.
+
+Zkušební dokumenty prošly přes skutečné posouzení, zpracování a kontrolu na připojeném účtu. Simulované rozhraní Gmailu. Ověřená změna data v DOCX, čísla v XLSX včetně zachování vzorce, načtení kopie přes textutil a openpyxl, přepínač v Edge. Skutečné přílohy nepředány, nic neodesláno. Před nasazením zkontrolovat rozsah včetně předchozího lokálního 19f68802. Po zvláštním p+n a potvrzení vlastníka pro přenos dokumentů zapnout v panelu. První živé přijetí a vrácení ověřit na zkušební příloze.
+
+## 2026-12-16 15:31 CET — Pošta Samanthy a ruční vyřízení obrázku
+
+Vydání b1d2dc8d a zapnutí automatických ilustrací ověřeno. Při novém požadavku na vyobrazení skutečné osoby Terra správně evidovala úkol mimo automatiku. Chybělo upozornění na nutné rozhodnutí. Nevznikl obrázek ani pokus o finální odeslání. Původní potvrzení neopakovat. Úkol zůstává otevřený, další hodinová kontrola ho sama nesplní.
+
+Místní úprava vede Terru u žádosti ověřeného vlastníka o jeho podobu k rozhodnutí vlastníka. Ověření přijaté doručenky s přiděleným Message-ID nově připustí posun o sekundu dopředu výhradně při shodě interního ID a celého obsahu. Kontrola na živém vlákně bez odeslání prošla. Prošlo 30 cílených testů obrazových odpovědí se simulovanou poštou a vyhodnocením. Pro vydání opravy je třeba samostatné p+n. Pro ruční vyřízení je třeba dohoda o podobě ilustrace a odeslání.
+
 ## 2026-12-16 14:11 CET — Pošta Samanthy, ověřená odpověď s obrázkem
 
 Po vydání b8bab7fb jsou v provozu rozpoznané dvě vlastní adresy. Se souhlasem vlastníka zařazen jeden starší požadavek mezi úkoly. Opravená místní verze ověřila původní doručenku i po změně Message-ID Gmailem. Vytvořena a schválena jedna ilustrace. Ověřen JPEG v odeslané poště, shoda ID v cílové schránce a uzavření úkolu. Bez dalšího potvrzení nebo kopie. V pozdravu zůstal překlep. Nic neopakovat.

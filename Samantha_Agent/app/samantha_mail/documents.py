@@ -1,0 +1,236 @@
+"""Opt-in owner-only work on one fresh incoming message. No backlog or replay."""
+import base64
+import hashlib
+import json
+import re
+import secrets
+
+from app.file_persistence import atomic_write_json, exclusive_file_lock
+from . import delivery, document_task, family, hourly, office, MailError
+from .local import account, digest
+from .message import headers, in_inbox, preview
+
+FIELDS = {"documents_preview":set(), "documents_on":{"fingerprint","confirm","training_off"},
+          "documents_off":set()}
+MODES = {"edit_document":"edit", "draft_reply":"read"}
+# Split the common Czech and English inline forward markers before model assessment.
+BOUNDARY = re.compile(
+    r"(?im)^[ \t]*(?:[-–—_ ]*(?:(?:začátek )?přepos(?:í)?lané zprávy|"
+    r"přepos(?:í)?lan[áý] (?:zpráva|e-?mail)|původní (?:zpráva|e-?mail)|begin forwarded message|"
+    r"forwarded message|original message)|(?:from|od|odesílatel|odesláno)\s*:|>)")
+PROBLEMS = {
+    "input":"Podklad se mi nepodařilo bezpečně přečíst. Pošli prosím jedinou jednoduchou přílohu "
+            "DOCX, XLSX, TXT nebo textové PDF do 900 kB, bez maker, hesla a externích odkazů.",
+    "review":"Nepodařilo se mi ověřit úplné řešení. Zkontroluj prosím zadání i podklady a upřesni je.",
+    "service":"Zpracování se přerušilo. Ověř prosím stav úkolu v Poště Samanthy.",
+}
+
+
+def setup(data, root):
+    owners = family.owner_preview(root)["addresses"]
+    if (not owners or sorted(digest(v) for v in owners) != sorted(data.get("notes",{}).get("owner_pins",()))
+            or not data.get("terra") or not data.get("receipts") or not data.get("outgoing")):
+        raise MailError("pairing")
+    scope = ["owner-documents-v1",data["owner"],owners,data["terra"]["consent"],office.MAX_BYTES,
+             sorted(office.TYPES)]
+    return dict(addresses=owners, fingerprint=digest(json.dumps(scope)))
+
+
+def enable(mail, data, fields):
+    if (fields["training_off"] is not True or fields["confirm"] is not True
+            or not hourly.active(data) or data.get("documents") or data.get("writer_error")
+            or setup(data,mail.root)["fingerprint"] != fields["fingerprint"]):
+        raise MailError("invalid")
+    data["documents"] = dict(fingerprint=fields["fingerprint"], since=mail.clock(),
+                             generation=secrets.token_hex(16))
+
+
+def split(text):
+    boundary = BOUNDARY.search(text)
+    if boundary:
+        return text[:boundary.start()].strip(), text[boundary.start():].strip()
+    return text.strip(), ""
+
+
+def offer(mail, data, row, source, files):
+    cfg = data.get("documents")
+    if (not cfg or not source.get("owner") or source["truncated"] or not cfg["since"] < row["utc"]
+            or not data.get("receipts") or not data.get("outgoing") or data.get("writer_error")):
+        return None
+    request, quoted = split(source["text"])
+    if not request or not (files or quoted):
+        return None
+    if not quoted and re.match(r"(?i)^(?:fw|fwd|přep|přeposláno)\s*:",row["subject"]):
+        return None
+    try:
+        if cfg["fingerprint"] != setup(data,mail.root)["fingerprint"]:
+            return None
+    except MailError:
+        return None
+    source["work"] = dict(request=request, files=files, forwarded=bool(quoted))
+    return cfg["generation"]
+
+
+def _one_part(part):
+    leaves = []
+    stack = [(part,0)]
+    visited = 0
+    while stack:
+        item,depth = stack.pop()
+        visited += 1
+        office.require(visited<=64 and depth<=10)
+        kind = item.get("mimeType","").lower()
+        body = item.get("body",{})
+        disposition = " ".join(headers(item,"Content-Disposition")).lower()
+        if item.get("filename") or "attachment" in disposition or body.get("attachmentId"):
+            leaves.append(item)
+        elif kind in ("multipart/mixed","multipart/alternative","multipart/related"):
+            office.require(len(item["parts"])+visited+len(stack)<=64)
+            stack.extend((child,depth+1) for child in item["parts"])
+        elif kind not in ("text/plain","text/html"):
+            raise ValueError
+    if not leaves:
+        return None
+    leaf, = leaves
+    return leaf
+
+
+def read_input(writer, mid, original):
+    msg = writer.message(mid, full=True)
+    if msg.get("id") != mid or not in_inbox(msg):
+        raise MailError("changed")
+    payload = msg["payload"]
+    detail = preview(payload)
+    if detail.get("truncated") or detail["text"] != original:
+        raise MailError("changed")
+    leaf = _one_part(payload)
+    if not leaf:
+        return None, ""
+    name = leaf.get("filename","")
+    office.require(re.fullmatch(r"[^/\\\x00-\x1f]{1,180}\.(docx|xlsx|pdf|txt)",name,re.I))
+    ext = name.rsplit(".",1)[-1].lower()
+    office.require(leaf.get("mimeType","").lower() in {office.TYPES[ext],"application/octet-stream"})
+    body = leaf["body"]
+    size = body["size"]
+    office.require(type(size) is int and 0 < size <= office.MAX_BYTES)
+    if "attachmentId" in body:
+        office.require(not body.get("data"))
+        body = writer.attachment(mid, body["attachmentId"])
+        office.require(body.get("size")==size)
+    encoded = body["data"]
+    office.require(isinstance(encoded,str) and len(encoded)<=1_200_004)
+    raw = base64.b64decode(encoded + "="*(-len(encoded)%4), altchars=b"-_", validate=True)
+    office.require(len(raw)==size)
+    return office.Document(ext, raw), hashlib.sha256(raw).hexdigest()
+
+
+def _verify(mail, data, mid, job, token):
+    cfg = data.get("documents")
+    state = data.get("terra",{})
+    entry = state.get("entries",{}).get(digest(mid),{})
+    row = data["rows"].get(mid)
+    now = mail.clock()
+    if (not cfg or cfg["generation"]!=job["documents"] or not hourly.active(data)
+            or not row or not cfg["since"] < row["utc"] <= now < row["utc"]+7200
+            or not data.get("outgoing") or data.get("writer_error") or not data.get("receipts")
+            or data["receipts"].get("interrupted") or now < data["retry"]
+            or cfg["fingerprint"]!=setup(data,mail.root)["fingerprint"]
+            or job["authority"]!=hourly.binding(data,mid) or state["binding"]!=job["binding"]
+            or not job["source"].get("owner") or not job["candidate"] or not job["source"].get("work")
+            or not family.owner(data,row) or family.member(data,row) or not row["pairable"]
+            or entry.get("state")!="ready" or not entry.get("task") or entry.get("closed")
+            or entry.get("work_token")!=token or entry.get("picture")
+            or entry.get("work_status")!=("running" if token else "waiting")
+            or entry.get("thread")!=row["thread"] or not entry["until"]>now
+            or data.get("notes",{}).get("drafts",{}).get(mid) or mail.stop.is_set()):
+        raise MailError("cancelled")
+    return entry
+
+
+def _source(mail, data, mid):
+    out = mail.outbox
+    ledger = out.records(mail)
+    prior = ledger.get(out.key(data,mid,receipt=True),{})
+    if (prior.get("state")!="accepted" or prior.get("receipt")!="solution"
+            or out.key(data,mid) in ledger):
+        raise MailError("duplicate")
+    writer = out.ready(mail,data)
+    row, part, copy = out.source(mail,data,mid,writer,auto=False,prior=prior)
+    if (copy or not row.get("verified_direct") or not family.owner(data,row)
+            or row["sender"].lower()!=row["reply"].lower()):
+        raise MailError("unverified")
+    return ledger, writer, row, part
+
+
+def _finish(mail, data, mid, job, token, result, problem):
+    entry = _verify(mail,data,mid,job,token)
+    ledger,writer,row,part = _source(mail,data,mid)
+    if problem:
+        result = ("Ahoj Mílo,\n\n"+PROBLEMS[problem]+"\n\nÚkol zůstává otevřený.\n\nSamantha · AI asistentka",None)
+    text, attachment = result
+    envelope,msg = delivery.compose(account(mail.root),row,part,text,"",token,int(mail.clock()),
+                                    True,document=attachment)
+    _verify(mail,data,mid,job,token)
+    status = mail.outbox.dispatch(mail,data,mid,writer,envelope,msg,ledger,work_problem=problem)
+    entry["work_status"] = problem or status
+    if problem or status!="accepted":
+        entry["attention"] = True
+    atomic_write_json(mail.path,data)
+
+
+def run(mail, mid, job, mode):
+    """Claim once under the mailbox lock. No lock during parsing and inference."""
+    token = secrets.token_hex(16)
+    lock = mail.root / "transaction"
+    def authorized():
+        _verify(mail,mail._load(),mid,job,token)
+    try:
+        with exclusive_file_lock(lock,timeout=40):
+            data = mail._load()
+            entry = _verify(mail,data,mid,job,None)
+            _,writer,_,_ = _source(mail,data,mid)
+            entry.update(work_token=token,work_status="running")
+            atomic_write_json(mail.path,data)
+        result, problem = None, ""
+        try:
+            authorized()
+            source = job["source"]
+            request, context = split(source["text"])
+            doc, file_hash = read_input(writer,mid,source["text"])
+            if (not request or request!=source["work"]["request"] or (mode=="edit" and doc is None)
+                    or (source["work"]["files"] and not doc and not context)):
+                raise ValueError
+            # Bind to this immutable Gmail message and the exact selected attachment.
+            with exclusive_file_lock(lock, timeout=40):
+                data = mail._load()
+                entry = _verify(mail,data,mid,job,token)
+                entry["work_input"] = digest(json.dumps([mid,mode,request,context,file_hash]))
+                atomic_write_json(mail.path,data)
+        except MailError as exc:
+            if exc.code in ("cancelled","changed","reauth","scope","account"):
+                raise
+            problem = "input"
+        except Exception:
+            problem = "input"
+        if not problem:
+            try:
+                result = document_task.perform(mail.reviewer.driver,job["binding"],mode,request,context,
+                                               doc,authorized)
+            except (MailError,ValueError):
+                problem = "review"
+            except Exception:
+                problem = "service"
+        with exclusive_file_lock(lock,timeout=40):
+            _finish(mail,mail._load(),mid,job,token,result,problem)
+    except Exception:
+        # Keep the claim. An interrupted or uncertain send must never be resubmitted.
+        try:
+            with exclusive_file_lock(lock,timeout=40):
+                data = mail._load()
+                entry = data.get("terra",{}).get("entries",{}).get(digest(mid),{})
+                if (entry.get("work_token") in (None, token) and not entry.get("closed")
+                        and entry.get("work_status") in {"waiting","running"}):
+                    entry.update(work_status="stopped",attention=True)
+                    atomic_write_json(mail.path,data)
+        except Exception:
+            pass

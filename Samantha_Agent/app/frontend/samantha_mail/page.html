@@ -53,17 +53,17 @@
       </div>
       <details id="terra" hidden>
         <summary id="terraStatus"></summary>
-        <p>Každou celou hodinu při běžícím Cockpitu Terra přečte nové doručené zprávy od zapnutí.
+        <p>Když Cockpit běží, Terra každých 5 minut přečte nové zprávy doručené od zapnutí.
           Vysvětlí, co je důležité, rozpozná přání pro Sami a u spárované adresy může navrhnout odpověď.</p>
         <p>OpenAI přes Codex dostane jednotlivě předmět, čas, až 8 000 znaků textu a informaci, zda smí navrhnout odpověď.
-          Text může obsahovat osobní údaje. Přílohy ani přístupové údaje ke schránce nepředáváme.
+          Text může obsahovat osobní údaje. Obsah příloh se předává jen při samostatně povolené práci s dokumenty. Přístupové údaje ke schránce nepředáváme.
           Použijí se kredity účtu ChatGPT. Výsledky zůstanou na Macu šifrované nejvýše 7 dní.</p>
         <p>Zapnutí povolí i náhledy zpráv. Vypnutím Terry odstraníš její místní hodnocení a zastavíš další předávání.
           Už zahájený přenos nelze vzít zpět. Uložené koncepty zůstanou zachované.</p>
         <div id="terraConsent">
           <label><input id="trainingOff" type="checkbox" autocomplete="off">
             V účtu ChatGPT pro Codex mám vypnuté „Zlepšovat model pro všechny“ a souhlasím s uvedeným předáváním.</label>
-          <button data-action="terra_enable" disabled>Zapnout hodinové čtení</button>
+          <button data-action="terra_enable" disabled>Zapnout čtení každých 5 minut</button>
         </div>
         <button data-action="terra_disable" hidden>Vypnout Terru</button>
       </details>
@@ -83,7 +83,7 @@
           <p id="familyAddresses"></p>
           <button id="enableFamily">Zapnout rodinné odpovědi s kopií</button>
         </div>
-        <p>Po zapnutí potvrzení Terra při hodinové kontrole odpoví i novým pisatelům.
+        <p>Po zapnutí potvrzení Terra při pravidelné kontrole odpoví i novým pisatelům.
           U úkolu přislíbí pozdější zaslání informací nebo řešení. Úkol zůstane otevřený.
           Automatům, hromadné poště a zprávám bez ověřeného původu neodpoví.</p>
         <div class="actions">
@@ -102,6 +102,22 @@
         <div id="trustSetup" hidden>
           <p id="trustAddresses"></p>
           <button id="enableTrust"></button>
+        </div>
+        <h3>Dokumenty a návrhy odpovědí</h3>
+        <p id="documentStatus"></p>
+        <div class="actions">
+          <button data-action="documents_preview" hidden>Nastavit práci s dokumenty</button>
+          <button data-action="documents_off" hidden>Vypnout práci s dokumenty</button>
+        </div>
+        <div id="documentSetup" hidden>
+          <p>Nové žádosti přijímám jen z těchto ověřených adres. Odpovím jen na adresu, ze které mi napíšeš.</p>
+          <p id="documentAddresses"></p>
+          <p>Pokyn napiš nad přeposlanou zprávu. Přilož nejvýše jeden DOCX, XLSX, TXT nebo textové PDF do 900 kB.
+            Zpráva včetně přílohy může mít do 2 MB. Text PDF vrátím po úpravě ve Wordu.</p>
+          <p>ChatGPT a Terra v účtu připojeném přes Codex dostanou zadání, přeposlaný text a potřebný obsah
+            dokumentu včetně případných osobních údajů. Kontrola dostane i výsledek. Zpracování čerpá kredity.</p>
+          <label><input id="documentTraining" type="checkbox"> Mám vypnutý trénink a souhlasím s předáním obsahu do OpenAI.</label>
+          <button id="enableDocuments" disabled>Zapnout automatické vyřízení</button>
         </div>
         <p id="writerError" role="alert"></p>
       </details>

@@ -1,4 +1,4 @@
-"""Hourly Gmail snapshots, one durable claim per message, encrypted advice only."""
+"""Five-minute Gmail snapshots, one durable claim per message, encrypted advice only."""
 import base64
 import json
 import secrets
@@ -10,7 +10,8 @@ from . import alerts, drafts, family, receipts, MailError
 from .local import Keychain, account, digest
 from .terra import Terra
 
-HOUR = 3600
+HOUR = 3600  # Rolling picture limit, independent of the mailbox schedule.
+CHECK_INTERVAL = 5 * 60
 MAX_RECORDS = 1000  # Bound the replay ledger within the private index size limit.
 
 
@@ -25,6 +26,7 @@ def enable(data, binding, now):
 
 
 def disable(data):
+    data.pop("documents", None)
     data.pop("pictures", None)
     data.pop("family", None)
     data.pop("receipts", None)
@@ -33,8 +35,8 @@ def disable(data):
         data["strict"] = True
 
 
-def next_hour(state):
-    return (int(max(state["since"], state["checked"])) // HOUR + 1) * HOUR
+def next_check(state):
+    return (int(max(state["since"], state["checked"])) // CHECK_INTERVAL + 1) * CHECK_INTERVAL
 
 
 def active(data):
@@ -43,7 +45,7 @@ def active(data):
 
 
 def due(data, now):
-    return active(data) and now >= next_hour(data["terra"])
+    return active(data) and now >= next_check(data["terra"])
 
 
 def checked(data, now):
@@ -81,7 +83,8 @@ def retain(data, now):
 def eligible(data, mid):
     state = data["terra"]
     row = data["rows"].get(mid)
-    return (row and max(state["since"], state.get("floor", 0)) < row["utc"] < state["checked"] // HOUR * HOUR
+    cutoff = state["checked"] // CHECK_INTERVAL * CHECK_INTERVAL
+    return (row and max(state["since"], state.get("floor", 0)) < row["utc"] < cutoff
             and digest(mid) not in state["entries"] and not state["error"])
 
 
@@ -113,7 +116,7 @@ class Hourly:
 
     def flags(self, data, mid, record, receipt):
         entry = data.get("terra", {}).get("entries", {}).get(digest(mid), {})
-        return dict(review=self.status(data, mid), **alerts.flags(entry, record, receipt))
+        return dict(review=self.status(data, mid), **alerts.flags(entry, record, receipt, reviewing=self.current == mid))
 
     def status(self, data, mid):
         entry = data.get("terra", {}).get("entries", {}).get(digest(mid), {})
@@ -188,7 +191,10 @@ class Hourly:
                       allow_proposal=allowed(data, mid, mailbox) and not detail["truncated"] and not files)
         if owner:
             source["owner"] = True
+        from . import documents
+        work = documents.offer(mail,data,row,source,files) if candidate and owner else None
         return dict(source=source, thread=row["thread"], mailbox=mailbox, binding=data["terra"]["binding"],
+                    documents=work,
                     relative=relative, files=files, authority=binding(data, mid), candidate=candidate,
                     create=not any("box" in e for e in data["terra"]["entries"].values()))
 
@@ -214,9 +220,11 @@ class Hourly:
             entry.pop("manual", None)
 
     def _run(self, mail, mid, consent):
+        from . import documents
         key = digest(mid)
         claimed = False
         automatic = alert = False
+        work_mode = None
 
         def claim():
             nonlocal claimed
@@ -252,7 +260,7 @@ class Hourly:
                     return
                 entry = state["entries"].get(key, {})
                 if not claimed:
-                    # No model request. Preserve the message for the next hourly check.
+                    # No model request. Preserve the message for the next scheduled check.
                     state["error"] = "unavailable"
                 elif (result and active(data) and entry.get("state") == "unknown"
                       and data["rows"].get(mid, {}).get("thread") == job["thread"]):
@@ -274,6 +282,12 @@ class Hourly:
                                          or (result.get("kind") == "request" and result["decision"] == "reply"
                                              and result.get("receipt") == "message" and not answer))
                     entry["image"] = result.get("deliverable") == "image"
+                    if (job.get("documents") and receipt=="solution" and automatic
+                            and data.get("documents",{}).get("generation")==job["documents"]
+                            and result.get("handling")=="routine"):
+                        work_mode = documents.MODES.get(result.get("deliverable"))
+                        if work_mode:
+                            entry["work_status"] = "waiting"
                     entry["safe_image"] = bool(entry["image"] and unchanged and job["candidate"]
                         and not job["files"] and not job["source"]["truncated"]
                         and result.get("handling") in {"routine","chatgpt"}
@@ -301,6 +315,8 @@ class Hourly:
                              fields={"consent":consent, "authority":job["authority"]})
                 if entry.get("safe_image"):
                     mail.pictures.after_receipt(mail, mid, consent, job["authority"])
+                elif work_mode:
+                    documents.run(mail,mid,job,work_mode)
         except MailError as error:
             if error.code != "busy":
                 mail.failure = error.code

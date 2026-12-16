@@ -6,6 +6,7 @@ import unittest
 from contextlib import nullcontext
 from email import policy
 from email.parser import BytesParser
+from email.utils import formatdate
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -172,6 +173,25 @@ class PictureTests(ReplyFixture):
             for piece in (BRIEF,CAPTION,base64.b64encode(self.generator.return_value[1]).decode()):
                 self.assertNotIn(piece,raw)
 
+    def test_owner_portrait_decision_notifies_once_and_keeps_task_open(self):
+        self.trust()
+        self.auto()
+        def needs_owner(binding, source, claim):
+            self.assertTrue(source["owner"])
+            claim()
+            return answer(deliverable="solution", handling="owner_reply", image_brief="")
+        self.model.read.side_effect = needs_owner
+        self.receive(OWNER)
+        self.advance()
+        self.advance()
+        row = self.new()
+        self.assertTrue(row["task"] and row["attention"])
+        self.assertEqual((row["receipt"], row["receipt_kind"], row["delivery"]), ("accepted","solution",""))
+        self.assertFalse(self.mail._load().get("picture_attempts"))
+        self.generator.assert_not_called()
+        self.writer.send.assert_called_once()
+        self.notice.assert_called_once_with()
+
     def test_family_still_gets_required_copy(self):
         self.activate()
         self.auto()
@@ -201,6 +221,32 @@ class PictureTests(ReplyFixture):
         self.assertEqual(self.new()["picture"], "ready")
         self.generator.assert_called_once()
         self.writer.send.assert_called_once()
+
+    def test_pinned_gmail_receipt_can_be_stamped_one_second_later(self):
+        receipt = self.prepare_rewritten_receipt(pinned=True)
+        message = unpack(receipt)
+        message.replace_header("Date", formatdate(self.now + 1, usegmt=True))
+        receipt["raw"] = base64.urlsafe_b64encode(message.as_bytes()).decode()
+        self.start_picture()
+        self.assertEqual(self.new()["picture"], "ready")
+        self.generator.assert_called_once()
+        self.writer.send.assert_called_once()
+
+    def test_receipt_clock_exception_is_bound_to_provider_id_time_and_proof(self):
+        receipt = self.prepare_rewritten_receipt(pinned=True)
+        out = self.mail.outbox
+        key = out.key(self.mail._load(), "new", receipt=True)
+        record = out.records(self.mail)[key]
+        for delta, pin, alter in [(1, None, False), (1, "wrong", False), (1, record["gmail_id"], True),
+                                  (-1, record["gmail_id"], False), (2, record["gmail_id"], False)]:
+            with self.subTest(delta=delta, pin=bool(pin), alter=alter):
+                message = unpack(receipt)
+                message.replace_header("Date", formatdate(self.now + delta, usegmt=True))
+                if alter:
+                    message.set_content("Změněná zpráva.")
+                raw = base64.urlsafe_b64encode(message.as_bytes()).decode()
+                self.writer.sent.return_value = dict(receipt, raw=raw)
+                self.assertIsNone(out._matching_sent(self.writer, dict(record, gmail_id=pin), receipt_id="sent"))
 
     def test_rewritten_id_cannot_turn_uncertain_post_into_accepted_receipt(self):
         self.prepare_rewritten_receipt()
@@ -383,7 +429,7 @@ class PictureTests(ReplyFixture):
         self.assertFalse(self.mail.status()["owners"])
         self.trust()
         self.receive(OWNER)
-        self.advance()
+        self.advance(3600)
         with self.assertRaisesRegex(MailError, "forbidden"):
             routes.execute({"action":"status"},token)
         token = routes.execute({"action":"unlock","code":issue(self.root,clock=lambda:self.now)}, "")["session"]
@@ -418,9 +464,9 @@ class PictureTests(ReplyFixture):
     def test_no_auto_for_message_received_before_enable(self):
         self.trust()
         self.receive(OWNER)
-        self.advance(300)
+        self.advance(120)
         self.auto()
-        self.advance(3300)
+        self.advance(180)
         self.assertTrue(self.new()["task"])
         self.generator.assert_not_called()
 
@@ -437,11 +483,10 @@ class PictureTests(ReplyFixture):
                 self.command("pictures_on", fields=fields)
         self.assertFalse(self.mail.status()["pictures"])
 
-    def seed_attempts_before_hourly_check(self, oldest_age):
+    def seed_attempts_before_check(self, oldest_age):
         self.trust()
         self.auto()
         self.receive(OWNER)
-        self.advance(3300)
         data = self.mail._load()
         attempts = [self.now + 300 - oldest_age, self.now-30, self.now-10]
         data["picture_attempts"] = attempts
@@ -450,14 +495,14 @@ class PictureTests(ReplyFixture):
         return attempts
 
     def test_three_in_rolling_hour_prevent_extra_charge(self):
-        attempts = self.seed_attempts_before_hourly_check(3599.5)
+        attempts = self.seed_attempts_before_check(3599.5)
         self.assertTrue(self.new()["task"])
         self.assertEqual(self.mail._load()["picture_attempts"], attempts)
         self.generator.assert_not_called()
         self.writer.send.assert_called_once()
 
     def test_slot_reopens_at_exactly_sixty_minutes(self):
-        attempts = self.seed_attempts_before_hourly_check(3600)
+        attempts = self.seed_attempts_before_check(3600)
         self.assertEqual(self.mail._load()["picture_attempts"], attempts[1:] + [self.now])
         self.generator.assert_called_once()
         self.assertEqual(self.writer.send.call_count, 2)

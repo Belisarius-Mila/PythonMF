@@ -14,11 +14,11 @@ Příjem Gmailu byl připojen a vyzkoušen na Macu. Pokud už panel ukazuje při
 
 ## P2+ · Terra pro novou poštu
 
-1. V odemčeném panelu zkontroluj řádek **Terra**. Pokud už ukazuje čas další kontroly, vše je nastavené. Jinak ho rozbal. Zapnutí povolí i náhledy zpráv. Potvrď souhlas s předáním a vypnutý trénink v účtu ChatGPT, který používá Codex. Zvol **Zapnout hodinové čtení**.
-2. V každou celou hodinu při běžícím Cockpitu se obnoví seznam. Terra čte jednotlivé nové zprávy doručené od zapnutí do konce předchozí hodiny, včetně přečtených v Gmailu. Po probuzení nebo návratu sítě se kontrola doplní z dostupného přehledu. Platí limit 100 zpráv za posledních 30 dní. Při větším provozu nebo delším výpadku zkontroluj i Gmail. Bez nových zpráv se model nevolá.
-3. Ve filtru **Přečtené Terrou** otevři zprávu. V detailu najdeš druh zprávy, shrnutí a zdůvodnění doporučení. Zkontroluj je oproti originálu. Přání pro Sami označuješ dál sám. U bezpečně spárované adresy může Terra připojit návrh. **Převzít do konceptu** ho vloží do editoru s místním podpisem. Uprav ho a ulož podle potřeby. Samotné hodinové čtení nic neodesílá.
+1. V odemčeném panelu zkontroluj řádek **Terra**. Pokud už ukazuje čas další kontroly, vše je nastavené. Jinak ho rozbal. Zapnutí povolí i náhledy zpráv. Potvrď souhlas s předáním a vypnutý trénink v účtu ChatGPT, který používá Codex. Zvol **Zapnout čtení každých 5 minut**.
+2. Při běžícím Cockpitu se seznam obnovuje každých 5 minut, například ve 14.00, 14.05 a 14.10. Po úspěšné obnově Terra postupně čte nové zprávy od zapnutí, včetně přečtených v Gmailu. Zpráva doručená přesně ve 14.05 přijde na řadu ve 14.10. Dokončení úkolu může trvat déle. Po probuzení nebo návratu sítě se kontrola doplní z dostupného přehledu. Platí limit 100 zpráv za posledních 30 dní. Při větším provozu nebo delším výpadku zkontroluj i Gmail. Bez nových zpráv se model nevolá.
+3. Ve filtru **Přečtené Terrou** otevři zprávu. V detailu najdeš druh zprávy, shrnutí a zdůvodnění doporučení. Zkontroluj je oproti originálu. Přání pro Sami označuješ dál sám. U bezpečně spárované adresy může Terra připojit návrh. **Převzít do konceptu** ho vloží do editoru s místním podpisem. Uprav ho a ulož podle potřeby. Samotné čtení nic neodesílá.
 4. U velké zprávy, přílohy bez textu nebo nečitelné struktury uvidíš informaci o chybějícím náhledu. Při zkrácení textu chybí návrh. Při nedostupném Codexu nebo Klíčence se další kontrola pokusí pokračovat. Při nejasném výsledku po zahájení přenosu se zpráva znovu automaticky nepředá. Ověř ji sám.
-5. **Pozastavit** přeruší další čtení i obnovy, **Pokračovat** je obnoví. **Vypnout Terru** zruší hodinové předávání a odstraní hodnocení, vlastní koncepty zůstanou. Totéž pro hodnocení platí při přepnutí na **Pouze metadata** nebo vypnutí modulu. Vyčištění seznamu či odpojení odstraní také koncepty. Zamčení karty hodinový plán nepřeruší. Probíhající předání nelze vzít zpět.
+5. **Pozastavit** přeruší další čtení i obnovy, **Pokračovat** je obnoví. **Vypnout Terru** zruší pravidelné předávání a odstraní hodnocení, vlastní koncepty zůstanou. Totéž pro hodnocení platí při přepnutí na **Pouze metadata** nebo vypnutí modulu. Vyčištění seznamu či odpojení odstraní také koncepty. Zamčení karty plán čtení nepřeruší. Probíhající předání nelze vzít zpět.
 
 ### Které údaje opustí Mac
 
@@ -41,7 +41,7 @@ Dodržuj [pravidla Google Workspace pro uživatelská data](https://developers.g
 
 ### Potvrzení příjmu i mimo rodinu
 
-Při zapnuté Terře a připojeném odesílání zvol **Zapnout potvrzení příjmu**. Po potvrzení volby se pravidlo vztahuje na nové přímé zprávy při hodinové kontrole. Platí i pro lidi mimo seznam kontaktů. Přijetí potvrzuješ i neznámému pisateli, který se tak dozví, že schránka funguje. Vypneš ho volbou **Vypnout potvrzení příjmu**.
+Při zapnuté Terře a připojeném odesílání zvol **Zapnout potvrzení příjmu**. Po potvrzení volby se pravidlo vztahuje na nové přímé zprávy při pravidelné kontrole. Platí i pro lidi mimo seznam kontaktů. Přijetí potvrzuješ i neznámému pisateli, který se tak dozví, že schránka funguje. Vypneš ho volbou **Vypnout potvrzení příjmu**.
 
 Terra rozliší běžnou poštu, žádost o informace a úkol. U běžné pošty Samantha poděkuje a potvrdí přijetí. U žádosti doplní například „Požadované informace Vám zašlu, jakmile budu mít vše připravené.“ U úkolu přislíbí zaslání řešení. Při chybějícím náhledu může Terra posoudit samotný předmět. Velkou přílohu kvůli tomu nestahuje.
 
@@ -62,17 +62,47 @@ Na běžnou přímou zprávu bez příloh s ověřitelným původem může Saman
 ## Moje adresy a obrázky po nasazení
 
 1. V [Poště Samanthy](http://127.0.0.1:8770/samantha-mail) rozbal nastavení odpovědí a zvol **Zkontrolovat moje adresy**. Nabídka vychází z místního nastavení iCloudu, Seznamu a rodinné kopie. Pouze pokud ti patří všechny zobrazené adresy, zvol **Potvrdit moje adresy**. U každé zprávy se kontroluje také původ a přímé doručení. Kopie se k tvé odpovědi nepřidává.
-2. U dříve posouzené prosby otevři její detail a vyber **Zařadit mezi úkoly**. Původní potvrzení zůstane zachované. Tímto krokem nic neodejde. Použij zprávu s dosud dostupným hodnocením, nejvýše sedm dní starým. Další hodinová kontrola už posouzenou zprávu sama nezpracuje.
+2. U dříve posouzené prosby otevři její detail a vyber **Zařadit mezi úkoly**. Původní potvrzení zůstane zachované. Tímto krokem nic neodejde. Použij zprávu s dosud dostupným hodnocením, nejvýše sedm dní starým. Další kontrola už posouzenou zprávu sama nezpracuje.
 3. Pro vlastní nebo schválenou rodinnou adresu můžeš u otevřeného úkolu doplnit krátký samostatný námět bez osobních údajů. Například „Akvarel rozkvetlého sadu za úsvitu“. Klikni na **Vytvořit obrázek** a potvrď použití kreditů. Zkontroluj motiv, text, adresáta a případnou viditelnou kopii přes **Zkontrolovat obrázek a odpověď**. Tlačítko **Schválit odeslání s obrázkem** vyžaduje ještě potvrzení. Náhled odeslání platí pět minut.
 4. Výsledek drží poštovní modul jen v paměti nejvýše hodinu, do vypnutí funkce nebo restartu. Příjem odpovědi Gmailem vyřadí položku z otevřených úkolů. Při výpadku, jiné poslední zprávě ve vlákně nebo nejistém výsledku zkontroluj úkol i Odeslanou ručně. Automaticky se neopakuje ani generování, ani odeslání.
 
 ### Volitelné automatické obrázky
+
+Automatika kreslí jen scény bez lidí. Když ze své ověřené adresy požádáš o vlastní portrét nebo společný obrázek se Sami, Terra má vyžádat tvoje rozhodnutí o podobě postav. Takovou žádost najdeš v **Pro mě** i v **Otevřených úkolech**. Samotné potvrzení znamená, že žádost dorazila. Při další kontrole se už posouzený úkol znovu nespustí.
 
 Automatika začíná vypnutá. Při zapnutém potvrzování příjmu, Terře a odesílání vyber **Nastavit automatické obrázky**. Ověř celý seznam příjemců a kopii. Volbou **Zapnout automatické obrázky** schvaluješ pro nové přímé žádosti z těchto adres generování a odpověď s obrázkem bez další kontroly. Rodinná trojice má povinnou kopii vlastníkovi. Při neúplném vstupu, příchozí příloze, vlastním konceptu nebo neověřeném potvrzení se automatické zpracování zastaví. Samantha může automaticky zadat nejvýše tři obrázky za posledních 60 minut. Limit platí společně pro všechny povolené adresy. Počítá se i neúspěšný pokus. Čtvrtá žádost zůstane v otevřených úkolech bez automatického opakování. Ruční zadání se do limitu nepočítá.
 
 ChatGPT dostane v oddělené relaci přes App Server pouze krátký popis scény. Generování může čerpat další kredity. Výstupem je jedna nová ilustrace jako JPEG s krátkým pozdravem. Kvalitu ani přesnou shodu motivu strojová kontrola souboru nezaručuje. Přijaté přílohy ani původní zpráva do generátoru nejdou. Změny fotek, tabulek a jiných dokumentů tento krok nepodporuje.
 
 **Vypnout automatické obrázky** zastaví další automatická zadání a zneplatní rozpracované náhledy. Také pozastavení, změna adres a vypnutí potvrzování vyžadují nové zapnutí automatiky. **Zrušit rozpoznávání mých adres** odebere zvláštní postavení vlastníka. Samotné zamknutí panelu ponechá povolenou automatiku v provozu. Odeslané požadavky nelze vzít zpět.
+
+## Dokumenty a návrhy odpovědí
+
+Přepošli zprávu běžným způsobem z ověřené vlastní adresy přímo Samanthě bez dalších adresátů. Nad původní zprávu napiš vlastní pokyn, třeba
+
+> Sami, do přiložené tabulky doplň podle zprávy počet kusů. Cenu a vzorce zachovej. Vrať mi upravený soubor s návrhem odpovědi.
+
+Při příštím čtení Terra rozliší tvoje zadání a původní korespondenci. Po ověření potvrzení příjmu dostane ChatGPT zadání, přeposlaný text a obsah potřebný k práci. V oddělené relaci Terra zkontroluje výsledek. Samantha pošle shrnutí, návrh za tebe a při úpravě také novou kopii souboru **jen na tvoji ověřenou odesílací adresu**. Bez kopie. Původnímu pisateli odpovídáš ty. U běžné přeposlané zprávy můžeš požádat i jen o návrh odpovědi bez přílohy.
+
+### Zapnutí a vypnutí
+
+1. V **Poště Samanthy** rozbal nastavení odpovědí. Potřebuješ zapnutou Terru, odesílání, potvrzování příjmu a rozpoznávání vlastních adres.
+2. Vyber **Nastavit práci s dokumenty**. Ověř celý seznam svých adres. Funkce je nejprve vypnutá a má samostatný souhlas. Platí jen pro nové žádosti.
+3. Ověř vypnutý trénink v připojeném účtu a svůj souhlas s předáním dat do OpenAI. Stiskni **Zapnout automatické vyřízení** a potvrď. U dokumentů může součástí předání být i citovaná korespondence, osobní údaje, údaje z buněk a výsledek. Dvě další relace čerpají kredity připojeného účtu. Předávej jen obsah, který smíš takto zpracovat.
+4. **Vypnout práci s dokumenty** zastaví další zpracování. Pozastavení pošty, změna vlastních adres nebo vypnutí Terry, potvrzení či odesílání také vyžaduje nové zapnutí. Předaný obsah ani už podaný e-mail nelze vzít zpět. Zamčení karty samo pravidelnou kontrolu nevypíná.
+
+### Jaké soubory použít
+
+| Podklad | Výsledek při žádosti o úpravu |
+|---|---|
+| Jednoduchý Word DOCX | Kopie DOCX s nahrazenými odstavci. Změněný odstavec používá formátování prvního úseku. |
+| Excel XLSX | Kopie XLSX s upravenými hodnotami nebo doplněnými prázdnými buňkami ve stávající oblasti. Podporované prosté vzorce zůstanou beze změny. Výsledek přepočítá Excel při otevření. |
+| Textové PDF do 20 stran | Upravený text jako DOCX bez původní sazby. Skeny bez textové vrstvy vyžadují ruční zpracování. |
+| TXT v UTF-8 | Upravená textová kopie. |
+
+Použij nejvýše jeden dokument do 900 000 bajtů a zprávu do 2 MB. Náhled zprávy má limit 8 000 znaků. Dokument může mít nejvýše 32 000 znaků a 1 500 textových položek nebo buněk. Krátká úprava může změnit až 200 položek. Vložená korespondence jako soubor EML, obrázkové podpisy navíc, makra, chráněné soubory, externí odkazy uvnitř Office dokumentů, pokročilé vzorce a některé složitější šablony mohou zpracování zastavit.
+
+Při nečitelném souboru či neověřeném výsledku zůstane úkol v **Otevřených úkolech**. Pokud je bezpečné odpovědět do stejného vlákna, přijde ti vysvětlení. Při změně vlákna, neúplném vstupu, rozpracovaném konceptu, odvolání oprávnění nebo nejistém odeslání zkontroluj stav v panelu. Už zahájený úkol se sám nezopakuje. Pro nové zadání pošli novou zprávu.
 
 ## Jak otevřít demo po nasazení
 
@@ -94,7 +124,7 @@ V režimu External / Testing pro toto oprávnění [obnovovací token po sedmi d
 
 ## Soukromí a vypnutí
 
-- Ve výchozím nastavení jsou zapnutá **pouze metadata**. Pod **Soukromí a místní data** můžeš povolit náhled na vyžádání. Při otevření se přenese malá zpráva včetně případných vložených dat. Přílohy zvlášť nestahujeme ani neotvíráme. Uvidíš jen bezpečný text a dostupné názvy příloh. U zpráv s odhadem přes 2 MB nebo neznámou velikostí použij ručně Gmail. Seznam odhaduje možnou přílohu z hlaviček.
+- Ve výchozím nastavení jsou zapnutá **pouze metadata**. Pod **Soukromí a místní data** můžeš povolit náhled na vyžádání. Při otevření se přenese malá zpráva včetně případných vložených dat. Běžný náhled ukáže text a dostupné názvy příloh. Samostatnou přílohu stáhne až zvlášť zapnutá práce s dokumenty u ověřeného úkolu. U zpráv s odhadem přes 2 MB nebo neznámou velikostí použij ručně Gmail. Seznam odhaduje možnou přílohu z hlaviček.
 - Otevření nemění příznak přečtení. Párování je pouze ruční. Upozornění „Nové“ je místní značka bez vnější notifikace.
 - **Pozastavit** zastaví další čtení a zachová seznam. **Pokračovat** obnovy povolí. **Vyčistit místní seznam** vyprázdní index a pozastaví čtení. Po obnovení se může seznam sestavit znovu.
 - **Vypnout** zastaví činnost a skryje data. Pro návrat ke spojení vyber **Nastavit Gmail → Pokračovat**. **Zamknout** zamkne pouze kartu, běžící obnovy pokračují.

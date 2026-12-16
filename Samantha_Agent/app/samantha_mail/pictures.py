@@ -82,7 +82,7 @@ class Pictures:
         row = data["rows"].get(mid)
         e = entry_for(data, mid)
         if (not row or not hourly.active(data) or not data.get("outgoing")
-                or not e.get("task") or e.get("closed") or e.get("state") != "ready"
+                or not e.get("task") or e.get("closed") or e.get("work_status") or e.get("state") != "ready"
                 or e.get("thread") != row["thread"] or not row["pairable"]
                 or mail.clock() >= e["until"] or data.get("notes", {}).get("drafts", {}).get(mid)
                 or not (family.owner(data, row) or family.member(data, row))):

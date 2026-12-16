@@ -39,10 +39,10 @@ P2 má ruční text, tři místní šablony a ručně potvrzené párování př
 
 V indexu jsou šifrované koncepty AES-256-GCM. Ověřovaná data zahrnují účet, zprávu, vlákno, verzi, revizi a expiraci. Klíč má samostatnou službu Klíčenky. Demo používá jen dočasný klíč v paměti. Server kontroluje verzi pod stejným zámkem jako obnovu schránky. Obsah konceptu vrací jen odemčenému editoru na vyžádání. Testy P2 používají syntetickou poštu a náhradu Klíčenky.
 
-## P2+ · Hodinové čtení Terrou
+## P2+ · Čtení Terrou každých 5 minut
 
 - Nové rozhodnutí vlastníka povoluje samostatné předávání pro tuto funkci. Potvrdil vypnutý trénink. Rozsah předání, odvolání a zdroje k pravidlům Googlu i OpenAI uvádí NAVOD.md. Nová instalace čeká na výslovný souhlas. Aktivace sváže identitu účtu Codex, schránku, čas a výběr centrální role continuous_email. Při změně nastavení nedojde k náhradě modelu.
-- Stávající smyčka Cockpitu udržuje metadata po pěti minutách. Na hranici hodiny vyžaduje úspěšnou obnovu. Z aktuálního omezeného seznamu zpracuje jednotlivě nově doručené zprávy bez ohledu na stav UNREAD. Po opětovné kontrole profilu, aktuální složky a limitu velikosti se použije bezpečný text náhledu. Každá zpráva dostává vlastní dočasný kontext bez nástrojů, vyhledávání a paměti. Adresy z hlaviček, ID a podpis se nepřidávají. Model nedostane přístup ke Gmailu.
+- Stávající smyčka Cockpitu udržuje metadata po pěti minutách. Terra používá pětiminutové hranice podle času doručení. Po úspěšné obnově připustí zprávy starší než poslední dosažená hranice. Ruční obnova plán neposouvá. Hodinové limity potvrzení a obrázků zůstávají samostatné. Z aktuálního omezeného seznamu zpracuje jednotlivě nově doručené zprávy bez ohledu na stav UNREAD. Po opětovné kontrole profilu, aktuální složky a limitu velikosti se použije bezpečný text náhledu. Každá zpráva dostává vlastní dočasný kontext bez nástrojů, vyhledávání a paměti. Adresy z hlaviček, ID a podpis se nepřidávají. Model nedostane přístup ke Gmailu.
 - Těsně před předáním se znovu ověří oprávnění a atomicky zaznamená pokus. Nejasný výsledek se neopakuje ani po restartu. Otisky pro ochranu před opakováním mají životnost do 30 dnů a limit 1 000 záznamů. Při překročení limitu se posune nejstarší přípustný čas. Zápis výsledku znovu kontroluje souhlas a vlákno. Během čekání na Terru lze schránku pozastavit nebo upravit vlastní koncept.
 - Výstup podléhá kontrole struktury, délky a bezpečného zobrazení. Žádné automatické párování, označení přání, schvalování ani odesílání. Hodnocení včetně případného návrhu má vlastní klíč v Klíčence a vazbu AES-GCM na účet, souhlas, zprávu, vlákno a expiraci. Text je dostupný jen při otevření zprávy. Původní poštovní agent zůstává samostatný.
 - Jednorázová zkouška schválené role na smyšleném přání ověřila české shrnutí, doporučení a návrh. WebKit proti místnímu testovacímu serveru ověřil filtr, zobrazení, podpis, odmítnutí přepisu, uložení a zamčení. Testy v repozitáři používají náhrady Googlu, Klíčenky i modelu.
@@ -61,7 +61,15 @@ Samostatný souhlas platí od zapnutí pro přímou poštu libovolného pisatele
 
 Pokus o samostatné potvrzení má vlastní klíč v deliveries.json. Ochrana využívá otisky odesílatele a Message-ID, druh potvrzení a čas. Při nejasném stavu se nikdy neopakuje. Kontrola Odeslané a další schválená odpověď vyžadují shodu původního vlákna a přesného podání. Po původní zprávě smí přibýt jen toto ověřené potvrzení. Slíbené úkoly mohou zůstat označené v omezeném přehledu i po sedmidenní expiraci obsahu hodnocení. Vypnutí Terry nebo odpojení zruší tento přehled.
 
-## ChatGPT a přílohy · Návrh k rozhodnutí
+## ChatGPT a přílohy · implementace pro vlastníka 16. 12. 2026
+
+První verze pracuje v existující Poště Samanthy na Macu. Schválení příjemců, přenosu a automatické odpovědi má vlastní přepínač. Jen ověřená přímá zpráva vlastníka po jeho zapnutí může zahájit práci. Přeposlaná část je podklad. Původní pisatel ani ostatní rodinné adresy se nestávají příjemci. Kontroluje se okamžik doručení, oprávnění, aktuální adresa, potvrzení příjmu, poslední dvě zprávy ve vlákně a nepřítomnost jiného výsledku.
+
+Pro přílohu s vlastním ID se používá [Gmail attachments.get](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages.attachments/get), pro vložená data [MessagePartBody](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages.attachments). Jeden dokument se vyhodnotí v paměti. ChatGPT dostane text a strukturu hodnot, návrhy změn vrací podle schématu. Aplikace sama sestaví kopii, znovu ji otevře a porovná obsah. Terra ji v další izolované relaci zkontroluje spolu s návrhem odpovědi. Obě relace používají schválenou poštovní roli na stávajícím účtu, bez přístupu ke schránce, pracovním souborům, síti a nástrojům. Nebylo přidáno samostatně účtované API.
+
+Jednorázový pokus se eviduje před zpracováním. Ukládají se stavy a otisky. Do indexu nepřibývá dokument, návrh ani přeposlaný text. Kopie v odeslané poště je běžná zpráva Gmailu. Po neúspěšné kontrole může Samantha poslat pouze pevné vysvětlení vlastníkovi a ponechá úkol otevřený. Limity a obsluhu uvádí NAVOD.md.
+
+## Dřívější návrh pro širší okruh pisatelů
 
 Příklad je žádost o doplnění tabulky. Terra ověří původ, shrne zadání a založí úkol. Toto třídění je implementované. Další kroky jsou návrh.
 
@@ -78,7 +86,7 @@ Příklad je žádost o doplnění tabulky. Terra ověří původ, shrne zadán�
 
 ## 2026-12-16 13:32 CET · Nová ilustrace ze zadání
 
-Pro tento výstup je implementovaná samostatná cesta. Hodinová klasifikace zůstává bez nástrojů. Vlastní adresy má samostatná sada potvrzených otisků. Příchozí zpráva musí projít kontrolou adres, DKIM, DMARC a přímého doručení. Nový výstup se eviduje odděleně od doručenky. U staršího hodnocení lze ručně otevřít úkol bez opakování čtení.
+Pro tento výstup je implementovaná samostatná cesta. Pravidelná klasifikace zůstává bez nástrojů. Vlastní adresy má samostatná sada potvrzených otisků. Příchozí zpráva musí projít kontrolou adres, DKIM, DMARC a přímého doručení. Nový výstup se eviduje odděleně od doručenky. U staršího hodnocení lze ručně otevřít úkol bez opakování čtení.
 
 Jediný vstup do obrazové relace je námět do 240 znaků. Stejná ověřená role a účet ChatGPT, dočasná relace, pouze nativní generování. Bez náhradního placeného API. Ověřit jeden výstup z dokončeného tahu. Rozbalení má limit velikosti, počtu snímků i pixelů. Sjednocený JPEG bez původních metadat do 900 000 bajtů vstupuje do otisku celé odpovědi. Ověření v Odeslané zahrnuje i jeho obsah. Při změně vlákna, adres nebo oprávnění se výsledek neodešle. Nová automatika potřebuje další výslovný souhlas a nepřebírá staré úkoly.
 

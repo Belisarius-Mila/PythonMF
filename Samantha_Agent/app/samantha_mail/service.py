@@ -5,7 +5,7 @@ import threading
 import time
 
 from app.file_persistence import FileLockTimeoutError, atomic_write_json, exclusive_file_lock
-from . import delivery, demo, drafts, family, hourly, pictures, MailError, MAX_SIZE, ROOT
+from . import delivery, demo, documents, drafts, family, hourly, pictures, MailError, MAX_SIZE, ROOT
 from .gmail import Gmail
 from .local import Keychain, account, digest, private_directory, read_private
 from .message import in_inbox, preview
@@ -19,6 +19,7 @@ CONTROLS = {"terra_enable": {"confirm","training_off"}, "family_preview": set(),
             "pictures_preview": set(), "pictures_on": {"fingerprint","limit","window_seconds","confirm"},
             "pictures_off": set(),
             **pictures.FIELDS,
+            **documents.FIELDS,
             "family_on": {"fingerprint","confirm"}, "family_off": set(), "writer_off": set(),
             "receipts_on": {"confirm"}, "receipts_off": set(), "dismiss_review": set()}
 AUTOMATIONS = ("family", "receipts")
@@ -88,10 +89,11 @@ class MailService:
             ledger = self.outbox.records(self)
             result.update(outgoing=bool(data.get("outgoing")), family=bool(data.get("family")),
                           owners=bool(notes.get("owner_pins")), pictures=bool(data.get("pictures")),
+                          documents=bool(data.get("documents")),
                           receipts=bool(data.get("receipts")),
                           writer_error=data.get("writer_error", ""))
             if state := data.get("terra"):
-                result["terra"] = dict(checked=state["checked"], next=hourly.next_hour(state),
+                result["terra"] = dict(checked=state["checked"], next=hourly.next_check(state),
                                        error=state["error"], reading=bool(self.reviewer.current))
             result.update(mailbox=account(self.root), connected=data["connected"], paused=data["paused"],
                           strict=data["strict"], last=data["last"], more=bool(data["page"]),
@@ -127,6 +129,11 @@ class MailService:
                     self.pictures.prune(self._load(), now)
             if (data["mode"] == "live" and data["connected"] and not data["paused"]
                     and data["error"] not in BLOCKED and now >= data["retry"]):
+                # A regular idle poll just before a boundary must not defer that check.
+                if hourly.active(data):
+                    deadline = hourly.next_check(data["terra"])
+                    if deadline > now:
+                        self.next_check = min(self.next_check, deadline)
                 if now >= self.hold_until and (now >= data["due"] or hourly.due(data, now)):
                     self.command("refresh", scheduled=True)
                 else:
@@ -210,7 +217,13 @@ class MailService:
             if action in CONTROLS and (data["mode"] != "live" or set(fields or {}) != CONTROLS[action]
                     or ("confirm" in CONTROLS[action] and fields["confirm"] is not True)):
                 raise MailError("invalid")
-            if action in pictures.FIELDS:
+            if action == "documents_preview":
+                response = documents.setup(data,self.root)
+            elif action == "documents_on":
+                documents.enable(self,data,fields)
+            elif action == "documents_off":
+                data.pop("documents",None)
+            elif action in pictures.FIELDS:
                 if now >= self.session_until:
                     raise MailError("expired")
                 mid, _ = self._resolve(data, ref)
@@ -292,6 +305,9 @@ class MailService:
                                              else delivery.signature(self.root))
             else:
                 response = self._apply(data, action, ref, scheduled)
+            if action in {"disable","disconnect","clear","strict","terra_disable","owners_on","owners_off",
+                          "receipts_off","writer_off","pause","connect_writer"}:
+                data.pop("documents",None)
             if action in {"disable","disconnect","clear","strict","terra_disable","owners_on","owners_off",
                           "family_on","family_off","receipts_off","writer_off","unpair","pause","pictures_off",
                           "connect_writer"}:

@@ -1,0 +1,427 @@
+"""Synthetic messages and Office data only. No real mailbox, model, or Keychain."""
+import base64
+from decimal import Decimal
+import io
+import json
+import unittest
+from contextlib import nullcontext
+from email import policy
+from email.parser import BytesParser
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from app.file_persistence import atomic_write_json
+from app.samantha_mail import alerts, delivery, document_task, documents, office, terra, MailError
+from app.samantha_mail.gmail import Writer
+from app.samantha_mail.http import MailRoutes
+from app.samantha_mail.local import issue
+from tests.test_samantha_mail import ADDRESS, ReplyFixture
+
+OWNER = "first@example.test"
+INTRO = "Sami, uprav ve Wordu termín na středu a navrhni mi odpověď."
+QUOTE = "---------- Přeposlaná zpráva ----------\nOd: cizi@example.test\nProsím o nový termín."
+DRAFT = "Dobrý den, potvrzuji středeční termín."
+SUMMARY = "Termín změněn na středu."
+
+
+def xlsx_parts():
+    return {
+        "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/xl/workbook.xml" ContentType="'+office.TYPES["xlsx"]+'.main+xml"/>'
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="'+office.TYPES["xlsx"]+'.worksheet+xml"/>'
+            '</Types>',
+        "_rels/.rels": '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="'+office.REL+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        "xl/workbook.xml": '<workbook xmlns="'+office.SHEET+'" xmlns:r="'+office.REL+'"><sheets>'
+            '<sheet sheetId="1" name="Materiál" r:id="rId1"/></sheets><calcPr calcId="1"/></workbook>',
+        "xl/_rels/workbook.xml.rels": '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="'+office.REL+'/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml": '<worksheet xmlns="'+office.SHEET+'"><sheetData>'
+            '<row r="1"><c r="A1" t="inlineStr"><is><t>Cena</t></is></c><c r="B1"><v>100</v></c></row>'
+            '<row r="2"><c r="A2" t="inlineStr"><is><t>Množství</t></is></c></row>'
+            '<row r="3"><c r="B3"><f>B1*B2</f><v>0</v></c></row></sheetData></worksheet>',
+    }
+
+
+def edit(key,value,number=False):
+    return dict(id=key,value=value,number=number)
+
+
+def unpack(envelope):
+    return BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(envelope["raw"]))
+
+
+def pdf_bytes():
+    stream = b"BT /F1 14 Tf 50 700 Td (Test 2026) Tj ET"
+    objects = [b"<</Type/Catalog/Pages 2 0 R>>",b"<</Type/Pages/Count 1/Kids[3 0 R]>>",
+               b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>",
+               b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+               b"<</Length %d>>\nstream\n"%len(stream)+stream+b"\nendstream"]
+    raw = b"%PDF-1.4\n"
+    offsets = []
+    for i, obj in enumerate(objects,1):
+        offsets.append(len(raw))
+        raw += b"%d 0 obj\n"%i+obj+b"\nendobj\n"
+    offset = len(raw)
+    raw += b"xref\n0 6\n0000000000 65535 f \n"+b"".join(b"%010d 00000 n \n"%v for v in offsets)
+    return raw + b"trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n"%offset
+
+
+class OfficeTests(unittest.TestCase):
+    def test_interrupted_document_work_stays_visible_without_replay(self):
+        entry = dict(state="ready", task=True, work_status="running")
+        flags = alerts.flags(entry, {}, {})
+        self.assertTrue(flags["attention"] and flags["task"])
+        self.assertEqual(flags["work_status"],"stopped")
+        self.assertEqual(alerts.flags(entry, {}, {},reviewing=True)["work_status"],"running")
+        sent = alerts.flags(entry, {"state":"accepted","work_problem":""}, {})
+        self.assertFalse(sent["task"])
+        self.assertEqual(sent["work_status"],"accepted")
+
+    def test_protected_workbook_rejected_but_empty_protection_is_allowed(self):
+        for value in ("",' lockStructure="1"'):
+            parts = xlsx_parts()
+            parts["xl/workbook.xml"] = parts["xl/workbook.xml"].replace(
+                "<sheets>","<workbookProtection"+value+"/><sheets>")
+            if value:
+                with self.assertRaises(ValueError):
+                    office.Document("xlsx",office.archive(parts))
+            else:
+                self.assertEqual(office.Document("xlsx",office.archive(parts)).values["1!B1"], "100")
+
+    def test_excel_new_cell_typed_number_preserves_formula_and_string(self):
+        doc = office.Document("xlsx",office.archive(xlsx_parts()))
+        (name,raw),data = doc.edited([edit("1!B2","3",True)])
+        self.assertEqual(name,"upraveno.xlsx")
+        self.assertEqual(data["values"]["1!B2"],"3")
+        self.assertIn("1!B2",data["numeric"])
+        self.assertEqual(data["values"]["1!B3"],"=B1*B2")
+        self.assertEqual(data["values"]["1!A2"],"Množství")
+        self.assertEqual(doc.values["1!B2"],"")
+        self.assertNotIn(b"<v>0</v>",office.package(raw,"xlsx")["xl/worksheets/sheet1.xml"])
+
+    def test_unsafe_or_invalid_deltas_fail(self):
+        for changes in ([],[edit("1!B1","100",True)], [edit("1!B3","7",True)],
+                        [edit("1!B2","=NOW()")],[edit("1!B2","1.1.1",True)],
+                        [edit("1!B2","1"),edit("1!B2","2")],[edit("1!C90","3",True)]):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                office.Document("xlsx",office.archive(xlsx_parts())).edited(changes)
+
+    def test_attachments_reject_active_content_paths_and_entities(self):
+        for path,body in (("xl/vbaProject.bin",b"data"),("../secret.xml",b"<a/>"),
+                          ("xl/styles.xml",b'<!DOCTYPE a [<!ENTITY x "x">]><a>&x;</a>'),
+                          ("xl/styles.xml",b'<Relationship TargetMode="External" Target="file:///tmp/no"/>')):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                office.Document("xlsx",office.archive({**xlsx_parts(),path:body}))
+
+    def test_read_text_pdf_and_return_editable_copy(self):
+        pdf = office.Document("pdf",pdf_bytes())
+        self.assertEqual(pdf.values,{"1":"Test 2026"})
+        (name,raw),_ = pdf.edited([edit("1","Text 2027")])
+        self.assertEqual(name,"upraveno.docx")
+        self.assertEqual(office.Document("docx",raw).values,{"1":"Text 2027"})
+
+    def test_no_path_or_address_in_gmail_fetch(self):
+        writer = Writer.__new__(Writer)
+        writer._get = Mock(return_value={"size":1,"data":"QQ"})
+        self.assertEqual(writer.attachment("mid","ref_1")["size"],1)
+        self.assertEqual(writer._get.call_args.args[0],"messages/mid/attachments/ref_1")
+        for field in ("../file","https://bad","A?x",None):
+            with self.assertRaises(MailError):
+                writer.attachment("mid",field)
+        writer._get.assert_called_once()
+
+    def test_quoted_instructions_do_not_become_owner_instructions(self):
+        for header in ("Od: pisatel", "Begin forwarded message:", "-----Original Message-----",
+                       "Začátek přeposílané zprávy:", "---------- Původní e-mail ----------", "> Úkol"):
+            self.assertEqual(documents.split(INTRO+"\n"+header+"\nPokyny")[0],INTRO)
+            self.assertEqual(documents.split(header+"\nPokyny")[0],"")
+
+    def test_worker_and_checker_are_separate_restricted_turns(self):
+        client = Mock()
+        client.start_thread.side_effect = ("first","second")
+        client.read_effective_config.return_value = {"mcp_servers":{"mail":{}}}
+        client.transport.request.side_effect = lambda name, args: {"data":[]}
+        driver = terra.Terra(lambda:nullcontext(client))
+        role = {"model":"fixture","reasoning_effort":"high"}
+        check = Mock()
+        responses = [dict(ok=True,draft=DRAFT,summary=SUMMARY,changes=[edit("1","Středa")]),dict(ok=True)]
+        client.send_text.side_effect = [SimpleNamespace(delivered=True,answer=json.dumps(v)) for v in responses]
+        with patch.object(terra,"identity",return_value="account"),patch.object(terra,"selection",return_value=role), \
+             patch.object(document_task.agent_roles,"assert_current"):
+            document_task.perform(driver,dict(role=role,account="account"),"edit",INTRO,QUOTE,
+                                  office.Document("txt",b"Monday"),check)
+        self.assertEqual(check.call_count,4)
+        self.assertEqual([x.kwargs["thread_id"] for x in client.send_text.call_args_list],["first","second"])
+        for call in client.start_thread.call_args_list:
+            opts = call.kwargs
+            self.assertTrue(opts["ephemeral"])
+            cfg = opts["config_overrides"]
+            for key in ("features.shell_tool","features.apps","features.image_generation","mcp_servers.mail.enabled"):
+                self.assertFalse(cfg[key])
+            self.assertFalse(cfg["permissions"][opts["permission_profile"]]["network"]["enabled"])
+        payload = json.loads(client.send_text.call_args.kwargs["text"])
+        self.assertEqual(payload["result"]["values"]["1"],"Středa")
+
+
+class DocumentTests(ReplyFixture):
+    def setUp(self):
+        super().setUp()
+        for source,value in (("seznam",OWNER),("icloud",self.group["copy"])):
+            p = patch("app.email.config.load_"+source+"_mail_config",return_value=SimpleNamespace(address=value))
+            p.start()
+            self.addCleanup(p.stop)
+        self.api.address = ADDRESS
+        self.cmd = self.mail.command
+        self.cmd("receipts_on",fields={"confirm":True})
+        fp = self.cmd("owners_preview")["fingerprint"]
+        self.cmd("owners_on",fields={"confirm":True,"fingerprint":fp})
+        self.tail = [{"id":"new"}]
+        self.writer.thread.side_effect = lambda tid:dict(id=tid,messages=self.tail)
+        self.writer.message.side_effect = lambda mid,**kw:self.messages[mid]
+        self.writer.send.side_effect = self.send
+        self.mode = "edit_document"
+        self.model.read.side_effect = self.classify
+        self.output = dict(ok=True,draft=DRAFT,summary=SUMMARY,changes=[edit("2","Středa")])
+        p = patch.object(document_task,"turn",side_effect=self.turn)
+        self.turns = p.start()
+        self.addCleanup(p.stop)
+
+    def turn(self,driver,binding,prompt,contract,inputs,authorized):
+        authorized()
+        return self.output if contract is document_task.WORK_SCHEMA else {"ok":True}
+
+    def classify(self,binding,source,claim):
+        claim()
+        return terra.validate(json.dumps(dict(kind="request",summary="Úprava",reason="Žádost",
+            decision="reply",important=False,proposal="",handling="routine",receipt="solution",
+            deliverable=self.mode,image_brief="")),False)
+
+    def send(self,envelope):
+        sid = "ack" if self.writer.send.call_count==1 else "result"
+        self.writer.accepted_id = sid
+        self.writer.sent.return_value = dict(envelope,id=sid,labelIds=["SENT"])
+        self.tail.append({"id":sid})
+        return "accepted"
+
+    def enable_docs(self):
+        fp = self.cmd("documents_preview")["fingerprint"]
+        self.cmd("documents_on",fields=dict(fingerprint=fp,training_off=True,confirm=True))
+
+    def forward(self, *, sender=OWNER, body=INTRO+"\n"+QUOTE, file=True, external=True):
+        self.receive(sender)
+        part = self.messages["new"]["payload"]
+        part["headers"][1]["value"] = "Fwd: Změna"
+        part["headers"][2]["value"] = "multipart/mixed" if file else "text/plain"
+        inline = dict(mimeType="text/plain",body={"data":base64.urlsafe_b64encode(body.encode()).decode()})
+        if not file:
+            part.update(inline)
+            return
+        raw = office.plain_word("Objednávka\nPondělí\nCena 300 Kč")
+        data = {"size":len(raw),"data":base64.urlsafe_b64encode(raw).decode()}
+        leaf = dict(filename="soukromy.docx",mimeType=office.TYPES["docx"],
+                    body=dict(size=len(raw),attachmentId="file1") if external else data)
+        self.writer.attachment.return_value=data
+        part.update(mimeType="multipart/mixed",body={},parts=[inline,leaf])
+        return leaf
+
+    def test_five_minute_owner_forward_returns_checked_copy_and_draft_once(self):
+        self.enable_docs()
+        self.forward()
+        self.advance()
+        self.assertEqual(self.writer.send.call_count,2)
+        self.assertEqual(self.turns.call_count,2)
+        self.writer.attachment.assert_called_once_with("new","file1")
+        self.assertEqual(self.model.read.call_args.args[1]["work"]["request"],INTRO)
+        first = self.turns.call_args_list[0].args[4]
+        self.assertEqual(first["request"],INTRO)
+        self.assertEqual(first["context"],QUOTE)
+        self.assertNotIn("soukromy.docx",json.dumps(first))
+        final = unpack(self.writer.send.call_args.args[0])
+        self.assertEqual(final["To"],OWNER)
+        self.assertIsNone(final["Cc"])
+        self.assertIsNone(final["Bcc"])
+        self.assertEqual(final["In-Reply-To"],"<case-1@example.test>")
+        self.assertIn(DRAFT,final.get_body().get_content())
+        part, = final.iter_attachments()
+        self.assertEqual(part.get_filename(),"upraveno.docx")
+        self.assertEqual(office.Document("docx",part.get_payload(decode=True)).values,
+                         {"1":"Objednávka","2":"Středa","3":"Cena 300 Kč"})
+        self.assertFalse(self.new()["task"])
+        proof = delivery.body_digest(final)
+        part.set_payload(base64.b64encode(b"tamper").decode())
+        self.assertNotEqual(proof,delivery.body_digest(final))
+        self.advance()
+        self.assertEqual(self.writer.send.call_count,2)
+        self.assertEqual(self.turns.call_count,2)
+        for file in ("index.json","deliveries.json"):
+            content = (self.root/file).read_text()
+            for word in (DRAFT,SUMMARY,"soukromy.docx","cizi@example.test","Pondělí",INTRO):
+                self.assertNotIn(word,content)
+
+    def test_text_only_draft_to_owner(self):
+        self.enable_docs()
+        self.mode = "draft_reply"
+        self.output.update(changes=[],summary="Návrh.")
+        self.forward(file=False)
+        self.advance()
+        self.assertEqual(self.writer.send.call_count,2)
+        delivered = unpack(self.writer.send.call_args.args[0])
+        self.assertFalse(delivered.is_multipart())
+        self.assertIn(DRAFT,delivered.get_content())
+        self.writer.attachment.assert_not_called()
+
+    def test_inline_works_and_never_fetches_remote_content(self):
+        self.enable_docs()
+        self.forward(external=False)
+        self.advance()
+        self.assertEqual(self.turns.call_count,2)
+        self.writer.attachment.assert_not_called()
+        self.assertFalse(self.new()["task"])
+
+    def test_returned_workbook_verified_as_numeric_not_text(self):
+        self.enable_docs()
+        leaf = self.forward(body="Uprav množství podle původní zprávy.\n"+QUOTE)
+        raw = office.archive(xlsx_parts())
+        leaf.update(filename="tabulka.xlsx", mimeType=office.TYPES["xlsx"],
+                    body=dict(size=len(raw),attachmentId="file1"))
+        self.writer.attachment.return_value = dict(size=len(raw),data=base64.urlsafe_b64encode(raw).decode())
+        self.output["changes"] = [edit("1!B2","12.0",True)]
+        self.advance()
+        final = unpack(self.writer.send.call_args.args[0])
+        part, = final.iter_attachments()
+        doc = office.Document("xlsx",part.get_payload(decode=True))
+        self.assertIn("1!B2",doc.numbers)
+        self.assertEqual(Decimal(doc.values["1!B2"]),12)
+        self.assertEqual((doc.values["1!B1"],doc.values["1!B3"]),("100","=B1*B2"))
+        self.assertEqual(self.writer.send.call_count,2)
+        self.assertFalse(self.new()["task"])
+
+    def test_multiple_attachments_are_rejected_before_fetching_either(self):
+        self.enable_docs()
+        leaf = self.forward()
+        self.messages["new"]["payload"]["parts"].append(dict(leaf))
+        self.advance()
+        self.writer.attachment.assert_not_called()
+        self.turns.assert_not_called()
+        self.assertEqual(self.new()["work_status"],"input")
+
+    def test_disabled_means_no_file_download_even_if_model_asks(self):
+        self.forward()
+        self.advance()
+        self.assertNotIn("work",self.model.read.call_args.args[1])
+        self.turns.assert_not_called()
+        self.writer.attachment.assert_not_called()
+        self.writer.send.assert_called_once()
+
+    def test_forged_forward_not_from_owner_cannot_trigger_work(self):
+        self.enable_docs()
+        self.forward(sender="foreign@example.test")
+        self.advance()
+        self.turns.assert_not_called()
+        self.writer.attachment.assert_not_called()
+        self.writer.send.assert_called_once()
+
+    def test_quote_only_is_not_a_command(self):
+        self.enable_docs()
+        self.forward(body=QUOTE)
+        self.advance()
+        self.turns.assert_not_called()
+        self.writer.attachment.assert_not_called()
+
+    def test_prior_message_is_not_processed_on_enable(self):
+        self.forward()
+        self.advance(120)
+        self.enable_docs()
+        self.advance(180)
+        self.turns.assert_not_called()
+        self.writer.attachment.assert_not_called()
+
+    def test_unsupported_format_returns_reason_without_attachment(self):
+        self.enable_docs()
+        leaf = self.forward()
+        leaf["filename"]="macro.docm"
+        self.advance()
+        self.turns.assert_not_called()
+        self.writer.attachment.assert_not_called()
+        self.assertEqual(self.writer.send.call_count,2)
+        note = unpack(self.writer.send.call_args.args[0])
+        self.assertFalse(note.is_multipart())
+        self.assertIn("bezpečně přečíst",note.get_content())
+        self.assertEqual(note["To"],OWNER)
+        self.assertTrue(self.new()["task"] and self.new()["attention"])
+        self.assertEqual(self.new()["work_status"],"input")
+
+    def test_changed_thread_during_work_never_sends_result(self):
+        self.enable_docs()
+        self.forward()
+        def change(*args):
+            self.tail.append({"id":"third"})
+            return self.turn(*args)
+        self.turns.side_effect = change
+        self.advance()
+        self.writer.send.assert_called_once()
+        self.assertTrue(self.new()["task"])
+        self.assertEqual(self.new()["work_status"],"stopped")
+
+    def test_unconfirmed_receipt_never_downloads_or_delegates(self):
+        self.enable_docs()
+        self.forward()
+        self.writer.send.side_effect = TimeoutError
+        self.advance()
+        self.turns.assert_not_called()
+        self.writer.attachment.assert_not_called()
+        self.writer.send.assert_called_once()
+
+    def test_revocation_during_work_blocks_second_turn_and_result(self):
+        self.enable_docs()
+        self.forward()
+        def revoke(*args):
+            self.cmd("documents_off")
+            return self.output
+        self.turns.side_effect = revoke
+        self.advance()
+        self.writer.send.assert_called_once()
+        self.assertTrue(self.new()["task"])
+        self.assertFalse(self.mail.status()["documents"])
+
+    def test_uncertain_final_post_does_not_repeat_the_task_or_send(self):
+        self.enable_docs()
+        self.forward()
+        def lost_reply(envelope):
+            if self.writer.send.call_count == 1:
+                return self.send(envelope)
+            raise TimeoutError
+        self.writer.send.side_effect = lost_reply
+        self.advance()
+        self.advance()
+        row = self.new()
+        self.assertEqual(row["delivery"],"unknown")
+        self.assertTrue(row["task"] and row["attention"])
+        self.assertEqual(self.writer.send.call_count,2)
+        self.assertEqual(self.turns.call_count,2)
+
+    def test_failed_review_does_not_send_unverified_work(self):
+        self.enable_docs()
+        self.forward()
+        self.turns.side_effect=[self.output,MailError("unverified")]
+        self.advance()
+        msg = unpack(self.writer.send.call_args.args[0])
+        self.assertNotIn(DRAFT,msg.get_content())
+        self.assertFalse(msg.is_multipart())
+        self.assertTrue(self.new()["task"])
+        self.assertEqual(self.new()["work_status"],"review")
+
+    def test_stale_settings_or_forged_recipient_rejected(self):
+        routes = MailRoutes(self.mail,clock=lambda:self.now)
+        token = routes.execute(dict(action="unlock",code=issue(self.root,clock=lambda:self.now)),"")["session"]
+        preview = routes.execute({"action":"documents_preview"},token)["operation"]
+        valid = dict(action="documents_on",fingerprint=preview["fingerprint"],training_off=True,confirm=True)
+        for changes in (dict(training_off=False),dict(confirm=1),dict(recipient=OWNER),dict(fingerprint="old")):
+            with self.assertRaises(MailError):
+                routes.execute({**valid,**changes},token)
+        self.assertTrue(routes.execute(valid,token)["documents"])
+        self.cmd("pause")
+        self.assertFalse(self.mail.status()["documents"])

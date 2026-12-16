@@ -4422,3 +4422,54 @@ Po ověření adres v aktualizovaném Cockpitu zapnout automatiku pro nové žá
 
 **Technický důkaz**
 Přesná shoda obrázku s náhledem v odeslané poště, odpovídající identifikátor ve schránce příjemce. Testy blokují čtvrtou žádost těsně před koncem hodiny a uvolní místo přesně po 60 minutách.
+
+## 2026-12-16 15:31 CET — Obrázky vyžadující rozhodnutí
+
+**Hotovo**
+Automatické ilustrace bez lidí jsou zapnuté. Místní oprava řeší upozornění na osobní ilustraci a kontrolu času přijatého potvrzení.
+
+**Rozhodnutí**
+Rozsah automatického odesílání zůstává stejný. Nové rozhodnutí o použití osobní podoby zatím nepadlo.
+
+**Další krok**
+Domluvit podobu požadované ilustrace před ručním vyřízením.
+
+**Navrhované další kroky**
+Po schválení vydat opravu a ověřit první automatické doručení u podporované ilustrace.
+
+**Technický důkaz**
+Ověření přijatého potvrzení na skutečném vlákně bez odeslání prošlo. Testy odmítly posun bez vazby na interní ID i změnu obsahu. Prošlo 30 cílených testů obrazových odpovědí se simulovanou poštou a vyhodnocením.
+
+## 2026-12-16 16:13 CET — Přeposlaná pošta a upravená příloha
+
+**Hotovo**
+Místní verze umí zpracovat pokyn nad přeposlanou zprávou. Zkontroluje upravenou kopii a návrh odpovědi, případně vysvětlí neúspěch a nechá úkol otevřený.
+
+**Rozhodnutí**
+Míla chce dokument a návrh odpovědi zpět do vlastní pošty. Odeslání původnímu pisateli zůstává na něm. První verze pracuje s jedním dokumentem a samostatným souhlasem.
+
+**Další krok**
+Po schválení vydat připravené změny Pošty Samanthy.
+
+**Navrhované další kroky**
+Po ověření vlastních adres a samostatném souhlasu zapnout práci s dokumenty a vyzkoušet návrat jedné neosobní tabulky přes Gmail.
+
+**Technický důkaz**
+Skutečné modelové zpracování zkušebního Wordu a Excelu, 25 cílených testů dokumentů, ověření přepínače v prohlížeči. Gmail a doručení byly simulované.
+
+## 2026-12-16 17:08 CET — Pětiminutová kontrola Pošty Samanthy
+
+**Hotovo**
+Terra vyhodnotí novou poštu po úspěšné obnově každých pět minut. Cockpit ukazuje příští termín. Převzaté opravy doručenky a práce s přílohami zachovávají kontrolu příjemce.
+
+**Rozhodnutí**
+Míla schválil p+n a zapnutí předávání obsahu skutečných příloh u nových žádostí ze svých ověřených adres. Frekvence kontroly nemění hodinové limity.
+
+**Další krok**
+Ověřit vydání, souhlas v běžícím Cockpitu a čas další pravidelné kontroly.
+
+**Navrhované další kroky**
+Při prvním skutečném požadavku ověřit návrat upravené přílohy a návrhu odpovědi výhradně vlastníkovi.
+
+**Technický důkaz**
+Prošlo 142 testů Pošty Samanthy včetně okraje intervalu, výpadku, restartu a limitu obrázků. Edge se simulovaným API ověřil pětiminutový údaj a zapnutí i vypnutí dokumentů. Živé doručení přílohy těmito testy doloženo není.

@@ -10,7 +10,7 @@ from email.parser import BytesParser
 from email.utils import formatdate
 
 from app.file_persistence import atomic_write_json
-from . import drafts, family, illustration, receipts, MailError
+from . import drafts, family, illustration, office, receipts, MailError
 from .gmail import Writer
 from .local import account, digest, read_private
 from .message import headers, metadata, clean
@@ -43,33 +43,41 @@ def body_digest(message):
         parts = list(message.iter_parts())
         if message.get_content_type() != "multipart/mixed" or len(parts) != 2:
             raise MailError("unverified")
-        text, image = parts
-        if (image.get_content_type() != "image/jpeg" or image.get_content_disposition() != "attachment"
-                or image.get_filename() != illustration.FILENAME or image.is_multipart() or image.defects
-                or len(image.get_all("Content-Disposition", [])) != 1):
+        text, attachment = parts
+        allowed = {illustration.FILENAME:"image/jpeg", **office.OUTPUTS}
+        name = attachment.get_filename()
+        if (attachment.get_content_type() != allowed.get(name) or attachment.get_content_disposition() != "attachment"
+                or attachment.is_multipart() or attachment.defects
+                or len(attachment.get_all("Content-Disposition", [])) != 1
+                or len(attachment.get_all("Content-Type", [])) != 1):
             raise MailError("unverified")
-        raw = image.get_payload(decode=True)
-        if not raw or len(raw) > illustration.MAX_JPEG or image.defects:
+        raw = attachment.get_payload(decode=True)
+        limit = illustration.MAX_JPEG if name == illustration.FILENAME else office.MAX_BYTES
+        if not raw or len(raw) > limit or attachment.defects:
             raise MailError("unverified")
-        values.append(["image/jpeg", illustration.FILENAME, hashlib.sha256(raw).hexdigest()])
+        values.append([allowed[name], name, hashlib.sha256(raw).hexdigest()])
     if text.get_content_type() != "text/plain" or text.is_multipart() or text.get_content_disposition():
         raise MailError("unverified")
     values.append(text.get_content().replace("\r\n","\n").rstrip("\n"))
     return digest(json.dumps(values))
 
 
-def sent_matches(message, record, *, confirmed_receipt):
+def sent_matches(message, record, *, receipt_id):
     """Only a confirmed receipt may have a Gmail-assigned Message-ID."""
     if body_digest(message) == record["proof"]:
         return True
     actual = str(message.get("Message-ID", ""))
-    if (not confirmed_receipt or record.get("state") != "accepted" or record.get("receipt") not in receipts.KINDS
+    if (not receipt_id or record.get("state") != "accepted" or record.get("receipt") not in receipts.KINDS
             or not ID.fullmatch(actual) or not actual.endswith("@mail.gmail.com>")
             or message.is_multipart() or message.get_all("Auto-Submitted") != ["auto-replied"]
             or message.get_all("X-Auto-Response-Suppress") != ["All"]
             or len(message.get_all("Date", [])) != 1 or message["Date"].defects
-            or not message["Date"].datetime or not message["Date"].datetime.tzinfo
-            or message["Date"].datetime.timestamp() != record.get("receipt_date", record["utc"])):
+            or not message["Date"].datetime or not message["Date"].datetime.tzinfo):
+        return False
+    # Gmail can stamp the next second on acceptance. Only a pinned Gmail
+    # message gets that allowance. Legacy receipts still require exact time.
+    delay = message["Date"].datetime.timestamp() - record.get("receipt_date", record["utc"])
+    if delay != 0 and not (delay == 1 and record.get("gmail_id") == digest(receipt_id)):
         return False
     # Normalize only this header in the in-memory copy. The complete original
     # digest must still match, including recipients, references and body.
@@ -77,7 +85,7 @@ def sent_matches(message, record, *, confirmed_receipt):
     return body_digest(message) == record["proof"]
 
 
-def compose(mailbox, row, part, text, copy, op, now, auto, *, picture=None):
+def compose(mailbox, row, part, text, copy, op, now, auto, *, picture=None, document=None):
     original = reference(part)
     refs = headers(part, "References")
     previous = refs[0].split() if len(refs)==1 else []
@@ -103,6 +111,14 @@ def compose(mailbox, row, part, text, copy, op, now, auto, *, picture=None):
         if not picture.startswith(b"\xff\xd8\xff") or len(picture) > illustration.MAX_JPEG:
             raise MailError("unverified")
         msg.add_attachment(picture, maintype="image", subtype="jpeg", filename=illustration.FILENAME)
+        msg.set_boundary("samantha-" + op)
+    if document is not None:
+        name, raw = document
+        if (copy or not auto or picture is not None or name not in office.OUTPUTS
+                or not isinstance(raw,bytes) or not 0 < len(raw) <= office.MAX_BYTES):
+            raise MailError("unverified")
+        kind, sub = office.OUTPUTS[name].split("/")
+        msg.add_attachment(raw, maintype=kind, subtype=sub, filename=name)
         msg.set_boundary("samantha-" + op)
     wire = msg.as_bytes()
     return dict(raw=base64.urlsafe_b64encode(wire).decode(), threadId=row["thread"]), msg
@@ -141,7 +157,7 @@ class Delivery:
                 and "SENT" in sent["labelIds"] and digest(sent["threadId"]) == record["thread"]):
             msg = BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(sent["raw"]+"==="))
             # Unknown sends require the exact original ID, even for receipts.
-            if sent_matches(msg, record, confirmed_receipt=receipt_id is not None):
+            if sent_matches(msg, record, receipt_id=receipt_id):
                 return sent
         return None
 

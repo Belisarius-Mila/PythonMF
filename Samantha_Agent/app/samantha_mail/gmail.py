@@ -169,6 +169,13 @@ class Gmail:
         return self._get("messages/" + mid, format="metadata", metadataHeaders=HEADER_NAMES,
                          fields="id,threadId,internalDate,labelIds,sizeEstimate,payload/headers", limit=128_000)
 
+    def attachment(self, mid, aid):
+        if (not isinstance(mid, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", mid)
+                or not isinstance(aid, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,2048}", aid)):
+            raise MailError("protocol")
+        return self._get("messages/" + mid + "/attachments/" + aid,
+                         fields="size,data", limit=1_250_000)
+
 
 class SendKeychain(Keychain):
     service = "cz.samantha.mail.gmail.reply.v1"

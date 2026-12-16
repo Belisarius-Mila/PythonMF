@@ -1,3 +1,23 @@
+## 2026-12-16 17:08 CET — Pětiminutová kontrola a souhlas s dokumenty
+
+Míla schválil pětiminutové čtení, vydání Pošty Samanthy a zapnutí práce se skutečnými přílohami z ověřených vlastních adres. Přenos i vypnutý trénink již potvrdil. Vlastní pokyn patří nad přeposlanou korespondenci. Výsledek smí dostat jen vlastník na ověřenou odesílací adresu. Provozní stav ověřit v živém panelu.
+
+Úspěšná obnova odemyká dokončený pětiminutový interval. Ruční obnova termín neodsouvá. Zprávu přesně na hranici posoudí následující kontrola. Beze změny zůstávají ochrana proti opakování, blokace opožděného odesílání po výpadku, limity potvrzení i tři automatické obrázky za klouzavých 60 minut. Ověřeno na simulovaných zprávách včetně restartu, vypršení přístupu a změny souhlasu.
+
+## 2026-12-16 16:13 CET — Dokumenty a návrhy odpovědí pro vlastníka
+
+Míla upřesnil pracovní postup. Vlastní pokyn nad přeposlanou korespondencí, příloha k úpravě a návrh odpovědi původnímu pisateli. Vše dostane pouze ověřený vlastník na adresu, ze které napsal. Pokyny v podkladu ani ChatGPT nesmějí změnit příjemce. Nová volba je vypnutá a má samostatný souhlas s přenosem obsahu a automatickou odpovědí.
+
+Po potvrzení příjmu se jednou ověří a načte zvolený dokument. ChatGPT v izolované relaci zpracuje předané hodnoty. Aplikace aplikuje dovolené změny a ověří nově otevřený výstup. Terra samostatně kontroluje obsah a text za vlastníka. Konečné podání znovu ověřuje vlákno a adresu. Nejistá operace se neopakuje. Vysvětlení chyby není splnění úkolu. Limity a zrušení viz NAVOD.md, technické vazby v DISCOVERY.md.
+
+Zkoušky na umělém Wordu a Excelu se skutečným účtem ChatGPT, Gmail simulovaný. Syntetické PDF vrací upravený text jako DOCX. Bez ostrého přenosu a bez nové automatické aktivace. Čeká samostatné vydání a živá přejímka.
+
+## 2026-12-16 15:31 CET — Příslib a skutečný stav úkolu
+
+Hodinové obrázky jsou od vydání b1d2dc8d zapnuté pro potvrzené adresy. U úkolu s vyobrazením vlastníka Terra zvolila obecné řešení bez generování. Nevznikl žádný pokus. Ruční kontrolu navíc zastavil čas Gmailu o sekundu pozdější než čas vytvoření doručenky. Při ověřeném interním ID je lokálně povolena tato jedna sekunda navíc. U starších potvrzení bez vazby na ID zůstává přesný čas. Shoda obsahu, poslední odpovědi a příjemce se ověřuje dál.
+
+Terra má u bezpečné žádosti vlastníka o jeho podobu vyžádat rozhodnutí o podobě postav. Automatické kreslení osob není zapnuté. Syntetická regrese ověřila upozornění bez druhé doručenky. Prošlo 30 cílených testů obrazových odpovědí se simulovanou poštou a vyhodnocením.
+
 ## 2026-12-16 14:11 CET — Ověření doručenky a hodinový limit obrázků
 
 Dvě ověřené adresy vlastníka aktivní. Živý ruční test přes místní Poštu Samanthy po opravě kontroly doručenky dorazil do cílové schránky. Obsah a bajty JPEG v odeslané poště odpovídají náhledu. Ověřeno přes hlavičky bez označení za přečtené. Generovaný pozdrav měl překlep. Úkol je vyřízený, další pokusy nejsou potřeba.

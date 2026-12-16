@@ -593,7 +593,7 @@ class HourlyFixture(Fixture):
         return dict(summary="Soukromé shrnutí", reason="Důvod", kind="wish", decision="reply",
                     proposal="Děkuji za krásné přání!" if source["allow_proposal"] else "")
 
-    def advance(self, seconds=3600):
+    def advance(self, seconds=300):
         self.now += seconds
         for _ in range(len(self.messages) + 2):
             self.mail.tick()
@@ -617,13 +617,15 @@ class HourlyTests(HourlyFixture):
         self.assertFalse(self.mail.status()["strict"])
         self.assertNotIn("terra", self.mail.status())
 
-    def test_hourly_after_refresh_restart_dedup_encrypted_advice_and_no_implicit_draft(self):
+    def test_five_minutes_after_refresh_restart_dedup_encrypted_advice_and_no_implicit_draft(self):
         self.enable()
         self.incoming()
-        self.advance(3590)
+        self.assertEqual(self.mail.status()["terra"]["next"], NOW + 300)
+        self.advance(299)
         self.model.read.assert_not_called()
         self.assertFalse(any(c.kwargs.get("full") for c in self.api.message.call_args_list))
-        self.advance(20)
+        self.advance(1)
+        self.assertEqual(self.mail.status()["terra"]["next"], NOW + 600)
         self.model.read.assert_called_once()
         source = self.model.read.call_args.args[1]
         self.assertEqual(set(source), {"text", "subject", "date", "allow_proposal", "truncated", "family"})
@@ -646,6 +648,29 @@ class HourlyTests(HourlyFixture):
         self.advance(TTL + 1)
         self.assertNotIn("box", self.mail.path.read_text())
         self.model.read.assert_called_once()
+
+    def test_boundary_after_manual_refresh_and_late_poll_excludes_current_window(self):
+        self.now += 75
+        self.enable()
+        self.assertEqual(self.mail.status()["terra"]["next"], NOW + 300)
+        self.incoming("before", when=NOW + 299)
+        self.incoming("boundary", when=NOW + 300)
+        self.now = NOW + 299
+        self.mail.command("refresh")
+        self.model.read.assert_not_called()
+        self.advance(8)
+        self.model.read.assert_called_once()
+        data = self.mail._load()
+        self.assertEqual(data["terra"]["checked"], NOW + 307)
+        self.assertEqual(self.mail.reviewer.status(data, "before"), "ready")
+        self.assertEqual(self.mail.reviewer.status(data, "boundary"), "")
+        self.assertEqual(self.mail.status()["terra"]["next"], NOW + 600)
+        self.mail = self.create()
+        self.advance(293)
+        self.assertEqual(self.model.read.call_count, 2)
+        self.assertEqual(self.mail.reviewer.status(self.mail._load(), "boundary"), "ready")
+        self.advance()
+        self.assertEqual(self.model.read.call_count, 2)
 
     def test_consent_revocation_during_preflight_and_in_flight(self):
         self.enable()
@@ -753,17 +778,17 @@ class HourlyTests(HourlyFixture):
         self.assertTrue(any("box" in e for e in entries.values()))
         self.assertFalse(hourly.eligible(data, "old"))
 
-    def test_before_send_failure_waits_for_next_hour_and_never_uses_local_rules(self):
+    def test_before_send_failure_waits_for_next_check_and_never_uses_local_rules(self):
         self.enable()
         self.incoming()
         self.model.read.side_effect = RuntimeError("private-error")
         self.advance()
-        self.advance(900)
+        self.advance(299)
         self.assertEqual(self.mail.status()["terra"]["error"], "unavailable")
         self.model.read.assert_called_once()
         self.assertFalse(any(r["review"] for r in self.mail.status()["rows"]))
         self.model.read.side_effect = self.read
-        self.advance(2700)
+        self.advance(1)
         self.assertEqual(self.model.read.call_count, 2)
         self.assertFalse(self.mail.status()["terra"]["error"])
 
@@ -893,7 +918,7 @@ class ReplyFixture(HourlyFixture):
         preview = self.mail.command("family_preview")
         self.mail.command("family_on", fields={"confirm":True, "fingerprint":preview["fingerprint"]})
 
-    def advance(self, seconds=3600):
+    def advance(self, seconds=300):
         while seconds > 300:
             super().advance(300)
             seconds -= 300
@@ -1371,7 +1396,7 @@ class ReceiptTests(ReplyFixture):
     def test_outage_and_newer_message_prevent_acknowledgement(self):
         self.enable_receipts()
         self.receive()
-        HourlyFixture.advance(self)
+        HourlyFixture.advance(self, 3600)
         self.writer.send.assert_not_called()
         self.incoming("later", when=self.now + 90)
         self.messages["later"]["payload"] = self.messages["new"]["payload"]
