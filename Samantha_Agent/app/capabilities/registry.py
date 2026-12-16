@@ -33,7 +33,7 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         writes=("durable no-replay receipt and bounded cloud result",),
         tool="app.personal_connector_worker.ConnectorWorker.once", requires_confirmation=True,
         confirmation_policy=ConfirmationPolicy.APPROVAL_CARD, audit=AuditPolicy.REDACTED,
-        notes="Outbound HTTPS only; cannot confirm or send. SDK actions without a second model call.",
+        notes="Paired HTTPS relay. Only a scoped, preauthorized request can dispatch.",
     ),
     CapabilityRecord(
         capability_id="get_latest_photo", label="Získat poslední fotografii z Dokumentů",
@@ -43,11 +43,23 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         notes="Bounded metadata-free JPEG preview only, no arbitrary path; originals remain local.",
     ),
     CapabilityRecord(
-        capability_id="send_whatsapp", label="Vyžádat potvrzované odeslání zprávy WhatsAppem",
-        risk=RiskLevel.LOCAL_WRITE, reads=("exact paired alias, text and/or one verified photo ID",),
-        writes=("private immutable draft awaiting trusted human confirmation",),
-        tool="send_whatsapp", audit=AuditPolicy.REDACTED,
-        notes="This model tool cannot grant confirmation or click Send. One stable request ID, no replay.",
+        capability_id="whatsapp_status", label="Ověřit dostupnost WhatsAppu",
+        risk=RiskLevel.READ_ONLY, reads=("adapter preflight, master switch",), writes=(), tool="whatsapp_status",
+        audit=AuditPolicy.REDACTED,
+    ),
+    CapabilityRecord(
+        capability_id="list_whatsapp_files", label="Vybrat povolené přílohy WhatsAppu",
+        risk=RiskLevel.PRIVATE_EXPORT, reads=("typed locally granted files",), writes=("expiring IDs",),
+        tool="list_whatsapp_files", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+    ),
+    CapabilityRecord(
+        capability_id="send_whatsapp", label="Připravit nebo odeslat zprávu WhatsAppem",
+        risk=RiskLevel.EXTERNAL_SEND, reads=("paired alias, text and verified file IDs",),
+        writes=("private immutable draft and durable send receipt",),
+        tool="send_whatsapp", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,
+        notes="Requires direct current instruction and scoped revocable grants or local review. No replay.",
     ),
     CapabilityRecord(
         capability_id="personal_connector_send_confirm", label="Potvrdit konkrétní místní odeslání WhatsAppu",

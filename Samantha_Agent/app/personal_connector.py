@@ -171,8 +171,9 @@ class PersonalConnector:
                 'configured': bool(config['root']), 'macConnected': connected,
                 'cloud_connected': connected, 'relay_last_seen':relay.get('last_success'), 'whatsapp_available': bool(config['enabled'] and sender_ready),
                 'whatsapp_drafts_available': bool(config['enabled']), 'whatsapp_mode': 'confirmed_native' if sender_ready else 'manual_handoff',
-                'automatic_sending': False,
-                'capabilities': (['get_latest_photo','send_whatsapp','list_latest_photos','whatsapp_prepare'] +
+                'automatic_sending': bool(config['enabled'] and config.get('wa_send',{}).get('enabled')),
+                'capabilities': (['get_latest_photo','send_whatsapp','list_latest_photos','whatsapp_prepare',
+                                  'list_whatsapp_files','whatsapp_status'] +
                                  (['search_whatsapp'] if config.get('wa_search') else []) +
                                  (['search_whatsapp_media', 'preview_whatsapp_media']
                                   if any(g.get('media_nonce') for g in config.get('wa_search', {}).values())
@@ -213,6 +214,12 @@ class PersonalConnector:
             if action != 'enable':
                 config.pop('downloads', None)
             config.pop('wa_search', None)
+            previous = config.pop('wa_send', {})
+            # Reset positive grants with the connector, but a block must survive a restart.
+            blocked = {cid: entry for cid,entry in previous.get('recipients',{}).items()
+                       if entry.get('mode')=='blocked'}
+            if blocked:
+                config['wa_send'] = {'recipients':blocked,'enabled':False}
             config.update(enabled=action == 'enable', generation=secrets.token_urlsafe(32))
             connection.execute('INSERT OR REPLACE INTO config VALUES (1, ?)', (json.dumps(config),))
         return self.status()
@@ -224,6 +231,7 @@ class PersonalConnector:
             raise ConnectorError('FORBIDDEN', 'Nejprve zapni konektor.')
         with self._db(write=True) as connection:
             config = self._config(connection)
+            config.get('wa_send', {}).get('directories', {}).pop('downloads', None)
             if allow:
                 if not config['enabled']:
                     raise ConnectorError('FORBIDDEN', 'Nejprve zapni konektor.')
@@ -264,7 +272,9 @@ class PersonalConnector:
     @staticmethod
     @contextmanager
     def _photo_source(root_fd, name):
-        if Path(name).name != name or name.startswith('.') or Path(name).suffix.lower() not in FORMATS:
+        from app.personal_connector_files import EXTENSIONS
+        if (Path(name).name != name or name.startswith('.') or any(ord(ch)<32 for ch in name)
+                or Path(name).suffix.lower() not in set(FORMATS).union(*EXTENSIONS.values())):
             raise ConnectorError('FORBIDDEN', 'Nepovolený soubor.')
         try:
             fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=root_fd)
@@ -299,22 +309,26 @@ class PersonalConnector:
             return after, digest
 
     @staticmethod
-    def _read(root_fd, name, *, include_bytes=False):
+    def _read(root_fd, name, *, include_bytes=False, kind='photo'):
         with PersonalConnector._photo_source(root_fd, name) as (source, before):
             if _dataless(before):
                 raise ConnectorError('FILE_CHANGED', 'Fotografie už není dostupná v původním stavu.')
             try:
-                with warnings.catch_warnings():
-                    warnings.simplefilter('error', Image.DecompressionBombWarning)
-                    image = Image.open(source)
-                    if image.format != FORMATS[Path(name).suffix.lower()]:
-                        raise ConnectorError('INVALID_PHOTO', 'Obsah neodpovídá povolené fotografii.')
-                    if image.width * image.height > MAX_PIXELS:
-                        raise ConnectorError('RESOURCE_LIMIT', 'Fotografie má příliš mnoho pixelů.')
-                    image.verify()
-                    source.seek(0)
-                    decoded = Image.open(source)
-                    decoded.load()
+                if kind != 'photo':
+                    from app.personal_connector_files import check
+                    check(source, name, kind)
+                else:
+                    with warnings.catch_warnings():
+                        warnings.simplefilter('error', Image.DecompressionBombWarning)
+                        image = Image.open(source)
+                        if image.format != FORMATS[Path(name).suffix.lower()]:
+                            raise ConnectorError('INVALID_PHOTO', 'Obsah neodpovídá povolené fotografii.')
+                        if image.width * image.height > MAX_PIXELS:
+                            raise ConnectorError('RESOURCE_LIMIT', 'Fotografie má příliš mnoho pixelů.')
+                        image.verify()
+                        source.seek(0)
+                        decoded = Image.open(source)
+                        decoded.load()
                 source.seek(0)
                 total, digest, payload = _hash_source(source, include_bytes=include_bytes)
             except ConnectorError:
@@ -338,20 +352,35 @@ class PersonalConnector:
             return record
 
     def list_latest_photos(self, directory_id='documents', limit=3):
+        return self.list_files(directory_id, 'photo', limit)
+
+    def list_files(self, directory_id, kind, limit=3, query=''):
+        from app.personal_connector_files import EXTENSIONS, grant
+        import unicodedata
+        if (kind not in ('photo','video','document') or not isinstance(query,str) or len(query)>120
+                or any(c in query for c in ('/', '\\', '\0'))):
+            raise ConnectorError('INVALID_ARGUMENTS','Neplatný typ nebo název souboru.')
+        formats = FORMATS if kind == 'photo' else EXTENSIONS[kind]
+        folded_query = unicodedata.normalize('NFC',query).casefold()
         if directory_id not in PHOTO_DIRECTORIES or type(limit) is not int or not 1 <= limit <= 20:
             raise ConnectorError('INVALID_ARGUMENTS', 'Povoleny jsou documents, downloads a limit 1 až 20.')
         if not self.database.exists():
             raise ConnectorError('FORBIDDEN', 'Konektor je vypnutý.')
         # Serializes listings against kill-switch/config changes, including across processes.
         with self._db(write=True) as connection:
-            config = _photo_mapping(self._config(connection), directory_id)
+            stored = self._config(connection)
+            config = _photo_mapping(stored, directory_id)
+            if kind != 'photo':
+                epoch = grant(stored, directory_id, kind, config['generation'])
             with self._root(config) as fd:
                 candidates = []
                 with os.scandir(fd) as entries:
                     for count, entry in enumerate(entries, 1):
                         if count > MAX_ENTRIES:
                             raise ConnectorError('RESOURCE_LIMIT', 'Složka má příliš mnoho položek; vyber menší složku.')
-                        if not entry.name.startswith('.') and Path(entry.name).suffix.lower() in FORMATS:
+                        if (not entry.name.startswith('.') and Path(entry.name).suffix.lower() in formats
+                                and folded_query in unicodedata.normalize('NFC',entry.name).casefold()
+                                and not any(ord(ch)<32 for ch in entry.name)):
                             if entry.is_file(follow_symlinks=False):
                                 info = entry.stat(follow_symlinks=False)
                                 candidates.append((-info.st_mtime_ns, entry.name, info, None))
@@ -369,9 +398,11 @@ class PersonalConnector:
                             heapq.heappush(candidates, (-local.st_mtime_ns, name, local, digest))
                             continue
                     try:
-                        record = self._read(fd, name)
+                        record = self._read(fd, name) if kind == 'photo' else self._read(fd, name, kind=kind)
+                        if kind != 'photo':
+                            record.update(kind=kind, file_grant=epoch)
                     except ConnectorError as exc:
-                        if exc.code != 'INVALID_PHOTO':
+                        if exc.code not in ('INVALID_PHOTO','INVALID_FILE'):
                             raise
                         rejected += 1
                         continue
@@ -405,8 +436,17 @@ class PersonalConnector:
             raise ConnectorError('FORBIDDEN', 'Odkaz už není povolený.')
         if row['expires'] <= self.clock():
             raise ConnectorError('EXPIRED', 'Odkaz na fotografii vypršel.')
+        kind = expected.get('kind', 'photo')
         with self._root(mapping) as fd:
-            actual = self._read(fd, expected['name'], include_bytes=True) if include_bytes else self._read(fd, expected['name'])
+            if kind == 'photo':
+                actual = self._read(fd, expected['name'], include_bytes=True) if include_bytes else self._read(fd, expected['name'])
+            else:
+                from app.personal_connector_files import grant
+                epoch = grant(config, directory, kind, mapping['generation'])
+                if expected.get('file_grant') != epoch:
+                    raise ConnectorError('FORBIDDEN','Oprávnění přílohy se změnilo.')
+                actual = self._read(fd, expected['name'], include_bytes=include_bytes, kind=kind)
+                actual.update(kind=kind, file_grant=epoch)
         payload = actual.pop('_bytes', None)
         if actual != expected:
             raise ConnectorError('FILE_CHANGED', 'Fotografie se změnila; připrav nový výběr.')

@@ -178,6 +178,8 @@ def control_search(connector, payload):
             if cid in grants and (cid in _groups(grants)) != group:
                 _scope_error()
             grants.pop(cid, None)
+            if group:
+                config.get('wa_send', {}).get('recipients', {}).pop(cid, None)
         elif not config["enabled"]:
             _scope_error()
         elif action == "enable_group_search":

@@ -14,6 +14,7 @@ import secrets
 import unicodedata
 
 from app.personal_connector import PersonalConnector, ConnectorError, REFERENCE_TTL
+from app import personal_connector_policy as policy
 
 ID = re.compile(r'^[A-Za-z0-9_-]{8,128}$')
 PHONE = re.compile(r'^\+[1-9][0-9]{6,14}$')
@@ -71,10 +72,13 @@ class PersonalWhatsApp:
     def state(self):
         status = self.connector.status()
         contacts, searchable, groups, media = [], [], [], []
+        permissions = policy.view({})
         if self.connector.database.exists() and status['enabled']:
             with self.connector._db() as connection:
                 exists = connection.execute("SELECT 1 FROM sqlite_master WHERE name='wa_contacts'").fetchone()
-                grants = self.connector._config(connection).get("wa_search", {})
+                config = self.connector._config(connection)
+                permissions = policy.view(config)
+                grants = config.get("wa_search", {})
                 media = [cid for cid, grant in grants.items() if grant.get("media_nonce")]
                 groups = [{"group_id": gid, "alias": g["alias"]} for gid, g in grants.items()
                           if g.get("kind") == "group"]
@@ -84,9 +88,9 @@ class PersonalWhatsApp:
                         contacts.append(self._contact_view(row['id'], value))
                         if grants.get(row['id'], {}).get('revision') == row['revision']:
                             searchable.append(row['id'])
-        return {'mode': status['whatsapp_mode'], 'prepare_available': status['enabled'],
+        return {'send_policy': permissions, 'mode': status['whatsapp_mode'], 'prepare_available': status['enabled'],
                 'search_contacts': searchable, 'search_groups': groups, 'media_search': media,
-                'automatic_sending': False, 'delivery_verified': False, 'cloud_connected': status['cloud_connected'],
+                'automatic_sending': permissions['enabled'], 'delivery_verified': False, 'cloud_connected': status['cloud_connected'],
                 'app_installed': (Path('/Applications/WhatsApp.app').is_dir() or (Path.home() / 'Applications/WhatsApp.app').is_dir()),
                 'login_status': 'not_checked', 'contacts': contacts}
 
@@ -99,7 +103,7 @@ class PersonalWhatsApp:
             pending = []
             for row in rows:
                 item = self._summary(row, config)
-                if item['state'] == 'prepared':
+                if item['state'] == 'prepared' and not item.get('preauthorized'):
                     pending.append(item)
                     if len(pending) == 20:
                         break
@@ -107,6 +111,9 @@ class PersonalWhatsApp:
 
     @staticmethod
     def _contact_view(contact_id, body):
+        if body.get('kind') == 'group':
+            return {'contact_id':contact_id,'alias':body['alias'],'kind':'group',
+                    'display_name':body['display_name'],'members':body['members'],'phone_hint':'skupina'}
         return {'contact_id': contact_id, 'alias': body['alias'], 'display_name': body['display_name'],
                 'phone_hint': '…' + body['phone'][-4:]}
 
@@ -159,7 +166,8 @@ class PersonalWhatsApp:
                 raise ConnectorError('CONTACT_NOT_FOUND', 'Kontakt neexistuje.')
             if not previous:
                 connection.execute('UPDATE wa_contacts SET active=0, revision=? WHERE id=?', (secrets.token_urlsafe(24), row['id']))
-                if config.get("wa_search", {}).pop(row["id"], None):
+                removed = config.get('wa_send', {}).get('recipients', {}).pop(row['id'], None)
+                if config.get("wa_search", {}).pop(row["id"], None) or removed:
                     connection.execute("UPDATE config SET body=? WHERE singleton=1", (encoded(config),))
                 self._record(connection, payload['request_id'], 'unpair', value, row['id'])
             return {'contact_id': row['id'], 'active': False, 'sent': None, 'sent_by_connector': False, 'delivery_state': 'not_observed'}
@@ -170,39 +178,55 @@ class PersonalWhatsApp:
         if not state['prepare_available']:
             raise ConnectorError('FORBIDDEN', 'Konektor je vypnutý.')
         matches = [contact for contact in state['contacts'] if contact['alias'].casefold() == alias]
+        matches.extend({'contact_id': group['group_id']} for group in state['search_groups']
+                       if group['alias'].casefold()==alias and group['group_id'] in state['send_policy']['recipients'])
         if len(matches) != 1:
             raise ConnectorError('AMBIGUOUS_CONTACT' if matches else 'CONTACT_NOT_FOUND', 'Vyber jednoznačný ručně spárovaný kontakt v Cockpitu.')
         return matches[0]
 
-    def prepare(self, contact_id, text, file_ids, request_id):
+    def prepare(self, contact_id, text, file_ids, request_id, *, send_now=False, issued=None,
+                deadline=None, photos_only=False):
         check_id(contact_id); check_id(request_id)
         if (not isinstance(text, str) or len(text) > 4096 or '\x00' in text or
                 not isinstance(file_ids, list) or len(file_ids) > MAX_ATTACHMENTS or
                 any(not isinstance(item, str) for item in file_ids) or len(set(file_ids)) != len(file_ids) or
                 (not text.strip() and not file_ids)):
-            raise ConnectorError('INVALID_ARGUMENTS', 'Návrh musí mít text do 4096 znaků nebo nejvýše 10 různých fotografií.')
+            raise ConnectorError('INVALID_ARGUMENTS', 'Návrh musí mít text do 4096 znaků nebo nejvýše 10 různých příloh.')
         value = {'contact_id': contact_id, 'text': text, 'file_ids': file_ids}
+        if send_now:
+            value['intent'] = 'send_now'
         with self._transaction() as (connection, config):
             previous = self._operation(connection, request_id, 'prepare', value)
             if previous:
-                return self._summary(self._row(connection, previous['target']), config)
+                result = self._summary(self._row(connection, previous['target']), config)
+                if result.get('preauthorized'):
+                    result['recovered'] = True
+                return result
             if connection.execute("SELECT count(*) FROM wa_operations WHERE kind='prepare' AND created>?", (self.clock()-3600,)).fetchone()[0] >= 30:
                 raise ConnectorError('RESOURCE_LIMIT', 'Za hodinu lze připravit nejvýše 30 návrhů.')
-            contact = connection.execute('SELECT * FROM wa_contacts WHERE id=? AND active=1', (contact_id,)).fetchone()
-            if not contact:
-                raise ConnectorError('CONTACT_NOT_FOUND', 'Kontakt není ručně spárovaný.')
+            recipient = policy.recipient(connection, config, contact_id)
             attachments = []
             expires = self.clock() + REFERENCE_TTL
+            if deadline is not None:
+                expires = min(expires, deadline)
             for file_id in file_ids:
                 actual, validity, _ = self.connector._verified_reference(connection, config, file_id)
-                attachments.append({'file_id': file_id, 'name': actual['name'], 'directory': actual['directory'],
+                if photos_only and actual.get('kind', 'photo') != 'photo':
+                    raise ConnectorError('INVALID_ARGUMENTS','photo_ids smí obsahovat jen fotografie.')
+                attachments.append({'file_id': file_id, 'kind': actual.get('kind','photo'), 'name': actual['name'], 'directory': actual['directory'],
                                     'size_bytes': actual['identity'][2], 'sha256': actual['sha256']})
                 expires = min(expires, validity)
             if sum(item['size_bytes'] for item in attachments) > MAX_TOTAL_BYTES:
                 raise ConnectorError('RESOURCE_LIMIT', 'Přílohy dohromady přesahují 50 MiB.')
             if self.clock() >= expires:
                 raise ConnectorError('EXPIRED', 'Výběr fotografií vypršel; připrav nový.')
-            body = {'recipient': {'contact_id': contact['id'], 'revision': contact['revision'], **json.loads(contact['body'])}, 'text': text, 'attachments': attachments}
+            body = {'recipient': recipient, 'text': text, 'attachments': attachments}
+            body['file_grants'] = {item['directory']:config['wa_send']['directories'][item['directory']]['epoch']
+                                   for item in attachments if item.get('kind') in ('video','document')}
+            if send_now:
+                pin = policy.authorize(config, body, automatic=True, issued=issued)
+                if pin:
+                    body['authorization'] = pin
             if any(item['directory'] == 'downloads' for item in attachments):
                 body['downloads_generation'] = config['downloads']['generation']
             draft_id = secrets.token_urlsafe(24)
@@ -220,8 +244,9 @@ class PersonalWhatsApp:
 
     def _summary(self, row, config):
         state = row['state']
-        if row['expires'] <= self.clock():state = 'expired'
-        elif not config['enabled'] or row['generation'] != config['generation']:state = 'revoked'
+        if state in {'prepared','manual_handoff'}:
+            if row['expires'] <= self.clock():state = 'expired'
+            elif not config['enabled'] or row['generation'] != config['generation']:state = 'revoked'
         body = json.loads(row['body'])
         if ('downloads_generation' in body and state in {'prepared', 'manual_handoff'}
                 and body['downloads_generation'] != config.get('downloads', {}).get('generation')):
@@ -230,7 +255,8 @@ class PersonalWhatsApp:
         return {'draft_id': row['id'], 'digest': row['digest'], 'state': state,
                 'expires_at': row['expires'], 'automatic_sending': False, 'sent': None, 'sent_by_connector': False, 'delivery_state': 'not_observed',
                 'recipient': self._contact_view(body['recipient']['contact_id'],body['recipient']) if visible else None,
-                'attachments': body.get('attachments', []) if visible else [], 'verification_required': True}
+                'attachments': body.get('attachments', []) if visible else [], 'verification_required': True,
+                **({'preauthorized': True} if body.get('authorization') else {})}
 
     def _valid(self, connection, config, draft_id, digest=None):
         row = self._row(connection, draft_id)
@@ -240,8 +266,13 @@ class PersonalWhatsApp:
         body = json.loads(row['body'])
         if fingerprint(body) != row['digest'] or (digest is not None and not hmac.compare_digest(str(digest), row['digest'])):
             raise ConnectorError('CONFLICT', 'Návrh neodpovídá zobrazenému otisku.')
-        contact = connection.execute('SELECT * FROM wa_contacts WHERE id=? AND active=1', (body['recipient']['contact_id'],)).fetchone()
-        if not contact or contact['revision'] != body['recipient']['revision']:
+        try:
+            contact = policy.recipient(connection, config, body['recipient']['contact_id'])
+        except ConnectorError as exc:
+            if exc.code != 'CONTACT_NOT_FOUND':
+                raise
+            raise ConnectorError('CONTACT_CHANGED','Kontakt byl vyřazen.') from None
+        if contact != body['recipient']:
             raise ConnectorError('CONTACT_CHANGED', 'Kontakt se změnil; připrav nový návrh.')
         for item in body['attachments']:
             actual, _, _ = self.connector._verified_reference(connection, config, item['file_id'])
@@ -264,6 +295,8 @@ class PersonalWhatsApp:
         value = {'draft_id':payload['draft_id'],'digest':payload['digest']}
         with self._transaction() as (connection, config):
             row, body, _ = self._valid(connection, config, payload['draft_id'],payload['digest'])
+            if body['recipient'].get('kind') == 'group':
+                raise ConnectorError('FORBIDDEN','Skupinu nelze otevřít odkazem na telefonní číslo.')
             previous = self._operation(connection,payload['request_id'],'confirm',value)
             if row['state']=='manual_handoff' and not previous:
                 raise ConnectorError('ALREADY_HANDED_OFF','Návrh už byl předaný. Ověř původní operaci, nepřipravuj druhé předání.')
@@ -286,6 +319,8 @@ class PersonalWhatsApp:
             if not 0<=payload['index']<len(body['attachments']):
                 raise ConnectorError('INVALID_ARGUMENTS','Příloha neexistuje.')
             item=body['attachments'][payload['index']]
+            if item.get('kind','photo') != 'photo':
+                raise ConnectorError('INVALID_ARGUMENTS','Tato příloha není fotografie.')
             actual,_,raw=self.connector._verified_reference(connection,config,item['file_id'],include_bytes=True)
             if actual['sha256']!=item['sha256']:
                 raise ConnectorError('FILE_CHANGED','Příloha se změnila.')
@@ -317,6 +352,8 @@ class PersonalWhatsApp:
             row=self._row(connection,payload['draft_id'])
             previous=self._operation(connection,payload['request_id'],'cancel',{'draft_id':row['id']})
             if not previous:
+                if row['state'] not in {'prepared','manual_handoff'}:
+                    raise ConnectorError('CONFLICT','Probíhající nebo ukončenou operaci už nelze zrušit.')
                 connection.execute("UPDATE wa_drafts SET state='cancelled' WHERE id=?",(row['id'],))
                 self._record(connection,payload['request_id'],'cancel',{'draft_id':row['id']},row['id'])
             return self._summary(self._row(connection,row['id']),config)
@@ -325,9 +362,11 @@ class PersonalWhatsApp:
         state = self._summary(draft, self.connector._config(connection))['state']
         if state == 'prepared':
             recipient = json.loads(draft['body'])['recipient']
-            active = connection.execute('SELECT 1 FROM wa_contacts WHERE id=? AND revision=? AND active=1',
-                                        (recipient['contact_id'], recipient['revision'])).fetchone()
-            if not active:
+            try:
+                current = policy.recipient(connection, self.connector._config(connection), recipient['contact_id'])
+            except ConnectorError:
+                return 'revoked'
+            if current != recipient:
                 return 'revoked'
         return state
 
@@ -347,13 +386,15 @@ class PersonalWhatsApp:
                 draft = self._row(connection, row['target'])
                 state = self._draft_status(connection, draft)
                 if connection.execute("SELECT 1 FROM sqlite_master WHERE name='wa_sends'").fetchone():
-                    send = connection.execute('SELECT state FROM wa_sends WHERE draft=?',(row['target'],)).fetchone()
+                    send = connection.execute('SELECT state,result FROM wa_sends WHERE draft=?',(row['target'],)).fetchone()
                     if send:
                         state = send['state']
+                        result.update(send_verified=state=='sent',
+                                      delivery_status=json.loads(send['result'] or '{}').get('delivery_status','unknown'))
                 result.update(operation_id=request_id, retry_allowed=False)
                 if state != 'manual_handoff':
                     result.update(delivery_state={'prepared':'awaiting_confirmation','sending':'running',
-                                                  'cancelled':'failed','revoked':'failed'}.get(state,state),
+                                                  'cancelled':'cancelled','revoked':'failed'}.get(state,state),
                                   sent=None if state in {'sending','unknown'} else state=='sent',
                                   sent_by_connector=state=='sent')
             return result

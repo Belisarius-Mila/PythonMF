@@ -203,3 +203,27 @@ test('manual handoff opens only the reviewed number, never a message URL',async(
  assert.deepEqual(f.opened,['whatsapp://send?phone=12025550123']);
  assert.equal(f.posts.length,1);assert.ok(f.posts[0].url.endsWith('/confirm'));
 });
+
+test('master switch is opt-in and recipient rules and file grants are separate',async()=>{
+ const f=fixture({contacts:[{alias:'Test',display_name:'Test',phone_hint:'…0123',contact_id:'contact_fixture'}]});
+ await f.settle();
+ assert.equal(f.ids.waMaster.disabled,true);
+ f.ids.waMasterCheck.checked=true;f.ids.waMasterCheck.handlers.change();
+ await f.ids.waMaster.handlers.click();await f.settle();
+ assert.equal(f.posts[0].body.action,'wa_master');assert.equal(f.posts[0].body.enabled,true);
+ f.ids.waPermissionTarget.value='contact_fixture';f.ids.waPermissionTarget.handlers.change();
+ assert.equal(f.ids.waPermissionMode.value,'manual');
+ f.ids.waPermissionMode.value='auto';f.ids.waPermissionMode.handlers.change();
+ assert.equal(f.ids.waSavePermission.disabled,true);
+ for(const key of ['photo','multiple']){
+  const box=f.ids['waScope_'+key];box.checked=true;box.handlers.change();
+ }
+ await f.ids.waSavePermission.handlers.click();await f.settle();
+ assert.deepEqual(f.posts[1].body.allow,['photo','multiple']);
+ assert.equal(f.posts[1].body.recipient_id,'contact_fixture');
+ f.ids.waFolder.value='documents';f.ids.waFolder_document.checked=true;
+ await f.ids.waSaveFolder.handlers.click();await f.settle();
+ assert.equal(f.posts[2].body.action,'wa_directory');
+ assert.deepEqual(f.posts[2].body.allow,['document']);
+ assert.ok(f.posts.every(p=>p.url.endsWith('/control')&&p.body.confirmed===true&&p.body.request_id));
+});

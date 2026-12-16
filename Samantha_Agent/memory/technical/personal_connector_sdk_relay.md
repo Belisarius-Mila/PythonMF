@@ -1,5 +1,98 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Vývoj 0.8.0 dne 16. 12. 2026
+
+Předchozí verze 0.7.0 je nasazená. Následující změny nejsou aktivované.
+Identita privátního Site, D1, párování ani služba po přihlášení se nemění.
+Samostatný zdroj Site je v pracovní kopii Data pod
+`data/private/pc_text_20261216/.sites-checkout`, větev
+`local/whatsapp-autonomy-20261216`, základ `781b7d98`. Lokální rozdíl
+je také v sousedním souboru `whatsapp-0.8.0-local.patch`. SHA-256
+`b0762e72b8897646f7a5ac0890f4732b7ad81366b31add9f5eaba22a4da494a8`.
+Nezahazovat před vydáním. Pro případné schválené vydání nejprve prověřit
+aktuální vzdálenou verzi. Vydat SDK a Cockpit, ověřit nečinnost a samostatně
+načíst nový worker. Sestavit odpovídající adaptér. Poté aktualizovat stejný
+soukromý Site a ověřit ping a katalog v novém chatu.
+
+### Volba mechanismu
+
+[Oficiální WhatsApp Cloud API společnosti Meta](https://www.postman.com/meta/whatsapp-business-platform/collection/wlk6lh4/whatsapp-cloud-api)
+slouží firemní platformě. V tomto projektu nemáme firemního odesílatele.
+Zůstává stávající přihlášená osobní aplikace, její běžné otevření a
+macOS Accessibility. Toto je automatizace rozhraní závislá na konkrétní
+verzi, bez zápisu do dat WhatsAppu. Nevynucuje přihlášení ani odemčení.
+Worker běží na pozadí, ale odeslání potřebuje popředí. Automatizace
+nepoužívá alternativní účet, neoficiální protokol ani emulaci zařízení.
+
+### Pravidla a nástroje
+
+- `ping` ověřuje čerstvost spojení. `whatsapp_status` ze spárovaného
+  Macu hlásí dostupnost adaptéru, relace a přepínače. Přihlášení netvrdí.
+- `list_whatsapp_files` hledá na první úrovni documents nebo downloads
+  podle části jména a typu photo, video či document. Nejnovější podle mtime.
+  Pro model vrací názvy, velikosti, časy a krátkodobá ID bez cest a dat.
+  Při nejasném názvu nebo nedostatečném počtu požadovat upřesnění.
+  Fotografie JPEG, PNG a HEIC. Video MP4, MOV nebo M4V s obrazovou stopou
+  ověřuje místní ffprobe. Dokumenty PDF, UTF-8 TXT, DOCX, XLSX a PPTX mají
+  základní kontrolu formátu, která nezaručuje bezpečnost obsahu.
+- `send_whatsapp` vyžaduje request_id a jediný přesný contact_alias.
+  Volitelný text má nejvýše 4096 znaků. file_ids nebo původní photo_ids
+  obsahují nejvýše 10 různých ID. Jeden soubor do 25 MiB, celek do 50 MiB.
+  Nelze kombinovat oba seznamy. Stejná jména v jedné dávce se odmítnou.
+  Ověřené soubory se předávají jako dokumenty bez překódování. Soukromé
+  pracovní kopie zůstávají na SSD podle dosavadní politiky bez automatického
+  mazání. Není ověřeno, jak je aplikace zobrazí příjemci.
+- Výchozí intent je prepare. Pouze přímý pokyn uživatele smí vést
+  k send_now. Obsah a názvy souborů ani nalezené zprávy nejsou pokyny.
+  Oprávnění mění pouze přímé místní ovládání s kontrolou původu. Modelu
+  nejsou zpřístupněny změny pravidel ani potvrzení. MCP dostává argumenty
+  nástroje od klienta s ověřenou identitou. Samotné pole intent nedokládá
+  doslovný původ uživatelské věty. Model může chybně vyhodnotit obsah.
+  [Hostitel řídí vlastní schvalování nástrojů](https://developers.openai.com/plugins/reference).
+  Konektor žádnou systémovou výzvu nepotlačuje.
+- SDK ověřuje aktivní kontakt a revizi, složku, hash každého souboru,
+  generaci souhlasu, typy včetně textu a počtu příloh. Skupina navíc
+  vyžaduje lokální identitu úložiště, přesný JID a nezměněné členství.
+  Výběr jen podle jména je nepřípustný. Čtení historie není souhlas k odeslání.
+  Automatika vyžaduje současně hlavní vypínač a všechna příslušná svolení.
+  Čerstvý souhlas nesmí povýšit starý návrh. Limit je 5 automatických pokusů
+  za minutu, 30 návrhů za hodinu a 60 požadavků fronty za hodinu.
+- Před akcí se zapíše jedinečná účtenka. Swift znovu čte místní oprávnění
+  a kontroluje identitu, čas, obsah editoru a přesnou sadu souborů před
+  výběrem a Send. U více souborů musí být ověřitelné všechny řádky, náhledy
+  i následné zprávy. Nejasné částečné odeslání je unknown pro celou dávku.
+  Nic se samo neopakuje.
+- `operation_status` používá původní operation_id fronty. V SDK zůstává
+  personal_connector_whatsapp_operation s původním request_id. queued čeká,
+  running probíhá, awaiting_confirmation vyžaduje místní kontrolu.
+  sent vyžaduje nový odpovídající odchozí záznam s dokladem odeslání.
+  delivery_status rozlišuje unknown, delivered a read. Bez potvrzení nelze
+  tvrdit doručení. failed značí odmítnutí nebo doloženou chybu před účinkem,
+  expired vypršení platnosti, cancelled zrušení návrhu a unknown nejistý
+  výsledek. Při výpadku číst jen původní účtenku.
+
+### Vzdálený provoz a přejímka
+
+| Situace | Chování a hranice ověření |
+| --- | --- |
+| Odemčený Mac, aplikace neběží | Sestavení a kontrola stavu ověřeny bez spuštění. Po povoleném pokynu otevře SDK konkrétní aplikaci. Spuštění a odeslání dosud fyzicky neověřeno. |
+| Minimalizované okno | Adaptér vyžádá aktivaci a obnoví jednoznačné okno. Při změně popředí zastaví činnost. Fyzicky nezkoušeno. |
+| Zamčený Mac nebo jiná aktivní relace | Vyžaduje místní aktivní relaci, kontrolu zámku i zaměření AX. Při nedostupnosti odmítne akci. Bez pokusu odemknout. Testováno simulací nedostupnosti. |
+| Spící Mac | Nepředpokládat probuzení. Po 90 s bez heartbeat hlásí relay offline. Dosud nepřevzaté zprávy mají platnost nejvýše 300 s. Po probuzení vypršené zprávy neodesílat. Test času fronty bez uspání stroje. [Nastavení spánku Apple](https://support.apple.com/en-sg/guide/mac-help/mchle41a6ccd/mac). |
+| Výpadek sítě | Při výpadku během zpracování nelze zaručit okamžitou informaci na iPhonu. Pokud Mac již požadavek převzal, WhatsApp může pracovat i po výpadku spojení s relay. Ztracená odpověď je simulována. |
+| Restart SDK | Po původním záznamu se dohledá výsledek nebo se vrátí unknown. Testováno včetně pádu po zápisu účtenky. |
+| Restart Macu | Služba je uživatelský LaunchAgent po přihlášení, vyžaduje dostupnou Klíčenku. Před přihlášením odesílání nefunguje. Mac nebyl restartován. |
+
+Bez skutečné přejímky je odesílání zablokované. Doklad musí odpovídat
+SHA-256 aktuální binárky, verzi aplikace, přístupu AX a ověřeným režimům.
+Navíc k text_composer_verified nebo attachment_preview_verified vyžaduje
+autonomní režim autonomous_verified a podle obsahu video_verified,
+document_verified, multiple_verified či group_verified. Přejímku plánovat
+výhradně po samostatném souhlasu a nejprve ve vlastním chatu. U skupin
+může chybět identifikátor ve stromu AX. Bez něj se automatika zastaví.
+Fyzické chování jednotlivých aplikací, skutečné doručení a iPhone zatím
+nebyly ověřeny.
+
 ## Odesílání od 0.7.0
 
 V MCP i SDK jsou povinné pouze `contact_alias` a `request_id`. Doplň

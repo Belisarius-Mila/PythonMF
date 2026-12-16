@@ -27,8 +27,8 @@ CAPABILITY_AREAS = (
     CapabilityArea(
         name="Personal connector",
         level="L2/L3",
-        safety="disabled by default; human-selected folder; bounded photo preview; authenticated paired relay; exact local human-reviewed send, never model confirmation or unknown replay",
-        tools=("get_latest_photo", "send_whatsapp", "personal_connector_status", "personal_connector_latest_photos", "personal_connector_whatsapp_contact", "personal_connector_whatsapp_prepare", "personal_connector_whatsapp_operation"),
+        safety="disabled by default; human-selected folder; bounded photo preview; authenticated paired relay; local review or scoped prior grants plus explicit intent, no unknown replay",
+        tools=("get_latest_photo", "send_whatsapp", "list_whatsapp_files", "whatsapp_status", "personal_connector_status", "personal_connector_latest_photos", "personal_connector_whatsapp_contact", "personal_connector_whatsapp_prepare", "personal_connector_whatsapp_operation"),
         follow_up="Pair the private plugin, accept the native sender and verify the first explicit test before activation.",
     ),
     CapabilityArea(

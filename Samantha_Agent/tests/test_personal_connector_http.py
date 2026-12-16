@@ -49,6 +49,25 @@ class PersonalConnectorHttpTests(unittest.TestCase):
         connection.close()
         return result
 
+    def test_send_permissions_are_local_off_by_default_replay_safe_and_revocable(self):
+        from uuid import uuid4
+        self.enable_connector()
+        base='/api/personal-connector/'
+        state=lambda:json.loads(self.call(base+'whatsapp/state')[2])['send_policy']
+        self.assertFalse(state()['enabled'])
+        body={'request_id':str(uuid4()),'action':'wa_master','confirmed':True,'enabled':True}
+        for origin in (None,'https://other.invalid'):
+            self.assertEqual(self.call(base+'control',body,origin=origin)[0],403)
+        self.assertEqual(self.call(base+'control',body,extra_headers={'X-Forwarded-For':'127.0.0.1'})[0],403)
+        self.assertEqual(self.call(base+'control',{**body,'confirmed':False})[0],400)
+        self.assertFalse(state()['enabled'])
+        self.assertEqual(self.call(base+'control',body)[0],200)
+        self.assertTrue(state()['enabled'])
+        off={**body,'request_id':str(uuid4()),'enabled':False}
+        self.assertEqual(self.call(base+'control',off)[0],200)
+        self.assertEqual(self.call(base+'control',body)[0],200)
+        self.assertFalse(state()['enabled'])
+
     def test_status_and_ui_do_not_create_storage(self):
         code, headers, raw = self.call('/api/personal-connector/status')
         self.assertEqual(code, 200)

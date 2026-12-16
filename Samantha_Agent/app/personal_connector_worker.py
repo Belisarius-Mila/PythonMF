@@ -1,6 +1,6 @@
 """Outbound-only private relay worker; deterministic tools, no second AI agent.
 
-No listener, automatic service installation or GUI sends. Stable local receipts
+No listener or service installation. Only policy-pinned drafts may dispatch. Stable local receipts
 separate a lost cloud reply from permission to perform an operation again.
 """
 import base64
@@ -86,10 +86,24 @@ class ConnectorWorker:
             if row:
                 if row['digest']!=digest:raise ConnectorError('CONFLICT','Stejné ID relay má jiný obsah.')
                 return json.loads(row['result']) if row['result'] else {'state':'unknown','error':'UNKNOWN_OPERATION_STATE'}
-            con.execute('INSERT INTO pc_worker_receipts VALUES (?,?,?,?,?,?)',(job['id'],digest,'executing',None,None,job['expires_at']))
-        try:result=self.actions.execute(job['kind'],job['args'])
+            # Persist the original request key before invoking the sender. A post-crash
+            # heartbeat may read its receipt, but must never execute the same job.
+            original = job['args'].get('request_id') if job['kind']=='send_whatsapp' else None
+            if not isinstance(original,str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',original):
+                original = None
+            con.execute('INSERT INTO pc_worker_receipts VALUES (?,?,?,?,?,?)',
+                        (job['id'],digest,'executing',None,original,job['expires_at']))
+        try:
+            if job['kind']=='send_whatsapp':
+                # The authenticated relay assigns a five-minute send TTL. A
+                # permission granted after enqueue must not upgrade a queued draft.
+                result=self.actions.execute(job['kind'],job['args'],deadline=job['expires_at'],
+                                            issued=job['expires_at']-300)
+            else:
+                result=self.actions.execute(job['kind'],job['args'])
         except ConnectorError as exc:
-            result = {'state': 'failed', 'error': exc.code}
+            result = {'state': 'expired' if exc.code=='EXPIRED' and job['kind']=='send_whatsapp' else 'failed',
+                      'error': exc.code}
             if job['kind'] in PRIVATE_READS and exc.code in (
                     'SEARCH_DISABLED', 'SEARCH_SCOPE_UNVERIFIED', 'HISTORY_UNAVAILABLE', 'INVALID_ARGUMENTS',
                     'MEDIA_DISABLED', 'MEDIA_CHANGED', 'PREVIEW_UNAVAILABLE', 'RESOURCE_LIMIT'):
@@ -123,20 +137,38 @@ class ConnectorWorker:
                          'generation': self.connector._config(con)['generation']}
             con.execute('INSERT OR REPLACE INTO pc_relay_state VALUES (1,?)', (json.dumps(heartbeat),))
             self._schema(con)
-            pending=[dict(r) for r in con.execute("SELECT * FROM pc_worker_receipts WHERE draft IS NOT NULL AND state IN ('awaiting_confirmation','expired')")]
+            pending=[dict(r) for r in con.execute("SELECT * FROM pc_worker_receipts WHERE draft IS NOT NULL AND state IN ('awaiting_confirmation','expired','executing','sent','unknown','failed')")]
             # Keep immutable request tombstones; no source files are removed.
-            con.execute("UPDATE pc_worker_receipts SET result=NULL,state='expired' WHERE expires<=? AND state NOT IN ('sent','unknown','expired')",(self.connector.clock(),))
+            con.execute("UPDATE pc_worker_receipts SET result=NULL,state='expired' WHERE expires<=? AND state NOT IN ('sent','unknown','expired') AND NOT (state='executing' AND draft IS NOT NULL)",(self.connector.clock(),))
         sender=PersonalWhatsAppSender(self.actions.whatsapp)
         for row in pending:
-            status=sender.status_for_draft(row['draft'])
+            if row['state']=='executing':
+                status=sender.status(row['draft'])
+                if status.get('state') not in ('sent','failed'):
+                    status={'state':'unknown','retry_allowed':False}
+            else:
+                status=sender.status_for_draft(row['draft'])
+            if status.get('state')=='sending':
+                # A local manual sender may still hold the cross-process lock. A
+                # durable marker without a live sender is never permission to retry.
+                try:
+                    with exclusive_file_lock(self.connector.private_root/'whatsapp-send',timeout=0):
+                        status=sender.status_for_draft(row['draft'])
+                        if status.get('state')=='sending':
+                            status={'state':'unknown','retry_allowed':False}
+                except FileLockTimeoutError:
+                    continue
             if row['state']=='awaiting_confirmation' and status.get('recorded') is False:
                 with self.connector._db() as con:
                     draft=con.execute('SELECT * FROM wa_drafts WHERE id=?',(row['draft'],)).fetchone()
                     if draft:
                         state=self.actions.whatsapp._draft_status(con, draft)
+                        if state=='expired':
+                            status={'state':'expired','sent':False,'retry_allowed':False}
                         if state in {'cancelled','revoked'}:
-                            status={'state':'failed','error':state.upper(),'sent':False,'retry_allowed':False}
-            if status.get('state') in {'sent','unknown','failed'}:
+                            status={'state':'cancelled' if state=='cancelled' else 'failed',
+                                    'error':state.upper(),'sent':False,'retry_allowed':False}
+            if status.get('state') in {'sent','unknown','failed','cancelled','expired'}:
                 self.client.call('send-status',{'job_id':row['job'],'result':status})
                 with self.connector._db(write=True) as con:
                     con.execute('UPDATE pc_worker_receipts SET state=?,result=?,draft=NULL WHERE job=?',
@@ -148,11 +180,14 @@ class ConnectorWorker:
         if (not isinstance(job,dict) or set(job)!={'id','kind','args','expires_at','lease'} or
                 not isinstance(job['id'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',job['id']) or
                 type(job['expires_at']) not in {int,float} or job['expires_at']<=self.connector.clock() or
-                job['kind'] not in PRIVATE_READS | {'get_latest_photo','send_whatsapp'} or not isinstance(job['args'],dict) or
+                job['kind'] not in PRIVATE_READS | {'get_latest_photo','send_whatsapp','list_whatsapp_files','whatsapp_status'} or not isinstance(job['args'],dict) or
                 not isinstance(job['lease'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',job['lease'])):
             raise ConnectorError('INVALID_ARGUMENTS','Relay vrátil neplatnou nebo vypršelou úlohu.')
         result=self._cached(job)
         self.client.call('result',{'job_id':job['id'],'lease':job['lease'],'result':result})
+        if job['kind']=='send_whatsapp' and result['state'] in {'sent','unknown','failed'}:
+            with self.connector._db(write=True) as con:
+                con.execute('UPDATE pc_worker_receipts SET draft=NULL WHERE job=?',(job['id'],))
         return {'processed':True,'operation_id':job['id'],'state':result['state']}
 
 

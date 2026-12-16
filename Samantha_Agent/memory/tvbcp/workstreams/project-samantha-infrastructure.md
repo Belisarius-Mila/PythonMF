@@ -3453,3 +3453,28 @@ Tento zápis dokládá vývoj před vydáním. Vydání ověřit samostatně pod
 do editoru, náhledu přílohy a výsledku doručení chybí. Do té doby zůstává
 ruční dokončení po kontrole v Cockpitu. Přejímku provést pouze po zvláštní
 dohodě ve vlastním chatu. Zkoušky nenahrazují důkaz přejímky.
+
+## 2026-12-16 14:25 CET — WhatsApp 0.8.0, oprávnění k odesílání
+
+**Stav**
+Vývoj v oddělené pracovní kopii. Mac a soukromé MCP 0.7.0 byly před tímto
+krokem vydané. 0.8.0 není vydaná. Žádné skutečné oprávnění ani párování
+se nezměnilo. Stávající fronta, návrh a účtenka obslouží text a až deset
+souborů. Pouze na přímou žádost s platným místním souhlasem pro všechny
+části obsahu smí SDK spustit adaptér bez dalšího kliknutí.
+
+**Ověření**
+Samostatně prošlo 166 testů Pythonu, 12 testů ovládání, 38 testů soukromého
+MCP, TypeScript, sestavení Site a syntetická integrace. Ověřená cesta
+pro více příloh, odvolání, zrušení, konflikty ID i ztrátu odpovědi.
+Swift sestaven na Macu. Oddělená kontrola dat bez GUI přijala čtyři
+platné varianty a zastavila dvanáct změněných vstupů. Skutečné zprávy ani
+soukromé přílohy nebyly odeslány.
+
+**Rizika a další krok**
+Ověření fyzického editoru, náhledů, identifikátoru skupiny a důkazů
+odeslání stále chybí. Bez přejímky zůstává adaptér uzavřený. Není zaručeno,
+že WhatsApp zpřístupní požadované prvky. Samostatně schválit vydání
+konektoru a pak přejímku ve vlastním chatu s umělými daty. Nezapisovat
+doklad přejímky z automatizovaných testů. Postup a matice omezení jsou
+v personal_connector_sdk_relay.md.

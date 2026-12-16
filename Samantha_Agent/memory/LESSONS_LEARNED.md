@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-153 — Ztracená odpověď při odesílání přes WhatsApp
+
+- Problém: Mac může ověřit výsledek těsně před výpadkem spojení nebo se zastavit při změně uživatelského rozhraní.
+- Typ: opakující se
+- Řešení nalezeno: 16122026
+- Řešení: před prvním účinkem trvale spojit úlohu s původním ID. Po obnově přenést jen uloženou účtenku. Nejasný výsledek uzavřít jako unknown. Neměnit ID a neopakovat odeslání.
+- Ověření: testy ztracené odpovědi a pádu po zápisu značky zaznamenaly právě jedno volání zkušebního adaptéru.
+
 ### LL-152 — Ověření vlastního potvrzení před odpovědí v Gmailu
 
 - **Problém.** Gmail přidělil potvrzení jiné Message-ID. Vyhledání podle původní hlavičky zastavilo navazující odpověď.

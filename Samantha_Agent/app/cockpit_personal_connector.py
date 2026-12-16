@@ -71,9 +71,18 @@ def connector_get_route(parsed, handler, *, connector=None):
                 from app.personal_connector_send import PersonalWhatsAppSender
                 transport = PersonalWhatsAppSender(whatsapp).transport
                 result = {**whatsapp.state(), 'native_sender_ready': transport.available(),
-                          'native_text_ready': transport.available(text_only=True)}
+                          'native_text_ready': transport.available(text_only=True),
+                          'autonomous_ready': (transport.available(text_only=True,extra=['autonomous'])
+                                               or transport.available(extra=['autonomous']))}
             elif suffix.startswith('drafts/'):
+                from app.personal_connector_policy import required
+                from app.personal_connector_send import NativeWhatsAppTransport
                 result = whatsapp.preview(suffix.removeprefix('drafts/'))
+                extra = required(result['text'],result['attachments']) - {'text','photo'}
+                if result['recipient'].get('kind') == 'group':
+                    extra.add('group')
+                result['native_ready'] = NativeWhatsAppTransport(whatsapp.connector.private_root).available(
+                    text_only=not result['attachments'], extra=sorted(extra))
             elif suffix == 'pending':
                 result = {'drafts':whatsapp.pending_drafts()}
             elif suffix.startswith('sends/'):
@@ -131,6 +140,9 @@ def connector_post_route(parsed, handler, *, connector=None):
             if data == {'action':'list_search_groups'}:
                 from app.personal_connector_search import group_options
                 result = group_options(selected)
+            elif isinstance(data, dict) and data.get('action') in ('wa_permission','wa_master','wa_directory'):
+                from app.personal_connector_policy import control
+                result = control(PersonalWhatsApp(selected),data)
             elif isinstance(data, dict) and data.get('action') == 'history_diagnostics':
                 from app.personal_connector_history import diagnose
                 result = diagnose(selected, data)

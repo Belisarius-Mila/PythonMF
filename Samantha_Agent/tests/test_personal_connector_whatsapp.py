@@ -272,6 +272,178 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         from app.personal_connector_actions import PersonalConnectorActions
         return PersonalConnectorActions(self.connector)
 
+    def _rule(self, action, **data):
+        from app.personal_connector_policy import control
+        return control(self.whatsapp,dict(action=action,confirmed=True,request_id=request_id(),**data))
+
+    def _auto(self, kinds):
+        self.enabled()
+        contact=self.pair()
+        self._rule('wa_master',enabled=True)
+        self._rule('wa_permission',recipient_id=contact['contact_id'],mode='auto',allow=kinds)
+        return contact
+
+    def test_scoped_text_photo_multiple_documents_and_video(self):
+        import shutil,subprocess
+        self._auto(['text','photo','multiple','document','video'])
+        actions=self.actions()
+        exact='Příliš žluťoučký kůň.\n\nDruhý řádek.😘💋'
+        def send(**fields):
+            return actions.send_whatsapp('Jana',request_id=request_id(),intent='send_now',**fields)
+        originals=[]
+        class Sink:
+            def available(self,**kwargs):return True
+            def __call__(self,payload):
+                originals.append((payload['text'],[Path(f['file']).read_bytes() for f in payload.get('files',[])]))
+                return {'state':'sent','verified':True,'delivery_status':'unknown'}
+        with patch('app.personal_connector_send.NativeWhatsAppTransport',return_value=Sink()):
+            result=send(text=exact)
+            self.assertTrue(result['send_verified'])
+            self.assertFalse(result['delivery_verified'])
+            self.assertEqual(originals[0],(exact,[]))
+            Image.new('RGB',(16,16),'blue').save(self.photos/'test.png')
+            photo=actions.list_whatsapp_files('documents','photo',1)['files'][0]['file_id']
+            self.assertEqual(send(photo_ids=[photo])['state'],'sent')
+            self.assertEqual(originals[1][1],[(self.photos/'test.png').read_bytes()])
+            downloads=self.base/'Downloads';downloads.mkdir()
+            with patch('pathlib.Path.home',return_value=self.base):
+                self.connector.control({'action':'enable_downloads','confirmed':True})
+                for n in range(3):
+                    Image.new('RGB',(n+8,12),'yellow').save(downloads/f'test{n}.png')
+                selected=actions.list_whatsapp_files('downloads','photo',3)['files']
+                self.assertEqual(len(selected),3)
+                self.assertEqual(send(photo_ids=[item['file_id'] for item in selected])['state'],'sent')
+                self.assertEqual(originals[2][1],[(downloads/item['name']).read_bytes() for item in selected])
+            self._rule('wa_directory',directory='documents',allow=['document','video'])
+            Image.new('RGB',(16,16),'green').save(self.photos/'document.pdf')
+            doc=actions.list_whatsapp_files('documents','document',query='document')['files'][0]['file_id']
+            self.assertEqual(send(file_ids=[doc])['state'],'sent')
+            self.assertEqual(originals[3][1],[(self.photos/'document.pdf').read_bytes()])
+            ffmpeg=shutil.which('ffmpeg')
+            if ffmpeg and shutil.which('ffprobe'):
+                movie=self.photos/'movie.mp4'
+                subprocess.run([ffmpeg,'-nostdin','-v','error','-f','lavfi','-i','color=blue:size=32x32:duration=1',
+                                '-codec:v','mpeg4',str(movie)],check=True,timeout=12)
+                video=actions.list_whatsapp_files('documents','video')['files'][0]['file_id']
+                self.assertEqual(send(text=exact,file_ids=[video,doc,photo])['state'],'sent')
+                self.assertEqual(originals[-1],(exact,[movie.read_bytes(),(self.photos/'document.pdf').read_bytes(),
+                                                    (self.photos/'test.png').read_bytes()]))
+            self.assertEqual(len(originals),5 if ffmpeg and shutil.which('ffprobe') else 4)
+
+    def test_new_contact_and_partial_grants_never_auto_send(self):
+        self.enabled(); contact=self.pair()
+        actions=self.actions()
+        Image.new('RGB',(16,16),'red').save(self.photos/'one.png')
+        Image.new('RGB',(16,16),'blue').save(self.photos/'two.png')
+        ids=[f['file_id'] for f in self.connector.list_latest_photos()['files']]
+        def submit(**fields):
+            return actions.send_whatsapp('Jana',request_id=request_id(),**fields)
+        with patch('app.personal_connector_send.PersonalWhatsAppSender.dispatch') as dispatch:
+            self.assertEqual(submit(text='send_now',intent='send_now')['state'],'awaiting_confirmation')
+            self._rule('wa_permission',recipient_id=contact['contact_id'],mode='auto',allow=['photo'])
+            self.assertEqual(submit(photo_ids=ids[:1],intent='send_now')['state'],'awaiting_confirmation')
+            self._rule('wa_master',enabled=True)
+            for args in [dict(photo_ids=ids[:1]),dict(photo_ids=ids,intent='send_now'),
+                         dict(photo_ids=ids[:1],text='caption',intent='send_now'),
+                         dict(photo_ids=ids[:1],issued=self.now-5,intent='send_now')]:
+                self.assertEqual(submit(**args)['state'],'awaiting_confirmation')
+            self._rule('wa_permission',recipient_id=contact['contact_id'],mode='blocked',allow=[])
+            self.assertCode('FORBIDDEN',lambda:submit(text='x',intent='send_now'))
+            self.assertCode('FORBIDDEN',lambda:submit(text='x'))
+            self.assertCode('INVALID_ARGUMENTS',lambda:actions.execute('wa_master',{'enabled':True}))
+            dispatch.assert_not_called()
+
+    def test_revocation_and_new_grant_do_not_reactivate_old_authorization(self):
+        from app.personal_connector_send import PersonalWhatsAppSender
+        c=self._auto(['text'])
+        rid=request_id();draft=self.whatsapp.prepare(c['contact_id'],'test',[],rid,send_now=True)
+        self.assertTrue(draft['preauthorized'])
+        self._rule('wa_master',enabled=False)
+        self._rule('wa_master',enabled=True)
+        sink=Mock()
+        self.assertCode('FORBIDDEN',lambda:PersonalWhatsAppSender(self.whatsapp,sink).dispatch(draft,rid))
+        sink.assert_not_called()
+
+    def test_document_grant_validation_and_signature_checks(self):
+        self._auto(['document'])
+        actions=self.actions()
+        listing=lambda:actions.list_whatsapp_files('documents','document')
+        self.assertCode('FILES_DISABLED',listing)
+        self._rule('wa_directory',directory='documents',allow=['document'])
+        (self.photos/'fake.pdf').write_bytes(b'Not a PDF')
+        (self.photos/'private.txt').write_text('Text')
+        (self.photos/'outside.txt').symlink_to(self.photos/'private.txt')
+        (self.photos/'.hidden.txt').write_text('secret')
+        files=listing()['files']
+        self.assertEqual([f['name'] for f in files],['private.txt'])
+        self.assertNotIn('Text',json.dumps(files))
+        fid=files[0]['file_id']
+        self.assertCode('INVALID_ARGUMENTS',lambda:actions.send_whatsapp('Jana',photo_ids=[fid],request_id=request_id()))
+        self.assertCode('INVALID_ARGUMENTS',lambda:actions.list_whatsapp_files('documents','document',query='../'))
+        self._rule('wa_directory',directory='documents',allow=[])
+        self.assertCode('FILES_DISABLED',lambda:self.connector.verify_file(fid))
+        self._rule('wa_directory',directory='documents',allow=['document'])
+        self.assertCode('FORBIDDEN',lambda:self.connector.verify_file(fid))
+
+    def test_auto_worker_lost_reply_restart_honors_verified_original_without_replay(self):
+        from app.personal_connector_worker import ConnectorWorker
+        self._auto(['text'])
+        job={'id':request_id(),'kind':'send_whatsapp','args':{'request_id':request_id(),'contact_alias':'Jana',
+             'text':'Žluťoučký 🦋\n\nPříloha','intent':'send_now'},'lease':request_id(),'expires_at':self.now+300}
+        relay=Mock(); sink=Mock(return_value={'state':'sent','verified':True,'delivery_status':'read'})
+        def call(path,body):
+            if path=='claim':return {'job':job}
+            if path=='result':raise TimeoutError()
+            return {}
+        relay.call.side_effect=call
+        with patch('app.personal_connector_send.NativeWhatsAppTransport',return_value=sink):
+            with self.assertRaises(TimeoutError):ConnectorWorker(relay,self.connector).once()
+            relay.call.side_effect=lambda path,body:{'job':job} if path=='claim' else {}
+            job['lease']=request_id()
+            replay=ConnectorWorker(relay,self.connector).once()
+            self.assertEqual(replay['state'],'sent')
+            self.assertTrue(any(c.args[0]=='send-status' and c.args[1]['result']['delivery_status']=='read'
+                                for c in relay.call.call_args_list))
+            sink.assert_called_once()
+
+    def test_inflight_worker_crash_cannot_repeat_an_external_effect(self):
+        from app.personal_connector_worker import ConnectorWorker
+        self._auto(['text'])
+        job={'id':request_id(),'kind':'send_whatsapp','args':{'request_id':request_id(),'contact_alias':'Jana',
+             'text':'Synthetic','intent':'send_now'},'lease':request_id(),'expires_at':self.now+300}
+        sink=Mock(side_effect=SystemExit())
+        relay=Mock()
+        relay.call.side_effect=lambda method,_:{'job':job} if method=='claim' else {}
+        with patch('app.personal_connector_send.NativeWhatsAppTransport',return_value=sink):
+            with self.assertRaises(SystemExit):
+                ConnectorWorker(relay,self.connector).once()
+            job['lease']=request_id()
+            replay=ConnectorWorker(relay,self.connector).once()
+            self.assertEqual(replay['state'],'unknown')
+            sink.assert_called_once()
+
+    def test_automatic_rate_limit_and_duplicate_request_never_create_extra_sends(self):
+        self._auto(['text'])
+        sink=Mock(return_value={'state':'sent','verified':True})
+        args=dict(contact_alias='Jana',text='Synthetic',intent='send_now')
+        with patch('app.personal_connector_send.NativeWhatsAppTransport',return_value=sink):
+            for _ in range(5):
+                key=request_id()
+                for attempt in range(2):
+                    self.assertTrue(self.actions().send_whatsapp(**args,request_id=key)['send_verified'])
+            self.assertCode('RATE_LIMIT',lambda:self.actions().send_whatsapp(**args,request_id=request_id()))
+            self.assertEqual(sink.call_count,5)
+
+    def test_locked_or_unaccepted_adapter_and_expired_job_fail_closed(self):
+        self._auto(['text'])
+        args=dict(contact_alias='Jana',text='test',intent='send_now',request_id=request_id())
+        sink=Mock();sink.available.return_value=False
+        with patch('app.personal_connector_send.NativeWhatsAppTransport',return_value=sink):
+            self.assertCode('GUI_UNAVAILABLE',lambda:self.actions().send_whatsapp(**args))
+            self.assertEqual(self.actions().send_whatsapp(**args)['state'],'failed')
+            self.assertCode('EXPIRED',lambda:self.actions().send_whatsapp(**{**args,'request_id':request_id()},deadline=self.now))
+            sink.assert_not_called()
+
     def test_latest_photo_is_actual_and_preview_has_no_exif(self):
         import base64,io
         self.enabled()
@@ -384,7 +556,7 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         relay.call.side_effect=lambda *_:{}
         worker.once()
         relay.call.assert_any_call('send-status',{'job_id':job['id'],'result':{
-            'state':'failed','error':'CANCELLED','sent':False,'retry_allowed':False}})
+            'state':'cancelled','error':'CANCELLED','sent':False,'retry_allowed':False}})
 
     def sender_fixture(self,handler=None):
         from app.personal_connector_send import PersonalWhatsAppSender
@@ -793,6 +965,28 @@ class SearchHistoryTests(unittest.TestCase):
         from app.personal_connector_actions import PersonalConnectorActions
         self.query = lambda **scope: PersonalConnectorActions(self.connector).execute(
             'search_whatsapp', {'keywords':['LED'],**scope})
+
+    def test_group_needs_separate_send_grant_and_unchanged_members(self):
+        from app.personal_connector_actions import PersonalConnectorActions
+        from app.personal_connector_policy import control
+        from app.personal_connector_search import group_options
+        self.group_fixture()
+        choice=next(g for g in group_options(self.connector)['groups'] if g['title']=='Outside')
+        self.grant(selection=choice['selection'])
+        gid=self.wa.state()['search_groups'][0]['group_id']
+        def send():
+            return PersonalConnectorActions(self.connector).send_whatsapp('Team',text='x',request_id=request_id(),intent='send_now')
+        with self.assertRaises(ConnectorError):send()
+        control(self.wa,dict(action='wa_permission',mode='auto',recipient_id=gid,allow=['text'],confirmed=True,request_id=request_id()))
+        control(self.wa,dict(action='wa_master',enabled=True,confirmed=True,request_id=request_id()))
+        sink=Mock(return_value={'state':'sent','verified':True})
+        with patch('app.personal_connector_send.NativeWhatsAppTransport',return_value=sink):
+            self.assertEqual(send()['state'],'sent')
+            self.assertEqual(sink.call_args.args[0]['group'],'Outside')
+            self.db.execute("UPDATE ZWAGROUPMEMBER SET ZMEMBERJID='changed@lid' WHERE ZCHATSESSION=4")
+            self.db.commit()
+            with self.assertRaises(ConnectorError):send()
+            sink.assert_called_once()
 
     def test_group_scope_author_history_date_and_global_limit(self):
         self.group_fixture()

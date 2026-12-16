@@ -5,8 +5,10 @@ import ApplicationServices
 import CryptoKit
 import SQLite3
 
+struct FileItem: Decodable { let file:String, sha256:String }
 struct Payload: Decodable {
- let phone: String, text: String, file: String?, sha256: String?
+ let phone:String?, group:String?, group_id:String?, text:String
+ let file:String?, sha256:String?, files:[FileItem]?, automatic:Bool
  let expires_at: Double, request_id: String, generation: String, digest: String
 }
 enum Stop: Error { case unavailable, changed, ambiguous }
@@ -22,8 +24,14 @@ func elements(_ app:AXUIElement)->[AXUIElement] {var roots=attr(app,kAXWindowsAt
 func one(_ list:[AXUIElement],_ test:(AXUIElement)->Bool)throws->AXUIElement {let values=list.filter(test);guard values.count==1 else{throw Stop.ambiguous};return values[0]}
 func byId(_ app:AXUIElement,_ id:String)throws->AXUIElement {try one(elements(app)){string($0,kAXIdentifierAttribute)==id}}
 var targetPID:pid_t? = nil
+func sessionReady()->Bool {
+ guard let session=CGSessionCopyCurrentDictionary() as? [String:Any],
+       session[kCGSessionOnConsoleKey as String] as? Bool == true,
+       session[kCGSessionLoginDoneKey as String] as? Bool == true else{return false}
+ return session["CGSSessionScreenIsLocked"] as? Bool != true
+}
 func frontmost()->Bool {
- guard let pid=targetPID,NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
+ guard sessionReady(), let pid=targetPID,NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
        let focused=element(attr(AXUIElementCreateSystemWide(),kAXFocusedApplicationAttribute)) else{return false}
  var actual:pid_t=0;guard AXUIElementGetPid(focused,&actual) == .success else{return false};return actual==pid
 }
@@ -49,41 +57,87 @@ func setText(_ e:AXUIElement,_ value:String)throws {
 func digits(_ s:String)->String{s.filter{$0.isNumber}}
 func privateRoot()->URL {URL(fileURLWithPath:CommandLine.arguments[0]).standardizedFileURL.deletingLastPathComponent().deletingLastPathComponent()}
 func valid(_ p:Payload)throws {
- guard Date().timeIntervalSince1970<p.expires_at,p.phone.range(of:"^\\+[1-9][0-9]{6,14}$",options:.regularExpression) != nil,p.text.count<=4096 else{throw Stop.changed}
- let root=privateRoot()
- if let path=p.file {
-  guard let hash=p.sha256 else{throw Stop.changed}
-  let file=URL(fileURLWithPath:path).standardizedFileURL
-  guard file.deletingLastPathComponent().lastPathComponent==p.request_id,file.deletingLastPathComponent().deletingLastPathComponent()==root.appendingPathComponent("send-spool") else{throw Stop.changed}
-  let values=try file.resourceValues(forKeys:[.isSymbolicLinkKey,.isRegularFileKey,.fileSizeKey])
-  guard values.isSymbolicLink != true,values.isRegularFile==true,(values.fileSize ?? Int.max)<=25*1024*1024,file.resolvingSymlinksInPath()==file else{throw Stop.changed}
-  let raw=try Data(contentsOf:file);guard SHA256.hash(data:raw).map({String(format:"%02x",$0)}).joined()==hash else{throw Stop.changed}
- } else {
-  guard p.sha256==nil,!p.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{throw Stop.changed}
+ guard Date().timeIntervalSince1970<p.expires_at,p.text.unicodeScalars.count<=4096,
+       (p.phone == nil) != (p.group == nil) else{throw Stop.changed}
+ if let phone=p.phone {
+  guard phone.range(of:"^\\+[1-9][0-9]{6,14}$",options:.regularExpression) != nil else{throw Stop.changed}
+ }
+ let root=privateRoot(), files=p.files ?? []
+ guard files.count<=10,p.file==files.first?.file,p.sha256==files.first?.sha256 else{throw Stop.changed}
+ if files.isEmpty && p.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {throw Stop.changed}
+ if !files.isEmpty {
+  let folder=root.appendingPathComponent("send-spool").appendingPathComponent(p.request_id,isDirectory:true)
+  let names=try FileManager.default.contentsOfDirectory(atPath:folder.path)
+  guard names.count==files.count,Set(names)==Set(files.map{URL(fileURLWithPath:$0.file).lastPathComponent}) else{throw Stop.changed}
+  var size=0
+  for item in files {
+   let file=URL(fileURLWithPath:item.file).standardizedFileURL
+   guard file.deletingLastPathComponent()==folder,file.resolvingSymlinksInPath()==file else{throw Stop.changed}
+   let values=try file.resourceValues(forKeys:[.isSymbolicLinkKey,.isRegularFileKey,.fileSizeKey])
+   guard values.isSymbolicLink != true,values.isRegularFile==true,let bytes=values.fileSize,bytes<=25*1024*1024 else{throw Stop.changed}
+   size+=bytes
+   guard size<=50*1024*1024 else{throw Stop.changed}
+   let raw=try Data(contentsOf:file)
+   guard SHA256.hash(data:raw).map({String(format:"%02x",$0)}).joined()==item.sha256 else{throw Stop.changed}
+  }
  }
  var db:OpaquePointer?;guard sqlite3_open_v2(root.appendingPathComponent("state.sqlite3").path,&db,SQLITE_OPEN_READONLY,nil)==SQLITE_OK else{throw Stop.unavailable};defer{sqlite3_close(db)}
- let sql="SELECT c.body,d.body,d.digest,d.expires,d.state,s.state,ct.revision,ct.active,ct.body FROM config c JOIN wa_sends s ON s.id=? JOIN wa_drafts d ON d.id=s.draft AND d.digest=s.digest JOIN wa_contacts ct ON ct.id=json_extract(d.body,'$.recipient.contact_id') WHERE c.singleton=1"
+ let sql="SELECT c.body,d.body,d.digest,d.expires,d.state,s.state,ct.revision,ct.active,ct.body,s.result FROM config c JOIN wa_sends s ON s.id=? JOIN wa_drafts d ON d.id=s.draft AND d.digest=s.digest LEFT JOIN wa_contacts ct ON ct.id=json_extract(d.body,'$.recipient.contact_id') WHERE c.singleton=1"
  var statement:OpaquePointer?;guard sqlite3_prepare_v2(db,sql,-1,&statement,nil)==SQLITE_OK else{throw Stop.changed};defer{sqlite3_finalize(statement)}
  let transient=unsafeBitCast(-1,to:sqlite3_destructor_type.self);sqlite3_bind_text(statement,1,p.request_id,-1,transient)
  guard sqlite3_step(statement)==SQLITE_ROW else{throw Stop.changed}
  func text(_ index:Int32)->String {guard let ptr=sqlite3_column_text(statement,index) else{return ""};return String(cString:ptr)}
  let config=try JSONSerialization.jsonObject(with:Data(text(0).utf8)) as? [String:Any]
  let body=try JSONSerialization.jsonObject(with:Data(text(1).utf8)) as? [String:Any]
- let contact=try JSONSerialization.jsonObject(with:Data(text(8).utf8)) as? [String:Any]
- let recipient=body?["recipient"] as? [String:Any]
- guard config?["enabled"] as? Bool==true,config?["generation"] as? String==p.generation,
- text(2)==p.digest,sqlite3_column_double(statement,3)>Date().timeIntervalSince1970,
- text(4)=="sending",text(5)=="sending",text(6)==recipient?["revision"] as? String,
- sqlite3_column_int(statement,7)==1,recipient?["phone"] as? String==p.phone,
- contact?["phone"] as? String==p.phone,let message=body?["text"] as? String,
- message.utf8.elementsEqual(p.text.utf8),let attachments=body?["attachments"] as? [[String:Any]] else{throw Stop.changed}
- if let file=p.file {
-  guard attachments.count==1,attachments[0]["sha256"] as? String==p.sha256,
-        attachments[0]["name"] as? String==URL(fileURLWithPath:file).lastPathComponent else{throw Stop.changed}
-  if let grant=body?["downloads_generation"] as? String {
-   guard (config?["downloads"] as? [String:Any])?["generation"] as? String==grant else{throw Stop.changed}
+ typealias Dict = [String:Any]
+ guard let start=try JSONSerialization.jsonObject(with:Data(text(9).utf8)) as? Dict,
+       start["automatic"] as? Bool==p.automatic,
+       let recipient=body?["recipient"] as? Dict,let cid=recipient["contact_id"] as? String,
+       config?["enabled"] as? Bool==true,config?["generation"] as? String==p.generation,
+       text(2)==p.digest,sqlite3_column_double(statement,3)>Date().timeIntervalSince1970,
+       text(4)=="sending",text(5)=="sending",let message=body?["text"] as? String,
+       message.utf8.elementsEqual(p.text.utf8),let attachments=body?["attachments"] as? [Dict],
+       attachments.count==files.count else{throw Stop.changed}
+ let policy=config?["wa_send"] as? Dict
+ let rule=(policy?["recipients"] as? [String:Dict])?[cid]
+ guard rule?["mode"] as? String != "blocked" else{throw Stop.changed}
+ if let phone=p.phone {
+  let contact=try JSONSerialization.jsonObject(with:Data(text(8).utf8)) as? Dict
+  guard sqlite3_column_int(statement,7)==1,text(6)==recipient["revision"] as? String,
+        recipient["phone"] as? String==phone,contact?["phone"] as? String==phone else{throw Stop.changed}
+ } else {
+  let group=(config?["wa_search"] as? [String:Dict])?[cid]
+  guard let jid=p.group_id,group?["kind"] as? String=="group",group?["jid"] as? String==jid,
+        group?["nonce"] as? String==recipient["revision"] as? String,
+        rule?["revision"] as? String==recipient["revision"] as? String,
+        (rule?["group"] as? Dict)?["title"] as? String==p.group,recipient["display_name"] as? String==p.group
+        else{throw Stop.changed}
+ }
+ var required=Set<String>()
+ if !message.isEmpty {required.insert("text")}
+ if files.count>1 {required.insert("multiple")}
+ for (attachment,item) in zip(attachments,files) {
+  guard attachment["sha256"] as? String==item.sha256,
+        attachment["name"] as? String==URL(fileURLWithPath:item.file).lastPathComponent else{throw Stop.changed}
+  let kind=attachment["kind"] as? String ?? "photo"
+  required.insert(kind)
+  if kind != "photo" {
+   guard let directory=attachment["directory"] as? String,
+         let pin=(body?["file_grants"] as? [String:String])?[directory],
+         let grant=(policy?["directories"] as? [String:Dict])?[directory],
+         grant["epoch"] as? String==pin,(grant["allow"] as? [String])?.contains(kind)==true else{throw Stop.changed}
   }
- } else if !attachments.isEmpty { throw Stop.changed }
+ }
+ if let grant=body?["downloads_generation"] as? String {
+  guard (config?["downloads"] as? Dict)?["generation"] as? String==grant else{throw Stop.changed}
+ }
+ if p.automatic {
+  guard let pin=body?["authorization"] as? [String:String],let epoch=pin["epoch"],let permission=pin["permission"],
+        policy?["enabled"] as? Bool==true,rule?["mode"] as? String=="auto",
+        rule?["revision"] as? String==recipient["revision"] as? String,
+        policy?["epoch"] as? String==epoch,rule?["epoch"] as? String==permission,
+        required.isSubset(of:Set(rule?["allow"] as? [String] ?? [])) else{throw Stop.changed}
+ }
 }
 var mayHaveSent=false
 func attach(_ app:AXUIElement,_ p:Payload,_ file:String)throws->AXUIElement {
@@ -94,11 +148,32 @@ func attach(_ app:AXUIElement,_ p:Payload,_ file:String)throws->AXUIElement {
  key(5,flags:[.maskCommand,.maskShift]);uiTick()
  let focused=element(attr(app,kAXFocusedUIElementAttribute))
  guard let field=focused,[kAXTextFieldRole,kAXComboBoxRole].contains(string(field,kAXRoleAttribute)) else{throw Stop.unavailable}
- paste(file);guard string(field,kAXValueAttribute)==file else{throw Stop.changed};key(36);uiTick()
+ let files=p.files ?? []
+ let path=files.count>1 ? URL(fileURLWithPath:file).deletingLastPathComponent().path : file
+ paste(path);guard string(field,kAXValueAttribute)==path else{throw Stop.changed};key(36);uiTick()
+ if files.count>1 {
+  // Select only the verified request directory. Refuse an incomplete or extra selection.
+  let panel=try byId(app,"open-panel")
+  let expected=Set(files.map{URL(fileURLWithPath:$0.file).standardizedFileURL.path})
+  let rows=walk(panel).filter{string($0,kAXRoleAttribute)==kAXRowRole}
+  func paths(_ row:AXUIElement)->Set<String> {
+   Set(walk(row).compactMap{(attr($0,kAXURLAttribute) as? URL)?.standardizedFileURL.path})
+  }
+  let wanted=rows.filter{let urls=paths($0);return urls.count==1 && urls.isSubset(of:expected)}
+  guard wanted.count==files.count,Set(wanted.flatMap{paths($0)})==expected,
+        let list=element(attr(wanted[0],kAXParentAttribute)),frontmost() else{throw Stop.changed}
+  guard AXUIElementSetAttributeValue(list,kAXSelectedRowsAttribute as CFString,wanted as CFArray) == .success,
+        let selected=attr(list,kAXSelectedRowsAttribute) as? [AXUIElement],
+        selected.count==files.count,Set(selected.flatMap{paths($0)})==expected else{throw Stop.changed}
+ }
+ try valid(p)
  mayHaveSent=true;try press(byId(app,"OKButton"));uiTick()
  // If this app version ever sends on file selection, no second press is made.
  // The controller records unknown. Production remains gated by real preview QA.
- guard waitFor({elements(app).contains{label($0).contains(URL(fileURLWithPath:file).lastPathComponent)} ? true:nil}) != nil else{throw Stop.unavailable}
+ guard waitFor({()->Bool? in
+  let labels=elements(app).filter{string($0,kAXIdentifierAttribute) != "WAMessageBubbleTableViewCell"}.map{label($0)}
+  return files.allSatisfy{item in labels.contains(URL(fileURLWithPath:item.file).lastPathComponent)} ? true:nil
+ }) != nil else{throw Stop.unavailable}
  let editor=try one(elements(app)){string($0,kAXRoleAttribute)==kAXTextAreaRole&&string($0,kAXIdentifierAttribute) != "ChatBar_ComposerTextView"}
  guard string(editor,kAXValueAttribute).isEmpty else{throw Stop.changed};if !p.text.isEmpty {try setText(editor,p.text)}
  return editor
@@ -109,7 +184,7 @@ let whatsAppID="net.whatsapp.WhatsApp"
 func installed()->Bool {Bundle(url:whatsAppURL)?.bundleIdentifier==whatsAppID}
 func execute(_ p:Payload)throws {
  try valid(p)
- guard AXIsProcessTrusted(),installed() else{throw Stop.unavailable}
+ guard sessionReady(),AXIsProcessTrusted(),installed() else{throw Stop.unavailable}
  func runningApp()->NSRunningApplication? {
   let apps=NSRunningApplication.runningApplications(withBundleIdentifier:whatsAppID)
   guard apps.count==1,apps[0].bundleURL?.standardizedFileURL==whatsAppURL else{return nil}
@@ -124,22 +199,51 @@ func execute(_ p:Payload)throws {
  targetPID=running.processIdentifier
  // Preserve any existing draft rather than replacing it.
  if let composer=try? byId(app,"ChatBar_ComposerTextView"),!string(composer,kAXValueAttribute).isEmpty{throw Stop.changed}
- guard let url=URL(string:"whatsapp://send?phone="+digits(p.phone)) else{throw Stop.changed}
- running.activate(options:[]);NSWorkspace.shared.open([url],withApplicationAt:whatsAppURL,configuration:.init(),completionHandler:nil)
+ running.activate(options:[])
+ if let phone=p.phone {
+  guard let url=URL(string:"whatsapp://send?phone="+digits(phone)) else{throw Stop.changed}
+  NSWorkspace.shared.open([url],withApplicationAt:whatsAppURL,configuration:.init(),completionHandler:nil)
+ }
  guard waitFor({frontmost() ? true:nil}) == true else{throw Stop.changed}
+ if let windows=attr(app,kAXWindowsAttribute) as? [AXUIElement],windows.count==1,
+    attr(windows[0],kAXMinimizedAttribute) as? Bool==true {
+  guard frontmost(),AXUIElementSetAttributeValue(windows[0],kAXMinimizedAttribute as CFString,kCFBooleanFalse) == .success else{throw Stop.changed}
+  uiTick()
+ }
+ if let jid=p.group_id,let title=p.group {
+  // Never pick a chat by title alone. A client hiding group IDs is not supported.
+  let row=try one(elements(app)){node in
+   guard string(node,kAXRoleAttribute)==kAXRowRole else{return false}
+   let subtree=walk(node)
+   return subtree.contains{string($0,kAXIdentifierAttribute)==jid} &&
+          subtree.contains{string($0,kAXTitleAttribute)==title || string($0,kAXValueAttribute)==title}
+  }
+  try press(row);uiTick()
+ }
  guard waitFor({try? byId(app,"NavigationBar_HeaderViewButton")}) != nil else{throw Stop.unavailable}
  let composer=try byId(app,"ChatBar_ComposerTextView");guard string(composer,kAXValueAttribute).isEmpty else{throw Stop.changed}
+ if let phone=p.phone {
  // Read the actual phone in Contact Info; a matching display name is insufficient.
  try press(byId(app,"UIMenuChatListIdentifier"));uiTick()
  let info=try one(elements(app)){["informace o kontaktu","contact info","contact information"].contains(norm(string($0,kAXTitleAttribute)))}
  try press(info)
  guard let identity=waitFor({try? byId(app,"contact-info-view-name-number-view")}) else{throw Stop.unavailable}
  let numbers=walk(identity).map{label($0)}.filter{$0.contains("+")}.map{digits($0)}.filter{!$0.isEmpty}
- guard Set(numbers)==Set([digits(p.phone)]) else{throw Stop.changed}
+ guard Set(numbers)==Set([digits(phone)]) else{throw Stop.changed}
  try press(byId(app,"ContactInfo_CloseButton"));uiTick()
+ }
  let header=string(try byId(app,"NavigationBar_HeaderViewButton"),kAXDescriptionAttribute)
  guard !norm(header).isEmpty else{throw Stop.changed}
- let before=Set(elements(app).filter{string($0,kAXIdentifierAttribute)=="WAMessageBubbleTableViewCell"}.map{label($0)})
+ func verifyGroup()throws {
+  if let jid=p.group_id {
+   let selected=try one(elements(app)){string($0,kAXRoleAttribute)==kAXRowRole &&
+        attr($0,kAXSelectedAttribute) as? Bool==true && walk($0).contains{string($0,kAXIdentifierAttribute)==jid}}
+   guard header==p.group,attr(selected,kAXSelectedAttribute) as? Bool==true else{throw Stop.changed}
+  }
+ }
+ try verifyGroup()
+ let priorCells=elements(app).filter{string($0,kAXIdentifierAttribute)=="WAMessageBubbleTableViewCell"}
+ let before=Set(priorCells.map{label($0)})
  try valid(p)
  let editor:AXUIElement
  if let file=p.file {
@@ -157,28 +261,60 @@ func execute(_ p:Payload)throws {
  guard let actual=attr(editor,kAXValueAttribute) as? String,actual.utf8.elementsEqual(p.text.utf8),
        string(try byId(app,"NavigationBar_HeaderViewButton"),kAXDescriptionAttribute)==header,
        frontmost() else{throw Stop.changed}
+ try verifyGroup()
  mayHaveSent=true
  try press(send) // Sole final Send action. Never repeated.
- let verified=waitFor{()->Bool? in
-  let messages=elements(app).filter{string($0,kAXIdentifierAttribute)=="WAMessageBubbleTableViewCell"}.map{label($0)}
-  return messages.contains{message in
-   let s=norm(message)
-   let recipient=norm(header)
-   let verifiedSuffix=[", odesláno uživateli "+recipient+", doručeno příjemci",", odesláno uživateli "+recipient+", přečteno příjemcem"]
-   let matchesFile=p.file.map{message.contains(URL(fileURLWithPath:$0).lastPathComponent)} ?? true
-   let matchesText=p.text.isEmpty || message.range(of:p.text,options:.literal) != nil
-   return !before.contains(message) && matchesFile && matchesText && verifiedSuffix.contains(where:s.hasSuffix)
-  } ? true:nil
+ let verified=waitFor{()->String? in
+  guard frontmost(),let current=try? byId(app,"NavigationBar_HeaderViewButton"),
+        string(current,kAXDescriptionAttribute)==header else{return nil}
+  let messages=elements(app).filter{cell in
+   string(cell,kAXIdentifierAttribute)=="WAMessageBubbleTableViewCell" &&
+    !priorCells.contains(where:{CFEqual($0,cell)})
+  }.map{label($0)}
+  return proof(messages,before,header,p)
  }
- guard verified==true else{throw Stop.unavailable}
+ guard let status=verified else{throw Stop.unavailable}
+ delivery=status
+}
+var delivery="unknown"
+func proof(_ messages:[String],_ before:Set<String>,_ header:String,_ p:Payload)->String? {
+ let suffix=", odesláno uživateli "+norm(header)
+ let names=(p.files ?? []).map{URL(fileURLWithPath:$0.file).lastPathComponent}
+ // A status update on an old bubble is not proof of a new send.
+ func stable(_ value:String)->String {
+  let label=norm(value)
+  if let end=label.range(of:suffix,options:.backwards){return String(label[..<end.lowerBound])}
+  return label
+ }
+ let prior=Set(before.map(stable))
+ var evidence=[String]()
+ var seen=Set<String>()
+ var textMatched=p.text.isEmpty
+ for message in messages where !prior.contains(stable(message)) {
+  let s=norm(message)
+  let state:String
+  if s.hasSuffix(suffix+", přečteno příjemcem"){state="read"}
+  else if s.hasSuffix(suffix+", doručeno příjemci"){state="delivered"}
+  else if s.hasSuffix(suffix+", odesláno"){state="unknown"}
+  else{continue}
+  let matches=names.filter{message.range(of:$0,options:.literal) != nil}
+  if !names.isEmpty && matches.count != 1 {continue}
+  if !p.text.isEmpty && message.range(of:p.text,options:.literal) != nil {textMatched=true}
+  else if names.isEmpty{continue}
+  seen.formUnion(matches)
+  evidence.append(state)
+ }
+ guard textMatched,seen==Set(names),evidence.count==max(names.count,1) else{return nil}
+ if evidence.contains("unknown"){return "unknown"}
+ return evidence.contains("delivered") ? "delivered":"read"
 }
 if CommandLine.arguments.contains("--preflight") {
- output(["can_launch":installed(),"ax_trusted":AXIsProcessTrusted(),"app_installed":FileManager.default.fileExists(atPath:"/Applications/WhatsApp.app"),"sends_performed":0,"app_running":NSRunningApplication.runningApplications(withBundleIdentifier:"net.whatsapp.WhatsApp").count==1,"whatsapp_version":Bundle(path:"/Applications/WhatsApp.app")?.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"])
+ output(["session_ready":sessionReady(),"can_launch":installed(),"ax_trusted":AXIsProcessTrusted(),"app_installed":FileManager.default.fileExists(atPath:"/Applications/WhatsApp.app"),"sends_performed":0,"app_running":NSRunningApplication.runningApplications(withBundleIdentifier:"net.whatsapp.WhatsApp").count==1,"whatsapp_version":Bundle(path:"/Applications/WhatsApp.app")?.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"])
 } else {
  do {
   let input=FileHandle.standardInput.readDataToEndOfFile();guard input.count<=32768 else{throw Stop.changed}
   let p=try JSONDecoder().decode(Payload.self,from:input)
-  try execute(p);output(["state":"sent","verified":true])
+  try execute(p);output(["state":"sent","verified":true,"delivery_status":delivery])
  } catch {
   if mayHaveSent {output(["state":"unknown","error":"UNKNOWN_SEND_STATE","retry_allowed":false])}
   else {output(["state":"failed","send_attempted":false,"retry_allowed":false])}

@@ -18,14 +18,80 @@ async function request(path, data, binary=false) {
   }
   return binary ? response.blob() : response.json();
 }
+let sendPolicy = {};
+const waScopes = ['text','photo','video','document','multiple'];
+function policyControls() {
+  const automatic = el('waPermissionMode').value === 'auto';
+  el('waScopes').hidden = !automatic;
+  el('waMaster').disabled = busy || !connectorEnabled || (!sendPolicy.enabled && !el('waMasterCheck').checked);
+  el('waSavePermission').disabled = busy || !connectorEnabled || !el('waPermissionTarget').value ||
+    (automatic && !waScopes.some(k=>k!=='multiple' && el('waScope_'+k).checked));
+  el('waSaveFolder').disabled = busy || !connectorEnabled || (el('waFolder').value==='downloads' && !downloadsEnabled);
+}
+function loadPermission() {
+  const grant=sendPolicy.recipients?.[el('waPermissionTarget').value];
+  el('waPermissionMode').value=grant?.mode || 'manual';
+  for(const k of waScopes) el('waScope_'+k).checked=!!grant?.allow.includes(k);
+  policyControls();
+}
+function loadFolder() {
+  const grants=sendPolicy.directories?.[el('waFolder').value] || [];
+  for(const k of ['video','document'])el('waFolder_'+k).checked=grants.includes(k);
+  policyControls();
+}
+function renderPolicy(wa) {
+  sendPolicy=wa.send_policy || {};
+  el('waMasterState').textContent=sendPolicy.enabled ?
+    'Automatické odesílání je zapnuté pro povolené příjemce.' : 'Automatické odesílání je vypnuté.';
+  if(!wa.autonomous_ready)el('waMasterState').textContent+=' Adaptér pro automatický režim zatím není připravený.';
+  el('waMasterCheck').checked=false;
+  el('waMasterReview').hidden=!!sendPolicy.enabled;
+  el('waMaster').textContent=sendPolicy.enabled?'Vypnout automatické odesílání':'Zapnout automatické odesílání';
+  const select=el('waPermissionTarget'), selected=select.value;
+  select.replaceChildren(new Option('Vyber příjemce',''));
+  const targets=wa.contacts.map(c=>[c.contact_id,c.alias+' · '+c.phone_hint]);
+  for(const g of wa.search_groups||[])targets.push([g.group_id,g.alias+' · skupina']);
+  for(const [id,title] of targets)select.append(new Option(title,id));
+  select.value=targets.some(([id])=>id===selected)?selected:'';
+  loadPermission();loadFolder();
+}
+function updatePolicy(body) {
+  return run(async()=>{
+    el('waPolicyNotice').textContent='';
+    try {
+      await request('control',{...body,request_id:crypto.randomUUID(),confirmed:true});
+      el('waPolicyNotice').textContent='Oprávnění uloženo.';
+      draft=null;clearHandoff();el('waPreview').hidden=true;
+    } catch(error) {
+      el('waPolicyNotice').textContent=error.message;
+      throw error;
+    }
+  });
+}
+el('waPermissionTarget').addEventListener('change',loadPermission);
+el('waPermissionMode').addEventListener('change',policyControls);
+el('waMasterCheck').addEventListener('change',policyControls);
+for(const k of waScopes)el('waScope_'+k).addEventListener('change',policyControls);
+el('waFolder').addEventListener('change',loadFolder);
+el('waMaster').addEventListener('click',()=>{
+  if(!sendPolicy.enabled && !el('waMasterCheck').checked)return;
+  return updatePolicy({action:'wa_master',enabled:!sendPolicy.enabled});
+});
+el('waSavePermission').addEventListener('click',()=>updatePolicy({action:'wa_permission',
+  recipient_id:el('waPermissionTarget').value,mode:el('waPermissionMode').value,
+  allow:el('waPermissionMode').value==='auto'?waScopes.filter(k=>el('waScope_'+k).checked):[]}));
+el('waSaveFolder').addEventListener('click',()=>updatePolicy({action:'wa_directory',
+  directory:el('waFolder').value,allow:['video','document'].filter(k=>el('waFolder_'+k).checked)}));
 function canSendDraft() {
   if (!draft || draft.state !== 'prepared' || !connectorEnabled || !previewsReady ||
       !el('waReviewed').checked || draft.expires_at * 1000 <= Date.now() ||
       (lastOperation?.kind === 'send' && lastOperation.draft_id === draft.draft_id)) return false;
+  if(typeof draft.native_ready==='boolean')return draft.native_ready;
   return draft.attachments.length === 0 ? nativeTextReady && Boolean(draft.text.trim())
                                         : nativeReady && draft.attachments.length === 1;
 }
 function controls() {
+  policyControls();
   el('archiveSelect').disabled = busy || !connectorEnabled || !el('archiveChat').value;
   el('archiveSave').disabled = busy || !connectorEnabled || !archivePlan || !el('archiveChecked').checked;
   el('analysisStart').disabled=busy || !connectorEnabled || !el('analysisChat').value || !el('analysisConfirm').checked;
@@ -35,7 +101,7 @@ function controls() {
   el('pairContact').disabled = busy || !connectorEnabled;
   el('disableContact').disabled = busy || !connectorEnabled || !el('contact').value;
   el('prepareWa').disabled = busy || !connectorEnabled || !el('contact').value;
-  el('confirmWa').disabled = busy || !connectorEnabled || !draft || !el('waReviewed').checked || draft.expires_at * 1000 <= Date.now();
+  el('confirmWa').disabled = busy || draft?.recipient.kind==='group' || !connectorEnabled || !draft || !el('waReviewed').checked || draft.expires_at * 1000 <= Date.now();
   el('sendWa').disabled = busy || !canSendDraft();
   el('cancelWa').disabled = busy || !draft;
   el('recoverWa').disabled = busy || !lastOperation;
@@ -116,6 +182,7 @@ async function refresh() {
   el('folder').textContent = state.folder || 'Žádná';
   el('enable').disabled = busy || !state.configured || state.enabled;
   const whatsapp = await request('whatsapp/state');
+  renderPolicy(whatsapp);
   const scope=JSON.stringify([whatsapp.search_contacts,whatsapp.search_groups,whatsapp.media_search]);
   if (!connectorEnabled || scope!==historyScope) {
     clearHistoryReport(); clearArchivePlan(); el('archiveNotice').textContent='';
@@ -175,7 +242,7 @@ async function refresh() {
   if (whatsapp.contacts.some(contact => contact.contact_id === selected)) el('contact').value = selected;
   const pending = await request('whatsapp/pending');
   el('pendingDrafts').replaceChildren();
-  for (const item of pending.drafts || []) { const button=document.createElement('button'); button.type='button'; button.textContent=(item.recipient?.display_name || 'Návrh') + ' · foto: ' + item.attachments.length; button.disabled=busy; button.addEventListener('click',()=>run(async()=>{await showDraft(item.draft_id);return 'Zkontroluj celý návrh před potvrzením.';})); el('pendingDrafts').append(button); }
+  for (const item of pending.drafts || []) { const button=document.createElement('button'); button.type='button'; button.textContent=(item.recipient?.display_name || 'Návrh') + ' · počet příloh ' + item.attachments.length; button.disabled=busy; button.addEventListener('click',()=>run(async()=>{await showDraft(item.draft_id);return 'Zkontroluj celý návrh před potvrzením.';})); el('pendingDrafts').append(button); }
   if (!connectorEnabled) clearHandoff();
   controls();
 }
@@ -240,13 +307,18 @@ async function showDraft(draft_id) {
   const next = await request('whatsapp/drafts/' + encodeURIComponent(draft_id));
   draft = next; clearHandoff();
   el('waPreview').hidden = false;
-  el('waRecipient').textContent = `${draft.recipient.display_name} · ${draft.recipient.phone}`;
+  el('waRecipient').textContent = draft.recipient.display_name+' · '+(draft.recipient.kind==='group' ?
+    'skupina, počet členů '+draft.recipient.members : draft.recipient.phone);
   el('waBody').textContent = draft.text;
   el('waExpiry').textContent = `Platnost do ${new Date(draft.expires_at * 1000).toLocaleTimeString()}. ${draft.attachment_count} příloh.`;
   el('waAttachments').replaceChildren();
   for (const [index,file] of draft.attachments.entries()) {
     const li = document.createElement('li'); li.textContent = `${file.directory === 'downloads' ? 'Stažené soubory' : 'Výchozí složka'} · ${file.name} (${file.size_bytes} B)`;
     el('waAttachments').append(li);
+    if(file.kind && file.kind!=='photo'){
+      li.textContent+=' · '+(file.kind==='video'?'video':'dokument')+' · SHA-256 '+file.sha256;
+      continue;
+    }
     const preview=await request('whatsapp/preview-photo',{draft_id:draft.draft_id,digest:draft.digest,index});
     if (preview.mime_type !== 'image/jpeg' || typeof preview.data !== 'string' || preview.data.length > 88000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(preview.data)) throw new Error('Náhled fotografie není ověřený; odeslání je zablokované.');
     const image=document.createElement('img'); image.alt='Náhled přílohy: '+file.name; image.src='data:image/jpeg;base64,'+preview.data;

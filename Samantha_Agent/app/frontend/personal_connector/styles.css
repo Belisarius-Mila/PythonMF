@@ -14,3 +14,10 @@ body{font:18px system-ui;background:#f4f6fa;color:#17233b;margin:0}main{max-widt
 .history-table td:first-child,.history-table th:first-child{text-align:left}
 .history-table thead{background:#f1f5f8}
 .history-note{color:#495d73}
+
+#waPolicy fieldset{margin:18px 0;padding:16px;border:1px solid #d5dce7;border-radius:10px;min-width:0}
+#waPolicy legend,#waMasterState{font-weight:600}
+#waPolicy button{background:#155b59;color:white;border:0;border-radius:8px}
+#waPolicy #waMaster{background:#872b30}
+#waPolicy .check{margin:10px 0}
+#waPolicyNotice:empty{display:none}

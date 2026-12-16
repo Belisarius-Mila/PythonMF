@@ -1,5 +1,21 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
+## Odesílání s předchozím svolením, vývoj 0.8.0
+
+V místním Cockpitu je připraven oddíl **WhatsApp · oprávnění k odesílání**.
+Nejdřív vyber kontakt nebo pojmenovanou skupinu a ulož režim. U automatického
+režimu zaškrtni každý povolený typ. Popisek vyžaduje text, společný výběr více
+souborů vyžaduje navíc více příloh. Video a dokument potřebují i samostatné
+povolení příslušné složky. Celkový vypínač je ve výchozím stavu vypnutý.
+Při zákazu nelze příjemci odeslat nic ani z místního návrhu v konektoru.
+Zákaz neovládá vlastní aplikaci WhatsApp.
+
+Vypnutí automatiky ponechá nastavení příjemců, ale zneplatní už připravené
+automatické pokyny. Zprávu předanou WhatsAppu nelze zpětně zastavit.
+Odebrání skupiny zruší její oprávnění. Opětovné párování kontaktu
+neobnoví starý automatický souhlas.
+[Technický postup a stav ověření](personal_connector_sdk_relay.md).
+
 ## Zpráva bez fotografie, MCP 0.7.0
 
 Požadavek s textem pro jediný ručně spárovaný alias nepotřebuje
