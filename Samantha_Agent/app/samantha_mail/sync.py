@@ -28,8 +28,11 @@ def current(api, mid, *, receipt_mailbox=None):
     if message["id"] != mid:
         raise MailError("protocol")
     row = metadata(message)
-    if row and receipt_mailbox:
-        row["direct"] = receipts.direct(message, row, receipt_mailbox)
+    mailbox = receipt_mailbox or getattr(api, "address", None)
+    if row and isinstance(mailbox, str) and mailbox:
+        row["verified_direct"] = receipts.direct(message, row, mailbox)
+        if receipt_mailbox:
+            row["direct"] = row["verified_direct"]
     return row
 
 

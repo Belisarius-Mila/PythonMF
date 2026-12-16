@@ -4388,3 +4388,20 @@ přes ChatGPT. Zatím je potřeba slíbené výsledky vyřídit ručně.
   odmítnutí, zapnutí a vypnutí volby, otevřený úkol i zamčení.
 - Simulovaný Gmail ověřil oddělené potvrzení a výsledek ve stejném vlákně,
   rodinnou kopii, kontrolu po výpadku a ochranu před opakováním.
+
+## 2026-12-16 13:32 CET — Pošta Samanthy a nová ilustrace
+
+**Hotovo**
+Cockpit odděluje požadovaný výsledek od potvrzení a umožňuje ručně doplnit přehlédnutý úkol. Lokálně lze připravit odpověď s jednou novou ilustrací.
+
+**Rozhodnutí**
+Míla zadal vývoj od rozpoznání prosby po návrat obrázku. Adresy vlastníka se ověřují samostatně. Nová automatika je standardně vypnutá.
+
+**Další krok**
+Po schváleném nasazení ověřit na jednom povoleném námětu skutečný obrázkový výstup.
+
+**Navrhované další kroky**
+Ověřit doručení JPEG a teprve poté případně zapnout automatiku. Vstupní dokumenty zůstávají samostatným tématem.
+
+**Technický důkaz**
+Tři syntetické zprávy správně posoudila Terra. V lokálním WebKitu prošla oprava úkolu, náhled, simulované schválení a zamčení. Žádný skutečný e-mail s obrázkem neodešel.

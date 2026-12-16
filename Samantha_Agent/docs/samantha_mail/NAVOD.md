@@ -22,7 +22,7 @@ Příjem Gmailu byl připojen a vyzkoušen na Macu. Pokud už panel ukazuje při
 
 ### Které údaje opustí Mac
 
-OpenAI přes Codex dostane pro toto posouzení předmět, čas, nejvýše 8 000 znaků textu, příznak zkrácení a povolení k návrhu. V textu mohou být osobní údaje a citované zprávy. Nepřidáváme adresář, hlavičky adres, názvy ani obsah příloh, přihlašovací údaje k účtu nebo další zprávy z vlákna. Používají se kredity účtu ChatGPT. Samotná Terra nemá přístup k účtu Gmail. Po povolení rodinného režimu se navíc dozví, zda jde o ověřenou rodinnou zprávu.
+OpenAI přes Codex dostane pro toto posouzení předmět, čas, nejvýše 8 000 znaků textu, příznak zkrácení a povolení k návrhu. V textu mohou být osobní údaje a citované zprávy. Nepřidáváme adresář, hlavičky adres, názvy ani obsah příloh, přihlašovací údaje k účtu nebo další zprávy z vlákna. Používají se kredity účtu ChatGPT. Samotná Terra nemá přístup k účtu Gmail. Po potvrzení adres dostává také příznak ověřené rodinné zprávy nebo zprávy vlastníka.
 
 Dodržuj [pravidla Google Workspace pro uživatelská data](https://developers.google.com/workspace/workspace-api-user-data-developer-policy). Před zapnutím v účtu pro [Codex](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) vypni v [ovládání dat ChatGPT](https://help.openai.com/en/articles/7730893-data-controls-faq) „Zlepšovat model pro všechny“. Před změnou tohoto nastavení Terru vypni. Cockpit ověřuje shodu účtu a schválené role. Vypnutí tréninku potvrzuje vlastník, samotné připojení údaj neposkytuje. Nejde o záruku nulové retence u poskytovatele. V Cockpitu se hodnocení a návrh ukládají šifrovaně na Macu nejdéle sedm dní a jen po dobu přítomnosti zprávy v přehledu.
 
@@ -30,7 +30,7 @@ Dodržuj [pravidla Google Workspace pro uživatelská data](https://developers.g
 
 - **Pro mě** ukáže důležitou poštu a žádosti o tvou odpověď nebo spolupráci. U rodinných adres Terra vyvolá oznámení jen tehdy, když potřebuje přímo tebe. Na Macu se pokusí zobrazit obecné upozornění bez adresy, předmětu a textu. Zobrazení závisí na nastavení oznámení a soustředění. Nejde o SMS ani o zprávu na telefon.
 - **Ke schválení** ukáže nevyřízené návrhy. Převzatý text uprav a ulož. **Označit za vyřízené** skryje požadavek z pracovního přehledu. Zprávu v Gmailu nezmění.
-- **Otevřené úkoly** zahrnují náročnější rodinné žádosti i úkoly od dalších pisatelů při zapnutém potvrzování. Zařazení do přehledu ani potvrzení příjmu nepředá práci nebo přílohu ChatGPT. Vyřízení zatím vyžaduje ruční práci. Zkontroluj také filtr **Ruční kontrola**.
+- **Otevřené úkoly** zahrnují rozpoznané požadavky na výsledek i při vypnutém potvrzování příjmu. Terra rozeznává informace, řešení a novou ilustraci. U jiné práce je vyřízení zatím ruční. Zkontroluj také filtr **Ruční kontrola**.
 
 ### Odesílání je při instalaci vypnuté
 
@@ -45,7 +45,7 @@ Při zapnuté Terře a připojeném odesílání zvol **Zapnout potvrzení pří
 
 Terra rozliší běžnou poštu, žádost o informace a úkol. U běžné pošty Samantha poděkuje a potvrdí přijetí. U žádosti doplní například „Požadované informace Vám zašlu, jakmile budu mít vše připravené.“ U úkolu přislíbí zaslání řešení. Při chybějícím náhledu může Terra posoudit samotný předmět. Velkou přílohu kvůli tomu nestahuje.
 
-Mimo rodinu odejde jen pevný text se stručným podpisem, bez kopie, citace těla, příloh či párování adresy. Při zapnuté rodinné výjimce dostaneš kopii u ověřené trojice. Běžná rodinná odpověď obsahuje potvrzení rovnou v jednom e-mailu.
+Mimo rodinu se k potvrzení příjmu použije pevný text se stručným podpisem, bez kopie, citace těla, příloh či párování adresy. Při zapnuté rodinné výjimce dostaneš kopii u ověřené trojice. Běžná rodinná odpověď obsahuje potvrzení rovnou v jednom e-mailu.
 
 Potvrzení nezavře úkol ani upozornění. Stav potvrzení a výsledné odpovědi uvidíš v detailu zvlášť. Před zasláním výsledku ověř a případně spáruj adresu, ulož koncept a schval ho. Při nejasném výsledku potvrzení nejprve použij **Ověřit v Odeslané**. Při novější zprávě ve vlákně otevři nejnovější zprávu. Otevřené úkoly kontroluj průběžně, dokud jsou zprávy v přehledu. Platí limity seznamu a vypnutí Terry odstraní její hodnocení i frontu.
 
@@ -58,6 +58,21 @@ Po potvrzení přesné trojice adres a vlastní adresy pro viditelnou kopii je p
 Na běžnou přímou zprávu bez příloh s ověřitelným původem může Samantha odpovědět v původním vlákně. Odpověď dostane jen ověřený pisatel a vlastník v kopii. Terra nesmí měnit adresy. Pokud už jsi uložil vlastní koncept, přišla novější zpráva ve vlákně nebo se změní oprávnění, automatická odpověď se zastaví. Po delším výpadku zkontroluj zmeškané zprávy ručně. Nerozesílají se dodatečně v dávce.
 
 **Vypnout rodinné odpovědi** ponechá ruční párování, schvalování a čtení. Také vypnutí Terry nebo odpojení schránky ukončí automatické odpovědi. Pozastavení zabrání zahájení dalších operací. Probíhající přenos už nelze odvolat.
+
+## Moje adresy a obrázky po nasazení
+
+1. V [Poště Samanthy](http://127.0.0.1:8770/samantha-mail) rozbal nastavení odpovědí a zvol **Zkontrolovat moje adresy**. Nabídka vychází z místního nastavení iCloudu, Seznamu a rodinné kopie. Pouze pokud ti patří všechny zobrazené adresy, zvol **Potvrdit moje adresy**. U každé zprávy se kontroluje také původ a přímé doručení. Kopie se k tvé odpovědi nepřidává.
+2. U dříve posouzené prosby otevři její detail a vyber **Zařadit mezi úkoly**. Původní potvrzení zůstane zachované. Tímto krokem nic neodejde. Použij zprávu s dosud dostupným hodnocením, nejvýše sedm dní starým. Další hodinová kontrola už posouzenou zprávu sama nezpracuje.
+3. Pro vlastní nebo schválenou rodinnou adresu můžeš u otevřeného úkolu doplnit krátký samostatný námět bez osobních údajů. Například „Akvarel rozkvetlého sadu za úsvitu“. Klikni na **Vytvořit obrázek** a potvrď použití kreditů. Zkontroluj motiv, text, adresáta a případnou viditelnou kopii přes **Zkontrolovat obrázek a odpověď**. Tlačítko **Schválit odeslání s obrázkem** vyžaduje ještě potvrzení. Náhled odeslání platí pět minut.
+4. Výsledek drží poštovní modul jen v paměti nejvýše hodinu, do vypnutí funkce nebo restartu. Příjem odpovědi Gmailem vyřadí položku z otevřených úkolů. Při výpadku, jiné poslední zprávě ve vlákně nebo nejistém výsledku zkontroluj úkol i Odeslanou ručně. Automaticky se neopakuje ani generování, ani odeslání.
+
+### Volitelné automatické obrázky
+
+Automatika začíná vypnutá. Při zapnutém potvrzování příjmu, Terře a odesílání vyber **Nastavit automatické obrázky**. Ověř celý seznam příjemců a kopii. Volbou **Zapnout automatické obrázky** schvaluješ pro nové přímé žádosti z těchto adres generování a odpověď s obrázkem bez další kontroly. Rodinná trojice má povinnou kopii vlastníkovi. Při neúplném vstupu, příchozí příloze, vlastním konceptu nebo neověřeném potvrzení se automatické zpracování zastaví. Limit jsou tři automatická zadání během 24 hodin. Další úkol zůstane otevřený.
+
+ChatGPT dostane v oddělené relaci přes App Server pouze krátký popis scény. Generování může čerpat další kredity. Výstupem je jedna nová ilustrace jako JPEG s krátkým pozdravem. Kvalitu ani přesnou shodu motivu strojová kontrola souboru nezaručuje. Přijaté přílohy ani původní zpráva do generátoru nejdou. Změny fotek, tabulek a jiných dokumentů tento krok nepodporuje.
+
+**Vypnout automatické obrázky** zastaví další automatická zadání a zneplatní rozpracované náhledy. Také pozastavení, změna adres a vypnutí potvrzování vyžadují nové zapnutí automatiky. **Zrušit rozpoznávání mých adres** odebere zvláštní postavení vlastníka. Samotné zamknutí panelu ponechá povolenou automatiku v provozu. Odeslané požadavky nelze vzít zpět.
 
 ## Jak otevřít demo po nasazení
 

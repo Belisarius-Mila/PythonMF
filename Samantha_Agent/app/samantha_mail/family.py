@@ -59,6 +59,39 @@ def preview(root):
     return {**group, "fingerprint":check(group, account(root))}
 
 
+def owner_preview(root):
+    """Local account addresses only. The HTTP client never supplies an alias."""
+    from app.email.config import EmailConfigError, load_icloud_mail_config, load_seznam_mail_config
+    mailbox = account(root)
+    addresses = set()
+    members = []
+    if (root / CONFIG).exists():
+        group = preview(root)
+        addresses.add(group["copy"])
+        members = group["members"]
+    for load in (load_icloud_mail_config, load_seznam_mail_config):
+        try:
+            addresses.add(load().address.lower())
+        except EmailConfigError:
+            continue
+    if not addresses or any(not ADDRESS.fullmatch(v) or len(v)>254 or v in [mailbox, *members]
+                            for v in addresses):
+        raise MailError("pairing")
+    values = sorted(addresses)
+    return dict(addresses=values, fingerprint=digest(json.dumps([mailbox, values])))
+
+
+def enable_owners(data, root, fingerprint):
+    setup = owner_preview(root)
+    if setup["fingerprint"] != fingerprint or not data.get("connected"):
+        raise MailError("pairing")
+    data.setdefault("notes", {})["owner_pins"] = [digest(v) for v in setup["addresses"]]
+
+
+def owner(data, row):
+    return digest(row["sender"].lower()) in data.get("notes", {}).get("owner_pins", ())
+
+
 def enable(data, root, fingerprint, now):
     group = preview(root)
     if (group["fingerprint"] != fingerprint or not data.get("outgoing") or not data.get("terra")
@@ -66,6 +99,8 @@ def enable(data, root, fingerprint, now):
         raise MailError("family")
     pins = [digest(v) for v in group["members"]]
     notes = data.setdefault("notes", {})
+    if set(pins).intersection(notes.get("owner_pins", ())):
+        raise MailError("family")
     notes["paired"] = sorted(set(notes.get("paired", ())) | set(pins))
     data["family"] = dict(fingerprint=fingerprint, pins=pins, since=now, generation=secrets.token_hex(16))
 

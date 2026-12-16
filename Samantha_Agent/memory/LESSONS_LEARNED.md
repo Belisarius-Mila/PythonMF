@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-150 — Potvrzení příjmu a vyřízení úkolu v poště
+
+- Problém: správné shrnutí prosby doprovázelo běžné potvrzení a úkol se ztratil.
+- Typ: opakující se
+- Řešení nalezeno: 16122026
+- Řešení: při posouzení samostatně zachytit požadovaný výstup a evidovat ho i bez doručenky. Náprava staršího záznamu nesmí zopakovat potvrzení.
+- Ověření: Terra odlišila dvě prosby o ilustraci od poděkování. Syntetická zkouška zachovala jedinou doručenku až do finální odpovědi.
+
 ### LL-149 — Dva prohlížeče na stejném Macu potřebují odlišné oprávnění
 
 - Problém: kontrola místní adresy a původu sama nerozlišuje uživatele prohlížeče.

@@ -46,7 +46,12 @@ def decorate(row, notes, mid, mailbox):
     address = row["sender"].lower()
     safe = bool(row.get("pairable") and address and address == row["reply"].lower()
                 and address != mailbox.lower())
-    paired = safe and digest(address) in notes.get("paired", ())
+    pinned = digest(address) in notes.get("owner_pins", ())
+    verified = visible.pop("verified_direct", False)
+    visible.pop("direct", None)
+    owner = safe and pinned and bool(verified)
+    paired = owner if pinned else safe and digest(address) in notes.get("paired", ())
+    visible["is_owner"] = owner
     visible.update(pairable=safe, paired=paired, recipient=row["sender"] if paired else "",
                    wish=mid in notes.get("wishes", ()), drafted=mid in notes.get("drafts", {}))
     if paired:
@@ -110,6 +115,8 @@ def edit(action, values, *, mid, row, notes, mailbox, now, cipher):
             if not view["paired"]:
                 raise MailError("pairing")
             paired.discard(fingerprint)
+            if fingerprint in notes.get("owner_pins", ()):
+                notes["owner_pins"].remove(fingerprint)
         notes["paired"] = sorted(paired)
         return {}
     if not row.get("thread"):

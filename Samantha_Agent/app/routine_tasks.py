@@ -57,6 +57,18 @@ def _sources() -> dict[str, Any]:
 def start_data_only_thread(client: Any, context: Path, model: str, instructions: str,
                            *, disabled_features: tuple[str, ...] = (), restrict_read_access: bool = False,
                            ephemeral: bool = True) -> dict[str, Any]:
+    return _isolated_thread(client, context, model, instructions, disabled_features=disabled_features,
+                            restrict_read_access=restrict_read_access, ephemeral=ephemeral, image=False)
+
+
+def start_image_only_thread(client, context, model, instructions, *, disabled_features):
+    """Isolate a single image turn. Never enable image tools on a data-only thread."""
+    return _isolated_thread(client, context, model, instructions, disabled_features=disabled_features,
+                            restrict_read_access=True, ephemeral=True, image=True)
+
+
+def _isolated_thread(client, context, model, instructions, *, disabled_features,
+                     restrict_read_access, ephemeral, image):
     """One isolated context; only per-thread configuration, never global state."""
     context.mkdir(parents=True, exist_ok=True)
     if context.is_symlink() or any(context.iterdir()):
@@ -76,6 +88,8 @@ def start_data_only_thread(client: Any, context: Path, model: str, instructions:
     if any(not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in disabled_features):
         raise ValueError("Neplatná omezení modelového kontextu.")
     overrides.update({f"features.{name}": False for name in disabled_features})
+    if image:
+        overrides["features.image_generation"] = True
     overrides.update({f"mcp_servers.{name}.enabled": False for name in servers})
     skill_roots = client.transport.request("skills/list", {"cwds": [str(context)]}).get("data")
     if not isinstance(skill_roots, list) or any(row.get("errors") for row in skill_roots):

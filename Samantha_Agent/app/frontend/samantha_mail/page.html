@@ -90,6 +90,19 @@
           <button data-action="receipts_on" hidden>Zapnout potvrzení příjmu</button>
           <button data-action="receipts_off" hidden>Vypnout potvrzení příjmu</button>
         </div>
+        <h3>Moje adresy a obrázky</h3>
+        <p>Potvrď, ze kterých účtů píšeš ty. Samantha odpoví na ověřenou adresu odesílatele.
+          Kopii přidává jen u rodinných odpovědí.</p>
+        <div class="actions">
+          <button data-action="owners_preview" hidden>Zkontrolovat moje adresy</button>
+          <button data-action="owners_off" hidden>Zrušit rozpoznávání mých adres</button>
+          <button data-action="pictures_preview" hidden>Nastavit automatické obrázky</button>
+          <button data-action="pictures_off" hidden>Vypnout automatické obrázky</button>
+        </div>
+        <div id="trustSetup" hidden>
+          <p id="trustAddresses"></p>
+          <button id="enableTrust"></button>
+        </div>
         <p id="writerError" role="alert"></p>
       </details>
       <div class="actions" id="queue" aria-label="Čeká na vyřízení" hidden>
@@ -138,7 +151,27 @@
               <small id="reason"></small>
               <p id="proposal"></p>
               <button id="useProposal" hidden>Převzít do konceptu</button>
+              <button id="openTask" hidden>Zařadit mezi úkoly</button>
               <button id="resolveReview" hidden>Označit za vyřízené</button>
+            </section>
+            <section id="pictureTask" aria-label="Obrázek k odpovědi" hidden>
+              <b>Obrázek k odpovědi</b>
+              <p id="pictureState" role="status"></p>
+              <div id="pictureForm" hidden>
+                <label for="pictureBrief">Popis motivu pro ChatGPT</label>
+                <textarea id="pictureBrief" rows="3" maxlength="240" autocomplete="off"
+                  placeholder="Například zahrada za letního rána, akvarel"></textarea>
+                <p>Jen nový obrázek podle popisu bez osobních údajů. Vytvoření může čerpat kredity.
+                  Před odesláním uvidíš obrázek i text odpovědi.</p>
+                <button id="pictureStart">Vytvořit obrázek</button>
+              </div>
+              <button id="picturePreview" hidden>Zkontrolovat obrázek a odpověď</button>
+              <div id="pictureEnvelope" hidden>
+                <canvas id="pictureImage" role="img" aria-label="Příloha odpovědi Samanthy"></canvas>
+                <p id="pictureText"></p>
+                <button id="pictureSend" class="primary">Schválit odeslání s obrázkem</button>
+                <button id="pictureCancel">Zavřít náhled</button>
+              </div>
             </section>
             <div id="text" dir="auto"></div>
             <p id="files"></p>

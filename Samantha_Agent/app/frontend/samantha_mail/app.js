@@ -40,6 +40,11 @@
     metadata: "Zobrazuji jen metadata. Pro obsah je nutné aktivní spojení a povolení náhledu."
   };
   const confirmations = {
+    owners_on: "Patří ti všechny zobrazené adresy? Zapnout jejich rozpoznávání u přímo doručených a ověřených zpráv?",
+    pictures_on: "Povolit pro nové žádosti z uvedených adres tvorbu obrázků přes ChatGPT a automatické odeslání bez dalšího schválení? Maximálně 3 zadání za 24 hodin. Generování může čerpat kredity.",
+    open_task: "Zařadit zprávu mezi otevřené úkoly? Další potvrzení ani odpověď neodejde.",
+    picture_start: "Předat jen tento popis do ChatGPT a vytvořit jeden obrázek? Může to čerpat kredity. Odeslání schválíš zvlášť.",
+    picture_send: "Odeslat zobrazený text a obrázek uvedeným příjemcům?",
     connect_writer: "Povolit samostatné připojení pro odpovědi? V Googlu potvrď pouze čtení a odesílání na účtu Samanthy.",
     family_on: "Potvrzuješ zobrazené adresy a automatické odpovědi s viditelnou kopií od této chvíle?",
     receipts_on: "Potvrzovat nové přímé zprávy i neznámým pisatelům? U úkolu Samantha slíbí pozdější odpověď. Kopie se posílá pouze při zapnutých rodinných odpovědích a jen u rodiny.",
@@ -56,6 +61,73 @@
   let inbox = null;
   let draft = null;
   let familyFingerprint = "", approval = "";
+  let setupAction = "", setupFingerprint = "", pictureApproval = "", previewVersion = 0;
+  function clearTrust() {
+    setupAction = setupFingerprint = "";
+    el("trustSetup").hidden = true;
+    el("trustAddresses").textContent = "";
+  }
+  function clearPicture() {
+    previewVersion++;
+    pictureApproval = "";
+    el("pictureEnvelope").hidden = true;
+    el("pictureImage").width = 0;
+    el("pictureSend").disabled = true;
+    el("pictureText").textContent = "";
+  }
+  el("enableTrust").onclick = () => {
+    if (setupAction && setupFingerprint) request(setupAction, {fingerprint:setupFingerprint});
+  };
+  el("openTask").onclick = () => work("open_task");
+  el("pictureStart").onclick = () => {
+    const brief = el("pictureBrief").value.trim();
+    if (!brief) return el("pictureBrief").focus();
+    if (!dirty()) work("picture_start", {brief});
+  };
+  el("picturePreview").onclick = () => work("picture_preview");
+  el("pictureCancel").onclick = clearPicture;
+  el("pictureSend").onclick = () => {
+    if (pictureApproval && !dirty()) work("picture_send", {approval:pictureApproval});
+  };
+  function showPicture(row, data, action) {
+    const ready = data.mode === "live" && row.review === "ready" && !row.delivery;
+    el("openTask").hidden = !ready || row.task;
+    const visible = ready && row.task && !awaitingCheck(row);
+    el("pictureTask").hidden = !visible;
+    if (!visible || row.picture !== "ready" || !inbox.canSend || dirty()) clearPicture();
+    if (!visible) return;
+    const states = {
+      running:"ChatGPT připravuje obrázek. Výsledek se tu zobrazí po dokončení.",
+      ready:"Obrázek je připravený ke kontrole. Náhled je dostupný nejvýše hodinu, do restartu nebo vypnutí.",
+      expired:"Náhled už není dostupný. Úkol zůstává otevřený.",
+      unknown:"Výsledek generování nelze ověřit. Úkol zůstává otevřený bez dalšího pokusu."
+    };
+    const stop = !inbox.canSend ? "Ověř připojení k odesílání a povolení náhledů."
+      : !(row.is_owner || row.relative) ? "Nejprve ověř svoje nebo rodinné adresy v nastavení odpovědí."
+      : row.drafted || dirty() ? "U této zprávy už upravuješ textovou odpověď." : "";
+    el("pictureState").textContent = stop || states[row.picture] || "Pro novou ilustraci zkontroluj nebo doplň motiv.";
+    el("pictureForm").hidden = Boolean(stop || row.picture);
+    el("picturePreview").hidden = Boolean(stop || row.picture !== "ready");
+    if (action === "picture_preview" && data.operation?.jpeg && !stop) {
+      const op = data.operation;
+      clearPicture();
+      const image = el("pictureImage"), ref = current, version = previewVersion;
+      const bytes = Uint8Array.from(atob(op.jpeg), ch => ch.charCodeAt(0));
+      createImageBitmap(new Blob([bytes], {type:"image/jpeg"})).then(bitmap => {
+        try {
+          if (previewVersion !== version || ref !== current || el("pictureEnvelope").hidden) return;
+          image.width = bitmap.width;
+          image.height = bitmap.height;
+          image.getContext("2d").drawImage(bitmap, 0, 0);
+          pictureApproval = op.approval;
+          el("pictureSend").disabled = false;
+        } finally { bitmap.close(); }
+      }).catch(() => { if (previewVersion === version && current === ref) showError("Obrázek nelze zobrazit."); });
+      el("pictureText").textContent = ["Komu · " + op.recipient, "Kopie · " + (op.copy || "žádná"),
+        "Předmět · " + op.subject, "Příloha · samantha.jpg", "", op.text].join("\n");
+      el("pictureEnvelope").hidden = false;
+    }
+  }
   const sentLabels = {accepted: "Přijato Gmailem", failed: "Gmail odmítl odpověď",
     unknown: "Nejasný výsledek odeslání. Znovu neposíláme."};
   const receiptLabels = {accepted: "Gmail přijal potvrzení příjmu", failed: "Gmail odmítl potvrzení příjmu",
@@ -119,7 +191,8 @@
     control("terra_enable").disabled = !el("trainingOff").checked || pending || Boolean(inbox?.busy);
   };
   const localActions = new Set(["draft","save_draft","discard_draft","pair","unpair","wish",
-    "dismiss_review","preview_reply","approve_reply","check_sent"]);
+    "dismiss_review","preview_reply","approve_reply","check_sent","open_task",
+    "picture_start","picture_preview","picture_send"]);
   const selectedRow = () => inbox?.rows.find(row => row.ref === current);
   const dirty = () => draft && draft.text !== el("draftText").value;
   const mayLeave = () => !dirty() || window.confirm("Zahodit neuložené úpravy konceptu?");
@@ -139,7 +212,7 @@
       : draft.version ? "Uloženo · verze " + draft.version + " · do " + date(draft.until) : "Nový koncept";
     el("saveDraft").disabled = pending || !dirty() || !text.trim() || Boolean(inbox?.busy);
     el("discard").hidden = !draft.version;
-    if (dirty()) clearApproval();
+    if (dirty()) { clearApproval(); clearPicture(); }
     el("previewReply").hidden = !inbox?.canSend || !selectedRow()?.paired || Boolean(selectedRow()?.delivery)
       || selectedRow()?.receipt === "unknown";
     el("previewReply").disabled = pending || dirty() || !draft.revision || Boolean(inbox?.busy);
@@ -217,6 +290,10 @@
     el("filter").value = "all";
   }
   function hideDetail() {
+    clearPicture();
+    el("pictureBrief").value = "";
+    el("pictureState").textContent = "";
+    el("pictureTask").hidden = true;
     closeEditor();
     showAssessment();
     el("occasion").textContent = "";
@@ -252,6 +329,7 @@
     el("gate").hidden = false;
     el("settings").open = false;
     el("terra").open = false;
+    clearTrust();
     clearFamily();
     el("outgoing").open = false;
     for (const id of ["writerStatus","writerError","deliveryState",...Object.keys(queueNames)]) el(id).textContent = "";
@@ -317,6 +395,8 @@
   el("search").oninput = el("filter").onchange = () => renderList(true);
   el("clearFilter").onclick = () => { resetFilter(); renderList(true); el("search").focus(); };
   function displayDetail(row, detail) {
+    clearPicture();
+    el("pictureBrief").value = detail.assessment?.image_brief || "";
     showAssessment(row, detail);
     el("detail").hidden = false;
     el("placeholder").hidden = true;
@@ -351,7 +431,8 @@
     const canRead = ready && !data.paused && (!data.blocked || retryKey) && !data.retry;
     const canSend = canRead && data.outgoing && !data.strict && !data.error;
     el("outgoing").hidden = !ready;
-    const automatic = [data.family && "Rodinné odpovědi s kopií", data.receipts && "Potvrzení příjmu"].filter(Boolean);
+    const automatic = [data.family && "Rodinné odpovědi s kopií", data.receipts && "Potvrzení příjmu",
+      data.pictures && "Automatické obrázky"].filter(Boolean);
     el("writerStatus").textContent = automatic.length ? automatic.join(" · ") + (canSend ? " · aktivní" : " · pozastaveno")
       : data.outgoing ? "Odpovědi · pouze po schválení" : "Odesílání je vypnuté";
     el("writerError").textContent = data.writer_error ? errors[data.writer_error] || errors.outbox
@@ -360,6 +441,22 @@
     control("writer_off").hidden = !data.outgoing;
     control("family_preview").hidden = !canSend || !data.terra || data.family;
     control("family_off").hidden = !data.family;
+    control("owners_preview").hidden = !canRead || data.owners;
+    control("owners_off").hidden = !data.owners;
+    control("pictures_preview").hidden = !canSend || !data.receipts || !(data.family || data.owners) || data.pictures;
+    control("pictures_off").hidden = !data.pictures;
+    if (!canRead || action !== "status") clearTrust();
+    if (["owners_preview","pictures_preview"].includes(action) && data.operation?.fingerprint) {
+      const op = data.operation, mine = action === "owners_preview";
+      setupAction = mine ? "owners_on" : "pictures_on";
+      setupFingerprint = op.fingerprint;
+      el("trustAddresses").textContent = mine ? op.addresses.join("\n") :
+        [op.owners.length && "Moje adresy bez kopie\n" + op.owners.join("\n"),
+         op.members.length && "Rodinné adresy\n" + op.members.join("\n") + "\nKopie · " + op.copy,
+         "Jen nové přímé žádosti o jednu ilustraci bez příloh. Do ChatGPT půjde krátký popis. Po potvrzení příjmu odejde výsledek automaticky. Nejvýše 3 zadání za 24 hodin."].filter(Boolean).join("\n\n");
+      el("enableTrust").textContent = mine ? "Potvrdit moje adresy" : "Zapnout automatické obrázky";
+      el("trustSetup").hidden = false;
+    }
     control("receipts_on").hidden = !canSend || !data.terra || data.receipts || Boolean(data.writer_error);
     control("receipts_off").hidden = !data.receipts;
     if (!canSend || data.family || action === "family_off") clearFamily();
@@ -416,12 +513,14 @@
         showAssessment(selected);
       }
       el("useProposal").disabled = busy;
+      showPicture(selected, data, action);
       el("resolveReview").hidden = !(selected.attention || selected.approval || selected.manual || selected.task);
       el("verifyDelivery").hidden = !canSend || !awaitingCheck(selected);
       if (selected.delivery || awaitingCheck(selected) || !canSend) clearApproval();
       const note = [receiptLabels[selected.receipt], sentLabels[selected.delivery],
         selected.task && selected.receipt === "accepted" && promised[selected.receipt_kind],
-        selected.task && "Úkol čeká na vyřízení. Přílohy zůstávají v Gmailu.",
+        selected.is_owner && "Ověřená adresa vlastníka",
+        selected.task && "Úkol čeká na vyřízení.",
         selected.notification_failed && "Oznámení na Macu se nepodařilo zobrazit.",
         selected.attention && "Tato zpráva vyžaduje tvoji pozornost.",
         selected.manual && "Odpověď vyžaduje ruční kontrolu."].filter(Boolean).join(" · ");
@@ -434,7 +533,7 @@
     }
     clearTimeout(timer);
     if (busy || (ready && !data.paused && !data.blocked)) {
-      timer = setTimeout(() => request("status"), busy ? 1000 : 30000);
+      timer = setTimeout(() => request("status"), busy ? 1000 : selected?.picture === "running" ? 3000 : 30000);
     }
   }
   async function request(action, extra = {}) {
@@ -450,6 +549,7 @@
       extra.confirm = true;
     }
     if (leave) { current = ""; hideDetail(); }
+    if (action !== "status") clearPicture();
     if (!["status","preview_reply"].includes(action)) clearApproval();
     const version = epoch;
     pending = true;

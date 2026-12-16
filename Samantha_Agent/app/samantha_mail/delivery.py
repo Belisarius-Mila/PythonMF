@@ -1,5 +1,6 @@
 """One at-most-once writer, with separate records for receipts and final answers."""
 import base64
+import hashlib
 import json
 import re
 import secrets
@@ -9,7 +10,7 @@ from email.parser import BytesParser
 from email.utils import formatdate
 
 from app.file_persistence import atomic_write_json
-from . import drafts, family, receipts, MailError
+from . import drafts, family, illustration, receipts, MailError
 from .gmail import Writer
 from .local import account, digest, read_private
 from .message import headers, metadata, clean
@@ -31,18 +32,33 @@ def reference(part):
 
 
 def body_digest(message):
-    if (message.is_multipart() or message.get_content_type() != "text/plain"
-            or any(len(message.get_all(key, [])) > 1 for key in
+    if (any(len(message.get_all(key, [])) > 1 for key in
                    ("From", "To", "Cc", "Subject", "Message-ID", "In-Reply-To", "References"))
-            or message.get_all("Bcc")):
+            or message.get_all("Bcc") or message.defects):
         raise MailError("unverified")
     values = [str(message.get(k, "")) for k in (
         "From","To","Cc","Subject","Message-ID","In-Reply-To","References")]
-    values.append(message.get_content().replace("\r\n","\n").rstrip("\n"))
+    text = message
+    if message.is_multipart():
+        parts = list(message.iter_parts())
+        if message.get_content_type() != "multipart/mixed" or len(parts) != 2:
+            raise MailError("unverified")
+        text, image = parts
+        if (image.get_content_type() != "image/jpeg" or image.get_content_disposition() != "attachment"
+                or image.get_filename() != illustration.FILENAME or image.is_multipart() or image.defects
+                or len(image.get_all("Content-Disposition", [])) != 1):
+            raise MailError("unverified")
+        raw = image.get_payload(decode=True)
+        if not raw or len(raw) > illustration.MAX_JPEG or image.defects:
+            raise MailError("unverified")
+        values.append(["image/jpeg", illustration.FILENAME, hashlib.sha256(raw).hexdigest()])
+    if text.get_content_type() != "text/plain" or text.is_multipart() or text.get_content_disposition():
+        raise MailError("unverified")
+    values.append(text.get_content().replace("\r\n","\n").rstrip("\n"))
     return digest(json.dumps(values))
 
 
-def compose(mailbox, row, part, text, copy, op, now, auto):
+def compose(mailbox, row, part, text, copy, op, now, auto, *, picture=None):
     original = reference(part)
     refs = headers(part, "References")
     previous = refs[0].split() if len(refs)==1 else []
@@ -64,6 +80,11 @@ def compose(mailbox, row, part, text, copy, op, now, auto):
         msg["Auto-Submitted"] = "auto-replied"
         msg["X-Auto-Response-Suppress"] = "All"
     msg.set_content(text, charset="utf-8", cte="base64")
+    if picture is not None:
+        if not picture.startswith(b"\xff\xd8\xff") or len(picture) > illustration.MAX_JPEG:
+            raise MailError("unverified")
+        msg.add_attachment(picture, maintype="image", subtype="jpeg", filename=illustration.FILENAME)
+        msg.set_boundary("samantha-" + op)
     wire = msg.as_bytes()
     return dict(raw=base64.urlsafe_b64encode(wire).decode(), threadId=row["thread"]), msg
 
@@ -101,11 +122,15 @@ class Delivery:
                 return sent
         return None
 
-    def source(self, mail, data, mid, writer, *, auto, receipt=False, prior=None):
+    def source(self, mail, data, mid, writer, *, auto, receipt=False, prior=None, picture=False):
         mailbox = account(mail.root)
         original = data["rows"][mid]
         current = writer.message(mid)
         row = metadata(current)
+        if row and (picture or family.owner(data, row)):
+            row["verified_direct"] = receipts.direct(current, row, mailbox)
+            if not row["verified_direct"]:
+                raise MailError("unverified")
         if (not row or current["id"] != mid or not row["thread"]
                 or any(row[k] != original.get(k) for k in ("thread","sender","reply","utc","subject"))
                 or (not receipt and not drafts.decorate(row, data["notes"], mid, mailbox)["paired"])):
@@ -162,7 +187,7 @@ class Delivery:
             op, created = secrets.token_hex(16), now
         else:
             pending = self.pending.pop(key, None)
-            if (not pending or pending["ref"] != mail._ref(data, mid) or now >= pending["until"]
+            if (not pending or pending.get("ref") != mail._ref(data, mid) or now >= pending["until"]
                     or pending["revision"] != draft["revision"] or not isinstance(fields["approval"], str)
                     or not secrets.compare_digest(pending["approval"], fields["approval"])):
                 raise MailError("expired")

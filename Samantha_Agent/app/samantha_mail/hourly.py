@@ -25,6 +25,7 @@ def enable(data, binding, now):
 
 
 def disable(data):
+    data.pop("pictures", None)
     data.pop("family", None)
     data.pop("receipts", None)
     state = data.pop("terra", {})
@@ -92,6 +93,8 @@ def allowed(data, mid, mailbox):
 def binding(data, mid):
     row = data["rows"][mid]
     return (data.get("family", {}).get("generation"), data.get("receipts", {}).get("generation"),
+            tuple(data.get("notes", {}).get("owner_pins", ())),
+            data.get("pictures", {}).get("generation"),
             row["thread"], row["sender"], row["reply"], row["subject"], row["utc"])
 
 
@@ -161,6 +164,7 @@ class Hourly:
             return {}
         row = data["rows"][mid]
         mailbox = account(mail.root)
+        owner = family.owner(data, row) and row["pairable"] and bool(row.get("verified_direct"))
         candidate = row.pop("direct", False) and receipts.permits(data, mid, row, mailbox, mail.clock())
         if detail.get("notice") or not detail.get("text", "").strip():
             if not candidate or not row["subject"] or detail.get("notice") not in (None, "large"):
@@ -182,6 +186,8 @@ class Hourly:
         source = dict(subject=row["subject"], date=datetime.fromtimestamp(row["utc"], drafts.PRAGUE).isoformat(),
                       text=detail["text"], truncated=detail["truncated"], family=authenticated,
                       allow_proposal=allowed(data, mid, mailbox) and not detail["truncated"] and not files)
+        if owner:
+            source["owner"] = True
         return dict(source=source, thread=row["thread"], mailbox=mailbox, binding=data["terra"]["binding"],
                     relative=relative, files=files, authority=binding(data, mid), candidate=candidate,
                     create=not any("box" in e for e in data["terra"]["entries"].values()))
@@ -255,13 +261,23 @@ class Hourly:
                     unchanged = job["authority"] == binding(data, mid)
                     same_family = job["source"]["family"] and unchanged
                     receipt = receipts.kind(result) if job["candidate"] and unchanged else ""
-                    answer = (same_family and not job["files"] and bool(result.get("proposal"))
+                    requested = result.get("deliverable", "none") != "none"
+                    answer = (same_family and not requested and not job["files"] and bool(result.get("proposal"))
                               and result.get("handling") == "routine" and result["decision"] == "reply"
                               and result.get("receipt") != "skip"
                               and (not data.get("receipts") or receipt == "message"))
                     automatic = bool((answer or receipt) and not data.get("notes", {}).get("drafts", {}).get(mid))
                     entry.update(alerts.classify(result, job["relative"]))
-                    entry["task"] = (entry["task"] and same_family) or receipt in receipts.TASKS
+                    # The work survives even when no acknowledgement can be sent.
+                    entry["task"] = bool(requested or (entry["task"] and same_family)
+                                         or receipts.kind(result) in receipts.TASKS
+                                         or (result.get("kind") == "request" and result["decision"] == "reply"
+                                             and result.get("receipt") == "message" and not answer))
+                    entry["image"] = result.get("deliverable") == "image"
+                    entry["safe_image"] = bool(entry["image"] and unchanged and job["candidate"]
+                        and not job["files"] and not job["source"]["truncated"]
+                        and result.get("handling") in {"routine","chatgpt"}
+                        and (same_family or job["source"].get("owner")))
                     alert = entry["attention"]
                     entry.update(automatic=automatic, acknowledge=bool(receipt), answer=answer,
                                  manual=(job["relative"] or bool(receipt)) and not entry["task"])
@@ -283,6 +299,8 @@ class Hourly:
             if automatic:
                 mail.command("auto_reply", mid, scheduled=True,
                              fields={"consent":consent, "authority":job["authority"]})
+                if entry.get("safe_image"):
+                    mail.pictures.after_receipt(mail, mid, consent, job["authority"])
         except MailError as error:
             if error.code != "busy":
                 mail.failure = error.code

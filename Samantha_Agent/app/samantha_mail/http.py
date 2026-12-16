@@ -5,12 +5,12 @@ import time
 from http.server import ThreadingHTTPServer
 
 from app.cockpit_frontend import load_frontend_page
-from . import delivery, drafts, MailError
+from . import delivery, drafts, pictures, MailError
 from .local import redeem
 from .service import CONTROLS, MailService
 
 CONFIRM = {"disconnect", "clear", "content", "connect_writer"}
-REQUIRES_REF = set(drafts.FIELDS) | set(delivery.FIELDS) | {"dismiss_review"}
+REQUIRES_REF = set(drafts.FIELDS) | set(delivery.FIELDS) | set(pictures.FIELDS) | {"dismiss_review", "open_task"}
 PRIVATE_FIELDS = {**drafts.FIELDS, **delivery.FIELDS, **CONTROLS}
 
 

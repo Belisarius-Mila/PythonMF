@@ -1,5 +1,9 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-16 13:32 CET — Pošta Samanthy, obrázek v odpovědi
+
+Lokálně opraven vznik úkolu nezávisle na potvrzení, doplněna kontrola adres vlastníka a nová ilustrace v odpovědi. Ověřeno na syntetické poště včetně ručního průchodu WebKitem a tří posouzení skutečnou Terrou. Generátor i odeslání obrázku simulované. Žádné změny živé schránky ani aktivace. Po samostatném vydání ověřit vlastní adresy a na jedné schválené zprávě nejprve vytvořit náhled. Starou prosbu lze zařadit mezi úkoly ručně. Žádná opakovaná doručenka. Automatické generování čerpá kredity a potřebuje samostatné zapnutí.
+
 ## 2026-12-15 22:55 CET — Pošta Samanthy, potvrzování příjmu místně
 
 Nová volba pro přímou poštu všech ověřitelných odesílatelů. Běžná rodinná

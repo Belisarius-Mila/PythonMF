@@ -5,7 +5,7 @@ import threading
 import time
 
 from app.file_persistence import FileLockTimeoutError, atomic_write_json, exclusive_file_lock
-from . import delivery, demo, drafts, family, hourly, MailError, MAX_SIZE, ROOT
+from . import delivery, demo, drafts, family, hourly, pictures, MailError, MAX_SIZE, ROOT
 from .gmail import Gmail
 from .local import Keychain, account, digest, private_directory, read_private
 from .message import in_inbox, preview
@@ -14,6 +14,10 @@ from .sync import current, retain, synchronize
 BLOCKED = {"account", "scope", "consent", "state", "reauth", "keychain", "client", "private"}
 JOBS = {"connect", "refresh", "more", "connect_writer"}
 CONTROLS = {"terra_enable": {"confirm","training_off"}, "family_preview": set(),
+            "owners_preview": set(), "owners_on": {"fingerprint","confirm"}, "owners_off": set(),
+            "open_task": {"confirm"},
+            "pictures_preview": set(), "pictures_on": {"fingerprint","confirm"}, "pictures_off": set(),
+            **pictures.FIELDS,
             "family_on": {"fingerprint","confirm"}, "family_off": set(), "writer_off": set(),
             "receipts_on": {"confirm"}, "receipts_off": set(), "dismiss_review": set()}
 AUTOMATIONS = ("family", "receipts")
@@ -40,6 +44,7 @@ class MailService:
         self.notebook = drafts.Notebook(draft_vault)
         self.reviewer = reviewer or hourly.Hourly()
         self.outbox = outbox or delivery.Delivery()
+        self.pictures = pictures.Pictures()
         self.session_until = 0
         self.guard = threading.Lock()
         self.idle = threading.Event()
@@ -81,6 +86,7 @@ class MailService:
             notes = data.get("notes", {})
             ledger = self.outbox.records(self)
             result.update(outgoing=bool(data.get("outgoing")), family=bool(data.get("family")),
+                          owners=bool(notes.get("owner_pins")), pictures=bool(data.get("pictures")),
                           receipts=bool(data.get("receipts")),
                           writer_error=data.get("writer_error", ""))
             if state := data.get("terra"):
@@ -91,6 +97,8 @@ class MailService:
                           error=self.failure or data["error"], blocked=data["error"] in BLOCKED,
                           retry=data["retry"] if data["retry"] > self.clock() else 0)
         result["rows"] = [dict(drafts.decorate(row, notes, mid, result["mailbox"]),
+                               picture=self.pictures.status(data, mid, self.clock()),
+                               relative=family.member(data, row),
                                **(self.reviewer.flags(data, mid, ledger.get(self.outbox.key(data, mid), {}),
                                                       ledger.get(self.outbox.key(data, mid, receipt=True), {}))
                                   if mode == "live" and data.get("owner") else {"review": ""}),
@@ -112,6 +120,10 @@ class MailService:
                     data = self._load()
                     retain(data, now)
                     atomic_write_json(self.path, data)
+            if self.pictures.cache:
+                # Do not expire a newly created candidate using an older snapshot.
+                with exclusive_file_lock(self.root / "transaction", timeout=0):
+                    self.pictures.prune(self._load(), now)
             if (data["mode"] == "live" and data["connected"] and not data["paused"]
                     and data["error"] not in BLOCKED and now >= data["retry"]):
                 if now >= self.hold_until and (now >= data["due"] or hourly.due(data, now)):
@@ -161,7 +173,11 @@ class MailService:
                 self.hold_until = self.clock() + 300
             private_directory(self.root)
             with exclusive_file_lock(self.root / "transaction", timeout=0):
-                return self._transaction(action, ref, scheduled, fields)
+                response = self._transaction(action, ref, scheduled, fields)
+            if action == "picture_start":
+                self.pictures.launch(self, response)
+                return {}
+            return response
         except FileLockTimeoutError:
             if interactive:
                 raise MailError("busy") from None
@@ -186,20 +202,52 @@ class MailService:
         data, response, code = dict(old), {}, ""
         try:
             if action in {"disable","disconnect","pause","clear","strict","terra_disable","family_on",
-                          "family_off","receipts_on","receipts_off","writer_off","unpair","pair","connect_writer"}:
+                          "family_off","receipts_on","receipts_off","writer_off","unpair","pair","connect_writer",
+                          "owners_on","owners_off","open_task","pictures_on","pictures_off","dismiss_review",
+                          "picture_start","save_draft","discard_draft"}:
                 self.outbox.pending.clear()
             if action in CONTROLS and (data["mode"] != "live" or set(fields or {}) != CONTROLS[action]
                     or ("confirm" in CONTROLS[action] and fields["confirm"] is not True)):
                 raise MailError("invalid")
-            if action in delivery.FIELDS:
+            if action in pictures.FIELDS:
+                if now >= self.session_until:
+                    raise MailError("expired")
+                mid, _ = self._resolve(data, ref)
+                if action == "picture_start":
+                    response = self.pictures.reserve(self, data, mid, fields["brief"])
+                else:
+                    response = self.pictures.deliver(self, data, mid, action, fields)
+            elif action == "pictures_preview":
+                response = pictures.setup(data, self.root)
+            elif action == "pictures_on":
+                pictures.enable(self, data, fields["fingerprint"])
+            elif action == "pictures_off":
+                data.pop("pictures", None)
+            elif action in delivery.FIELDS:
                 mid, _ = self._resolve(data, ref)
                 response = self.outbox.apply(self, data, action, mid, fields or {})
-            elif action == "dismiss_review":
+            elif action in {"dismiss_review", "open_task"}:
                 mid, _ = self._resolve(data, ref)
                 entry = data.get("terra", {}).get("entries", {}).get(digest(mid))
                 if not entry or (entry["state"] != "ready" and not entry.get("task")):
                     raise MailError("expired")
-                entry["closed"] = True
+                if action == "open_task":
+                    if (entry.get("thread") != data["rows"][mid].get("thread")
+                            or self.outbox.key(data, mid) in self.outbox.records(self)):
+                        raise MailError("changed")
+                    entry.update(task=True, closed=False, manual=True)
+                else:
+                    entry["closed"] = True
+                    item = entry.get("picture", {})
+                    if item.get("state") in {"running", "ready"}:
+                        item["state"] = "expired"
+                        self.pictures.cache.pop(item["token"], None)
+            elif action == "owners_preview":
+                response = family.owner_preview(self.root)
+            elif action == "owners_on":
+                family.enable_owners(data, self.root, fields["fingerprint"])
+            elif action == "owners_off":
+                data.get("notes", {}).pop("owner_pins", None)
             elif action == "family_preview":
                 response = family.preview(self.root)
             elif action == "family_on":
@@ -243,6 +291,12 @@ class MailService:
                                              else delivery.signature(self.root))
             else:
                 response = self._apply(data, action, ref, scheduled)
+            if action in {"disable","disconnect","clear","strict","terra_disable","owners_on","owners_off",
+                          "family_on","family_off","receipts_off","writer_off","unpair","pause","pictures_off",
+                          "connect_writer"}:
+                data.pop("pictures", None)
+                data["picture_epoch"] = secrets.token_hex(16)
+                self.pictures.cache.clear()
         except Exception as exc:
             error = exc if isinstance(exc, MailError) else MailError("protocol")
             code = error.code
@@ -386,7 +440,8 @@ class MailService:
                     or self.clock() < data["retry"] or not data["connected"]):
                 return {"notice": "metadata"}
             api = self._ready()
-            mailbox = account(self.root) if reviewing and data.get("receipts") else None
+            mailbox = account(self.root) if ((reviewing and data.get("receipts"))
+                                              or data.get("notes", {}).get("owner_pins")) else None
             row = current(api, mid, receipt_mailbox=mailbox)
             if not row:
                 data["rows"].pop(mid)

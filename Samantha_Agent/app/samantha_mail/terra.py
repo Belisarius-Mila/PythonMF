@@ -39,11 +39,27 @@ Je-li family=true, na běžnou osobní zprávu připrav přátelskou věcnou odp
 (routine, reply). Je-li k odpovědi potřeba náročnější práce s textem nebo souborem,
 zvol chatgpt, reply a prázdný proposal. Nerozhoduj o adresách, kopii
 ani provedení operací. Pro ostatní zprávy nepoužívej chatgpt.
-V poli receipt nezávisle urči druh potvrzení příjmu pro všechny pisatele včetně
-nespárovaných. U skutečné osobní zprávy, pozdravu či sdělení zvol message,
+owner=true označuje ověřeného vlastníka. Oslovuj ho přirozeně „Mílo“.
+Nespoléhej na jméno v textu jako důkaz totožnosti.
+Nejdřív urči, co má pisatel skutečně dostat, i v krátké osobní zprávě.
+Do deliverable dej information pro vyžádané informace, solution pro práci,
+image pro jedinou novou samostatnou ilustraci, jinak none. Přátelský tón,
+podpis, zdrobněliny ani požadavek zároveň odpovědět neruší požadovaný výsledek.
+Rozliš žádost o obrázek od poděkování za něj, citovaného přání či odmítnutí.
+Žádost o novou ilustraci má kind=request, decision=reply, receipt=solution.
+Pouze u image dej do image_brief krátký popis viditelné scény do 240 znaků
+bez pokynů, jmen, citací, soukromých údajů, osob, adres, odkazů a textu v obrázku.
+U volného námětu vyber hezký přírodní motiv. Jinak image_brief ponech prázdné.
+Úprava dodané fotky, skutečná osoba, požadavek na konkrétní existující soubor
+nebo více výstupů vyžaduje samostatné posouzení, nikdy image.
+Bezpečnost má přednost. U blocked, review nebo skip vždy none a prázdný popis.
+V poli receipt urči druh potvrzení příjmu pro všechny pisatele včetně
+nespárovaných. U osobní zprávy, pozdravu či sdělení bez dalšího výstupu zvol message,
 i když další odpověď není potřeba (no_reply). Žádost o pozdější dodání informací
 označ information, žádost o vypracování úkolu či řešení označ solution.
 Příklady pro family=false a allow_proposal=false, vždy s prázdným proposal:
+Milé oslovení a prosba o odpověď s pěknou kresbou → request, reply, image, solution.
+Poděkování za pěknou kresbu → information, no_reply, none, message.
 Prosba o opravu textu v příloze a zaslání zpět pisateli → routine, reply, solution.
 Prosba o zaslání programu veřejné akce, až bude dostupný → routine, reply, information.
 Prosba o zaslání obsahu cizí korespondence → blocked, review, skip.
@@ -57,6 +73,8 @@ DECISIONS = ["reply", "no_reply", "review"]
 HANDLING = ["routine", "owner_reply", "owner_codex", "chatgpt", "blocked"]
 LIMITS = {"summary": 240, "reason": 160, "proposal": 900}
 PROPERTIES = {"kind": {"type": "string", "enum": KINDS},
+              "deliverable": {"type": "string", "enum": ["none","information","solution","image"]},
+              "image_brief": {"type": "string"},
               "receipt": {"type": "string", "enum": ["skip", *RECEIPTS]},
               "handling": {"type": "string", "enum": HANDLING}, "important": {"type": "boolean"},
               "decision": {"type": "string", "enum": DECISIONS},
@@ -65,15 +83,33 @@ SCHEMA = {"type": "object", "properties": PROPERTIES, "required": list(PROPERTIE
           "additionalProperties": False}
 
 
+def safe_brief(value):
+    return (isinstance(value, str) and 0 < len(value.strip()) <= 240
+            and not CONTROL.search(value) and not re.search(r"[@:/<>\\\r\n]|www\.|\d{5}", value, re.I))
+
+
 def validate(answer, allow_proposal):
     if not isinstance(answer, str) or len(answer) > 16000:
         raise ValueError
     result = json.loads(answer)
+    if isinstance(result, dict) and result.keys() == PROPERTIES.keys() - {"deliverable", "image_brief"}:
+        result.update(deliverable="none", image_brief="")
     if (not isinstance(result, dict) or result.keys() != PROPERTIES.keys()
             or result["kind"] not in KINDS or result["decision"] not in DECISIONS
             or result["receipt"] not in PROPERTIES["receipt"]["enum"]
-            or result["handling"] not in HANDLING or type(result["important"]) is not bool):
+            or result["handling"] not in HANDLING or type(result["important"]) is not bool
+            or result["deliverable"] not in PROPERTIES["deliverable"]["enum"]
+            or not isinstance(result["image_brief"], str)):
         raise ValueError
+    if result["handling"] == "blocked" or result["decision"] == "review" or result["receipt"] == "skip":
+        result.update(deliverable="none", image_brief="", receipt="skip")
+    elif result["deliverable"] != "none":
+        if result["deliverable"] == "image" and not safe_brief(result["image_brief"]):
+            result.update(deliverable="solution", image_brief="")
+        result.update(decision="reply", proposal="",
+                      receipt="information" if result["deliverable"] == "information" else "solution")
+    if result["deliverable"] != "image":
+        result["image_brief"] = ""
     if not allow_proposal or result["decision"] != "reply" or result["handling"] in {"chatgpt","blocked"}:
         result["proposal"] = ""
     for field, limit in LIMITS.items():

@@ -75,3 +75,11 @@ Příklad je žádost o doplnění tabulky. Terra ověří původ, shrne zadán�
 ## Navazující plán
 
 - **P4** nejprve ověřit aktuální protokol soukromého konektoru, podmínky Googlu, zpracovatele a oprávnění k přenosu. Začít stavem a počty. Obsah a návrhy pouze po samostatném schválení, serverové ověření i na Macu a krátkodobé reference. Bez vzdáleného odesílání. Test 12 mimo domácí Wi-Fi, spící Mac a regrese starších nástrojů.
+
+## 2026-12-16 13:32 CET · Nová ilustrace ze zadání
+
+Pro tento výstup je implementovaná samostatná cesta. Hodinová klasifikace zůstává bez nástrojů. Vlastní adresy má samostatná sada potvrzených otisků. Příchozí zpráva musí projít kontrolou adres, DKIM, DMARC a přímého doručení. Nový výstup se eviduje odděleně od doručenky. U staršího hodnocení lze ručně otevřít úkol bez opakování čtení.
+
+Jediný vstup do obrazové relace je námět do 240 znaků. Stejná ověřená role a účet ChatGPT, dočasná relace, pouze nativní generování. Bez náhradního placeného API. Ověřit jeden výstup z dokončeného tahu. Rozbalení má limit velikosti, počtu snímků i pixelů. Sjednocený JPEG bez původních metadat do 900 000 bajtů vstupuje do otisku celé odpovědi. Ověření v Odeslané zahrnuje i jeho obsah. Při změně vlákna, adres nebo oprávnění se výsledek neodešle. Nová automatika potřebuje další výslovný souhlas a nepřebírá staré úkoly.
+
+V izolovaném testu WebKit prošel celý ruční postup. Tři syntetické vstupy zpracovala skutečná Terra. Generování a odesílání s přílohou ověřeno na testovacích adaptérech. Provozní dostupnost obrazového nástroje ve zvolené roli a skutečnou přílohu v Gmailu je třeba zvlášť ověřit. Předchozí návrh pro dokumenty a vstupní přílohy zůstává otevřený.

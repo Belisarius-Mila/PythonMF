@@ -1,3 +1,9 @@
+## 2026-12-16 13:32 CET — Pošta Samanthy, úkol a ilustrace
+
+Provoz původní verze ověřen přijetím potvrzení. Zjištěný rozpor mezi správným shrnutím a pouhým potvrzením řeší samostatný údaj o požadovaném výsledku. Úkol může vzniknout i bez povolené doručenky. Ruční oprava starého posouzení nemá vedlejší účinky na Gmail. Rozpoznání vlastních adres je oddělené od trojice s kopií a od běžného párování.
+
+Nová lokální cesta umí vytvořit jednu novou ilustraci z krátkého popisu v oddělené obrazové relaci účtu ChatGPT a zkontrolovat JPEG, adresy, poslední zprávu, doručenku a otisk před odesláním. Ručně s náhledem nebo pro nové zprávy po zvláštním zapnutí. Tři automatická zadání za 24 hodin jsou výchozí omezení této verze. WebKit a simulované adaptéry ověřeny, tři syntetické klasifikace skutečnou Terrou. Živý obrazový tah, příloha v Gmailu, nasazení a zapnutí čekají. Viz NAVOD.md.
+
 ## 2026-12-15 22:55 CET — Pošta Samanthy, potvrzení každé přímé zprávy
 
 Míla rozšířil automatiku o slušné potvrzení příjmu i mimo rodinu. U úkolu

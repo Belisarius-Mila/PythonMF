@@ -207,4 +207,4 @@ class Writer(Gmail):
         mid = rows[0]["id"]
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", mid):
             return None
-        return self._get("messages/" + mid, format="raw", fields="id,threadId,labelIds,raw")
+        return self._get("messages/" + mid, format="raw", fields="id,threadId,labelIds,raw", limit=2_000_000)
