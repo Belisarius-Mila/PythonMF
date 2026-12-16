@@ -1,5 +1,30 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Ověření vlastního účtu a další příjemci dne 16. 12. 2026
+
+Vydání 0.8.0 proběhlo na Macu (7b86d8df) i v soukromém MCP
+(bcc2ff40, verze nasazení 10). Dřívější záznam o přípravě vydání níže
+je historický. Nový přehled oprávnění a diagnostika jsou zatím lokální.
+Změna nevyžaduje nové párování Macu a nemění rozhraní MCP.
+
+Akce `wa_check_self` ve stávající místní cestě control přijímá jen
+název akce a výslovné potvrzení. Platí ochrana původu, místní přístup,
+zapnutý konektor a stejný výlučný zámek jako pro odesílání.
+Adaptér dostává jen argument `--check-self` se zavřeným standardním
+vstupem. Nepřijímá text ani cíl a nevytváří návrh, účtenku ani oprávnění.
+
+Na odemčeném Macu otevři vlastní chat. Adaptér v české aplikaci WhatsApp
+porovná profilové číslo s jediným výsledkem hledání v nabídce Nový chat,
+jméno profilu se značkou vlastníka a s kartou kontaktu. Zkontroluje i
+zachování původního textu. Číslo ani text nevrací. U jiného příjemce
+musí karta obsahovat přesné spárované číslo. Výběr podle názvu nestačí.
+
+Při odesílání čistého textu se v nové odchozí zprávě kontroluje obsah
+po bajtech včetně odstavců a emoji. Značky směru písma doplněné aplikací
+se rozlišují pouze kolem úvodního štítku. Samotné zobrazení zprávy
+ve vlastním chatu bez potvrzeného stavu neprokazuje odeslání. Tato
+diagnostika nemůže nahradit fyzickou přejímku odesílání.
+
 ## Vývoj 0.8.0 dne 16. 12. 2026
 
 Předchozí verze 0.7.0 je nasazená. Následující změny nejsou aktivované.

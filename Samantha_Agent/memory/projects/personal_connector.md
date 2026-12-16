@@ -1,5 +1,29 @@
 # Samantha Personal Connector
 
+## 2026-12-16 16:01 CET — WhatsApp, nastavení dalších příjemců
+
+**Stav**
+Mac 0.8.0 vydán z 7b86d8df, soukromé MCP 0.8.0 z bcc2ff40. Živý ping
+potvrdil připojený Mac. Místní vypínač je zapnutý. Přejímka odesílání
+stále chybí. Nová úprava v pracovní kopii Data je zatím lokální.
+Cockpit ukazuje režim každého spárovaného příjemce. Volba pouze textu
+platí až po uložení pro jednoho příjemce. Vyhledávání, párování a
+automatické odesílání zůstávají oddělené.
+
+**Ověření**
+Prošlo 122 testů Pythonu pro WhatsApp a HTTP, 14 testů rozhraní a
+samostatná zkouška pravidel Swiftu pro čísla a důkazy odeslání.
+V izolovaném Cockpitu na Macu se skutečným WhatsAppem 26.49.74 proběhlo
+ověření vlastního účtu bez odeslání. Finální sestavení prošlo za 16 s. Kontrola zachovala rozepsaný text.
+Žádný další příjemce nezískal oprávnění a nevznikl doklad o přejímce.
+
+**Rizika a další krok**
+Ovládání v popředí závisí na českém rozhraní WhatsAppu. Při ztrátě
+zaměření nebo nejisté identitě se zastaví. Pro další příjemce určit
+konkrétní rozsah souhlasu. K přejímce je nutná samostatně odsouhlasená
+zkouška skutečného odeslání a ověření výsledku. Vlastní zpráva bez
+potvrzení stavu nestačí. Nejisté odeslání se nesmí opakovat.
+
 ## 2026-12-16 14:25 CET — WhatsApp 0.8.0, oprávnění k odesílání
 
 **Stav**

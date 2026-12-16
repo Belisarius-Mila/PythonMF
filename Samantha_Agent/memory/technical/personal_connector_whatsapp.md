@@ -1,5 +1,19 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
+## Nastavení dalších příjemců, místní změna 16. 12. 2026
+
+V oddílu **Komu může Samantha psát** najdi příjemce a zvol **Upravit**.
+Pokud chybí, použij **Spárovat další kontakt** a ověř telefonní číslo.
+Výchozím režimem je ruční potvrzení. Pro samostatné textové zprávy
+vyber **Nastavit pouze text** a **Uložit oprávnění příjemce**. Tím u tohoto
+příjemce nahradíš dosavadní výběr včetně případných příloh. Ostatní
+příjemci se nezmění. Stejně můžeš oprávnění odvolat nebo vše zakázat.
+
+**Kontrola vlastního chatu na Macu** vyžaduje otevřené Moje poznámky (Vy).
+Během kontroly nech WhatsApp v popředí. Zkouška nic neodesílá a nezapne
+samostatné odesílání. K provozu musí být zároveň zapnutý hlavní vypínač
+a ověřen odesílací adaptér. Stav připojení Macu sám o sobě nestačí.
+
 ## Odesílání s předchozím svolením, vývoj 0.8.0
 
 V místním Cockpitu je připraven oddíl **WhatsApp · oprávnění k odesílání**.

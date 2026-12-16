@@ -30,6 +30,30 @@ class NativeWhatsAppTransport:
             pass
         return {}
 
+    def check_self(self):
+        """Local identity diagnostic. No message, destination, credentials or grants."""
+        status = self.preflight()
+        if not all(status.get(key) for key in ('session_ready','app_running','ax_trusted')):
+            raise ConnectorError('GUI_UNAVAILABLE','Otevři na odemčeném Macu WhatsApp a vyber Moje poznámky (Vy).')
+        try:
+            run = subprocess.run([str(self.binary), '--check-self'], stdin=subprocess.DEVNULL,
+                                 capture_output=True, text=True, timeout=60, check=False)
+            reply = json.loads(run.stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            reply = None
+        if (not isinstance(reply, dict) or run.returncode != 0 or reply.get('self_verified') is not True
+                or type(reply.get('sends_performed')) is not int or reply['sends_performed'] != 0):
+            stage = reply.get('stage') if isinstance(reply,dict) else None
+            hint = 'Otevři Moje poznámky (Vy) a nech WhatsApp v popředí.'
+            if stage in ('profile','settings','open_profile','number','number_field','back','settings_close','settings_return'):
+                hint = 'Kontrola se zastavila v nastavení profilu. Vrať se do vlastního chatu.'
+            elif stage in ('picker','picker_search','result','selection'):
+                hint = 'Vyhledání vlastního čísla v nabídce Nový chat se nepodařilo ověřit.'
+            elif stage in ('info','card','return'):
+                hint = 'Nepodařilo se potvrdit údaje na kartě vlastního kontaktu.'
+            raise ConnectorError('SELF_UNVERIFIED','Vlastní chat nelze bezpečně určit. '+hint)
+        return {'self_verified':True,'sends_performed':0}
+
     def available(self, *, text_only=False, extra=()):
         if not self.binary.is_file() or self.binary.is_symlink() or not os.access(self.binary,os.X_OK):return False
         proof=self.binary.parent/'acceptance.json'
@@ -103,6 +127,17 @@ class PersonalWhatsAppSender:
             if not con.execute("SELECT 1 FROM sqlite_master WHERE name='wa_sends'").fetchone():return {'recorded':False}
             row=con.execute('SELECT * FROM wa_sends WHERE draft=?',(draft_id,)).fetchone()
             return {'recorded':True,**self._view(row)} if row else {'recorded':False}
+
+    def check_self(self, data):
+        if data != {'action':'wa_check_self','confirmed':True} or data.get('confirmed') is not True:
+            raise ConnectorError('INVALID_ARGUMENTS','Kontrola vlastního chatu nemá příjemce ani obsah.')
+        try:
+            with exclusive_file_lock(self.wa.connector.private_root/'whatsapp-send',timeout=0):
+                if not self.wa.connector.status()['enabled']:
+                    policy.deny()
+                return self.transport.check_self()
+        except FileLockTimeoutError as exc:
+            raise ConnectorError('BUSY','Počkej na dokončení odesílání.') from exc
 
     def confirm_send(self, data):
         if not isinstance(data,dict) or set(data)!={'request_id','confirmed','draft_id','digest'} or data.get('confirmed') is not True:

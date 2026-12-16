@@ -283,6 +283,96 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         self._rule('wa_permission',recipient_id=contact['contact_id'],mode='auto',allow=kinds)
         return contact
 
+    def test_text_permissions_do_not_follow_contact_list_or_search_grants(self):
+        from app.personal_connector_send import NativeWhatsAppTransport
+        first = self._auto(['text'])
+        second = self.pair('Druhý', '+12025550124', 'Test B')
+        self.pair('Třetí', '+12025550125', 'Test C')
+        actions = self.actions()
+        def message(alias):
+            return actions.send_whatsapp(alias,text='Příliš žluťoučký kůň. 🙂',
+                                         request_id=request_id(),intent='send_now')
+        with patch.object(NativeWhatsAppTransport, 'available',return_value=True), \
+             patch.object(NativeWhatsAppTransport, '__call__',return_value={'state':'sent','verified':True}) as send:
+            self.assertEqual(message('Druhý')['state'],'awaiting_confirmation')
+            self._rule('wa_permission',recipient_id=second['contact_id'],mode='auto',allow=['text'])
+            self.assertEqual(message('Druhý')['state'],'sent')
+            self.assertEqual(message('Jana')['state'],'sent')
+            self.assertEqual(message('Třetí')['state'],'awaiting_confirmation')
+            self._rule('wa_permission',recipient_id=first['contact_id'],mode='blocked',allow=[])
+            self.assertCode('FORBIDDEN',lambda:message('Jana'))
+            self.assertEqual(message('Druhý')['state'],'sent')
+            self.assertEqual([call.args[0]['phone'] for call in send.call_args_list],
+                             ['+12025550124','+12025550123','+12025550124'])
+        self.assertEqual(self.whatsapp.state()['search_contacts'],[])
+        self.assertCode('INVALID_ARGUMENTS',lambda:actions.execute('wa_check_self',{'confirmed':True}))
+
+    def test_native_identity_and_new_outgoing_evidence_offline(self):
+        import shutil, subprocess, sys
+        if sys.platform != 'darwin' or not shutil.which('swiftc'):
+            self.skipTest('Swift adapter requires macOS')
+        source=(Path(__file__).resolve().parents[1]/'app'/'personal_connector_native.swift').read_text()
+        # Compile the actual helpers without the adapter entry point or any UI calls.
+        helpers, marker, _ = source.partition('if CommandLine.arguments.count==2')
+        self.assertTrue(marker)
+        sandbox=self.base/'identity.swift'
+        sandbox.write_text(helpers+r'''
+let number="+12025550123"
+let other="+12025550124"
+let row="\u{2068}Test\u{2069} (\u{200e}Vy), Moje poznámky"
+precondition((try? uniquePhone(["Test", "+ 1 2 0,2 5 5 5 0 1 2 3", number]))==number)
+precondition((try? uniquePhone([number,other]))==nil)
+precondition((try? uniquePhone(["Test "+number]))==nil)
+precondition((try? uniquePhone(["Test"]))==nil)
+precondition(accountNumber("+0123456789")==nil)
+precondition(selfResult("Test",[row]))
+precondition(!selfResult("Test",[row,row]))
+precondition(!selfResult("Other",[row]))
+precondition(!selfResult("Test",["Test"]))
+let p=Payload(phone:number,group:nil,group_id:nil,text:"Český text\n🙂",file:nil,sha256:nil,
+              files:[],automatic:true,expires_at:0,request_id:"",generation:"",digest:"")
+let base="Vaše zpráva, "+p.text+", 12:00, odesláno uživateli "
+let msg=base+"Test, doručeno"
+precondition(proof([msg],[],"Test",p)=="delivered")
+let marked=msg.replacingOccurrences(of:"Vaše zpráva, ",with:"\u{200e}Vaše zpráva, \u{200e}")
+precondition(proof([marked],[],"Test",p)=="delivered")
+precondition(proof([msg.replacingOccurrences(of:"🙂",with:"🙂, extra")],[],"Test",p)==nil)
+precondition(proof([msg.replacingOccurrences(of:"🙂",with:"\u{200e}🙂")],[],"Test",p)==nil)
+precondition(proof([msg],[],"Other",p)==nil)
+precondition(proof([msg,msg],[],"Test",p)==nil)
+precondition(proof([msg],[base+"Test, odesláno"],"Test",p)==nil)
+precondition(proof(["Citace "+msg],[],"Test",p)==nil)
+precondition(proof([msg.replacingOccurrences(of:"🙂",with:"🙂?")],[],"Test",p)==nil)
+let title="Moje poznámky (Vy)"
+precondition(proof([base+"Vy"],[],title,p,own:true)==nil)
+precondition(proof([base+"Vy, odesláno"],[],title,p,own:true)=="unknown")
+precondition(proof([base+"Vy, doručeno"],[],"Test",p,own:true)==nil)
+precondition(proof([base+"Vy, přečteno příjemcem"],[],title,p,own:true)=="read")
+''')
+        binary=self.base/'verify-identity'
+        subprocess.run(['swiftc',str(sandbox),'-lsqlite3','-o',str(binary)],check=True,timeout=90)
+        subprocess.run([str(binary)],check=True,timeout=10,stdin=subprocess.DEVNULL)
+
+    def test_self_check_never_dispatches_or_creates_acceptance(self):
+        from app.personal_connector_send import NativeWhatsAppTransport
+        from types import SimpleNamespace
+        t=NativeWhatsAppTransport(self.base/'test')
+        def check(**overrides):
+            result={'self_verified':True,'sends_performed':0,'untrusted':'ignored',**overrides}
+            return SimpleNamespace(returncode=0,stdout=json.dumps(result))
+        with patch.object(t,'preflight',return_value={'app_running':True,'ax_trusted':True,'session_ready':True}), \
+             patch('app.personal_connector_send.subprocess.run',return_value=check()) as run:
+            self.assertEqual(t.check_self(),{'self_verified':True,'sends_performed':0})
+            self.assertEqual(run.call_args.args[0],[str(t.binary),'--check-self'])
+            self.assertNotIn('input',run.call_args.kwargs)
+            for raw in (check(self_verified=False),check(sends_performed=1),check(sends_performed=False),check(self_verified=False,stage='card'),
+                        SimpleNamespace(returncode=0,stdout='invalid')):
+                run.return_value=raw
+                self.assertCode('SELF_UNVERIFIED',t.check_self)
+        with patch.object(t,'preflight',return_value={'session_ready':False}):
+            self.assertCode('GUI_UNAVAILABLE',t.check_self)
+        self.assertFalse((t.binary.parent/'acceptance.json').exists())
+
     def test_scoped_text_photo_multiple_documents_and_video(self):
         import shutil,subprocess
         self._auto(['text','photo','multiple','document','video'])

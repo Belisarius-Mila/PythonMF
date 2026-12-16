@@ -22,6 +22,8 @@ let sendPolicy = {};
 const waScopes = ['text','photo','video','document','multiple'];
 function policyControls() {
   const automatic = el('waPermissionMode').value === 'auto';
+  el('waCheckSelf').disabled = el('waAddContact').disabled = busy || !connectorEnabled;
+  el('waTextOnly').disabled = busy || !connectorEnabled || !el('waPermissionTarget').value;
   el('waScopes').hidden = !automatic;
   el('waMaster').disabled = busy || !connectorEnabled || (!sendPolicy.enabled && !el('waMasterCheck').checked);
   el('waSavePermission').disabled = busy || !connectorEnabled || !el('waPermissionTarget').value ||
@@ -43,7 +45,8 @@ function renderPolicy(wa) {
   sendPolicy=wa.send_policy || {};
   el('waMasterState').textContent=sendPolicy.enabled ?
     'Automatické odesílání je zapnuté pro povolené příjemce.' : 'Automatické odesílání je vypnuté.';
-  if(!wa.autonomous_ready)el('waMasterState').textContent+=' Adaptér pro automatický režim zatím není připravený.';
+  if (!wa.auto_text_ready) el('waMasterState').textContent+=' Automatické odesílání textů čeká na ověření adaptéru.';
+  if (!connectorEnabled) el('waSelfStatus').textContent='';
   el('waMasterCheck').checked=false;
   el('waMasterReview').hidden=!!sendPolicy.enabled;
   el('waMaster').textContent=sendPolicy.enabled?'Vypnout automatické odesílání':'Zapnout automatické odesílání';
@@ -51,10 +54,59 @@ function renderPolicy(wa) {
   select.replaceChildren(new Option('Vyber příjemce',''));
   const targets=wa.contacts.map(c=>[c.contact_id,c.alias+' · '+c.phone_hint]);
   for(const g of wa.search_groups||[])targets.push([g.group_id,g.alias+' · skupina']);
-  for(const [id,title] of targets)select.append(new Option(title,id));
+  const rows=el('waRecipients');
+  rows.replaceChildren();
+  const names={text:'text',photo:'fotografie',video:'videa',document:'dokumenty',multiple:'více příloh'};
+  if(!targets.length) rows.textContent='Zatím není vybraný žádný příjemce.';
+  for(const [id,title] of targets){
+    select.append(new Option(title,id));
+    const grant=sendPolicy.recipients?.[id];
+    const row=document.createElement('div'), label=document.createElement('span');
+    const edit=document.createElement('button'), mode=document.createElement('small');
+    label.textContent=title;
+    mode.textContent=grant?.mode==='blocked'?'Odesílání zakázáno':
+      grant?.mode==='auto'?'Automaticky · '+grant.allow.map(k=>names[k]).join(', '):
+      (wa.search_groups||[]).some(g=>g.group_id===id)&&!grant?'Jen vyhledávání':'Ruční potvrzení';
+    label.append(mode);
+    edit.textContent='Upravit';
+    edit.type='button';
+    edit.addEventListener('click',()=>selectPermission(id));
+    row.append(label,edit);rows.append(row);
+  }
   select.value=targets.some(([id])=>id===selected)?selected:'';
   loadPermission();loadFolder();
 }
+function selectPermission(id) {
+  el('waPermissionTarget').value=id;
+  loadPermission();
+  el('waPolicyNotice').textContent='';
+  el('waPermissionEditor').scrollIntoView?.({block:'center'});
+  el('waPermissionMode').focus?.({preventScroll:true});
+}
+el('waTextOnly').addEventListener('click',()=>{
+  if (!el('waPermissionTarget').value) return;
+  el('waPermissionMode').value='auto';
+  for (const k of waScopes) el('waScope_'+k).checked=k==='text';
+  policyControls();
+  el('waPolicyNotice').textContent='Zkontroluj příjemce a ulož změnu. Automaticky bude povolený jen text.';
+});
+el('waAddContact').addEventListener('click',()=>{
+  el('waPairing').open=true;
+  el('waPairing').scrollIntoView?.({block:'center'});
+  el('contactAlias').focus?.({preventScroll:true});
+});
+el('waCheckSelf').addEventListener('click',()=>run(async()=>{
+  const status=el('waSelfStatus');
+  status.textContent='Ověřuji vlastní účet ve WhatsAppu…';
+  try {
+    const result=await request('control',{action:'wa_check_self',confirmed:true});
+    if(result.self_verified!==true || result.sends_performed!==0) throw new Error('Účet se nepodařilo ověřit.');
+    return status.textContent='Vlastní chat ověřen. Zpráva neodešla a povolení k odeslání se nezměnilo.';
+  } catch(error) {
+    status.textContent=error.message;
+    throw error;
+  }
+}));
 function updatePolicy(body) {
   return run(async()=>{
     el('waPolicyNotice').textContent='';
@@ -68,7 +120,7 @@ function updatePolicy(body) {
     }
   });
 }
-el('waPermissionTarget').addEventListener('change',loadPermission);
+el('waPermissionTarget').addEventListener('change',()=>selectPermission(el('waPermissionTarget').value));
 el('waPermissionMode').addEventListener('change',policyControls);
 el('waMasterCheck').addEventListener('change',policyControls);
 for(const k of waScopes)el('waScope_'+k).addEventListener('change',policyControls);
@@ -296,6 +348,8 @@ el('pairContact').addEventListener('click', () => run(async () => {
   const contact = await request('whatsapp/contact',{request_id,confirmed:true,alias:el('contactAlias').value,display_name:el('contactName').value,phone:el('contactPhone').value});
   el('contactPhone').value = ''; el('contactVerified').checked = false;
   await refresh(); el('contact').value = contact.contact_id;
+  el('waPairing').open=false;
+  selectPermission(contact.contact_id);
 }));
 el('disableContact').addEventListener('click', () => run(async () => {
   const request_id = crypto.randomUUID(); remember('unpair',request_id);

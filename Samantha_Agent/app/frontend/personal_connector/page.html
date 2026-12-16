@@ -92,9 +92,14 @@
 <p>Automatické odeslání platí jen na přímý pokyn v chatu. Mac musí být vzhůru a odemčený. WhatsApp se může otevřít v popředí.</p>
 <label class="check" id="waMasterReview"><input type="checkbox" id="waMasterCheck">Chci povolit odesílání bez dalšího potvrzení pro zvolené příjemce a typy obsahu.</label>
 <button id="waMaster" disabled>Automatické odesílání je vypnuté</button>
-<fieldset><legend>Příjemce</legend>
+<h3>Komu může Samantha psát</h3>
+<p>Vyber kontakt a ulož změnu. Po přidání kontaktu se odeslání potvrzuje ručně. Přístup ke čtení zpráv se nemění.</p>
+<div id="waRecipients"></div>
+<button type="button" id="waAddContact">Spárovat další kontakt</button>
+<fieldset id="waPermissionEditor"><legend>Oprávnění příjemce</legend>
 <label>Kontakt nebo skupina<select id="waPermissionTarget"></select></label>
 <label>Způsob odeslání<select id="waPermissionMode"><option value="manual">Vždy potvrdit na Macu</option><option value="auto">Automaticky pro vybraný obsah</option><option value="blocked">Zakázat veškeré odesílání</option></select></label>
+<button type="button" id="waTextOnly" disabled>Nastavit pouze text</button>
 <div id="waScopes" hidden>
 <label class="check"><input type="checkbox" id="waScope_text">Text včetně popisků</label>
 <label class="check"><input type="checkbox" id="waScope_photo">Fotografie</label>
@@ -113,10 +118,15 @@
 <button id="waSaveFolder" disabled>Uložit přístup ke složce</button>
 </fieldset>
 <p id="waPolicyNotice" role="status"></p>
+<details><summary>Kontrola vlastního chatu na Macu</summary>
+<p>Ve WhatsAppu otevři Moje poznámky (Vy). Kontrola na chvíli přepne do WhatsAppu a porovná číslo tvého profilu s výsledkem hledání v nabídce Nový chat. Nic neodešle ani nezmění oprávnění.</p>
+<button type="button" id="waCheckSelf" disabled>Ověřit vlastní chat bez odeslání</button>
+<p id="waSelfStatus" role="status"></p>
+</details>
 </section>
 <section><h2>WhatsApp · návrhy a potvrzované odeslání</h2><p id="waStatus">Načítám…</p>
 <p>Z pluginu nebo SDK přijde návrh. U ručního návrhu zkontroluj příjemce, celý text a všechny přílohy. Odeslat z Cockpitu můžeš po ověření adaptéru pro daný typ zprávy.</p>
-<details><summary>Spárovat kontakt</summary>
+<details id="waPairing"><summary>Spárovat kontakt</summary>
 <p>Číslo nejprve ověř přímo v kontaktních informacích WhatsAppu. Jméno samotné nestačí.</p>
 <label for="contactAlias">Krátké označení (např. Jana)</label><input id="contactAlias" maxlength="100" autocomplete="off">
 <label for="contactName">Zobrazené jméno</label><input id="contactName" maxlength="100" autocomplete="off">

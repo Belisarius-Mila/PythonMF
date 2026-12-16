@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-154 — Vlastní chat ve WhatsAppu na Macu
+
+- **Problém.** Karta vlastního chatu neukazuje číslo. Aplikace může ohlásit úspěch akce, i když panel zůstane otevřený.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 16122026
+- **Řešení.** Číslo ověřit v profilu a hledat v nabídce Nový chat. Vyžadovat jediný výsledek ve výsledcích hledání, jméno vlastníka, značku vlastního chatu a shodu karty. Po přechodu zkontrolovat cílový panel i původní obsah editoru. Při ztrátě zaměření zastavit.
+- **Ověření.** Na WhatsAppu 26.49.74 prošla místní kontrola se zachovaným rozepsaným textem a nulou odeslání.
+
 ### LL-153 — Ztracená odpověď při odesílání přes WhatsApp
 
 - Problém: Mac může ověřit výsledek těsně před výpadkem spojení nebo se zastavit při změně uživatelského rozhraní.

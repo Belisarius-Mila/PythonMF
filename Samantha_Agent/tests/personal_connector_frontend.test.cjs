@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
-function fixture({native=true,nativeText=false,onlyText=false,loseSend=false,losePreview=false,contacts=[]}={}){
+function fixture({native=true,nativeText=false,onlyText=false,loseSend=false,losePreview=false,contacts=[],sendPolicy={}}={}){
  const all=[];
  let downloads=false, search=[], groups=[], media=[];
  class Element{
@@ -21,6 +21,7 @@ function fixture({native=true,nativeText=false,onlyText=false,loseSend=false,los
    if(options.method==='POST'){
     const body=JSON.parse(options.body);if (!url.endsWith('/preview-photo')) posts.push({url,body});
     if(url.endsWith('/control')&&body.action.endsWith('_downloads'))downloads=body.action==='enable_downloads';
+    if(body.action==='wa_check_self')return {ok:true,json:async()=>({self_verified:true,sends_performed:0})};
     if(body.action==='archive_plan')return {ok:true,json:async()=>({alias:body.alias,input:'test.zip',records:2,
       media_records:2,files:1,omitted:1,missing_files:0,bytes:1024,target:'mac',unreferenced:0,ignored:0,ambiguous_times:0,token:'one-use'})};
     if(body.action==='archive_import')return {ok:true,json:async()=>({alias:'Test',added:2,updated:0,unchanged:0})};
@@ -41,7 +42,7 @@ function fixture({native=true,nativeText=false,onlyText=false,loseSend=false,los
    let result={};
    if(url.endsWith('/status'))result={enabled:true,configured:true,folder:'Synthetic',downloads_enabled:downloads};
    if(url.endsWith('/photos'))result={files:[{name:'fixture.jpg',file_id:'fixture'}],count:1,rejected_non_photos:0};
-   if(url.endsWith('/whatsapp/state'))result={prepare_available:true,native_sender_ready:native,native_text_ready:nativeText,contacts,search_contacts:search,search_groups:groups,media_search:media};
+   if(url.endsWith('/whatsapp/state'))result={prepare_available:true,native_sender_ready:native,native_text_ready:nativeText,contacts,send_policy:sendPolicy,search_contacts:search,search_groups:groups,media_search:media};
    if(url.endsWith('/whatsapp/pending'))result={drafts:[draft]};
    if(url.includes('/whatsapp/drafts/'))result=draft;
    if(url.includes('/whatsapp/sends/'))result={recorded:true,state:'unknown',sent:null};
@@ -226,4 +227,40 @@ test('master switch is opt-in and recipient rules and file grants are separate',
  assert.equal(f.posts[2].body.action,'wa_directory');
  assert.deepEqual(f.posts[2].body.allow,['document']);
  assert.ok(f.posts.every(p=>p.url.endsWith('/control')&&p.body.confirmed===true&&p.body.request_id));
+});
+
+test('text shortcut requires an explicit save and never leaks choices to a second recipient',async()=>{
+ const contacts=['A','B'].map(alias=>({alias,display_name:alias,phone_hint:'…0123',contact_id:'contact_'+alias}));
+ const f=fixture({contacts,sendPolicy:{enabled:true,recipients:{contact_A:{mode:'auto',allow:['photo','multiple']}}}});
+ await f.settle();
+ const row=n=>f.ids.waRecipients.children[n];
+ assert.equal(row(0).children[0].children[0].textContent,'Automaticky · fotografie, více příloh');
+ assert.equal(row(1).children[0].children[0].textContent,'Ruční potvrzení');
+ row(0).children[1].handlers.click();
+ assert.equal(f.ids.waScope_photo.checked,true);
+ f.ids.waTextOnly.handlers.click();
+ assert.equal(f.ids.waScope_text.checked,true);
+ assert.equal(f.ids.waScope_photo.checked,false);
+ assert.equal(f.ids.waScope_multiple.checked,false);
+ row(1).children[1].handlers.click();
+ assert.equal(f.ids.waScope_text.checked,false);
+ assert.equal(f.ids.waPermissionMode.value,'manual');
+ f.ids.waTextOnly.handlers.click();
+ assert.equal(f.posts.length,0);
+ await f.ids.waSavePermission.handlers.click();await f.settle();
+ assert.equal(f.posts.length,1);
+ assert.equal(f.posts[0].body.recipient_id,'contact_B');
+ assert.deepEqual(f.posts[0].body.allow,['text']);
+ assert.equal(f.posts[0].body.mode,'auto');
+});
+test('own identity check is deliberate, does not send and cannot change a grant',async()=>{
+ const f=fixture();await f.settle();
+ f.ids.waAddContact.handlers.click();
+ assert.equal(f.ids.waPairing.open,true);
+ assert.equal(f.posts.length,0);
+ await f.ids.waCheckSelf.handlers.click();await f.settle();
+ assert.equal(f.posts.length,1);
+ assert.deepEqual(f.posts[0].body,{action:'wa_check_self',confirmed:true});
+ assert.match(f.ids.waSelfStatus.textContent,/Vlastní chat ověřen/);
+ assert.equal(f.opened.length,0);
 });

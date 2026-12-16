@@ -70,10 +70,11 @@ def connector_get_route(parsed, handler, *, connector=None):
             if suffix == 'state':
                 from app.personal_connector_send import PersonalWhatsAppSender
                 transport = PersonalWhatsAppSender(whatsapp).transport
+                auto_text = transport.available(text_only=True,extra=['autonomous'])
                 result = {**whatsapp.state(), 'native_sender_ready': transport.available(),
                           'native_text_ready': transport.available(text_only=True),
-                          'autonomous_ready': (transport.available(text_only=True,extra=['autonomous'])
-                                               or transport.available(extra=['autonomous']))}
+                          'auto_text_ready': auto_text,
+                          'autonomous_ready': auto_text or transport.available(extra=['autonomous'])}
             elif suffix.startswith('drafts/'):
                 from app.personal_connector_policy import required
                 from app.personal_connector_send import NativeWhatsAppTransport
@@ -140,6 +141,9 @@ def connector_post_route(parsed, handler, *, connector=None):
             if data == {'action':'list_search_groups'}:
                 from app.personal_connector_search import group_options
                 result = group_options(selected)
+            elif isinstance(data, dict) and data.get('action') == 'wa_check_self':
+                from app.personal_connector_send import PersonalWhatsAppSender
+                result = PersonalWhatsAppSender(PersonalWhatsApp(selected)).check_self(data)
             elif isinstance(data, dict) and data.get('action') in ('wa_permission','wa_master','wa_directory'):
                 from app.personal_connector_policy import control
                 result = control(PersonalWhatsApp(selected),data)

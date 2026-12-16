@@ -68,6 +68,25 @@ class PersonalConnectorHttpTests(unittest.TestCase):
         self.assertEqual(self.call(base+'control',body)[0],200)
         self.assertFalse(state()['enabled'])
 
+    def test_self_check_is_local_explicit_and_never_grants_sending(self):
+        self.enable_connector()
+        base='/api/personal-connector/'
+        def state():
+            return json.loads(self.call(base+'whatsapp/state')[2])['send_policy']
+        before=state()
+        body={'action':'wa_check_self','confirmed':True}
+        with patch('app.personal_connector_send.NativeWhatsAppTransport.check_self',
+                   return_value={'self_verified':True,'sends_performed':0}) as verify:
+            for origin in (None,'https://other.invalid'):
+                self.assertEqual(self.call(base+'control',body,origin=origin)[0],403)
+            self.assertEqual(self.call(base+'control',body,extra_headers={'X-Forwarded-Host':self.host})[0],403)
+            for extra in ({'confirmed':False},{'confirmed':1},{'phone':'+12025550124'},{'text':'test'},{'intent':'send_now'}):
+                self.assertEqual(self.call(base+'control',{**body,**extra})[0],400)
+            verify.assert_not_called()
+            self.assertEqual(self.call(base+'control',body)[0],200)
+            verify.assert_called_once_with()
+            self.assertEqual(before,state())
+
     def test_status_and_ui_do_not_create_storage(self):
         code, headers, raw = self.call('/api/personal-connector/status')
         self.assertEqual(code, 200)
