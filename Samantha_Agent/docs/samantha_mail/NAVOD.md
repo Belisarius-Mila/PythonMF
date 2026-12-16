@@ -95,7 +95,7 @@ Při příštím čtení Terra rozliší tvoje zadání a původní korespondenc
 
 | Podklad | Výsledek při žádosti o úpravu |
 |---|---|
-| Jednoduchý Word DOCX | Kopie DOCX s nahrazenými odstavci. Změněný odstavec používá formátování prvního úseku. |
+| Jednoduchý Word DOCX | Kopie DOCX se zachovaným ručním zalomením řádků (Shift + Enter). Každý upravený odstavec nebo řádek používá formátování svého prvního textového úseku. |
 | Excel XLSX | Kopie XLSX s upravenými hodnotami nebo doplněnými prázdnými buňkami ve stávající oblasti. Podporované prosté vzorce zůstanou beze změny. Výsledek přepočítá Excel při otevření. |
 | Textové PDF do 20 stran | Upravený text jako DOCX bez původní sazby. Skeny bez textové vrstvy vyžadují ruční zpracování. |
 | TXT v UTF-8 | Upravená textová kopie. |

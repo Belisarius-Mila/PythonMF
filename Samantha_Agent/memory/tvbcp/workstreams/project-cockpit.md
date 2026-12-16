@@ -4473,3 +4473,20 @@ Při prvním skutečném požadavku ověřit návrat upravené přílohy a návr
 
 **Technický důkaz**
 Prošlo 142 testů Pošty Samanthy včetně okraje intervalu, výpadku, restartu a limitu obrázků. Edge se simulovaným API ověřil pětiminutový údaj a zapnutí i vypnutí dokumentů. Živé doručení přílohy těmito testy doloženo není.
+
+## 2026-12-16 17:54 CET — Ruční zalomení řádků v příloze Wordu
+
+**Hotovo**
+Pětiminutové čtení a práce s přílohami vlastníka jsou v provozu. Ověření skutečného vstupu odhalilo odmítnutí běžného zalomení. Místní oprava dovoluje změnit řádek bez sloučení se sousedním textem.
+
+**Rozhodnutí**
+Dosavadní pravidla doručení a ochrany proti opakování zůstávají v platnosti.
+
+**Další krok**
+Po schválení vydat opravu čtečky.
+
+**Navrhované další kroky**
+Ověřit doručení výsledku z nového zadání po opravě.
+
+**Technický důkaz**
+Přímá zkouška v paměti a nezávislé načtení dočasné kopie potvrdily zachování ostatního textu a zalomení. Prošlo 28 testů dokumentů včetně simulovaného vrácení přílohy vlastníkovi.

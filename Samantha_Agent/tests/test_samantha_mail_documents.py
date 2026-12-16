@@ -49,6 +49,15 @@ def edit(key,value,number=False):
     return dict(id=key,value=value,number=number)
 
 
+def word_with_breaks(separator='<w:br/>'):
+    parts = office.package(office.plain_word("Nadpis\nTermín\nKonec"), "docx")
+    xml = parts["word/document.xml"].decode()
+    parts["word/document.xml"] = xml.replace(
+        'Termín</w:t>', 'Termín</w:t>' + separator + '<w:t>Pon</w:t></w:r>'
+        '<w:r><w:t>dělí</w:t><w:br/><w:br/><w:t>Cena</w:t>')
+    return office.archive(parts)
+
+
 def unpack(envelope):
     return BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(envelope["raw"]))
 
@@ -70,6 +79,29 @@ def pdf_bytes():
 
 
 class OfficeTests(unittest.TestCase):
+    def test_edit_line_in_word_preserves_neighbours_and_blank_lines(self):
+        for separator in ('<w:br/>', '<w:br w:type="textWrapping"/>', '<w:cr/>',
+                          '</w:r><w:r><w:br/></w:r><w:r>'):
+            with self.subTest(separator=separator):
+                doc = office.Document("docx", word_with_breaks(separator))
+                expected = {"1":"Nadpis", "2.1":"Termín", "2.2":"Pondělí", "2.4":"Cena", "3":"Konec"}
+                self.assertEqual(doc.values, expected)
+                (_, raw), result = doc.edited([edit("2.2","Středa")])
+                self.assertEqual(result["values"], {**expected, "2.2":"Středa"})
+                xml = office.package(raw,"docx")["word/document.xml"].decode()
+                self.assertIn(separator, xml)
+                self.assertIn("<w:br/><w:br/><w:t>Cena</w:t>", xml)
+                self.assertNotIn("Pondělí", xml)
+
+    def test_word_line_edits_do_not_allow_ambiguous_or_active_structure(self):
+        for change in (edit("2","Sloučit"),edit("2.3","Přidat"),edit("2.2","A\nB")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                office.Document("docx",word_with_breaks()).edited([change])
+        for tag in ('<w:br w:type="page"/>', '<w:br w:type="column"/>', '<w:fldChar/>',
+                    '<w:vanish/>', '<w:tab/>', '</w:r><w:br/><w:r>', '<w:br><w:t>X</w:t></w:br>'):
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                office.Document("docx",word_with_breaks(tag))
+
     def test_interrupted_document_work_stays_visible_without_replay(self):
         entry = dict(state="ready", task=True, work_status="running")
         flags = alerts.flags(entry, {}, {})
@@ -260,6 +292,27 @@ class DocumentTests(ReplyFixture):
             content = (self.root/file).read_text()
             for word in (DRAFT,SUMMARY,"soukromy.docx","cizi@example.test","Pondělí",INTRO):
                 self.assertNotIn(word,content)
+
+    def test_owner_attachment_with_manual_breaks_reaches_review_and_return(self):
+        self.enable_docs()
+        leaf = self.forward(body=INTRO)
+        self.messages["new"]["payload"]["headers"][1]["value"] = "Termín"
+        raw = word_with_breaks()
+        leaf["body"]["size"] = len(raw)
+        self.writer.attachment.return_value = dict(size=len(raw), data=base64.urlsafe_b64encode(raw).decode())
+        self.output["changes"] = [edit("2.2","Středa")]
+        self.advance()
+        worker, checker = self.turns.call_args_list
+        self.assertEqual(worker.args[4]["document"]["values"]["2.2"], "Pondělí")
+        self.assertEqual(checker.args[4]["result"]["values"]["2.2"], "Středa")
+        self.assertEqual(self.writer.send.call_count, 2)
+        result = unpack(self.writer.send.call_args.args[0])
+        self.assertEqual(result["To"],OWNER)
+        self.assertIsNone(result["Cc"])
+        part, = result.iter_attachments()
+        reopened = office.Document("docx",part.get_payload(decode=True))
+        self.assertEqual(reopened.values, checker.args[4]["result"]["values"])
+        self.assertFalse(self.new()["task"])
 
     def test_text_only_draft_to_owner(self):
         self.enable_docs()

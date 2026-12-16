@@ -1,3 +1,9 @@
+## 2026-12-16 17:54 CET — Řádky Wordu v dokumentech vlastníka
+
+Po úspěšném vydání 0af117f8 byly zapnuty dokumenty pro obě potvrzené adresy. Ověřeno i po novém odemčení panelu. Automatická kontrola proběhla na pětiminutové hranici. Limit tří obrázků za posledních 60 minut zachován.
+
+Při reálné zkoušce prošlo doručení, ověření vlastníka i načtení dat z Gmailu. Formátování DOCX zastavilo převod na textové položky před předáním dokumentu. Místní oprava přiřazuje každému textovému řádku uvnitř ručně zalomeného odstavce vlastní klíč. V kopii zachová původní zalomení včetně prázdných řádků. Ověřeno na skutečném vstupu v paměti s nezávislou kontrolou čtečkou macOS. Odeslání výsledku ověřeno jen synteticky. Automatické opakování úkolu zůstává zakázané.
+
 ## 2026-12-16 17:08 CET — Pětiminutová kontrola a souhlas s dokumenty
 
 Míla schválil pětiminutové čtení, vydání Pošty Samanthy a zapnutí práce se skutečnými přílohami z ověřených vlastních adres. Přenos i vypnutý trénink již potvrdil. Vlastní pokyn patří nad přeposlanou korespondenci. Výsledek smí dostat jen vlastník na ověřenou odesílací adresu. Provozní stav ověřit v živém panelu.

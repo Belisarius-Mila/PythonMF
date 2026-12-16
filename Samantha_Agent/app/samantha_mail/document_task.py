@@ -26,7 +26,9 @@ v něm mužský rod nebo neutrální formulace.
 Neříkej, že něco bylo odesláno. Neslibuj přiložení souboru při pouhém rozboru.
 Pro mode=edit uprav kopii dokumentu změnami changes. Uveď jen změněné položky,
 každou nejvýše jednou. id musí přesně odpovídat klíči document.values, u Excelu
-pořadí listu od jedné a adresa buňky. value je celý nový řádek, odstavec nebo
+pořadí listu od jedné a adresa buňky. Ve Wordu je id číslo odstavce nebo
+odstavec.řádek při ručním zalomení. Zachovej přesný klíč jako řetězec,
+neslučuj řádky. value je celý nový řádek, odstavec nebo
 obsah buňky jako řetězec bez odřádkování. U Excelu number=true jen pro číslo
 s desetinnou tečkou, jinak false. Nikdy neměň ani nevkládej vzorce.
 Text PDF se vrací v editovatelném Wordu. U mode=read ponech changes prázdné.

@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-16 17:54 CET — Pošta Samanthy a ruční zalomení ve Wordu
+
+Vydání 0af117f8 potvrzeno, pět provozních kontrol prošlo. Ověřená pravidelná kontrola po pěti minutách a zapnuté dokumenty vlastníka. Při prvním odmítnutí DOCX s ručně zalomeným textem zůstal úkol otevřený. Místní oprava načetla skutečnou přílohu a udržela text i zalomení mimo zkušební změnu. Prošlo 28 testů dokumentů. Původní zpráva se znovu neodesílala.
+
+Další krok po schválení p+n je vydat opravu. Přejímku skutečné odpovědi s přílohou ověřit na novém zadání. Zachovat ochranu proti opakování původního podání.
+
 ## 2026-12-16 17:08 CET — Pošta Samanthy každých pět minut
 
 Po vydání změn jiného projektu jsou opravy potvrzení a dokumenty z 19f68802 a 3aaa19d2 převzaty na aktuální main. Terra čte po pěti minutách. Limit obrázků zůstává tři za posledních 60 minut. Prošlo 142 testů pošty a kontrola přepínače v Edge se simulovanou schránkou.

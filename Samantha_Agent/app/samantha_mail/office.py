@@ -154,6 +154,22 @@ def strings(node, namespace):
     return "".join(content(t) for t in elements(node, namespace, "t"))
 
 
+def word_lines(paragraph):
+    """Keep hard line breaks in the XML, even inside a single formatted run."""
+    lines = [[]]
+    for node in elements(paragraph, WORD, "*"):
+        name = node.localName
+        require(name not in {"p", "tab", "fldChar", "vanish"})
+        if name in {"br", "cr"}:
+            require(node.parentNode.namespaceURI == WORD and node.parentNode.localName == "r"
+                    and not node.hasChildNodes()
+                    and node.getAttributeNS(WORD, "type") in ("", "textWrapping"))
+            lines.append([])
+        elif name == "t":
+            lines[-1].append(node)
+    return lines
+
+
 def column(n):
     return (column((n-1)//26) if n > 26 else "") + chr(65+(n-1)%26)
 
@@ -186,11 +202,12 @@ class Document:
         doc = self._tree("word/document.xml")
         require(doc.documentElement.namespaceURI == WORD and doc.documentElement.localName == "document")
         for i, p in enumerate(elements(doc, WORD, "p"), 1):
-            require(not any(elements(p, WORD, t) for t in ("p","br","tab","fldChar","vanish")))
-            runs = elements(p, WORD, "t")
-            if runs:
-                self.locations[str(i)] = runs
-                self.values[str(i)] = strings(p, WORD)
+            lines = word_lines(p)
+            for j, runs in enumerate(lines, 1):
+                if runs:
+                    key = str(i) if len(lines) == 1 else f"{i}.{j}"
+                    self.locations[key] = runs
+                    self.values[key] = "".join(map(content, runs))
 
     def _excel(self):
         book = self._tree("xl/workbook.xml")
