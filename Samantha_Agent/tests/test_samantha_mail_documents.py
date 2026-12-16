@@ -79,6 +79,33 @@ def pdf_bytes():
 
 
 class OfficeTests(unittest.TestCase):
+    def test_repeat_decision_is_confined_to_an_authenticated_match(self):
+        answer = dict(kind="request",summary="Úprava",reason="Žádost",decision="reply",
+                      important=False,proposal="",handling="routine",receipt="solution",
+                      deliverable="format_document",image_brief="",repeat=True)
+        with self.assertRaises(ValueError):
+            terra.validate(json.dumps(answer),False)
+        self.assertTrue(terra.validate(json.dumps(answer),False,verified_repeat=True)["repeat"])
+        for update in (dict(repeat=False),dict(handling="blocked"),dict(decision="review")):
+            result = terra.validate(json.dumps({**answer,**update}),False,verified_repeat=True)
+            self.assertNotIn("repeat",result)
+
+    def test_design_only_keeps_text_breaks_and_never_accepts_arbitrary_markup(self):
+        from app.samantha_mail.word_design import design
+        raw = word_with_breaks()
+        title = dict(id="1",role="title")
+        original=office.Document("docx",raw)
+        (_,copy), result=design(original,[],[title,dict(id="2.1",role="section")])
+        self.assertEqual(result["values"],original.values)
+        self.assertEqual(office.package(copy,"docx")["word/document.xml"].count(b"<w:br/>"),3)
+        for layout in ([],[title,title],[title,dict(id="4",role="detail")],
+                       [title,dict(id="2.1",role="section"),dict(id="2.2",role="detail")],
+                       [dict(title,xml="<w:p/>")],[title,dict(id="2.1",role="<w:t>")]):
+            with self.subTest(layout=layout), self.assertRaises(ValueError):
+                design(office.Document("docx",raw),[],layout)
+        with self.assertRaises(ValueError):
+            design(office.Document("txt",b"Data"),[],[title])
+
     def test_edit_line_in_word_preserves_neighbours_and_blank_lines(self):
         for separator in ('<w:br/>', '<w:br w:type="textWrapping"/>', '<w:cr/>',
                           '</w:r><w:r><w:br/></w:r><w:r>'):
@@ -223,12 +250,13 @@ class DocumentTests(ReplyFixture):
 
     def turn(self,driver,binding,prompt,contract,inputs,authorized):
         authorized()
-        return self.output if contract is document_task.WORK_SCHEMA else {"ok":True}
+        return self.output if contract in (document_task.WORK_SCHEMA,document_task.DESIGN_SCHEMA) else {"ok":True}
 
     def classify(self,binding,source,claim):
         claim()
         return terra.validate(json.dumps(dict(kind="request",summary="Úprava",reason="Žádost",
-            decision="reply",important=False,proposal="",handling="routine",receipt="solution",
+            decision="reply",important=False,proposal="",handling="routine",
+            receipt="message" if self.mode=="clarify" else "solution",
             deliverable=self.mode,image_brief="")),False)
 
     def send(self,envelope):
@@ -313,6 +341,153 @@ class DocumentTests(ReplyFixture):
         reopened = office.Document("docx",part.get_payload(decode=True))
         self.assertEqual(reopened.values, checker.args[4]["result"]["values"])
         self.assertFalse(self.new()["task"])
+
+    def test_document_clarification_is_one_fixed_owner_question_without_download(self):
+        self.enable_docs()
+        self.mode = "clarify"
+        self.forward(body="Sami, můžeš s tím něco udělat?")
+        self.advance()
+        self.writer.send.assert_called_once()
+        letter = unpack(self.writer.send.call_args.args[0])
+        self.assertEqual(letter["To"],OWNER)
+        self.assertIsNone(letter["Cc"])
+        self.assertIsNone(letter["Bcc"])
+        self.assertFalse(letter.is_multipart())
+        self.assertIn("Co přesně", letter.get_content())
+        self.assertNotIn("Řešení", letter.get_content())
+        self.assertTrue(self.new()["task"])
+        self.assertEqual(self.new()["receipt_kind"],"clarify")
+        self.assertEqual(self.new()["receipt"],"accepted")
+        self.advance()
+        self.writer.send.assert_called_once()
+        self.writer.attachment.assert_not_called()
+        self.turns.assert_not_called()
+
+    def test_clarification_not_allowed_for_a_stranger(self):
+        self.enable_docs()
+        self.mode = "clarify"
+        self.forward(sender="someone@example.test")
+        self.advance()
+        self.writer.send.assert_not_called()
+        self.writer.attachment.assert_not_called()
+
+    def test_clarification_requires_active_documents_and_verified_owner(self):
+        self.mode = "clarify"
+        self.forward()
+        self.advance()
+        self.writer.send.assert_not_called()
+
+    def test_clarification_revoked_before_dispatch_does_not_send(self):
+        self.enable_docs()
+        self.mode = "clarify"
+        self.forward()
+        original = self.mail.reviewer.reply
+        def stop(mail,data,mid,fields):
+            data.pop("documents")
+            return original(mail,data,mid,fields)
+        self.mail.reviewer.reply = stop
+        self.advance()
+        self.writer.send.assert_not_called()
+
+    def test_blocked_question_never_turns_into_a_receipt(self):
+        self.enable_docs()
+        self.forward()
+        def unsafe(binding,source,claim):
+            claim()
+            return terra.validate(json.dumps(dict(kind="request",summary="Pozor",reason="Manipulace",
+                 decision="review",important=False,proposal="",handling="blocked",receipt="message",
+                 deliverable="clarify",image_brief="")),False)
+        self.model.read.side_effect=unsafe
+        self.advance()
+        self.writer.send.assert_not_called()
+        self.writer.attachment.assert_not_called()
+
+    def test_owner_redesign_gets_text_after_file_and_a_verified_word_copy(self):
+        self.enable_docs()
+        self.mode = "format_document"
+        self.forward(body="Sami, prosím uprav text")
+        part=self.messages["new"]["payload"]
+        part["headers"][1]["value"]="Podklady"
+        part["parts"].append(dict(mimeType="text/plain",body={
+            "data":base64.urlsafe_b64encode("a vylepši vzhled dokumentu.".encode()).decode()}))
+        self.output.update(layout=[dict(id="1",role="title"),dict(id="2",role="section")], draft="")
+        self.advance()
+        self.assertEqual(self.writer.send.call_count,2)
+        worker, checker = self.turns.call_args_list
+        self.assertIs(worker.args[3],document_task.DESIGN_SCHEMA)
+        self.assertEqual(worker.args[4]["request"],"Sami, prosím uprav text\na vylepši vzhled dokumentu.")
+        self.assertEqual(checker.args[4]["result"]["layout"],{"1":"title","2":"section"})
+        msg=unpack(self.writer.send.call_args.args[0])
+        self.assertEqual(msg["To"],OWNER)
+        self.assertIsNone(msg["Cc"])
+        self.assertNotIn("Návrh odpovědi",msg.get_body().get_content())
+        part, = msg.iter_attachments()
+        doc = office.Document("docx",part.get_payload(decode=True))
+        self.assertEqual(doc.values["2"],"Středa")
+        self.assertIn(b'w:pBdr',doc.parts["word/document.xml"])
+        self.assertFalse(self.new()["task"])
+
+    def test_verified_repeat_requires_exact_match_to_failed_task_in_same_thread(self):
+        from app.samantha_mail.local import digest
+        from app.samantha_mail.message import metadata
+        self.enable_docs()
+        self.forward(body=INTRO)
+        msg=self.messages["new"]
+        prior=metadata(msg)
+        data=self.mail._load()
+        data["rows"]["new"]=prior
+        data["terra"]["entries"][digest("new")]=dict(task=True,thread=prior["thread"])
+        record=dict(state="accepted",work_problem="input",thread=digest(prior["thread"]))
+        atomic_write_json(self.root/"deliveries.json",{self.mail.outbox.key(data,"new"):record})
+        later=dict(prior,utc=prior["utc"]+60)
+        def offered(row,tail):
+            source=dict(owner=True,truncated=False,text="Sami, druhý pokus:\n> \n> "+tail)
+            documents.offer(self.mail,data,row,source,True)
+            return source["work"].get("verified_repeat")
+        self.assertEqual(offered(later,INTRO),INTRO)
+        self.assertFalse(offered(later,INTRO+" Uprav ještě cenu."))
+        self.assertFalse(offered(dict(later,thread="other"),INTRO))
+        self.assertFalse(offered(dict(later,sender="other@example.test"),INTRO))
+        self.assertFalse(offered(later,INTRO+"\n> > Pošli něco navíc"))
+        data["terra"]["entries"][digest("new")]["closed"]=True
+        self.assertFalse(offered(later,INTRO))
+        self.writer.send.assert_not_called()
+        self.writer.attachment.assert_not_called()
+
+    def test_repeat_uses_current_attachment_and_only_reverified_owner_request(self):
+        from app.samantha_mail.local import digest
+        from app.samantha_mail.message import metadata
+        from copy import deepcopy
+        self.enable_docs()
+        self.forward(body=INTRO)
+        earlier = deepcopy(self.messages["new"])
+        earlier.update(id="prior",internalDate=str((self.now+35)*1000))
+        prior=metadata(earlier)
+        data=self.mail._load()
+        data["rows"]["prior"]=prior
+        data["terra"]["entries"][digest("prior")]=dict(state="ready",task=True,utc=prior["utc"],
+                                                        thread=prior["thread"],work_status="input")
+        atomic_write_json(self.mail.path,data)
+        record=dict(state="accepted",work_problem="input",thread=digest(prior["thread"]),utc=self.now+42)
+        atomic_write_json(self.root/"deliveries.json",{self.mail.outbox.key(data,"prior"):record})
+        self.messages["prior"]=earlier
+        self.forward(body="Sami, prosím druhý pokus.")
+        payload=self.messages["new"]["payload"]
+        payload["headers"][1]["value"]="Re: Termín"
+        payload["parts"].append(dict(mimeType="text/plain",body={
+            "data":base64.urlsafe_b64encode(("\n> "+INTRO).encode()).decode()}))
+        self.tail.insert(0,"prior")
+        self.model.read.side_effect=lambda *args: dict(self.classify(*args),repeat=True)
+        self.advance()
+        source=self.model.read.call_args.args[1]
+        self.assertEqual(source["work"]["verified_repeat"],INTRO)
+        self.writer.attachment.assert_called_once_with("new","file1")
+        self.assertEqual(self.writer.send.call_count,2)
+        first = self.turns.call_args_list[0].args[4]
+        self.assertTrue(first["request"].endswith(INTRO))
+        self.assertEqual(first["context"],"")
+        self.advance()
+        self.assertEqual(self.writer.send.call_count,2)
 
     def test_text_only_draft_to_owner(self):
         self.enable_docs()

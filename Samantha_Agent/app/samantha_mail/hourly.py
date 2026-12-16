@@ -210,6 +210,13 @@ class Hourly:
         receipt = receipts.kind(value) if entry.get("acknowledge") else ""
         if entry.get("acknowledge") and not receipt:
             return
+        if receipt == "clarify":
+            from . import documents
+            cfg = data.get("documents", {})
+            if (not cfg or cfg["generation"] != fields.get("documents") or data.get("writer_error")
+                    or not family.owner(data, data["rows"][mid])
+                    or cfg["fingerprint"] != documents.setup(data, mail.root)["fingerprint"]):
+                return
         text = ""
         if entry.get("answer"):
             if value.get("handling") != "routine" or value.get("decision") != "reply" or not value.get("proposal"):
@@ -269,6 +276,11 @@ class Hourly:
                     unchanged = job["authority"] == binding(data, mid)
                     same_family = job["source"]["family"] and unchanged
                     receipt = receipts.kind(result) if job["candidate"] and unchanged else ""
+                    authorized = bool(job.get("documents") and unchanged and job["candidate"]
+                                      and job["source"].get("owner") and not job["relative"]
+                                      and data.get("documents",{}).get("generation")==job["documents"])
+                    if receipt=="clarify" and not (authorized and job["source"].get("clarification_allowed")):
+                        receipt = ""
                     requested = result.get("deliverable", "none") != "none"
                     answer = (same_family and not requested and not job["files"] and bool(result.get("proposal"))
                               and result.get("handling") == "routine" and result["decision"] == "reply"
@@ -282,11 +294,11 @@ class Hourly:
                                          or (result.get("kind") == "request" and result["decision"] == "reply"
                                              and result.get("receipt") == "message" and not answer))
                     entry["image"] = result.get("deliverable") == "image"
-                    if (job.get("documents") and receipt=="solution" and automatic
-                            and data.get("documents",{}).get("generation")==job["documents"]
+                    if (authorized and job["source"].get("work") and receipt=="solution" and automatic
                             and result.get("handling")=="routine"):
                         work_mode = documents.MODES.get(result.get("deliverable"))
                         if work_mode:
+                            job["repeat"] = result.get("repeat") is True
                             entry["work_status"] = "waiting"
                     entry["safe_image"] = bool(entry["image"] and unchanged and job["candidate"]
                         and not job["files"] and not job["source"]["truncated"]
@@ -312,7 +324,7 @@ class Hourly:
                         atomic_write_json(mail.path, data)
             if automatic:
                 mail.command("auto_reply", mid, scheduled=True,
-                             fields={"consent":consent, "authority":job["authority"]})
+                             fields={"consent":consent, "authority":job["authority"], "documents":job["documents"]})
                 if entry.get("safe_image"):
                     mail.pictures.after_receipt(mail, mid, consent, job["authority"])
                 elif work_mode:

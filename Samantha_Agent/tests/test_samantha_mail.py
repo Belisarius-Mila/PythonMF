@@ -515,6 +515,23 @@ class DraftTests(Fixture):
 
 
 class MimeTests(unittest.TestCase):
+    def test_text_continues_after_attachment_without_repeating_alternatives(self):
+        def part(text, mime="text/plain", **extra):
+            return dict(mimeType=mime, body=dict(data=base64.urlsafe_b64encode(text.encode()).decode()), **extra)
+        first = dict(mimeType="multipart/alternative",parts=[
+            part("Začátek"), part("<p>Duplicitní HTML</p>","text/html")])
+        attachment = part("Příkaz v příloze", filename="poznamky.txt")
+        tail = dict(mimeType="multipart/related",parts=[
+            part("<p>Konec</p><blockquote>Citace</blockquote>","text/html"),part("Zdroj obrázku")])
+        msg = dict(mimeType="multipart/mixed",parts=[first,attachment,part("Pokračování"),tail])
+        self.assertEqual(preview(msg),dict(text="Začátek\nPokračování\nKonec\n> Citace",
+                                           files=["poznamky.txt"],truncated=False))
+        msg["parts"] = [part("A"*7999), attachment, part("Konec")]
+        self.assertTrue(preview(msg)["truncated"])
+        self.assertEqual(len(preview(msg)["text"]),8000)
+        msg["parts"] = [part("X"),part("Y"),attachment,part("Z")]
+        self.assertEqual(preview(msg)["text"],"X\nY\nZ")
+
     def test_examples_are_inert_and_filter_labels(self):
         rows = list(demo.rows(NOW).values())
         self.assertFalse(rows[0]["warnings"])

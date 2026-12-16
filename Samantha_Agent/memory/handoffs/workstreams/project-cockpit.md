@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-16 18:36 CET — Pošta Samanthy, více částí textu a sazba Wordu
+
+Vydání 4e4cdf00 s opravou zalomení ověřeno, pět provozních kontrol prošlo. Další zkouška odhalila samostatný problém s textem za přílohou. Lokálně opraveno načtení, kontrola citované vlastní žádosti, dotaz na upřesnění a formátování jednoduchých DOCX. Do zpracování vstupují jen nové zprávy. Nepřehrávat původní úkol a nerušit ochranu proti dvojímu odeslání.
+
+Prošlo 156 testů pošty a Edge s testovacími daty. Na skutečném vstupu místně ověřena shoda citace a zachování textu při změně sazby. Modely prověřeny jen na umělém obsahu, Gmail při odesílání simulovaný. Ověřit účtenku samostatného vydání a poté doručení nového požadavku.
+
 ## 2026-12-16 17:54 CET — Pošta Samanthy a ruční zalomení ve Wordu
 
 Vydání 0af117f8 potvrzeno, pět provozních kontrol prošlo. Ověřená pravidelná kontrola po pěti minutách a zapnuté dokumenty vlastníka. Při prvním odmítnutí DOCX s ručně zalomeným textem zůstal úkol otevřený. Místní oprava načetla skutečnou přílohu a udržela text i zalomení mimo zkušební změnu. Prošlo 28 testů dokumentů. Původní zpráva se znovu neodesílala.

@@ -12,7 +12,7 @@ from .message import headers, in_inbox, preview
 
 FIELDS = {"documents_preview":set(), "documents_on":{"fingerprint","confirm","training_off"},
           "documents_off":set()}
-MODES = {"edit_document":"edit", "draft_reply":"read"}
+MODES = {"edit_document":"edit", "draft_reply":"read", "format_document":"design"}
 # Split the common Czech and English inline forward markers before model assessment.
 BOUNDARY = re.compile(
     r"(?im)^[ \t]*(?:[-–—_ ]*(?:(?:začátek )?přepos(?:í)?lané zprávy|"
@@ -52,22 +52,78 @@ def split(text):
     return text.strip(), ""
 
 
+def _previous_request(mail, data, row, quoted):
+    """Only recognize an exact quote of this owner's own unsuccessful task.
+
+    Compare locally. No text from an earlier message is added to the model input.
+    """
+    lines = [line.strip() for line in quoted.splitlines() if line.strip()]
+    if not lines or not all(line.startswith(">") for line in lines):
+        return ""
+    unquoted = "\n".join(line[1:].strip() for line in lines).strip()
+    if not unquoted or split(unquoted)[1]:
+        return ""
+    out = mail.outbox
+    records = out.records(mail)
+    candidates = []
+    for mid, prior in data["rows"].items():
+        if (not row["thread"] or prior.get("thread") != row["thread"]
+                or not data["documents"]["since"] < prior["utc"] < row["utc"]
+                or prior["sender"].lower() != row["sender"].lower()):
+            continue
+        entry = data["terra"]["entries"].get(digest(mid), {})
+        record = records.get(out.key(data,mid), {})
+        if (entry.get("task") and not entry.get("closed") and entry.get("thread")==row["thread"]
+                and record.get("state")=="accepted" and record.get("work_problem") in PROBLEMS
+                and record.get("thread")==digest(row["thread"])):
+            candidates.append(mid)
+    if len(candidates) != 1:
+        return ""
+    mid, = candidates
+    from .sync import current
+    try:
+        api = mail._ready()
+        prior = current(api,mid,receipt_mailbox=account(mail.root))
+        if (not prior or not prior["verified_direct"] or not prior["pairable"]
+                or prior["thread"]!=row["thread"] or prior["sender"].lower()!=row["sender"].lower()
+                or not 0 < prior["size"] <= 2_000_000):
+            return ""
+        msg = api.message(mid,full=True)
+        if msg.get("id")!=mid or not in_inbox(msg):
+            return ""
+        original = preview(msg["payload"])
+        if (original["truncated"] or split(original["text"])[1]
+                or unquoted.split()!=original["text"].split()):
+            return ""
+        return unquoted
+    except (MailError, ValueError, KeyError, TypeError):
+        return ""
+
+
 def offer(mail, data, row, source, files):
     cfg = data.get("documents")
     if (not cfg or not source.get("owner") or source["truncated"] or not cfg["since"] < row["utc"]
             or not data.get("receipts") or not data.get("outgoing") or data.get("writer_error")):
-        return None
-    request, quoted = split(source["text"])
-    if not request or not (files or quoted):
-        return None
-    if not quoted and re.match(r"(?i)^(?:fw|fwd|přep|přeposláno)\s*:",row["subject"]):
         return None
     try:
         if cfg["fingerprint"] != setup(data,mail.root)["fingerprint"]:
             return None
     except MailError:
         return None
-    source["work"] = dict(request=request, files=files, forwarded=bool(quoted))
+    request, quoted = split(source["text"])
+    if not request:
+        return None
+    source["clarification_allowed"] = True
+    if not (files or quoted):
+        return cfg["generation"]
+    if not quoted and re.match(r"(?i)^(?:fw|fwd|přep|přeposláno)\s*:",row["subject"]):
+        return cfg["generation"]
+    work = dict(request=request, files=files, forwarded=bool(quoted))
+    if files and quoted:
+        previous = _previous_request(mail, data, row, quoted)
+        if previous:
+            work["verified_repeat"] = previous
+    source["work"] = work
     return cfg["generation"]
 
 
@@ -197,9 +253,16 @@ def run(mail, mid, job, mode):
             source = job["source"]
             request, context = split(source["text"])
             doc, file_hash = read_input(writer,mid,source["text"])
-            if (not request or request!=source["work"]["request"] or (mode=="edit" and doc is None)
+            if (not request or request!=source["work"]["request"] or (mode in ("edit","design") and doc is None)
                     or (source["work"]["files"] and not doc and not context)):
                 raise ValueError
+            if job.get("repeat"):
+                latest = mail._load()
+                repeat = source["work"].get("verified_repeat")
+                if not repeat or _previous_request(mail,latest,latest["rows"][mid],context)!=repeat:
+                    raise MailError("changed")
+                request += "\nOvěřené vlastní zadání k opakování:\n" + repeat
+                context = ""
             # Bind to this immutable Gmail message and the exact selected attachment.
             with exclusive_file_lock(lock, timeout=40):
                 data = mail._load()

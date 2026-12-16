@@ -96,6 +96,8 @@ class VisibleText(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag in self.hidden:
             self.skip += 1
+        if tag == "blockquote" and not self.skip:
+            self.chunks.append("\n> ")
         if tag in {"p", "br", "div", "li", "tr"} and not self.skip:
             self.chunks.append("\n")
 
@@ -108,12 +110,30 @@ class VisibleText(HTMLParser):
             self.chunks.append(data)
 
 
+def _body_text(part, kind):
+    mime = EmailMessage()
+    mime["Content-Type"] = clean(next(iter(headers(part, "Content-Type")), kind))
+    charset = mime.get_content_charset("utf-8")
+    raw = base64.urlsafe_b64decode(part["body"]["data"] + "===")
+    try:
+        text = raw.decode(charset, errors="replace")
+    except (LookupError, UnicodeError):
+        text = raw.decode("utf-8", errors="replace")
+    if kind == "text/html":
+        reader = VisibleText()
+        reader.feed(text)
+        reader.close()
+        text = "".join(reader.chunks)
+    return CONTROL.sub("", text.replace("\r\n", "\n").replace("\r", "\n")).strip()
+
+
 def preview(payload):
-    stack = [(payload, 0)]
-    files, bodies = [], {}
+    """Keep ordered body fragments on both sides of files, never the file contents."""
+    files = []
     count = 0
-    while stack:
-        part, depth = stack.pop()
+
+    def visit(part, depth):
+        nonlocal count
         count += 1
         if depth > 10 or count > 64:
             raise MailError("limit")
@@ -121,27 +141,45 @@ def preview(payload):
         body = part.get("body", {})
         disposition = " ".join(headers(part, "Content-Disposition")).lower()
         if (part.get("filename") or "attachment" in disposition or body.get("attachmentId")
+                or re.search(r"\bfilename\*?\s*=", disposition)
                 or (not kind.startswith("multipart/") and kind not in {"text/plain", "text/html"})):
             filename = re.split(r"[/\\]", part.get("filename", ""))[-1]
             files.append(clean(filename, 140) or "Bez názvu")
-        elif kind.startswith("multipart/"):
-            if len(part["parts"]) + len(stack) + count > 64:
-                raise MailError("limit")
-            stack.extend((child, depth + 1) for child in reversed(part["parts"]))
-        elif kind not in bodies and body.get("data"):
+            return None
+        if not kind.startswith("multipart/"):
+            return kind, _body_text(part, kind) if body.get("data") else ""
+        if len(part["parts"]) + count > 64:
+            raise MailError("limit")
+        children = [visit(child, depth + 1) for child in part["parts"]]
+        if kind == "multipart/related":
+            # Only the root is body text. Never interpret a sibling resource as an instruction.
             mime = EmailMessage()
-            mime["Content-Type"] = clean(next(iter(headers(part, "Content-Type")), kind))
-            charset = mime.get_content_charset("utf-8")
-            raw = base64.urlsafe_b64decode(body["data"] + "===")
-            try:
-                bodies[kind] = raw.decode(charset, errors="replace")
-            except (LookupError, UnicodeError):
-                bodies[kind] = raw.decode("utf-8", errors="replace")
-    text = bodies.get("text/plain", "").strip()
-    if not text and bodies.get("text/html"):
-        reader = VisibleText()
-        reader.feed(bodies["text/html"])
-        reader.close()
-        text = "".join(reader.chunks).strip()
-    text = CONTROL.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
+            mime["Content-Type"] = next(iter(headers(part, "Content-Type")), kind)
+            start = mime.get_param("start")
+            if start:
+                roots = [child for child, raw in zip(children, part["parts"])
+                         if headers(raw, "Content-ID") == [start]]
+                root = roots[0] if len(roots)==1 else None
+            else:
+                root = children[0] if children else None
+            return (kind, root[1]) if root else None
+        if kind != "multipart/mixed":
+            choices = [item for item in children if item and item[1]]
+            return next((item for item in choices if item[0] == "text/plain"), choices[0] if choices else None)
+        # Some clients send adjacent plain and HTML versions without an
+        # alternative container. A file always starts a new text block.
+        blocks = [[]]
+        for item in children:
+            if item is None:
+                blocks.append([])
+            elif item[1]:
+                blocks[-1].append(item)
+        fragments = []
+        for block in blocks:
+            has_plain = any(mime == "text/plain" for mime, _ in block)
+            fragments.extend(s for mime, s in block if not has_plain or mime != "text/html")
+        return kind, "\n".join(fragments)
+
+    result = visit(payload, 0)
+    text = result[1] if result else ""
     return {"text": text[:PREVIEW_LIMIT], "truncated": len(text) > PREVIEW_LIMIT, "files": files}

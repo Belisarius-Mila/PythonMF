@@ -1,3 +1,11 @@
+## 2026-12-16 18:36 CET — Čtení více částí zprávy, dotaz na upřesnění a sazba DOCX
+
+Po vydání 4e4cdf00 se Word otevřel. V dalším pokusu model dostal úvod před přílohou bez pokračování. Míla schválil opravu čtení, grafickou úpravu Wordu a doptání. Při opakování se citace lokálně porovnává s původním ověřeným zadáním. Samostatné rozhodnutí Terry je nutné pro výslovný nový pokus. Cizí pokyn z citace se nevykonává.
+
+Nejasná bezpečná žádost vlastníka s povolenými dokumenty může získat jedinou pevnou otázku bez kopie, přílohy a příslibu. U výslovné žádosti o vzhled navrhne ChatGPT role odstavců a případné textové změny. Místní aplikace upraví kopii DOCX a po opětovném načtení výsledek kontroluje Terra. Stránkování ověřit ve Wordu. Rozsah a omezení viz NAVOD.md a DISCOVERY.md.
+
+Na skutečném vstupu ověřeno pouze místní čtení, shoda citace a sazba v paměti. Umělý dokument prošel oběma modely a vykreslením do jedné stránky. Bez skutečného odeslání či opakování dřívější zprávy. Živý výsledek samostatného vydání ověřit podle účtenky Luny.
+
 ## 2026-12-16 17:54 CET — Řádky Wordu v dokumentech vlastníka
 
 Po úspěšném vydání 0af117f8 byly zapnuty dokumenty pro obě potvrzené adresy. Ověřeno i po novém odemčení panelu. Automatická kontrola proběhla na pětiminutové hranici. Limit tří obrázků za posledních 60 minut zachován.

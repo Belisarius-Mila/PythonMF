@@ -4490,3 +4490,20 @@ Ověřit doručení výsledku z nového zadání po opravě.
 
 **Technický důkaz**
 Přímá zkouška v paměti a nezávislé načtení dočasné kopie potvrdily zachování ostatního textu a zalomení. Prošlo 28 testů dokumentů včetně simulovaného vrácení přílohy vlastníkovi.
+
+## 2026-12-16 18:36 CET — Text po příloze, upřesnění a úprava vzhledu Wordu
+
+**Hotovo**
+Pošta místně skládá text na obou stranách souboru. Podporuje ověřené opakování vlastní žádosti, dotaz na chybějící zadání a upravenou sazbu DOCX.
+
+**Rozhodnutí**
+Míla schválil všechny tři úpravy. Výsledek i dotaz se vracejí pouze na ověřenou vlastní adresu. Citaci bez aktuálního pokynu nelze vykonat.
+
+**Další krok**
+Ověřit samostatné vydání opravy po schválení.
+
+**Navrhované další kroky**
+Při novém požadavku ověřit doručení a rozložení upraveného dokumentu ve Wordu.
+
+**Technický důkaz**
+156 testů pošty a ověření stavu v Edge. Skutečná Terra rozlišila opakování, zrušení a žádost k upřesnění. Umělý Word prošel skutečným modelovým zpracováním, kontrolou a vykreslením. Odeslání bylo simulované.

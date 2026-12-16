@@ -67,7 +67,7 @@ def sent_matches(message, record, *, receipt_id):
     if body_digest(message) == record["proof"]:
         return True
     actual = str(message.get("Message-ID", ""))
-    if (not receipt_id or record.get("state") != "accepted" or record.get("receipt") not in receipts.KINDS
+    if (not receipt_id or record.get("state") != "accepted" or record.get("receipt") not in (*receipts.KINDS,"clarify")
             or not ID.fullmatch(actual) or not actual.endswith("@mail.gmail.com>")
             or message.is_multipart() or message.get_all("Auto-Submitted") != ["auto-replied"]
             or message.get_all("X-Auto-Response-Suppress") != ["All"]
@@ -254,6 +254,8 @@ class Delivery:
             raise MailError("duplicate")
         writer = self.ready(mail, data)
         row, part, copy = self.source(mail, data, mid, writer, auto=True, receipt=bool(receipt))
+        if receipt=="clarify" and (text or copy or not family.owner(data,row) or family.member(data,row)):
+            raise MailError("unverified")
         if (text and not copy) or (not text and not receipt):
             raise MailError("family")
         extra = {}

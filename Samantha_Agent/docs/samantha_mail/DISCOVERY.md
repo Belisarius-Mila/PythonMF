@@ -69,6 +69,14 @@ Pro přílohu s vlastním ID se používá [Gmail attachments.get](https://devel
 
 Jednorázový pokus se eviduje před zpracováním. Ukládají se stavy a otisky. Do indexu nepřibývá dokument, návrh ani přeposlaný text. Kopie v odeslané poště je běžná zpráva Gmailu. Po neúspěšné kontrole může Samantha poslat pouze pevné vysvětlení vlastníkovi a ponechá úkol otevřený. Limity a obsluhu uvádí NAVOD.md.
 
+### Zpráva s textem za přílohou a nový pokus
+
+Pro multipart/mixed se berou textové úseky v pořadí zprávy, u alternativ má přednost prostý text. Vložený soubor není zadání. Limit délky a příznak zkrácení platí pro složený text. Citovaná část je podklad. Při novém pokusu lze na Macu porovnat citaci s textem jediného otevřeného neúspěšného požadavku stejného vlastníka ve stejném vlákně od zapnutí dokumentů. Porovnání toleruje bílé znaky a jednu úroveň citace. Z dřívější zprávy se nepřenáší další text. Terra musí potvrdit výslovnou žádost o opakování. Shoda se ověřuje i před zpracováním přílohy nové zprávy. Stará zpráva ani staré podání se neobnovují.
+
+U neúplné bezpečné žádosti může Terra vybrat clarify. Pevný dotaz vlastníkovi používá stejnou evidenci, kontrolu vlákna a limity jako potvrzení příjmu. Nestahuje přílohu ani neslibuje výsledek. Vyžaduje aktivní práci s dokumenty a přímou ověřenou vlastní adresu.
+
+Pro výslovné zadání změny vzhledu Wordu vrací ChatGPT vedle změn textu jen role odstavců. Písmo, velikosti, barvy a mezery určí místní kód. Před nezávislou kontrolou Terrou se znovu otevře výsledný DOCX, porovná text i zvýraznění. Automatická kontrola nehodnotí obraz stránky ve Wordu.
+
 ## Dřívější návrh pro širší okruh pisatelů
 
 Příklad je žádost o doplnění tabulky. Terra ověří původ, shrne zadání a založí úkol. Toto třídění je implementované. Další kroky jsou návrh.

@@ -15,12 +15,19 @@ def kind(result):
     if (value not in KINDS or result.get("handling") == "blocked"
             or result.get("decision") == "review"):
         return ""
+    if result.get("deliverable") == "clarify":
+        return "clarify" if (value == "message" and result.get("handling")=="routine"
+                              and result.get("kind")=="request" and result.get("decision")=="reply") else ""
     if result.get("handling") == "chatgpt" and value == "message":
         return "solution"
     return value
 
 
 def text(value, relative):
+    if value == "clarify" and not relative:
+        return ("Ahoj Mílo,\n\nzprávu jsem dostala. Co přesně mám udělat a co ti mám poslat zpět? "
+                "Napiš mi prosím celé zadání vlastními slovy nad citaci. "
+                "Pokud mám pracovat se souborem, přilož ho k nové zprávě znovu.")
     if value not in KINDS:
         raise MailError("invalid")
     body = ("Ahoj,\n\nděkuji, zpráva mi v pořádku dorazila." if relative else

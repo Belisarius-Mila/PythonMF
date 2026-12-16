@@ -152,10 +152,14 @@
     unknown: "Nejasný výsledek odeslání. Znovu neposíláme."};
   const receiptLabels = {accepted: "Gmail přijal potvrzení příjmu", failed: "Gmail odmítl potvrzení příjmu",
     unknown: "Odeslání potvrzení je nejisté. Znovu ho neposíláme."};
+  const receiptLabel = row => row.receipt_kind === "clarify"
+    ? ({accepted:"Čekám na upřesnění zadání", failed:"Gmail odmítl dotaz na upřesnění",
+        unknown:"Odeslání dotazu na upřesnění je nejisté."})[row.receipt]
+    : receiptLabels[row.receipt];
   const promised = {information: "Slíbila jsem zaslat požadované informace.", solution: "Slíbila jsem zaslat řešení."};
   const documentStates = {
     waiting:"Ověřuji potvrzení příjmu.", running:"Zpracovávám zadání a kontroluji výsledek.",
-    accepted:"Výsledek a návrh odpovědi jsem předala Gmailu jen pro tebe.",
+    accepted:"Výsledek jsem předala Gmailu jen pro tebe.",
     input:"Podklad se nepodařilo bezpečně přečíst. Zkontroluj typ, velikost a počet souborů.",
     review:"Výsledek se nepodařilo ověřit. Úkol zůstává otevřený.",
     service:"Zpracování se přerušilo. Ověř podklady.",
@@ -381,7 +385,7 @@
     button.disabled = Boolean(busy);
     const line = span("span", "", "line");
     line.append(span("b", row.name || "Bez jména"), span("small", date(row.utc)));
-    const state = [sentLabels[row.delivery], receiptLabels[row.receipt], row.attention && "Pro mě", row.approval && "Ke schválení",
+    const state = [sentLabels[row.delivery], receiptLabel(row), row.attention && "Pro mě", row.approval && "Ke schválení",
       row.task && "Úkol", row.manual && "Ruční kontrola", row.drafted && !row.delivery && "Rozepsané",
       row.wish && "Přání", reviewLabels[row.review], row.new && "Nové",
       row.unread && "Nepřečteno", row.possible_files && "Možná příloha"];
@@ -565,7 +569,7 @@
       el("resolveReview").hidden = !(selected.attention || selected.approval || selected.manual || selected.task);
       el("verifyDelivery").hidden = !canSend || !awaitingCheck(selected);
       if (selected.delivery || awaitingCheck(selected) || !canSend) clearApproval();
-      const note = [receiptLabels[selected.receipt], documentStates[selected.work_status],
+      const note = [receiptLabel(selected), documentStates[selected.work_status],
         !selected.work_status && sentLabels[selected.delivery],
         selected.work_status && selected.delivery && selected.delivery !== "accepted" && sentLabels[selected.delivery],
         !selected.work_status && selected.task && selected.receipt === "accepted" && promised[selected.receipt_kind],

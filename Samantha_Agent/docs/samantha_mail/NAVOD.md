@@ -84,6 +84,18 @@ Přepošli zprávu běžným způsobem z ověřené vlastní adresy přímo Sama
 
 Při příštím čtení Terra rozliší tvoje zadání a původní korespondenci. Po ověření potvrzení příjmu dostane ChatGPT zadání, přeposlaný text a obsah potřebný k práci. V oddělené relaci Terra zkontroluje výsledek. Samantha pošle shrnutí, návrh za tebe a při úpravě také novou kopii souboru **jen na tvoji ověřenou odesílací adresu**. Bez kopie. Původnímu pisateli odpovídáš ty. U běžné přeposlané zprávy můžeš požádat i jen o návrh odpovědi bez přílohy.
 
+### Vzhled Wordu, druhý pokus a upřesnění
+
+U jednoduchého DOCX můžeš výslovně požádat i o grafickou úpravu. Například
+
+> Sami, uprav životopis pro práci v technické podpoře. Zvýrazni relevantní zkušenosti, zachovej všechna fakta a vylepši vzhled. Pošli mi upravený Word.
+
+Samantha upraví písmo, barvy, členění nadpisů a mezery v nové kopii. Při samotné změně vzhledu ověří shodu textu. Pokud požádáš o přeformulování, zkontroluje i upravené znění. Před dalším použitím si otevři výsledek ve Wordu a ověř fakta i stránkování. U vlastní grafické úpravy bez dalšího pisatele nemusí být přiložen návrh odpovědi.
+
+Pošta čte i text za přílohou. Při opakování přilož dokument znovu a napiš, že chceš tentýž úkol zopakovat. Ve stejném vlákně může Samantha ověřit úplnou citaci tvého původního zadání proti jedné dřívější neúspěšné žádosti ze stejné adresy. Cizí přeposlaná zpráva ani samotná citace úkol nespustí. Nejjistější je napsat celý vlastní pokyn před citaci.
+
+Když v bezpečné žádosti z ověřené vlastní adresy chybí jasný pokyn, Samantha ti pošle jeden dotaz bez kopie a přílohy. V Poště Samanthy uvidíš **Čekám na upřesnění zadání**. Odpověz novou zprávou s celým pokynem a potřebným souborem. Starší zpráva se sama nespustí. U rizikové nebo neověřené zprávy se dotaz neposílá.
+
 ### Zapnutí a vypnutí
 
 1. V **Poště Samanthy** rozbal nastavení odpovědí. Potřebuješ zapnutou Terru, odesílání, potvrzování příjmu a rozpoznávání vlastních adres.
