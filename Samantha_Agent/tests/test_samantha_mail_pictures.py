@@ -131,7 +131,9 @@ class PictureTests(ReplyFixture):
 
     def auto(self):
         preview = self.command("pictures_preview")
-        self.command("pictures_on",fields={"confirm":True,"fingerprint":preview["fingerprint"]})
+        self.assertEqual((preview["limit"], preview["window_seconds"]), (3, 3600))
+        self.command("pictures_on", fields={"confirm":True, "fingerprint":preview["fingerprint"],
+                                           "limit":preview["limit"], "window_seconds":preview["window_seconds"]})
 
     def start_picture(self):
         return self.command("picture_start",self.new()["ref"],fields={"brief":BRIEF,"confirm":True})
@@ -179,6 +181,67 @@ class PictureTests(ReplyFixture):
         for call in self.writer.send.call_args_list:
             self.assertEqual(unpack(call.args[0])["Cc"],self.group["copy"])
         self.assertFalse(self.new()["task"])
+
+    def prepare_rewritten_receipt(self, *, pinned=False):
+        self.trust()
+        if pinned:
+            self.writer.accepted_id = "sent"
+        self.receive(OWNER)
+        self.advance()
+        receipt = self.writer.sent.return_value
+        message = unpack(receipt)
+        message.replace_header("Message-ID", "<changed@mail.gmail.com>")
+        receipt["raw"] = base64.urlsafe_b64encode(message.as_bytes()).decode()
+        return receipt
+
+    def test_existing_receipt_with_rewritten_gmail_id_supports_a_single_result(self):
+        self.prepare_rewritten_receipt()
+        self.start_picture()
+        self.assertEqual(self.writer.sent.call_args.kwargs, {"gmail_id":"sent"})
+        self.assertEqual(self.new()["picture"], "ready")
+        self.generator.assert_called_once()
+        self.writer.send.assert_called_once()
+
+    def test_rewritten_id_cannot_turn_uncertain_post_into_accepted_receipt(self):
+        self.prepare_rewritten_receipt()
+        out = self.mail.outbox
+        key = out.key(self.mail._load(), "new", receipt=True)
+        record = dict(out.records(self.mail)[key], state="unknown")
+        self.assertIsNone(out._matching_sent(self.writer, record))
+        self.assertIsNone(out._matching_sent(self.writer, record, receipt_id="sent"))
+
+    def test_rewritten_receipt_requires_same_content_time_auto_headers_and_pinned_id(self):
+        receipt = self.prepare_rewritten_receipt(pinned=True)
+        for field, value in (("Message-ID","<other@example.test>"), ("To",ADDRESS),
+                             ("Date","Fri, 01 Jan 2021 12:00:00 +0000"), ("Auto-Submitted","no"),
+                             ("In-Reply-To","<unrelated@example.test>"), ("text","different")):
+            with self.subTest(field=field):
+                message = unpack(receipt)
+                if field == "text":
+                    message.set_content(value)
+                else:
+                    message.replace_header(field, value)
+                raw = base64.urlsafe_b64encode(message.as_bytes()).decode()
+                self.writer.sent.return_value = dict(receipt, raw=raw)
+                with self.assertRaisesRegex(MailError, "changed"):
+                    self.start_picture()
+        self.tail[-1] = {"id":"substitute"}
+        self.writer.sent.return_value = dict(receipt, id="substitute")
+        with self.assertRaisesRegex(MailError, "changed"):
+            self.start_picture()
+        self.generator.assert_not_called()
+        self.writer.send.assert_called_once()
+
+    def test_new_reply_while_loading_receipt_prevents_generation(self):
+        self.prepare_rewritten_receipt(pinned=True)
+        def append_reply(*args, **kwargs):
+            self.tail.append({"id":"newer"})
+            return self.writer.sent.return_value
+        self.writer.sent.side_effect = append_reply
+        with self.assertRaisesRegex(MailError, "changed"):
+            self.start_picture()
+        self.generator.assert_not_called()
+        self.writer.send.assert_called_once()
 
     def test_legacy_recovery_independent_of_receipt_then_manual_preview_approval(self):
         self.model.read.side_effect = self.answer
@@ -361,16 +424,44 @@ class PictureTests(ReplyFixture):
         self.assertTrue(self.new()["task"])
         self.generator.assert_not_called()
 
-    def test_daily_bound_prevents_extra_charge(self):
+    def test_limit_is_part_of_the_approval(self):
+        self.trust()
+        current = self.command("pictures_preview")
+        with patch("app.samantha_mail.pictures.AUTO_LIMIT", 1):
+            preview = self.command("pictures_preview")
+        old_client = {"confirm":True, "fingerprint":current["fingerprint"]}
+        for fields in (old_client, dict(old_client, limit=3, window_seconds=86400),
+                       dict(old_client, limit=4, window_seconds=3600),
+                       dict(old_client, limit=3, window_seconds=3600, fingerprint=preview["fingerprint"])):
+            with self.assertRaisesRegex(MailError, "invalid"):
+                self.command("pictures_on", fields=fields)
+        self.assertFalse(self.mail.status()["pictures"])
+
+    def seed_attempts_before_hourly_check(self, oldest_age):
         self.trust()
         self.auto()
-        data = self.mail._load()
-        data["picture_attempts"]=[self.now-10,self.now-20,self.now-30]
-        atomic_write_json(self.mail.path,data)
         self.receive(OWNER)
-        self.advance()
+        self.advance(3300)
+        data = self.mail._load()
+        attempts = [self.now + 300 - oldest_age, self.now-30, self.now-10]
+        data["picture_attempts"] = attempts
+        atomic_write_json(self.mail.path, data)
+        self.advance(300)
+        return attempts
+
+    def test_three_in_rolling_hour_prevent_extra_charge(self):
+        attempts = self.seed_attempts_before_hourly_check(3599.5)
         self.assertTrue(self.new()["task"])
+        self.assertEqual(self.mail._load()["picture_attempts"], attempts)
         self.generator.assert_not_called()
+        self.writer.send.assert_called_once()
+
+    def test_slot_reopens_at_exactly_sixty_minutes(self):
+        attempts = self.seed_attempts_before_hourly_check(3600)
+        self.assertEqual(self.mail._load()["picture_attempts"], attempts[1:] + [self.now])
+        self.generator.assert_called_once()
+        self.assertEqual(self.writer.send.call_count, 2)
+        self.assertFalse(self.new()["task"])
 
     def test_uncertain_ack_never_starts_generation(self):
         self.trust()

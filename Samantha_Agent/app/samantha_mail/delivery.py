@@ -58,6 +58,25 @@ def body_digest(message):
     return digest(json.dumps(values))
 
 
+def sent_matches(message, record, *, confirmed_receipt):
+    """Only a confirmed receipt may have a Gmail-assigned Message-ID."""
+    if body_digest(message) == record["proof"]:
+        return True
+    actual = str(message.get("Message-ID", ""))
+    if (not confirmed_receipt or record.get("state") != "accepted" or record.get("receipt") not in receipts.KINDS
+            or not ID.fullmatch(actual) or not actual.endswith("@mail.gmail.com>")
+            or message.is_multipart() or message.get_all("Auto-Submitted") != ["auto-replied"]
+            or message.get_all("X-Auto-Response-Suppress") != ["All"]
+            or len(message.get_all("Date", [])) != 1 or message["Date"].defects
+            or not message["Date"].datetime or not message["Date"].datetime.tzinfo
+            or message["Date"].datetime.timestamp() != record.get("receipt_date", record["utc"])):
+        return False
+    # Normalize only this header in the in-memory copy. The complete original
+    # digest must still match, including recipients, references and body.
+    message.replace_header("Message-ID", "<" + record["message_id"] + ">")
+    return body_digest(message) == record["proof"]
+
+
 def compose(mailbox, row, part, text, copy, op, now, auto, *, picture=None):
     original = reference(part)
     refs = headers(part, "References")
@@ -114,11 +133,15 @@ class Delivery:
         return writer
 
     @staticmethod
-    def _matching_sent(writer, record):
-        sent = writer.sent(record["message_id"])
-        if sent and "SENT" in sent["labelIds"] and digest(sent["threadId"]) == record["thread"]:
+    def _matching_sent(writer, record, *, receipt_id=None):
+        if receipt_id and record.get("gmail_id") and record["gmail_id"] != digest(receipt_id):
+            return None
+        sent = writer.sent(record["message_id"], gmail_id=receipt_id)
+        if (sent and (receipt_id is None or sent.get("id") == receipt_id)
+                and "SENT" in sent["labelIds"] and digest(sent["threadId"]) == record["thread"]):
             msg = BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(sent["raw"]+"==="))
-            if body_digest(msg) == record["proof"]:
+            # Unknown sends require the exact original ID, even for receipts.
+            if sent_matches(msg, record, confirmed_receipt=receipt_id is not None):
                 return sent
         return None
 
@@ -147,10 +170,14 @@ class Delivery:
         tail = [mid]
         if prior and prior["state"] == "accepted":
             # Only our exact receipt may follow the original. Never bypass a newer reply.
-            sent = self._matching_sent(writer, prior)
-            if not sent or not sent.get("id"):
+            thread = writer.thread(row["thread"])
+            last = thread.get("messages", [])[-2:]
+            if (thread["id"] != row["thread"] or len(last) != 2 or last[0]["id"] != mid
+                    or not last[1].get("id") or last[1]["id"] == mid
+                    or not self._matching_sent(writer, prior, receipt_id=last[1]["id"])):
                 raise MailError("changed")
-            tail.append(sent["id"])
+            tail.append(last[1]["id"])
+        # Recheck after fetching the receipt, in case another reply arrived.
         thread = writer.thread(row["thread"])
         if (thread["id"] != row["thread"]
                 or [msg["id"] for msg in thread.get("messages", [])[-len(tail):]] != tail):
@@ -236,6 +263,8 @@ class Delivery:
             raise MailError("cancelled")
         record = dict(state="unknown", utc=int(mail.clock()), message_id=str(msg["Message-ID"])[1:-1],
                       proof=body_digest(msg), thread=digest(envelope["threadId"]), **extra)
+        if "receipt" in extra:
+            record["receipt_date"] = int(msg["Date"].datetime.timestamp())
         ledger[key] = record
         if len(json.dumps(ledger, indent=2)) >= 1_990_000:
             raise MailError("limit")
@@ -247,5 +276,7 @@ class Delivery:
             return "unknown"
         if state in {"accepted","failed"}:
             record["state"] = state
+            if state == "accepted" and isinstance(getattr(writer, "accepted_id", None), str):
+                record["gmail_id"] = digest(writer.accepted_id)
             atomic_write_json(path, ledger)
         return record["state"]

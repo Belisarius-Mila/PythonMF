@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-152 — Ověření vlastního potvrzení před odpovědí v Gmailu
+
+- **Problém.** Gmail přidělil potvrzení jiné Message-ID. Vyhledání podle původní hlavičky zastavilo navazující odpověď.
+- **Typ.** Opakující se.
+- **Řešení nalezeno** 16122026
+- **Řešení.** U přijatého potvrzení ověřit koncovou dvojici ve vlákně a konkrétní zprávu v odeslané poště. U nových odeslání připnout také otisk interního ID od Gmailu. Při změně hlavičky ověřit čas, automatické hlavičky a celý původní otisk po srovnání samotného Message-ID. Nejisté odeslání tímto způsobem neuzavírat.
+- **Ověření.** Živá odpověď dorazila do cílové schránky. Testy zastavily změny adresáta, obsahu i novější odpověď během kontroly.
+
 ### LL-151 — Volitelná pole a původní účtenka WhatsAppu
 
 - Problém: vynechaná příloha a prázdný seznam mohou při opakovaném dotazu změnit otisk stejné zprávy.

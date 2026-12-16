@@ -41,7 +41,7 @@
   };
   const confirmations = {
     owners_on: "Patří ti všechny zobrazené adresy? Zapnout jejich rozpoznávání u přímo doručených a ověřených zpráv?",
-    pictures_on: "Povolit pro nové žádosti z uvedených adres tvorbu obrázků přes ChatGPT a automatické odeslání bez dalšího schválení? Maximálně 3 zadání za 24 hodin. Generování může čerpat kredity.",
+    pictures_on: "Povolit pro nové žádosti z uvedených adres tvorbu obrázků přes ChatGPT a automatické odeslání bez dalšího schválení? Maximálně 3 zadání za 60 minut celkem pro všechny adresy. Generování může čerpat kredity.",
     open_task: "Zařadit zprávu mezi otevřené úkoly? Další potvrzení ani odpověď neodejde.",
     picture_start: "Předat jen tento popis do ChatGPT a vytvořit jeden obrázek? Může to čerpat kredity. Odeslání schválíš zvlášť.",
     picture_send: "Odeslat zobrazený text a obrázek uvedeným příjemcům?",
@@ -61,6 +61,7 @@
   let inbox = null;
   let draft = null;
   let familyFingerprint = "", approval = "";
+  const picturePolicy = {limit:3, window_seconds:3600};
   let setupAction = "", setupFingerprint = "", pictureApproval = "", previewVersion = 0;
   function clearTrust() {
     setupAction = setupFingerprint = "";
@@ -76,7 +77,9 @@
     el("pictureText").textContent = "";
   }
   el("enableTrust").onclick = () => {
-    if (setupAction && setupFingerprint) request(setupAction, {fingerprint:setupFingerprint});
+    if (setupAction && setupFingerprint) request(setupAction, {
+      fingerprint:setupFingerprint, ...(setupAction === "pictures_on" ? picturePolicy : {})
+    });
   };
   el("openTask").onclick = () => work("open_task");
   el("pictureStart").onclick = () => {
@@ -446,14 +449,17 @@
     control("pictures_preview").hidden = !canSend || !data.receipts || !(data.family || data.owners) || data.pictures;
     control("pictures_off").hidden = !data.pictures;
     if (!canRead || action !== "status") clearTrust();
-    if (["owners_preview","pictures_preview"].includes(action) && data.operation?.fingerprint) {
+    if (action === "pictures_preview" && (data.operation?.limit !== picturePolicy.limit ||
+        data.operation?.window_seconds !== picturePolicy.window_seconds)) {
+      showError("Panel a poštovní služba mají odlišný limit. Po aktualizaci znovu načti Poštu Samanthy.");
+    } else if (["owners_preview","pictures_preview"].includes(action) && data.operation?.fingerprint) {
       const op = data.operation, mine = action === "owners_preview";
       setupAction = mine ? "owners_on" : "pictures_on";
       setupFingerprint = op.fingerprint;
       el("trustAddresses").textContent = mine ? op.addresses.join("\n") :
         [op.owners.length && "Moje adresy bez kopie\n" + op.owners.join("\n"),
          op.members.length && "Rodinné adresy\n" + op.members.join("\n") + "\nKopie · " + op.copy,
-         "Jen nové přímé žádosti o jednu ilustraci bez příloh. Do ChatGPT půjde krátký popis. Po potvrzení příjmu odejde výsledek automaticky. Nejvýše 3 zadání za 24 hodin."].filter(Boolean).join("\n\n");
+         "Jen nové přímé žádosti o jednu ilustraci bez příloh. Do ChatGPT půjde krátký popis. Po potvrzení příjmu odejde výsledek automaticky. Nejvýše 3 zadání za 60 minut celkem pro všechny adresy."].filter(Boolean).join("\n\n");
       el("enableTrust").textContent = mine ? "Potvrdit moje adresy" : "Zapnout automatické obrázky";
       el("trustSetup").hidden = false;
     }

@@ -68,7 +68,7 @@ Na běžnou přímou zprávu bez příloh s ověřitelným původem může Saman
 
 ### Volitelné automatické obrázky
 
-Automatika začíná vypnutá. Při zapnutém potvrzování příjmu, Terře a odesílání vyber **Nastavit automatické obrázky**. Ověř celý seznam příjemců a kopii. Volbou **Zapnout automatické obrázky** schvaluješ pro nové přímé žádosti z těchto adres generování a odpověď s obrázkem bez další kontroly. Rodinná trojice má povinnou kopii vlastníkovi. Při neúplném vstupu, příchozí příloze, vlastním konceptu nebo neověřeném potvrzení se automatické zpracování zastaví. Limit jsou tři automatická zadání během 24 hodin. Další úkol zůstane otevřený.
+Automatika začíná vypnutá. Při zapnutém potvrzování příjmu, Terře a odesílání vyber **Nastavit automatické obrázky**. Ověř celý seznam příjemců a kopii. Volbou **Zapnout automatické obrázky** schvaluješ pro nové přímé žádosti z těchto adres generování a odpověď s obrázkem bez další kontroly. Rodinná trojice má povinnou kopii vlastníkovi. Při neúplném vstupu, příchozí příloze, vlastním konceptu nebo neověřeném potvrzení se automatické zpracování zastaví. Samantha může automaticky zadat nejvýše tři obrázky za posledních 60 minut. Limit platí společně pro všechny povolené adresy. Počítá se i neúspěšný pokus. Čtvrtá žádost zůstane v otevřených úkolech bez automatického opakování. Ruční zadání se do limitu nepočítá.
 
 ChatGPT dostane v oddělené relaci přes App Server pouze krátký popis scény. Generování může čerpat další kredity. Výstupem je jedna nová ilustrace jako JPEG s krátkým pozdravem. Kvalitu ani přesnou shodu motivu strojová kontrola souboru nezaručuje. Přijaté přílohy ani původní zpráva do generátoru nejdou. Změny fotek, tabulek a jiných dokumentů tento krok nepodporuje.
 

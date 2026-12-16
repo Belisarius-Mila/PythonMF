@@ -1394,6 +1394,25 @@ class ReceiptTests(ReplyFixture):
 
 
 class WriterTests(Fixture):
+    def test_sent_receipt_fetches_only_the_server_id_and_rejects_substitutions(self):
+        from app.samantha_mail.gmail import Writer
+        http = Mock()
+        api = Writer(self.root, ADDRESS, self.stop, transport=http, vault=self.vault)
+        envelope = {"threadId":"t", "raw":"fixture"}
+        http.return_value = (200, {"id":"server01","threadId":"t"}, None)
+        self.assertEqual(api.send(envelope), "accepted")
+        self.assertEqual(api.accepted_id, "server01")
+        http.reset_mock()
+        self.assertIsNone(api.sent("test@example.test", gmail_id="../another"))
+        http.assert_not_called()
+        self.assertEqual(api.sent("test@example.test", gmail_id=api.accepted_id)["id"], "server01")
+        http.assert_called_once()
+        self.assertEqual(urlsplit(http.call_args.args[1]).path, "/gmail/v1/users/me/messages/server01")
+        self.assertIsNone(api.sent("test@example.test", gmail_id="server02"))
+        http.return_value = (503, {}, None)
+        self.assertEqual(api.send(envelope), "unknown")
+        self.assertIsNone(api.accepted_id)
+
     def test_exact_dual_scope_and_single_post(self):
         from app.samantha_mail import SEND_SCOPE
         from app.samantha_mail.gmail import Writer, SendKeychain

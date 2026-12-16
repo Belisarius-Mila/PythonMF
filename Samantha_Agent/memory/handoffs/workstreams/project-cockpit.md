@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-16 14:11 CET — Pošta Samanthy, ověřená odpověď s obrázkem
+
+Po vydání b8bab7fb jsou v provozu rozpoznané dvě vlastní adresy. Se souhlasem vlastníka zařazen jeden starší požadavek mezi úkoly. Opravená místní verze ověřila původní doručenku i po změně Message-ID Gmailem. Vytvořena a schválena jedna ilustrace. Ověřen JPEG v odeslané poště, shoda ID v cílové schránce a uzavření úkolu. Bez dalšího potvrzení nebo kopie. V pozdravu zůstal překlep. Nic neopakovat.
+
+Automatika zatím vypnutá. Míla schválil 3 automatická zadání za posledních 60 minut dohromady. Ověřena shoda dvou vlastních a tří rodinných adres i cíle povinné rodinné kopie. Po samostatném p+n opravy a limitu znovu ověřit nabídku běžícího panelu a zapnout jen pro nové žádosti. Při vyčerpání limitu zůstává žádost otevřená.
+
 ## 2026-12-16 13:32 CET — Pošta Samanthy, obrázek v odpovědi
 
 Lokálně opraven vznik úkolu nezávisle na potvrzení, doplněna kontrola adres vlastníka a nová ilustrace v odpovědi. Ověřeno na syntetické poště včetně ručního průchodu WebKitem a tří posouzení skutečnou Terrou. Generátor i odeslání obrázku simulované. Žádné změny živé schránky ani aktivace. Po samostatném vydání ověřit vlastní adresy a na jedné schválené zprávě nejprve vytvořit náhled. Starou prosbu lze zařadit mezi úkoly ručně. Žádná opakovaná doručenka. Automatické generování čerpá kredity a potřebuje samostatné zapnutí.

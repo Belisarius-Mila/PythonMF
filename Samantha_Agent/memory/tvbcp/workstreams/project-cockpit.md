@@ -4405,3 +4405,20 @@ Ověřit doručení JPEG a teprve poté případně zapnout automatiku. Vstupní
 
 **Technický důkaz**
 Tři syntetické zprávy správně posoudila Terra. V lokálním WebKitu prošla oprava úkolu, náhled, simulované schválení a zamčení. Žádný skutečný e-mail s obrázkem neodešel.
+
+## 2026-12-16 14:11 CET — Odpověď s ilustrací a hodinový limit
+
+**Hotovo**
+Samantha rozpoznává obě vlastní adresy. Zkušební odpověď s jednou ilustrací dorazila do cílové schránky a úkol se uzavřel. V pozdravu byl překlep.
+
+**Rozhodnutí**
+Míla schválil nejvýše tři automatická zadání za posledních 60 minut. Limit platí dohromady pro vlastníka a tři členky rodiny. Rodinné odpovědi mají povinnou kopii vlastníkovi.
+
+**Další krok**
+Samostatně vydat opravu kontroly doručenky a nový limit po schválení p+n.
+
+**Navrhované další kroky**
+Po ověření adres v aktualizovaném Cockpitu zapnout automatiku pro nové žádosti. Ověřit první skutečnou automatickou odpověď.
+
+**Technický důkaz**
+Přesná shoda obrázku s náhledem v odeslané poště, odpovídající identifikátor ve schránce příjemce. Testy blokují čtvrtou žádost těsně před koncem hodiny a uvolní místo přesně po 60 minutách.

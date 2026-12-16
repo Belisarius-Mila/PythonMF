@@ -191,20 +191,26 @@ class Writer(Gmail):
 
     def send(self, envelope):
         # Never pass this operation through the read retry loop.
+        self.accepted_id = None
         self.check()
         code, result, _ = self.http("gmail.googleapis.com", "/gmail/v1/users/me/messages/send",
                                     bearer=self.access, envelope=envelope, limit=32768)
-        if code == 200 and result.get("id") and result.get("threadId") == envelope["threadId"]:
+        if (code == 200 and isinstance(result.get("id"), str)
+                and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", result["id"])
+                and result.get("threadId") == envelope["threadId"]):
+            self.accepted_id = result["id"]
             return "accepted"
         return "failed" if code in {400, 401, 403, 404, 413} else "unknown"
 
-    def sent(self, message_id):
-        found = self._get("messages", labelIds="SENT", q="rfc822msgid:" + message_id,
-                          maxResults=2, fields="messages/id,nextPageToken")
-        rows = found.get("messages", [])
-        if len(rows) != 1 or found.get("nextPageToken"):
+    def sent(self, message_id, *, gmail_id=None):
+        if gmail_id is None:
+            found = self._get("messages", labelIds="SENT", q="rfc822msgid:" + message_id,
+                              maxResults=2, fields="messages/id,nextPageToken")
+            rows = found.get("messages", [])
+            if len(rows) != 1 or found.get("nextPageToken"):
+                return None
+            gmail_id = rows[0]["id"]
+        if not isinstance(gmail_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", gmail_id):
             return None
-        mid = rows[0]["id"]
-        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", mid):
-            return None
-        return self._get("messages/" + mid, format="raw", fields="id,threadId,labelIds,raw", limit=2_000_000)
+        sent = self._get("messages/" + gmail_id, format="raw", fields="id,threadId,labelIds,raw", limit=2_000_000)
+        return sent if sent.get("id") == gmail_id else None

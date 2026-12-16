@@ -10,7 +10,6 @@ from .local import account, digest
 
 FIELDS = {"picture_start": {"brief", "confirm"}, "picture_preview": set(),
           "picture_send": {"approval", "confirm"}}
-DAY = 86400
 AUTO_LIMIT = 3
 
 
@@ -30,12 +29,13 @@ def setup(data, root):
         members, copy = group["members"], group["copy"]
     if not (owners or members) or set(owners).intersection(members):
         raise MailError("pairing")
-    return dict(owners=owners, members=members, copy=copy,
-                fingerprint=digest(json.dumps([data["owner"], owners, members, copy])))
+    return dict(owners=owners, members=members, copy=copy, limit=AUTO_LIMIT, window_seconds=hourly.HOUR,
+                fingerprint=digest(json.dumps([data["owner"], owners, members, copy, AUTO_LIMIT, hourly.HOUR])))
 
 
-def enable(mail, data, fingerprint):
-    if (not hourly.active(data) or not data.get("receipts") or not data.get("outgoing")
+def enable(mail, data, fingerprint, limit, window_seconds):
+    if (limit != AUTO_LIMIT or window_seconds != hourly.HOUR
+            or not hourly.active(data) or not data.get("receipts") or not data.get("outgoing")
             or data.get("pictures") or setup(data, mail.root)["fingerprint"] != fingerprint):
         raise MailError("invalid")
     data["pictures"] = dict(fingerprint=fingerprint, since=mail.clock(), generation=secrets.token_hex(16))
@@ -118,12 +118,12 @@ class Pictures:
         entry = self.verify(mail, data, mid, automatic)
         if entry.get("picture") or not terra.safe_brief(brief):
             raise MailError("invalid")
-        now = int(mail.clock())
+        now = mail.clock()
         self.prune(data, now)
         if (self.running and not automatic) or len(self.cache) + len(self.running) >= 8:
             raise MailError("busy")
         if automatic:
-            recent = [t for t in data.get("picture_attempts", []) if now - t < DAY]
+            recent = [t for t in data.get("picture_attempts", []) if now - t < hourly.HOUR]
             if len(recent) >= AUTO_LIMIT:
                 raise MailError("limit")
         self.source(mail, data, mid, automatic)

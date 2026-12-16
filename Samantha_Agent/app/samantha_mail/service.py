@@ -16,7 +16,8 @@ JOBS = {"connect", "refresh", "more", "connect_writer"}
 CONTROLS = {"terra_enable": {"confirm","training_off"}, "family_preview": set(),
             "owners_preview": set(), "owners_on": {"fingerprint","confirm"}, "owners_off": set(),
             "open_task": {"confirm"},
-            "pictures_preview": set(), "pictures_on": {"fingerprint","confirm"}, "pictures_off": set(),
+            "pictures_preview": set(), "pictures_on": {"fingerprint","limit","window_seconds","confirm"},
+            "pictures_off": set(),
             **pictures.FIELDS,
             "family_on": {"fingerprint","confirm"}, "family_off": set(), "writer_off": set(),
             "receipts_on": {"confirm"}, "receipts_off": set(), "dismiss_review": set()}
@@ -220,7 +221,7 @@ class MailService:
             elif action == "pictures_preview":
                 response = pictures.setup(data, self.root)
             elif action == "pictures_on":
-                pictures.enable(self, data, fields["fingerprint"])
+                pictures.enable(self, data, fields["fingerprint"], fields["limit"], fields["window_seconds"])
             elif action == "pictures_off":
                 data.pop("pictures", None)
             elif action in delivery.FIELDS:

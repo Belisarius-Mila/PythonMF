@@ -1,3 +1,11 @@
+## 2026-12-16 14:11 CET — Ověření doručenky a hodinový limit obrázků
+
+Dvě ověřené adresy vlastníka aktivní. Živý ruční test přes místní Poštu Samanthy po opravě kontroly doručenky dorazil do cílové schránky. Obsah a bajty JPEG v odeslané poště odpovídají náhledu. Ověřeno přes hlavičky bez označení za přečtené. Generovaný pozdrav měl překlep. Úkol je vyřízený, další pokusy nejsou potřeba.
+
+Gmail může při odeslání nahradit Message-ID. U přijatého potvrzení se kontroluje skutečný konec vlákna před načtením i po něm, SENT, otisk interního ID pro nová odeslání, čas a úplný otisk obsahu při změně hlavičky. Nejisté odeslání stále vyžaduje původní přesný důkaz.
+
+Schválený společný limit je tři zahájená automatická zadání v posledních 60 minutách. Ruční zadání se nezapočítává. Po uvolnění místa se starší úkol automaticky neopakuje. Souhlas je vázaný i na limit a délku intervalu. Automatiku zapnout po samostatném vydání a kontrole pěti povolených adres a rodinné kopie.
+
 ## 2026-12-16 13:32 CET — Pošta Samanthy, úkol a ilustrace
 
 Provoz původní verze ověřen přijetím potvrzení. Zjištěný rozpor mezi správným shrnutím a pouhým potvrzením řeší samostatný údaj o požadovaném výsledku. Úkol může vzniknout i bez povolené doručenky. Ruční oprava starého posouzení nemá vedlejší účinky na Gmail. Rozpoznání vlastních adres je oddělené od trojice s kopií a od běžného párování.
