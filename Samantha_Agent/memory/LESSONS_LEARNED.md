@@ -40,6 +40,8 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - **Doplnění 16. 12. 2026.** Pokud v relay ani na Macu nevznikla úloha, ověřit vstup nástroje. Obecné INVALID_ARGUMENTS v 0.9.0 nerozlišovalo více příčin. V 0.9.1 vracet pouze bezpečné diagnostic.reason a tvar reference. Mobilní zástupnou hodnotu nelze zaměnit za soubor. Test pouze importu nesmí připravit návrh ani aktivovat odesílač.
 - **Doplnění 16. 12. 2026 po zkoušce z iPhonu.** Příklad ID v dokumentaci neurčuje povinnou předponu. Při INVALID_FILE_ID zkontrolovat filtr v MCP i SDK. U dalších tvarů vyžadovat přesnou shodu s odkazem a nezávislé ověření po dešifrování. Přítomnost řetězce download_url sama nedokládá jeho platnost. Testovat i rozdílná a opakovaná ID bez přístupu k síti.
 
+- **Doplnění 16. 12. 2026 k URI.** id_issue popisuje file_id, has_allowed_origin kontroluje začátek download_url. Kombinace uri a false v 0.9.2 nerozlišuje interní URI od jiné HTTPS adresy. Použít pouze inspect_chatgpt_file v 0.9.3, bez přenosu do SDK. Nesbírat identifikátory ani podepsané adresy.
+
 ### LL-158 — WhatsApp může doručit zprávu i při výsledku unknown
 
 - **Problém.** Potvrzení v okně může uniknout a dřívější worker po odevzdání výsledku ztratil vazbu na návrh.

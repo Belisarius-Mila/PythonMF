@@ -1,5 +1,34 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Diagnostika bez importu v soukromém MCP 0.9.3
+
+V 0.9.2 je id_issue=uri výsledek testu začátku file_id na schéma URI.
+Příznak has_allowed_origin=false znamená, že download_url nezačíná
+povoleným HTTPS původem včetně lomítka. Ani jedno neurčuje konkrétní
+doménu, stažitelnost, shodu obou hodnot nebo původ od klienta či modelu.
+Při INVALID_FILE_ID se další validace URL neprovádí. Vstupy se neukládají.
+
+inspect_chatgpt_file má stejný [vstup souboru OpenAI](https://developers.openai.com/plugins/reference#define-file-inputs)
+jako import. Přijímá jen file a vyžaduje ověřeného volajícího. Předává se
+reference soukromému MCP. Nástroj nekontaktuje Mac, nečte obsah a nevytváří
+žádnou operaci. Výsledek inspected a file_input_valid hodnotí pouze formát.
+Po kontrole vždy skončit. Stejné kategorie jsou dostupné i při odmítnutí
+importu s oběma předanými neprázdnými položkami.
+
+| Pole | Vyhodnocení |
+| --- | --- |
+| id_kind a download_kind | Pevné kategorie obou polí. Neznámé schéma nebo cizí HTTPS se nikdy nevypisuje doslova. |
+| same_reference | Obě neprázdné hodnoty jsou totožné. Samo o sobě to nevypovídá o dostupnosti souboru. |
+| files_https | Povolená předpona. Stále platí ostatní kontroly URL, identity a obsahu. |
+| chatgpt_content_https, chatgpt_https a other_https | HTTPS mimo povolenou doménu. Nepředávat cookies, neodvozovat náhradní URL a nepovolovat další domény podle názvu. |
+| sediment_uri, file_service_uri, blob_uri, sandbox_uri a další URI | Klasifikace tvaru. Nepřevádět na cestu Macu, nestahovat. |
+
+Ověřit na totožné dostupné příloze v původním chatu. Pokud ji klient
+neumí předat, zaznamenat omezení. Pro případný výběr přes widget ověřit
+dostupnost window.openai.selectFiles a getFileDownloadUrl dle
+[dokumentace OpenAI](https://developers.openai.com/plugins/reference#file-apis).
+Tato varianta není součástí 0.9.3 a vyžadovala by výběr souboru uživatelem.
+
 ## Shoda ID a odkazu v MCP 0.9.2 a SDK
 
 [Specifikace OpenAI](https://developers.openai.com/plugins/reference#define-file-inputs)

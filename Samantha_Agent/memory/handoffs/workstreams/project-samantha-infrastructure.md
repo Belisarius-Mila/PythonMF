@@ -108,6 +108,28 @@ medián tří běhů před úpravou 6,71 s a s indexem 2,51 s. Testovací Camino
 převzalo devět médií, databáze vytvořilo znovu. Podrobnosti jsou v
 `projects/samantha_external_backup.md`.
 
+## 2026-12-16 20:51 CET — Rozlišení odkazů na přílohu bez importu
+
+**Stav**
+Mac 773ec31b a soukromý MCP 0.9.2 jsou online. Vydání ověřilo
+348 testů a 5 provozních kontrol. Mobilní zkouška skončila před frontou.
+ID začínalo schématem URI. Odkaz ke stažení neměl povolenou předponu.
+Přesné schéma ani doménu z této odpovědi nelze určit.
+
+**Důkaz**
+Šest různých syntetických dvojic vyvolalo v 0.9.2 stejnou odpověď.
+Lokální MCP 0.9.3 (e2dd1f7) přidává inspect_chatgpt_file se stejnou
+validací jako import. Prošlo 53 testů a sestavení. Ve 330 případech se
+stará i nová pravidla a SDK shodly. Kontrola nepřistupuje k databázi ani
+k síti. Původní pokus se neopakoval. Žádné skutečné odeslání.
+
+**Rizika a další krok**
+Po samostatném vydání pluginu v původním chatu vyzkoušet jen
+inspect_chatgpt_file na konkrétní příloze. Pro vyhodnocení stačí
+diagnostika bez ID, cest a adres. Neodvozovat adresu ze schématu,
+neměnit povolené zdroje, nic automaticky neimportovat ani neposílat.
+Viz personal_connector_sdk_relay.md.
+
 ## 2026-12-16 20:11 CET — Kontrola ID příloh z ChatGPT
 
 **Stav**
