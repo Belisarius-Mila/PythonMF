@@ -108,6 +108,28 @@ medián tří běhů před úpravou 6,71 s a s indexem 2,51 s. Testovací Camino
 převzalo devět médií, databáze vytvořilo znovu. Podrobnosti jsou v
 `projects/samantha_external_backup.md`.
 
+## 2026-12-16 21:09 CET — Ověření sediment ID a diagnostika serveru
+
+**Stav**
+Živý plugin 0.9.3 přijal při kontrole na iPhonu sediment_uri a other_https.
+Soukromý zdroj 8081c32 pro 0.9.4 umí rozpoznat jednoduché sediment ID
+a ověřit jeho shodu s odkazem. Do SDK předává běžné ID. Diagnostika
+rozlišuje server a shodu bez stažení či předání na Mac. Jediným povoleným
+serverem pro stažení zůstává files.oaiusercontent.com.
+
+**Důkaz**
+Prošlo 56 testů MCP a sestavení. Všech 330 dřívějších případů zůstalo
+shodných s 0.9.3 i SDK. Tři izolované importy testovacího PNG včetně
+sediment ID ověřily po jednom stažení, shodu SHA-256 a stejnou účtenku
+při opakování. Žádné skutečné stažení, návrh ani odeslání.
+
+**Rizika a další krok**
+Po samostatném vydání pluginu vyzkoušet jen inspect_chatgpt_file na
+původní příloze. Pro identifikaci serveru použít výhradně bezpečnou
+diagnostiku. Původní výsledek neumožňuje zjistit konkrétní server.
+Další hostitel vyžaduje samostatné doložení důvěryhodnosti a shody ID.
+Podrobnosti viz personal_connector_sdk_relay.md.
+
 ## 2026-12-16 20:51 CET — Rozlišení odkazů na přílohu bez importu
 
 **Stav**

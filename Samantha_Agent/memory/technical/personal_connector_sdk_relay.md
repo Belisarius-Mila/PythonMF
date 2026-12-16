@@ -1,5 +1,39 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Ověření sediment ID a serveru v soukromém MCP 0.9.4
+
+Mobilní zkouška v 0.9.3 doložila sediment_uri a other_https. První údaj
+označuje začátek sediment:, druhý začátek HTTPS mimo rozpoznané předpony.
+Neznáme zbytek ID, název hostitele ani skutečnou dostupnost souboru.
+[Rozhraní souborů OpenAI](https://developers.openai.com/plugins/reference#define-file-inputs)
+uvádí file_id a download_url jako povinné řetězce. Příklad dvojice
+sediment://file_1 a file_1 je v [testech OpenAI](https://github.com/openai/codex/blob/main/codex-rs/codex-api/src/files.rs).
+
+MCP rozpozná jedinou předponu sediment:// následovanou přesným file_…
+nebo file-… podle dosavadního formátu. Vnitřní ID zachovává velikost písmen.
+Nesestavuje se z něj žádná URL. Nový tvar vyžaduje explicitní shodu ID
+v cestě /ID či /ID/raw nebo v parametru id nebo file_id na podporované
+cestě. Rozporné výskyty, nejednoznačné cesty a chybějící shoda import zastaví.
+Při úspěchu se pro šifrování i idempotenci použije stejné prosté ID
+jako dříve. Podepsaná cesta a dotaz se nemění. SDK znovu kontroluje
+předané údaje. Změny na Macu ani migrace databáze nejsou potřeba.
+
+Pouze inspect_chatgpt_file doplňuje následující údaje bez DNS nebo stažení.
+
+| Pole | Význam |
+| --- | --- |
+| sediment_format | file_id značí podporované zabalené ID, unsupported jiný tvar se schématem sediment. |
+| download_server | Pevně vyjmenovaný server, skupina domén či nerozpoznaný původ. Kategorie není oprávnění. |
+| host_sha256 | SHA-256 výhradně názvu DNS malými písmeny v ASCII, bez protokolu, lomítka, portu a dotazu. Nevytváří se u IP, přihlašovacích údajů ani nestandardní autority. |
+| id_binding | match, mismatch, missing nebo unchecked podle rozpoznaných údajů v odkazu. Shoda sama nepovoluje stažení. |
+
+Pro porovnání kandidáta spočítat lokálně SHA-256 jeho veřejného názvu
+bez odřádkování. Otisk potvrzuje jen shodu názvu. Před případným rozšířením
+ověřit přesný server, podporovaný způsob předání i kontrolu příslušnosti
+souboru. [Síťová doporučení OpenAI](https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps)
+nejsou oprávněním k obecnému stahování z poddomén. Stále platí HTTPS
+výhradně pro files.oaiusercontent.com bez přesměrování.
+
 ## Diagnostika bez importu v soukromém MCP 0.9.3
 
 V 0.9.2 je id_issue=uri výsledek testu začátku file_id na schéma URI.

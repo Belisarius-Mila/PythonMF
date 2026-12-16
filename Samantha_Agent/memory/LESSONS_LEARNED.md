@@ -42,6 +42,8 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 - **Doplnění 16. 12. 2026 k URI.** id_issue popisuje file_id, has_allowed_origin kontroluje začátek download_url. Kombinace uri a false v 0.9.2 nerozlišuje interní URI od jiné HTTPS adresy. Použít pouze inspect_chatgpt_file v 0.9.3, bez přenosu do SDK. Nesbírat identifikátory ani podepsané adresy.
 
+- **Doplnění 16. 12. 2026 k sediment.** Samotná kategorie sediment_uri neprokazuje formát vnitřního ID. Převzít jen přesně rozpoznané ID se shodou v povoleném odkazu. other_https neidentifikuje server. Pro porovnání kandidáta použít jen název kategorie a SHA-256 kanonického hostitele z inspect_chatgpt_file. Otisk sám nepovoluje přístup.
+
 ### LL-158 — WhatsApp může doručit zprávu i při výsledku unknown
 
 - **Problém.** Potvrzení v okně může uniknout a dřívější worker po odevzdání výsledku ztratil vazbu na návrh.
