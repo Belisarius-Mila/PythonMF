@@ -1,5 +1,70 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Shoda ID a odkazu v MCP 0.9.2 a SDK
+
+[Specifikace OpenAI](https://developers.openai.com/plugins/reference#define-file-inputs)
+uvádí file_id jako řetězec. Tvar file_ je příklad. V 0.9.1 odpovídá
+INVALID_FILE_ID neúspěchu kontroly ID před jakoukoli kontrolou URL.
+Příznaky has_file_id a has_download_url potvrzují jen neprázdné řetězce.
+
+Lokální omezení 0.9.2 zachovává dosavadní ID začínající file- a file_.
+Další ID musí mít 8 až 256 znaků z písmen ASCII, číslic, podtržítka,
+pomlčky, tečky a vlnovky. Tečka a vlnovka nesmějí být na začátku,
+dvě tečky vedle sebe jsou zakázané. Zástupné chat_upload se odmítá.
+ID se musí přesně shodovat s prvním úsekem cesty nebo u koncových
+cest /, /raw, /content a /download s parametrem id či file_id.
+Všechny výskyty těchto parametrů se musejí shodovat. Porovnání rozlišuje
+velikost písmen a dekóduje jen pro kontrolu. Podepsaná cesta a dotaz
+zůstávají beze změny. SDK ověří údaje znovu před stažením přes TLS.
+
+Neověřitelná vazba nového ID vrátí FILE_ID_NOT_BOUND, rozpor vrátí
+FILE_ID_MISMATCH. Při INVALID_FILE_ID přidává MCP kategorii id_issue
+a příznak has_allowed_origin pro povolenou předponu URL. Nevypisuje
+ID ani odkaz. Neopravovat hodnoty podle odhadu nebo z údajů ze zprávy.
+Nesoulad zjištěný v SDK ukončí import ještě před síťovým požadavkem.
+
+Při vydání aktualizovat nejdřív SDK a worker, potom pouze soukromý MCP.
+Zkouška tests/mac-integration.py s --import-only --opaque-id používá
+syntetické UUID a stejný postup jako zkouška dosavadního formátu.
+Výsledek z iPhonu zůstává samostatnou přejímkou.
+
+## Diagnostika předání souboru v MCP 0.9.1
+
+Soukromý zdroj 3ed8d37. Změna se týká vstupu MCP a testů. SDK na Macu,
+databáze, párování, oprávnění a způsob odesílání zůstávají stejné.
+
+Při odmítnutí před frontou je odpověď pro import `state=failed`,
+`error=INVALID_ARGUMENTS`, `queued=false` a `retry_allowed=false`.
+Diagnostika obsahuje fázi, kód příčiny, tvar hodnoty a dvě příznakové
+hodnoty o přítomnosti ID a odkazu. Jedná se o odpověď volajícímu.
+Nevytváří se frontová úloha, záznam s argumenty ani výpis do logu.
+Nevypisovat původní hodnoty, neznámé názvy polí, adresy URL ani text přílohy.
+
+| diagnostic.reason | Význam a další postup |
+| --- | --- |
+| CHAT_UPLOAD_PLACEHOLDER | Klient předal zástupnou hodnotu chat_upload. Bez plné reference nelze stáhnout bajty. Případná zkouška ve webovém ChatGPT vyžaduje stejnou dostupnou přílohu. |
+| LOCAL_FILE_REFERENCE, FILE_ID_ONLY, MISSING_DOWNLOAD_URL | Cesta v chatu ani samotné ID nestačí. Nepřevádět je na domnělý odkaz. |
+| FILE_ARRAY, INVALID_FILE_OBJECT, MISSING_FILE, UNEXPECTED_FILE_FIELDS | Ověřit podobu jediného objektu file. Ze seznamu se automaticky nevybírá. |
+| MISSING_FILE_ID, INVALID_FILE_ID, FILE_ID_MISMATCH | Chybějící, vadné nebo rozporné ID. Nepřepisovat ID podle adresy. |
+| UNSUPPORTED_DOWNLOAD_ORIGIN, INVALID_DOWNLOAD_URL, MISSING_URL_QUERY | Chyba původu, formátu nebo povinných parametrů odkazu. Nepovolovat obecné stahování z internetu. |
+| INVALID_FILE_NAME, INVALID_MIME_TYPE, INVALID_EXPECTED_SHA256 | Vadná metadata. Neznámý SHA-256 vynechat, známý nikdy nenahrazovat. |
+| INVALID_ARGUMENTS_SHAPE, UNEXPECTED_ARGUMENTS, INVALID_CONTACT_ALIAS, INVALID_REQUEST_ID | Opravit tvar parametrů, alias nebo request_id. |
+
+Prázdný či null nepovinný název nebo MIME, který skutečně dorazí
+do handleru, je ekvivalentní vynechání. Z typu MIME se oddělí
+syntakticky platné parametry. Platný SHA-256 lze zadat také s velkými
+písmeny. Přesná povolená doména se porovnává bez ohledu na velikost
+písmen. Podepsaná cesta a dotaz se nemění. Kontroly obsahu, identity,
+limitu velikosti a otisku na Macu zůstávají v platnosti.
+
+Izolovaná přejímka pouze importu v checkoutu Sites používá projektový
+Python s `-B tests/mac-integration.py <adresář SDK> --import-only`.
+Lokální HTTP server, databáze v paměti, syntetický příjemce a podvržená
+odpověď HTTPS ověřují i šifrovanou frontu a opakované čtení účtenky.
+Zkouška se ukončí před testy historie a odesílání. Neověří přenos mezi
+konkrétní klientskou aplikací a MCP. U klienta zapisovat pouze
+kód příčiny. Při done skončit bez send_whatsapp i bez samotného textu.
+
 ## Soubor z ChatGPT do WhatsAppu, návrh vydání 0.9.0 z 16. 12. 2026
 
 [Specifikace OpenAI](https://developers.openai.com/plugins/reference)

@@ -3593,3 +3593,49 @@ vytvořený obrázek a podporovaný odkaz, nejdřív pouze importem.
 Skutečný adaptér má dosud převzatý přímý text. Přílohy vyžadují
 samostatnou přejímku a přesná oprávnění. Zachovat stávající otisk
 adaptéru. Viz personal_connector_sdk_relay.md.
+
+## 2026-12-16 20:11 CET — Kontrola ID příloh z ChatGPT
+
+**Stav**
+Po vydání soukromého MCP 0.9.1 potvrdil ping připojený Mac.
+Mobilní pokus skončil INVALID_FILE_ID před zařazením do fronty.
+Obě pole byla neprázdná, skutečné ID ani platnost odkazu neznáme.
+Dosavadní MCP i SDK vyžadovaly předponu file- či file_.
+Lokální oprava SDK a MCP 0.9.2 (soukromý zdroj 8065dc2) umožňuje
+další bezpečné identifikátory s ověřenou shodou v odkazu.
+
+**Důkaz**
+Prošlo 50 testů MCP a 13 testů SDK pro import. Obě kontroly rozhodly
+shodně ve 306 syntetických případech. Dvě zkoušky pouze importu,
+jedna s dosavadním ID a druhá s UUID, ověřily každá právě jedno
+stažení a shodu SHA-256 bez návrhu a bez volání odesílače.
+
+**Rizika a další krok**
+Vydání opravy vyžaduje obě části, nejprve Mac a pak soukromý plugin.
+Nepřenášet změny Pošty. Po vydání ověřit ve zdrojovém chatu pouze
+import na nový výslovný pokyn. Při chybě předat jen bezpečnou
+diagnostiku. Bez automatického opakování, změn oprávnění a odeslání.
+Viz personal_connector_sdk_relay.md.
+
+## 2026-12-16 19:56 CET — Diagnostika samostatného importu obrázku
+
+**Stav**
+Mac s vydáním e1cc9f45 je připojený. V Cockpitu je povolený zdroj
+obrázků z ChatGPT. Soukromý MCP 0.9.0 při pokusu odmítl vstup před
+zařazením do fronty. Nebyl uložen původní odkaz ani parametry.
+Přesný důvod není zpětně prokazatelný. Verze 0.9.1 připravená
+v soukromém zdroji 3ed8d37 rozlišuje chyby bez ukládání vstupů.
+
+**Důkaz**
+V době kontroly nebyl v relay žádný import, po povolení zdroje nebyla
+na Macu nová úloha, návrh ani odeslání. Prošlo 47 testů MCP,
+TypeScript, sestavení a samostatný test importu do izolovaného SDK.
+Syntetický PNG měl správný SHA-256, jedna odpověď na původní operaci
+nevyvolala druhé stažení. Nevznikl návrh ani volání odesílače.
+
+**Rizika a další krok**
+Ověřit vydání 0.9.1 samostatně pro soukromý plugin. Poté zkusit pouze
+import původní přílohy v původním chatu. Bez dostupné reference
+skončit a sdělit diagnostic.reason. Žádné automatické opakování,
+žádná náhrada souboru ani odeslání textu. Přejímka odesílání příloh
+zůstává samostatná. Podrobnosti viz personal_connector_sdk_relay.md.

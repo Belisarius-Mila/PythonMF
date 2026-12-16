@@ -11,7 +11,7 @@ import re
 import secrets
 import stat
 import time
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import urlsplit, parse_qs, unquote
 import zipfile
 
 from app.file_persistence import FileLockTimeoutError, exclusive_file_lock
@@ -20,6 +20,8 @@ from app.personal_connector_files import grant
 from app.personal_connector_policy import recipient
 
 HOST = 'files.oaiusercontent.com'
+LEGACY_FILE_ID = re.compile(r'file[-_][a-zA-Z0-9_-]{1,180}')
+OPAQUE_FILE_ID = re.compile(r'[A-Za-z0-9_-][A-Za-z0-9._~-]{7,255}')
 KINDS = {
     'photo': {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.heic': 'image/heic', '.webp': 'image/webp'},
     'video': {'.mp4': 'video/mp4', '.mov': 'video/quicktime', '.m4v': 'video/x-m4v'},
@@ -82,8 +84,12 @@ class ImportChannel:
 
 def _source(file):
     if (not isinstance(file, dict) or set(file) - {'download_url', 'file_id', 'file_name', 'mime_type'}
-            or not all(isinstance(v, str) for v in file.values())
-            or not re.fullmatch(r'file[-_][a-zA-Z0-9_-]{1,180}', file.get('file_id', ''))):
+            or not all(isinstance(v, str) for v in file.values())):
+        fail('INVALID_ARGUMENTS')
+    source_id = file.get('file_id', '')
+    legacy = LEGACY_FILE_ID.fullmatch(source_id)
+    if not legacy and (not OPAQUE_FILE_ID.fullmatch(source_id) or '..' in source_id
+                       or source_id.lower() == 'chat_upload'):
         fail('INVALID_ARGUMENTS')
     url = file.get('download_url', '')
     if (not url.startswith('https://' + HOST + '/') or len(url) > 8192
@@ -92,11 +98,23 @@ def _source(file):
     parts = urlsplit(url)
     if parts.netloc != HOST or not parts.query or parts.path.startswith('//'):
         fail('INVALID_SOURCE')
-    ids = parse_qs(parts.query, keep_blank_values=True).get('id', [])
-    first = parts.path.split('/')[1]
-    if first.startswith(('file-', 'file_')):
+    # Validate the sealed reference independently. Decode only to compare,
+    # leaving the exact signed request target intact for HTTPS.
+    query = parse_qs(parts.query, keep_blank_values=True)
+    ids = query.get('id', []) + query.get('file_id', [])
+    segments = parts.path.split('/')
+    try:
+        first = unquote(segments[1], errors='strict')
+    except UnicodeDecodeError:
+        fail('INVALID_SOURCE')
+    if (re.search(r'%(?![a-fA-F0-9]{2})', segments[1]) or re.search(r'[\\/]', first)
+            or any(re.fullmatch(r'(?:\.|%2[eE]){1,2}', segment) for segment in segments)):
+        fail('INVALID_SOURCE')
+    route = first in ('', 'download', 'content', 'raw') and len(segments) == 2
+    if (first.startswith(('file-', 'file_')) or (len(segments) > 2 and segments[2] == 'raw')
+            or (not legacy and not route)):
         ids.append(first)
-    if any(value != file['file_id'] for value in ids):
+    if (not legacy and not ids) or any(value != source_id for value in ids):
         fail('FILE_CHANGED')
     name = file.get('file_name', '')
     if name and (len(name) > 255 or name.startswith('.') or re.search(r'[\\/:\x00-\x1f\x7f]', name)

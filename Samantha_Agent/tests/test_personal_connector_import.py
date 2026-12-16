@@ -147,6 +147,37 @@ class ImportTests(unittest.TestCase):
         self.rejected('FORBIDDEN', self.request)
         self.fetch.assert_not_called()
 
+    def test_opaque_id_binding_preserves_signed_target(self):
+        origin = 'https://files.oaiusercontent.com'
+        for token in (rid(), 'AbC9_123456789xyz', 'image.a~1_f2', 'A' * 256, 'file_fixture', 'file-fixture'):
+            for path in (f'/{token}/raw?sig=A%2Fb+C', f'/download?id={token}&file_id={token}&sig=A%2Fb+C'):
+                self.assertEqual(inbox._source(dict(file_id=token, download_url=origin + path)), path)
+        path = '/%41bc_1234/raw?sig=preserved%2F'
+        receipt = self.request(file=dict(self.source, file_id='Abc_1234', download_url=origin + path))
+        self.fetch.assert_called_once_with(path)
+        self.assertEqual(receipt['sha256'], hashlib.sha256(self.photo).hexdigest())
+        self.assertNotEqual(receipt['file_id'], 'Abc_1234')
+        self.assertEqual(self.wa.pending_drafts(), [])
+        self.sink.assert_not_called()
+
+    def test_invalid_opaque_ids_and_ambiguous_urls_never_fetch(self):
+        origin = 'https://files.oaiusercontent.com'
+        for value in (42, 'bad', 'x' * 257, 'chat_upload', ' badtoken', 'Abc_1234\n',
+                      'file-service://fixture', 'a/b/fixture', 'fixture%00', 'fixture..png'):
+            self.rejected('INVALID_ARGUMENTS', self.request, file=dict(self.source, file_id=value))
+        for path in ('/download?sig=s', '/other_id?id=Abc_1234&sig=s', '/abc_1234/raw?sig=s',
+                     '/Abc_1234?file_id=other&sig=s', '/download?id=Abc_1234&id=&sig=s',
+                     '/download?file_id=Abc_1234&id=abc_1234&sig=s', '/%61bc_1234/raw?sig=s'):
+            self.rejected('FILE_CHANGED', self.request,
+                          file=dict(self.source, file_id='Abc_1234', download_url=origin + path))
+        for path in ('/%2FAbc_1234?sig=s', '/%zz12345?sig=s', '/%ff?sig=s', '/Abc_1234/%2e./raw?sig=s'):
+            self.rejected('INVALID_SOURCE', self.request,
+                          file=dict(self.source, file_id='Abc_1234', download_url=origin + path))
+        self.rejected('FILE_CHANGED', self.request,
+                      file=dict(self.source, download_url=origin + '/%66ile_other?sig=s'))
+        self.fetch.assert_not_called()
+        self.sink.assert_not_called()
+
     def test_source_disabled_legacy_relay_and_plaintext_injection(self):
         self.allow()
         worker = ConnectorWorker(Mock(), self.pc)

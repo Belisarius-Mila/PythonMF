@@ -37,6 +37,9 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - **Řešení.** Převzít hostitelskou referenci přes openai/fileParams, zašifrovat ji pro spárovaný Mac a po místní kontrole použít jednorázové ID vázané na příjemce. Při chybějící referenci nic nenahrazovat.
 - **Ověření.** Lokální test MCP a SDK porovnal originál, popisek a syntetickou historii. Opakovaný dotaz nepřidal další odeslání.
 
+- **Doplnění 16. 12. 2026.** Pokud v relay ani na Macu nevznikla úloha, ověřit vstup nástroje. Obecné INVALID_ARGUMENTS v 0.9.0 nerozlišovalo více příčin. V 0.9.1 vracet pouze bezpečné diagnostic.reason a tvar reference. Mobilní zástupnou hodnotu nelze zaměnit za soubor. Test pouze importu nesmí připravit návrh ani aktivovat odesílač.
+- **Doplnění 16. 12. 2026 po zkoušce z iPhonu.** Příklad ID v dokumentaci neurčuje povinnou předponu. Při INVALID_FILE_ID zkontrolovat filtr v MCP i SDK. U dalších tvarů vyžadovat přesnou shodu s odkazem a nezávislé ověření po dešifrování. Přítomnost řetězce download_url sama nedokládá jeho platnost. Testovat i rozdílná a opakovaná ID bez přístupu k síti.
+
 ### LL-158 — WhatsApp může doručit zprávu i při výsledku unknown
 
 - **Problém.** Potvrzení v okně může uniknout a dřívější worker po odevzdání výsledku ztratil vazbu na návrh.
