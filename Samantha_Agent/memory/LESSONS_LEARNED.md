@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-151 — Volitelná pole a původní účtenka WhatsAppu
+
+- Problém: vynechaná příloha a prázdný seznam mohou při opakovaném dotazu změnit otisk stejné zprávy.
+- Typ: opakující se
+- Řešení nalezeno: 16122026
+- Řešení: před výpočtem otisku doplnit chybějící hodnoty a určit pořadí polí. Text neměnit. U starého požadavku ověřit i dřívější pořadí. Při jiném obsahu vrátit konflikt.
+- Ověření: testy fronty našly stejnou operaci i po odstranění uložených argumentů. Druhá úloha nevznikla.
+
 ### LL-150 — Potvrzení příjmu a vyřízení úkolu v poště
 
 - Problém: správné shrnutí prosby doprovázelo běžné potvrzení a úkol se ztratil.

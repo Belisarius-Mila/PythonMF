@@ -1,5 +1,14 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
+## Zpráva bez fotografie, MCP 0.7.0
+
+Požadavek s textem pro jediný ručně spárovaný alias nepotřebuje
+identifikátor fotografie. Podporovaná je i samotná fotografie a fotografie
+s popiskem. Viz [potvrzení a původní účtenky](personal_connector_sdk_relay.md).
+V Cockpitu otevři návrh, ověř číslo, celý text a případnou fotografii.
+Ruční předání po potvrzení otevře chat jen podle čísla. Znění zprávy se
+do odkazu nedostane. Dokončení ručně nelze z konektoru ověřit.
+
 ## Historie a média, MCP 0.6.0
 
 Mac f69c5071 a soukromý plugin 0.6.0 byly vydány. Následná oprava importéru

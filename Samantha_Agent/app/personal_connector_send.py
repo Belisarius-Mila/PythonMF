@@ -16,7 +16,7 @@ class NativeWhatsAppTransport:
     def __init__(self, root):
         self.binary=Path(root)/'native/whatsapp-sender'
 
-    def available(self):
+    def available(self, *, text_only=False):
         if not self.binary.is_file() or self.binary.is_symlink() or not os.access(self.binary,os.X_OK):return False
         proof=self.binary.parent/'acceptance.json'
         try:
@@ -24,18 +24,19 @@ class NativeWhatsAppTransport:
             value=json.loads(proof.read_text())
             if not isinstance(value,dict):return False
             import hashlib
-            accepted=(not proof.is_symlink() and value.get('attachment_preview_verified') is True
+            accepted=(not proof.is_symlink() and value.get('text_composer_verified' if text_only else 'attachment_preview_verified') is True
                       and value.get('binary_sha256')==hashlib.sha256(self.binary.read_bytes()).hexdigest())
             if not accepted:return False
             result=subprocess.run([str(self.binary),'--preflight'],capture_output=True,text=True,timeout=5,check=False)
             status=json.loads(result.stdout)
             return (result.returncode==0 and status.get('ax_trusted') is True
-                    and status.get('app_running') is True
+                    and (status.get('app_running') is True or status.get('can_launch') is True)
+                    and status.get('whatsapp_version') not in (None, '', 'unknown')
                     and value.get('whatsapp_version')==status.get('whatsapp_version'))
         except (OSError,ValueError,TypeError,subprocess.TimeoutExpired):return False
 
     def __call__(self, payload):
-        if not self.available():
+        if not self.available(text_only='file' not in payload):
             raise ConnectorError('GUI_UNAVAILABLE','Místní WhatsApp adaptér ještě není sestavený a přejatý.')
         try:
             result=subprocess.run([str(self.binary)],input=encoded(payload),text=True,
@@ -45,6 +46,10 @@ class NativeWhatsAppTransport:
         try:value=json.loads(result.stdout)
         except (ValueError,TypeError):return {'state':'unknown','error':'UNKNOWN_SEND_STATE'}
         # Never pass UI dumps, phone numbers or arbitrary stdout to the caller.
+        if result.returncode or not isinstance(value,dict):
+            return {'state':'unknown','error':'UNKNOWN_SEND_STATE'}
+        if value.get('state')=='failed' and value.get('send_attempted') is False:
+            return {'state':'failed','send_attempted':False}
         if value.get('state')=='sent' and value.get('verified') is True:
             return {'state':'sent','verified':True}
         return {'state':'unknown','error':'UNKNOWN_SEND_STATE'}
@@ -93,8 +98,6 @@ class PersonalWhatsAppSender:
                 if row['draft']!=data['draft_id'] or row['digest']!=data['digest']:
                     raise ConnectorError('CONFLICT','Stejné ID už patří jiné zprávě.')
             return old
-        if hasattr(self.transport,'available') and not self.transport.available():
-            raise ConnectorError('GUI_UNAVAILABLE','Nejprve přejmi místní WhatsApp adaptér. Nic se neodeslalo.')
         try:
             with exclusive_file_lock(self.wa.connector.private_root/'whatsapp-send',timeout=0):
                 return self._send_locked(data)
@@ -112,36 +115,50 @@ class PersonalWhatsAppSender:
             row,body,_=self.wa._valid(con,config,data['draft_id'],data['digest'])
             if row['state']!='prepared':
                 raise ConnectorError('ALREADY_HANDED_OFF','Návrh už byl předaný. Nejprve ověř původní výsledek.')
-            if len(body['attachments'])!=1:
-                raise ConnectorError('INVALID_ARGUMENTS','Automatický adaptér zatím přijímá právě jednu fotografii.')
-            # Revalidated bytes are copied into a private, immutable send spool.
-            item=body['attachments'][0]
-            actual,_,raw=self.wa.connector._verified_reference(con,config,item['file_id'],include_bytes=True)
-            if actual['sha256']!=item['sha256']:
-                raise ConnectorError('FILE_CHANGED','Fotografie se změnila.')
-            spool=self.wa.connector.private_root/'send-spool'
-            if spool.is_symlink():raise ConnectorError('FORBIDDEN','Neplatný adresář příloh.')
-            spool.mkdir(exist_ok=True,mode=0o700)
-            folder=spool/data['request_id']
-            folder.mkdir(parents=True,exist_ok=False,mode=0o700)
-            filename=Path(item['name']).name
-            if filename!=item['name'] or not filename or '\x00' in filename:
-                raise ConnectorError('INVALID_ARGUMENTS','Neplatný název fotografie.')
-            path=folder/filename
-            fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-            with os.fdopen(fd,'wb') as target:target.write(raw);target.flush();os.fsync(target.fileno())
-            payload={'phone':body['recipient']['phone'],'text':body['text'],'file':str(path.resolve()),
-                     'sha256':item['sha256'],'expires_at':row['expires'],'request_id':data['request_id'],
+            photos = body['attachments']
+            if len(photos) > 1 or (not photos and not body['text'].strip()):
+                raise ConnectorError('INVALID_ARGUMENTS','Zadej text nebo jednu fotografii.')
+            if hasattr(self.transport, 'available'):
+                ready = self.transport.available() if photos else self.transport.available(text_only=True)
+                if not ready:
+                    raise ConnectorError('GUI_UNAVAILABLE','Nejprve přejmi místní WhatsApp adaptér. Nic se neodeslalo.')
+            payload={'phone':body['recipient']['phone'],'text':body['text'],
+                     'expires_at':row['expires'],'request_id':data['request_id'],
                      'generation':config['generation'],'digest':row['digest']}
+            if photos:
+                payload.update(self._spool(con, config, photos[0], data['request_id']))
             # Committed before any GUI action. A killed process leaves sending,
             # which is an unknown effect, never permission to call again.
             con.execute('INSERT INTO wa_sends VALUES (?,?,?,?,?,?)',(data['request_id'],row['id'],row['digest'],'sending',None,self.wa.clock()))
             con.execute("UPDATE wa_drafts SET state='sending' WHERE id=?",(row['id'],))
         try:result=self.transport(payload)
         except Exception:result={'state':'unknown'}
-        state='sent' if result.get('state')=='sent' and result.get('verified') is True else 'unknown'
+        state = 'unknown'
+        if isinstance(result, dict):
+            if result.get('state') == 'sent' and result.get('verified') is True:
+                state = 'sent'
+            elif result.get('state') == 'failed' and result.get('send_attempted') is False:
+                state = 'failed'
         with self.wa._transaction(enabled=False) as (con,_):
             con.execute('UPDATE wa_sends SET state=?,result=? WHERE id=?',(state,encoded({'state':state}),data['request_id']))
             con.execute('UPDATE wa_drafts SET state=? WHERE id=?',(state,data['draft_id']))
             row=con.execute('SELECT * FROM wa_sends WHERE id=?',(data['request_id'],)).fetchone()
             return {'recorded':True,**self._view(row)}
+
+    def _spool(self, con, config, item, request_id):
+        # Revalidated bytes are copied into a private, immutable send spool.
+        actual,_,raw=self.wa.connector._verified_reference(con,config,item['file_id'],include_bytes=True)
+        if actual['sha256']!=item['sha256']:
+            raise ConnectorError('FILE_CHANGED','Fotografie se změnila.')
+        spool=self.wa.connector.private_root/'send-spool'
+        if spool.is_symlink():raise ConnectorError('FORBIDDEN','Neplatný adresář příloh.')
+        spool.mkdir(exist_ok=True,mode=0o700)
+        folder=spool/request_id
+        folder.mkdir(parents=True,exist_ok=False,mode=0o700)
+        filename=Path(item['name']).name
+        if filename!=item['name'] or not filename or '\x00' in filename:
+            raise ConnectorError('INVALID_ARGUMENTS','Neplatný název fotografie.')
+        path=folder/filename
+        fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+        with os.fdopen(fd,'wb') as target:target.write(raw);target.flush();os.fsync(target.fileno())
+        return {'file': str(path.resolve()), 'sha256': item['sha256']}

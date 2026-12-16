@@ -19,6 +19,9 @@ def photo_preview(raw):
     return {'mime_type':'image/jpeg','data':base64.b64encode(data).decode('ascii')}
 
 
+_MISSING = object()
+
+
 class PersonalConnectorActions:
     def __init__(self, connector=None):
         self.connector = connector or PersonalConnector()
@@ -40,19 +43,23 @@ class PersonalConnectorActions:
             result['preview']=photo_preview(raw)
         return result
 
-    def send_whatsapp(self, contact_alias, text, photo_ids, request_id):
+    def send_whatsapp(self, contact_alias, text="", photo_ids=_MISSING, request_id=None):
         """Request a send; never treat model text as human confirmation."""
         check_id(request_id)
-        if not isinstance(photo_ids,list) or len(photo_ids)!=1:
-            raise ConnectorError('INVALID_ARGUMENTS','Vyber právě jednu fotografii.')
+        if photo_ids is _MISSING:
+            photo_ids = []
+        if (not isinstance(photo_ids, list) or len(photo_ids) > 1
+                or not isinstance(text, str) or not (text.strip() or photo_ids)):
+            raise ConnectorError('INVALID_ARGUMENTS','Zadej text nebo jednu fotografii.')
         contact=self.whatsapp.find_contact(contact_alias)
         draft=self.whatsapp.prepare(contact['contact_id'],text,photo_ids,request_id)
-        if draft['state'] in {'sent','sending','unknown'}:
+        if draft['state'] in {'sent','sending','unknown','failed'}:
             from app.personal_connector_send import PersonalWhatsAppSender
-            return PersonalWhatsAppSender(self.whatsapp).status_for_draft(draft['draft_id'])
+            original = PersonalWhatsAppSender(self.whatsapp).status_for_draft(draft['draft_id'])
+            return {**original, 'request_id': request_id, 'operation_id': request_id}
         if draft['state'] != 'prepared':
             raise ConnectorError('EXPIRED' if draft['state']=='expired' else 'FORBIDDEN','Původní návrh už nelze znovu předat k odeslání.')
-        return {'state':'awaiting_confirmation','operation_id':request_id,
+        return {'state':'awaiting_confirmation','operation_id':request_id,'request_id':request_id,
                 'draft_id':draft['draft_id'],'digest':draft['digest'],
                 'expires_at':draft['expires_at'],'recipient':draft['recipient'],
                 'attachments':draft['attachments'],'sent':False,
@@ -75,6 +82,8 @@ class PersonalConnectorActions:
                     or any(value is None for value in arguments.values())):
                 raise ConnectorError('INVALID_ARGUMENTS','Neplatné parametry hledání.')
             return search_whatsapp(self.connector, **arguments)
+        if kind == 'send_whatsapp':
+            arguments = {'text': '', 'photo_ids': [], **arguments}
         if kind == 'get_latest_photo':
             arguments = {'directory': 'documents', **arguments}
         fields={'get_latest_photo':{'include_preview','directory'},

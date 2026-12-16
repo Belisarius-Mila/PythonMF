@@ -69,7 +69,9 @@ def connector_get_route(parsed, handler, *, connector=None):
             suffix = parsed.path.removeprefix('/api/personal-connector/whatsapp/')
             if suffix == 'state':
                 from app.personal_connector_send import PersonalWhatsAppSender
-                result = {**whatsapp.state(),'native_sender_ready':PersonalWhatsAppSender(whatsapp).transport.available()}
+                transport = PersonalWhatsAppSender(whatsapp).transport
+                result = {**whatsapp.state(), 'native_sender_ready': transport.available(),
+                          'native_text_ready': transport.available(text_only=True)}
             elif suffix.startswith('drafts/'):
                 result = whatsapp.preview(suffix.removeprefix('drafts/'))
             elif suffix == 'pending':

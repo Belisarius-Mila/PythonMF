@@ -129,9 +129,18 @@ class ConnectorWorker:
         sender=PersonalWhatsAppSender(self.actions.whatsapp)
         for row in pending:
             status=sender.status_for_draft(row['draft'])
-            if status.get('state') in {'sent','unknown'}:
+            if row['state']=='awaiting_confirmation' and status.get('recorded') is False:
+                with self.connector._db() as con:
+                    draft=con.execute('SELECT * FROM wa_drafts WHERE id=?',(row['draft'],)).fetchone()
+                    if draft:
+                        state=self.actions.whatsapp._draft_status(con, draft)
+                        if state in {'cancelled','revoked'}:
+                            status={'state':'failed','error':state.upper(),'sent':False,'retry_allowed':False}
+            if status.get('state') in {'sent','unknown','failed'}:
                 self.client.call('send-status',{'job_id':row['job'],'result':status})
-                with self.connector._db(write=True) as con:con.execute('UPDATE pc_worker_receipts SET state=?,result=? WHERE job=?',(status['state'],json.dumps(status),row['job']))
+                with self.connector._db(write=True) as con:
+                    con.execute('UPDATE pc_worker_receipts SET state=?,result=?,draft=NULL WHERE job=?',
+                                (status['state'],json.dumps(status),row['job']))
 
     def _claim(self):
         value=self.client.call('claim',{});job=value.get('job')

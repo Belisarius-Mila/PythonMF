@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
-function fixture({native=true,loseSend=false,losePreview=false,contacts=[]}={}){
+function fixture({native=true,nativeText=false,onlyText=false,loseSend=false,losePreview=false,contacts=[]}={}){
  const all=[];
  let downloads=false, search=[], groups=[], media=[];
  class Element{
@@ -13,7 +13,9 @@ function fixture({native=true,loseSend=false,losePreview=false,contacts=[]}={}){
  const html=fs.readFileSync('app/frontend/personal_connector/page.html','utf8');const ids=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(x=>[x[1],new Element()]));
  const storage=new Map(),posts=[],gets=[];
  const draft={draft_id:'draft-12345678',digest:'a'.repeat(64),state:'prepared',expires_at:Date.now()/1000+300,text:'Synthetic text',recipient:{display_name:'Synthetic Jana',phone:'+12025550123'},attachments:[{name:'synthetic.jpg',file_id:'photo-12345678',size_bytes:64}]};
- const context={document:{getElementById:id=>ids[id],createElement:tag=>new Element(tag),querySelectorAll:selector=>selector==='button'?all.filter(e=>e.tag==='button'):[]},
+ const opened=[];
+ if(onlyText){draft.attachments=[];draft.text='  Čau 👋\n\nDruhý odstavec\n';}
+ const context={window:{location:{assign:url=>opened.push(url)}},document:{getElementById:id=>ids[id],createElement:tag=>new Element(tag),querySelectorAll:selector=>selector==='button'?all.filter(e=>e.tag==='button'):[]},
   sessionStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},crypto:require('node:crypto'),Option:class extends Element{constructor(text,value){super('option');this.textContent=text;this.value=value;}},URL,
   fetch:async(url,options)=>{
    if(options.method==='POST'){
@@ -39,16 +41,17 @@ function fixture({native=true,loseSend=false,losePreview=false,contacts=[]}={}){
    let result={};
    if(url.endsWith('/status'))result={enabled:true,configured:true,folder:'Synthetic',downloads_enabled:downloads};
    if(url.endsWith('/photos'))result={files:[{name:'fixture.jpg',file_id:'fixture'}],count:1,rejected_non_photos:0};
-   if(url.endsWith('/whatsapp/state'))result={prepare_available:true,native_sender_ready:native,contacts,search_contacts:search,search_groups:groups,media_search:media};
+   if(url.endsWith('/whatsapp/state'))result={prepare_available:true,native_sender_ready:native,native_text_ready:nativeText,contacts,search_contacts:search,search_groups:groups,media_search:media};
    if(url.endsWith('/whatsapp/pending'))result={drafts:[draft]};
    if(url.includes('/whatsapp/drafts/'))result=draft;
    if(url.includes('/whatsapp/sends/'))result={recorded:true,state:'unknown',sent:null};
+   if(url.endsWith('/confirm'))result={chat_url:'https://wa.me/12025550123'};
    if(url.endsWith('/send'))result={state:'sent',sent:true};
    if(url.endsWith('/preview-photo'))result={mime_type:'image/jpeg',data:'YQ=='};
    return {ok:true,json:async()=>result};
   }};
  vm.runInNewContext(fs.readFileSync('app/frontend/personal_connector/app.js','utf8'),context);
- return {ids,posts,gets,storage,settle:()=>new Promise(r=>setImmediate(r)),async show(){await ids.pendingDrafts.children[0].handlers.click();await this.settle();ids.waReviewed.checked=true;ids.waReviewed.handlers.change();}};
+ return {ids,posts,gets,storage,opened,settle:()=>new Promise(r=>setImmediate(r)),async show(){await ids.pendingDrafts.children[0].handlers.click();await this.settle();ids.waReviewed.checked=true;ids.waReviewed.handlers.change();}};
 }
 test('one-time search grant and revocation without selecting a recipient or preparing a draft',async()=>{
  const f=fixture({contacts:[{alias:'Test',display_name:'Synthetic',phone_hint:'…0123',contact_id:'contact_fixture'}]});
@@ -179,4 +182,24 @@ test('the archive plan is single use and analysis requires a separate explicit c
  assert.equal(e.analysisStart.disabled,true);
  assert.equal(e.analysisConfirm.checked,false);
  assert.equal(f.posts.filter(x=>x.body.action==='archive_analyze').length,1);
+});
+
+test('text approval independent of photo readiness, no photo read, no opening until confirmation',async()=>{
+ const blocked=fixture({onlyText:true});await blocked.settle();await blocked.show();
+ assert.equal(blocked.ids.sendWa.disabled,true);
+ const f=fixture({onlyText:true,native:false,nativeText:true});await f.settle();await f.show();
+ assert.equal(f.ids.sendWa.disabled,false);
+ assert.equal(f.ids.waBody.textContent,'  Čau 👋\n\nDruhý odstavec\n');
+ assert.equal(f.opened.length,0);
+ await f.ids.sendWa.handlers.click(); await f.settle();
+ assert.equal(f.posts.length,1);assert.ok(f.posts[0].url.endsWith('/send'));
+ assert.equal(f.posts[0].body.confirmed,true);
+ assert.equal('text' in f.posts[0].body,false);
+});
+test('manual handoff opens only the reviewed number, never a message URL',async()=>{
+ const f=fixture({native:false,onlyText:true});await f.settle();await f.show();
+ assert.equal(f.opened.length,0);
+ await f.ids.confirmWa.handlers.click();await f.settle();
+ assert.deepEqual(f.opened,['whatsapp://send?phone=12025550123']);
+ assert.equal(f.posts.length,1);assert.ok(f.posts[0].url.endsWith('/confirm'));
 });

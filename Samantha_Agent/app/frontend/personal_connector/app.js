@@ -1,6 +1,6 @@
 'use strict';
 const el = id => document.getElementById(id);
-let nativeReady = false, previewsReady = false;
+let nativeReady = false, nativeTextReady = false, previewsReady = false;
 let downloadsEnabled = false;
 let busy = false, connectorEnabled = false, connectorConfigured = false, draft = null, handoff = null;
 let lastOperation = null;
@@ -18,6 +18,13 @@ async function request(path, data, binary=false) {
   }
   return binary ? response.blob() : response.json();
 }
+function canSendDraft() {
+  if (!draft || draft.state !== 'prepared' || !connectorEnabled || !previewsReady ||
+      !el('waReviewed').checked || draft.expires_at * 1000 <= Date.now() ||
+      (lastOperation?.kind === 'send' && lastOperation.draft_id === draft.draft_id)) return false;
+  return draft.attachments.length === 0 ? nativeTextReady && Boolean(draft.text.trim())
+                                        : nativeReady && draft.attachments.length === 1;
+}
 function controls() {
   el('archiveSelect').disabled = busy || !connectorEnabled || !el('archiveChat').value;
   el('archiveSave').disabled = busy || !connectorEnabled || !archivePlan || !el('archiveChecked').checked;
@@ -29,7 +36,7 @@ function controls() {
   el('disableContact').disabled = busy || !connectorEnabled || !el('contact').value;
   el('prepareWa').disabled = busy || !connectorEnabled || !el('contact').value;
   el('confirmWa').disabled = busy || !connectorEnabled || !draft || !el('waReviewed').checked || draft.expires_at * 1000 <= Date.now();
-  el('sendWa').disabled = busy || !nativeReady || !previewsReady || (lastOperation?.kind === 'send' && lastOperation.draft_id === draft?.draft_id) || !connectorEnabled || !draft || !el('waReviewed').checked || draft.attachments.length !== 1 || draft.expires_at * 1000 <= Date.now();
+  el('sendWa').disabled = busy || !canSendDraft();
   el('cancelWa').disabled = busy || !draft;
   el('recoverWa').disabled = busy || !lastOperation;
   el('photos').disabled = busy || !connectorEnabled;
@@ -157,7 +164,11 @@ async function refresh() {
     search.append(row);
   }
   nativeReady = whatsapp.native_sender_ready === true;
-  el('waStatus').textContent = 'Místní návrhy: ' + (whatsapp.prepare_available ? 'povolené' : 'vypnuté') + (nativeReady ? '. Potvrzované odesílání jedné fotografie je přejaté.' : '. Místní odesílací adaptér ještě čeká na fyzickou přejímku; dostupné jsou ruční podklady.');
+  nativeTextReady = whatsapp.native_text_ready === true;
+  const modes = [nativeTextReady && 'samotný text', nativeReady && 'fotografie s textem i bez něj'].filter(Boolean);
+  el('waStatus').textContent = (whatsapp.prepare_available ? 'Příprava zpráv je povolená. ' : 'Příprava zpráv je vypnutá. ') +
+    (modes.length ? 'Po kontrole můžeš odeslat tyto zprávy — ' + modes.join(', ') + '.' :
+      'Odesílací adaptér čeká na ověření. Po kontrole můžeš otevřít WhatsApp a dokončit zprávu ručně.');
   const selected = el('contact').value;
   el('contact').replaceChildren(new Option('Vyber spárovaný kontakt', ''));
   for (const contact of whatsapp.contacts) el('contact').append(new Option(`${contact.alias} · ${contact.display_name} · ${contact.phone_hint}`,contact.contact_id));
@@ -259,6 +270,7 @@ el('confirmWa').addEventListener('click', () => run(async () => {
   handoff = await request('whatsapp/confirm',{request_id,confirmed:true,draft_id:draft.draft_id,digest:draft.digest});
   const url = new URL(handoff.chat_url);
   if (url.protocol !== 'https:' || url.hostname !== 'wa.me' || !/^\/[1-9][0-9]{6,14}$/.test(url.pathname) || url.search || url.hash) throw new Error('Odkaz na chat nebyl potvrzený.');
+  if ('+' + url.pathname.slice(1) !== draft.recipient.phone) throw new Error('Příjemce se změnil.');
   el('openWa').href = url.href; el('waHandoff').hidden = false;
   el('waDownloads').replaceChildren();
   draft.attachments.forEach((file,index) => {
@@ -271,7 +283,9 @@ el('confirmWa').addEventListener('click', () => run(async () => {
       return 'Příloha je připravená ke stažení. Do vybraného chatu ji vlož ručně.';
     })); el('waDownloads').append(button);
   });
-  return 'Podklady jsou připravené. Otevři správný chat, vlož text a přílohy a zkontroluj je před ručním odesláním.';
+  // The trusted handoff contains the number only. Never put message text in a URL.
+  window.location.assign('whatsapp://send?phone=' + url.pathname.slice(1));
+  return 'Pokud se WhatsApp neotevřel, použij odkaz na chat. Před ručním odesláním zkontroluj příjemce a obsah.';
 }));
 el('copyWa').addEventListener('click', () => run(async () => { if (!draft || !handoff) throw new Error('Nejprve potvrď náhled.'); await navigator.clipboard.writeText(draft.text); return 'Text zkopírovaný. Ve WhatsAppu ho vlož a zkontroluj.'; }));
 el('cancelWa').addEventListener('click', () => run(async () => {
@@ -293,10 +307,11 @@ el('recoverWa').addEventListener('click', () => run(async () => {
 run(async () => {});
 
 el('sendWa').addEventListener('click',()=>run(async()=>{
-  if (!draft || !nativeReady || !previewsReady || !el('waReviewed').checked) throw new Error('Nejprve přejmi adaptér a zkontroluj celý návrh včetně fotografie.');
+  if (!canSendDraft()) throw new Error('Zkontroluj celý návrh a ověření adaptéru pro tento typ zprávy.');
   const request_id=crypto.randomUUID(); remember('send',request_id,draft.draft_id);
   const result=await request('whatsapp/send',{request_id,confirmed:true,draft_id:draft.draft_id,digest:draft.digest});
   draft=null;el('waPreview').hidden=true;
+  if (result.state === 'failed') return 'WhatsApp zprávu neodeslal. Pokus se nebude opakovat.';
   return result.state==='sent' ? 'WhatsApp potvrdil odeslání podle ověřeného výsledku.' : 'Výsledek není potvrzený. Původní odeslání se nesmí opakovat; ověř zprávu přímo ve WhatsAppu.';
 }));
 

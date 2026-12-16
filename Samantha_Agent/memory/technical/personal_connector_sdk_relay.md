@@ -1,6 +1,28 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
-## Aktuální provoz od 15. 12. 2026
+## Odesílání od 0.7.0
+
+V MCP i SDK jsou povinné pouze `contact_alias` a `request_id`. Doplň
+`text`, `photo_ids` s jedním ověřeným ID nebo obojí. Chybějící text
+odpovídá prázdnému řetězci, chybějící seznam odpovídá []. Samotné bílé
+znaky bez přílohy fronta odmítá. Obsah zprávy neupravovat. Původní otisky
+požadavků s obrázkem z 0.6.0 platí i při odlišném pořadí polí.
+
+`operation_status` čte původní cloudové `operation_id`. Fronta vrací
+queued, running a awaiting_confirmation. Teprve potvrzená účtenka povolí
+sent. Odmítnutí nebo doložený neúspěch před účinkem vrací failed. Při
+unknown, sending nebo expired nic neopakovat. SDK vrací u původního
+`request_id` přípravy výsledek v `delivery_state`. Ruční předání nikdy
+nedokazuje doručení. Žádné nové oprávnění k potvrzení pro model.
+
+Adaptér otevře nainstalovaný WhatsApp až při místním potvrzení. Text
+zapíše jediným nastavením AXValue bez přílohy a simulace kláves.
+Před Send porovná bajty UTF-8 editoru, příjemce a platnost návrhu.
+Přejímka samotného textu vyžaduje `text_composer_verified`, fotografie
+`attachment_preview_verified`. Obě kontroly vážou otisk binárky, verzi
+aplikace a aktuální oprávnění Accessibility. Přejímku nevytvářet z testů.
+
+## Provoz od 15. 12. 2026
 
 Soukromý MCP 0.3.0 je vydaný a hledání bylo ověřeno přes plugin. Mac po
 přihlášení používá `com.miloslavfalta.samantha.personal-connector` ve vlastní
@@ -108,14 +130,14 @@ službu deterministicky. Nevzniká druhý Agent/Runner ani placené modelové vo
   odstraní EXIF, nejvýše768px/64KiB. SDK vrací ToolOutputText+ToolOutputImage;
   MCP image content. Base64 není součástí textu pro model.
 - send_whatsapp(contact_alias,text,photo_ids,request_id): přesné označení
-  ručně spárovaného příjemce, celý text do4096 znaků, právě jedna fotografie.
+  ručně spárovaného příjemce, text do 4096 znaků nebo jedna fotografie, případně obojí.
   Připne revizi kontaktu, generaci oprávnění, identitu/hash fotografie a
   digest celého návrhu. Vrací awaiting_confirmation, nikoli sent.
   Úplný náhled s číslem, textem a skutečným obrázkovým náhledem je pouze
   v localhost Cockpitu. Model ani vzdálený plugin nesmějí potvrdit odeslání.
 
 Původní nástroje a ruční podklady zůstávají. Ruční varianta může připravit
-více příloh; nový nativní sender je výslovně omezený na jednu fotografii.
+více příloh; nativní adaptér přijímá nejvýše jednu fotografii.
 Neznámý/nejednoznačný kontakt se neodhaduje. Návrh/file_id platí nejvýše5min.
 
 ## Zachovaný Sites/plugin
@@ -186,7 +208,7 @@ jen dohledává a předává původní redigované místní účtenky.
 POST whatsapp/send vyžaduje loopback peer, přesný localhost Host/Origin,
 žádné proxy/Forwarded autorizační hlavičky, confirmed=true, draft_id a
 přesný digest. SDK/MCP nemají potvrzovací nástroj. UI blokuje send do
-přejímky adaptéru, načtení obrázkového náhledu a lidské kontroly.
+přejímky příslušného režimu, načtení případného obrázku a lidské kontroly.
 Před GUI akcí se znovu ověří oprávnění/revize/soubory/TTL a transakčně se
 zapíše sending. UNIQUE draft brání druhému request_id; původní ID čte
 stejnou účtenku. Ztracená HTTP odpověď v browseru zachová ID v sessionStorage

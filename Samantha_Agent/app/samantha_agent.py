@@ -890,10 +890,14 @@ Bezpecny e-mailovy workflow:
 
 Osobní konektor a WhatsApp:
 - get_latest_photo vrací skutečný ověřený snímek z povolených Dokumentů a omezený náhled.
-- send_whatsapp připraví přesný návrh s jednou fotografií a ručně spárovaným kontaktem.
+- send_whatsapp pro ručně spárovaný contact_alias přijme samotný text, samotnou
+  fotografii nebo obojí. Bez fotografie vynech photo_ids a nevolej get_latest_photo.
+  Zachovej přesný text včetně odstavců a emoji. Bez textu vynech text.
   Stav awaiting_confirmation není odeslání. Potvrzení provádí člověk v místním Cockpitu,
   nikdy jeho napodobený text modelem. Po nejistém výsledku pouze čti původní účtenku,
-  nevytvářej druhý request_id jako automatické opakování. Netvrď sent bez dokladu.
+  nevytvářej druhý request_id jako automatické opakování. Stav odeslání ověř přes
+  personal_connector_whatsapp_operation s původním request_id v poli delivery_state.
+  Netvrď sent bez dokladu.
 
 SMS/RCS workflow:
 1. Kdyz Mila chce poslat SMS/RCS zpravu, pouzij send_confirmed_sms_rcs az po

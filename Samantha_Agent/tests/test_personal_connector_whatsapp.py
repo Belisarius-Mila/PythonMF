@@ -296,7 +296,95 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         self.assertFalse(result['sent'])
         self.assertEqual(self.actions().send_whatsapp('Jana','Exact text',ids,rid),result)
         self.assertCode('CONFLICT',lambda:self.actions().send_whatsapp('Jana','Changed',ids,rid))
-        self.assertCode('INVALID_ARGUMENTS',lambda:self.actions().send_whatsapp('Jana','Text',[],request_id()))
+        self.assertCode('INVALID_ARGUMENTS',lambda:self.actions().send_whatsapp('Jana',' ',[],request_id()))
+
+    def test_send_all_variants_keep_exact_text_review_and_no_replay(self):
+        from app.personal_connector_send import PersonalWhatsAppSender
+        from app.personal_connector_tools import send_whatsapp
+        self.assertEqual(set(send_whatsapp.params_json_schema['required']), {'request_id','contact_alias'})
+        _, ids, _ = self.prepared()
+        text = '  Příliš žluťoučký kůň 🐎\n\nŽena 👩‍💻\n'
+        actions = self.actions()
+        for fields in ({'text':text}, {'photo_ids':ids}, {'text':text, 'photo_ids':ids}):
+            with self.subTest(fields=sorted(fields)):
+                rid = request_id()
+                draft = actions.execute('send_whatsapp', {'contact_alias':'Jana','request_id':rid,**fields})
+                self.assertEqual(draft, actions.send_whatsapp('Jana',fields.get('text',''),fields.get('photo_ids',[]),rid))
+                self.assertEqual(draft['state'], 'awaiting_confirmation')
+                self.assertEqual(self.whatsapp.preview(draft['draft_id'])['text'], fields.get('text',''))
+                transport = Mock(return_value={'state':'sent','verified':True})
+                sender = PersonalWhatsAppSender(self.whatsapp, transport)
+                body = {'request_id':request_id(),'confirmed':True,'draft_id':draft['draft_id'],'digest':draft['digest']}
+                self.assertCode('CONFIRMATION_REQUIRED',lambda:sender.confirm_send({**body,'confirmed':False}))
+                self.assertCode('CONFLICT',lambda:sender.confirm_send({**body,'digest':'f'*64}))
+                transport.assert_not_called()
+                self.assertEqual(self.whatsapp.operation_status(rid)['delivery_state'],'awaiting_confirmation')
+                first = sender.confirm_send(body)
+                receipt = self.whatsapp.operation_status(rid)
+                self.assertTrue(receipt['sent'])
+                self.assertEqual(receipt['operation_id'],rid)
+                self.assertEqual(receipt['delivery_state'],'sent')
+                self.assertEqual(first['state'], 'sent')
+                self.assertEqual(sender.confirm_send(body), first)
+                self.assertEqual(sender.status(body['request_id']),first)
+                self.assertCode('ALREADY_SENT_OR_UNKNOWN',lambda:sender.confirm_send({**body,'request_id':request_id()}))
+                transport.assert_called_once()
+                payload = transport.call_args.args[0]
+                self.assertEqual(payload['text'], fields.get('text',''))
+                self.assertEqual('file' in payload, 'photo_ids' in fields)
+                self.assertEqual('sha256' in payload, 'photo_ids' in fields)
+                if 'photo_ids' not in fields:
+                    self.assertFalse((self.connector.private_root/'send-spool').exists())
+
+    def test_send_rejects_bad_payloads_and_revoked_text_recipient(self):
+        self.enabled()
+        contact=self.pair()
+        actions=self.actions()
+        args={'contact_alias':'Jana','request_id':request_id()}
+        for fields in ({},{'text':' \n'},{'text':None},{'text':'\x00'},{'text':'x'*4097},
+                       {'text':'x','photo_ids':None},{'photo_ids':['a','b']},{'text':'x','confirmed':True}):
+            self.assertCode('INVALID_ARGUMENTS',lambda:actions.execute('send_whatsapp',{**args,**fields}))
+        self.assertCode('CONTACT_NOT_FOUND',lambda:actions.send_whatsapp('Unpaired','Text',request_id=request_id()))
+        draft=actions.send_whatsapp('Jana','Text',request_id=request_id())
+        self.whatsapp.deactivate_contact({'contact_id':contact['contact_id'],'confirmed':True,'request_id':request_id()})
+        from app.personal_connector_send import PersonalWhatsAppSender
+        transport=Mock()
+        sender=PersonalWhatsAppSender(self.whatsapp,transport)
+        body={'request_id':request_id(),'confirmed':True,'draft_id':draft['draft_id'],'digest':draft['digest']}
+        self.assertCode('CONTACT_CHANGED',lambda:sender.confirm_send(body))
+        self.assertEqual(self.whatsapp.operation_status(draft['operation_id'])['delivery_state'],'failed')
+        transport.assert_not_called()
+
+    def test_text_failed_before_send_and_unknown_after_send_do_not_retry(self):
+        from app.personal_connector_send import PersonalWhatsAppSender
+        self.enabled(); self.pair()
+        for reply,expected in [({'state':'failed','send_attempted':False},'failed'),
+                               ({'state':'failed'},'unknown'),({'state':'sent','verified':False},'unknown')]:
+            draft=self.actions().send_whatsapp('Jana','Zpráva 🐾',request_id=request_id())
+            transport=Mock(return_value=reply)
+            sender=PersonalWhatsAppSender(self.whatsapp,transport)
+            body={'request_id':request_id(),'confirmed':True,'draft_id':draft['draft_id'],'digest':draft['digest']}
+            for _ in range(2):
+                result=sender.confirm_send(body)
+                self.assertEqual(result['state'],expected)
+                self.assertFalse(result['retry_allowed'])
+            transport.assert_called_once()
+
+    def test_cancelled_text_reports_failure_without_sending(self):
+        from app.personal_connector_worker import ConnectorWorker
+        self.enabled(); self.pair()
+        job={'id':request_id(),'kind':'send_whatsapp','args':{'contact_alias':'Jana','text':'Text','request_id':request_id()},
+             'expires_at':self.now+300,'lease':request_id()}
+        relay=Mock()
+        relay.call.side_effect=lambda method,_: {'job':job} if method=='claim' else {}
+        worker=ConnectorWorker(relay,self.connector)
+        worker.once()
+        result=relay.call.call_args.args[1]['result']
+        self.whatsapp.cancel({'request_id':request_id(),'confirmed':True,'draft_id':result['draft_id']})
+        relay.call.side_effect=lambda *_:{}
+        worker.once()
+        relay.call.assert_any_call('send-status',{'job_id':job['id'],'result':{
+            'state':'failed','error':'CANCELLED','sent':False,'retry_allowed':False}})
 
     def sender_fixture(self,handler=None):
         from app.personal_connector_send import PersonalWhatsAppSender
@@ -490,7 +578,14 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         def result():return SimpleNamespace(returncode=0,stdout=json.dumps(status))
         with patch('app.personal_connector_send.subprocess.run',side_effect=lambda *a,**kw:result()):
             self.assertTrue(transport.available())
+            self.assertFalse(transport.available(text_only=True))
+            status.update(app_running=False,can_launch=True)
+            self.assertTrue(transport.available())
+            proof['text_composer_verified']=True
+            (transport.binary.parent/'acceptance.json').write_text(json.dumps(proof))
+            self.assertTrue(transport.available(text_only=True))
             status['ax_trusted']=False;self.assertFalse(transport.available())
+            self.assertFalse(transport.available(text_only=True))
             status['ax_trusted']=True;status['whatsapp_version']='fixture-2';self.assertFalse(transport.available())
 
 

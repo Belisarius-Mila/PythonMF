@@ -108,6 +108,29 @@ medián tří běhů před úpravou 6,71 s a s indexem 2,51 s. Testovací Camino
 převzalo devět médií, databáze vytvořilo znovu. Podrobnosti jsou v
 `projects/samantha_external_backup.md`.
 
+## 2026-12-16 13:40 CET — WhatsApp, text a volitelná fotografie
+
+**Stav**
+SDK a soukromý MCP 0.7.0 používají stávající frontu, párování a kontrolu
+v místním Cockpitu. Lze připravit text, jednu fotografii nebo obojí.
+Fotografie se pro samotný text nenačítá. Oprávnění pro hledání nestačí
+k odeslání. Návrh i výsledek se dohledávají podle původních ID.
+
+**Ověření**
+Prošlo 108 testů WhatsAppu a místního HTTP rozhraní, 11 testů ovládání
+a 35 testů MCP a fronty. Smyčka MCP, SDK, worker, Cockpit a zkušební
+adaptér ověřila tři varianty, shodu textu, chybějící kontakt a opakování
+stejné žádosti. Tři simulované pokusy, žádná skutečná zpráva.
+Swift se sestavil. Čtecí kontrola zjistila dostupnou aplikaci a oprávnění
+Accessibility i při ukončeném WhatsAppu.
+
+**Omezení a další krok**
+Tento zápis dokládá vývoj před vydáním. Vydání ověřit samostatně podle
+účtenky Cockpitu, stavu služby a soukromého MCP. Fyzické ověření zápisu
+do editoru, náhledu přílohy a výsledku doručení chybí. Do té doby zůstává
+ruční dokončení po kontrole v Cockpitu. Přejímku provést pouze po zvláštní
+dohodě ve vlastním chatu. Zkoušky nenahrazují důkaz přejímky.
+
 ## 2026-12-15 21:50 CET — Archiv WhatsAppu přesunut mimo iCloud Drive
 
 **Hotovo**

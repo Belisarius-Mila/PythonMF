@@ -321,6 +321,16 @@ class PersonalWhatsApp:
                 self._record(connection,payload['request_id'],'cancel',{'draft_id':row['id']},row['id'])
             return self._summary(self._row(connection,row['id']),config)
 
+    def _draft_status(self, connection, draft):
+        state = self._summary(draft, self.connector._config(connection))['state']
+        if state == 'prepared':
+            recipient = json.loads(draft['body'])['recipient']
+            active = connection.execute('SELECT 1 FROM wa_contacts WHERE id=? AND revision=? AND active=1',
+                                        (recipient['contact_id'], recipient['revision'])).fetchone()
+            if not active:
+                return 'revoked'
+        return state
+
     def operation_status(self,request_id):
         check_id(request_id)
         if not self.connector.database.exists():
@@ -329,5 +339,21 @@ class PersonalWhatsApp:
             exists=connection.execute("SELECT 1 FROM sqlite_master WHERE name='wa_operations'").fetchone()
             row=connection.execute('SELECT * FROM wa_operations WHERE id=?',(request_id,)).fetchone() if exists else None
             if not row:raise ConnectorError('NOT_FOUND','Původní operace neexistuje; nic se neopakovalo.')
-            return {'request_id':request_id,'kind':row['kind'],'target_id':row['target'],
-                    'state':'recorded','sent':None,'sent_by_connector':False,'delivery_state':'not_observed','automatic_sending':False}
+            result = {'request_id':request_id,'kind':row['kind'],'target_id':row['target'],
+                      'state':'recorded','sent':None,'sent_by_connector':False,'delivery_state':'not_observed','automatic_sending':False}
+            if row['kind'] == 'prepare':
+                # The SDK knows the original request, not the later local confirmation ID.
+                # Preserve the preparation receipt and report delivery separately.
+                draft = self._row(connection, row['target'])
+                state = self._draft_status(connection, draft)
+                if connection.execute("SELECT 1 FROM sqlite_master WHERE name='wa_sends'").fetchone():
+                    send = connection.execute('SELECT state FROM wa_sends WHERE draft=?',(row['target'],)).fetchone()
+                    if send:
+                        state = send['state']
+                result.update(operation_id=request_id, retry_allowed=False)
+                if state != 'manual_handoff':
+                    result.update(delivery_state={'prepared':'awaiting_confirmation','sending':'running',
+                                                  'cancelled':'failed','revoked':'failed'}.get(state,state),
+                                  sent=None if state in {'sending','unknown'} else state=='sent',
+                                  sent_by_connector=state=='sent')
+            return result

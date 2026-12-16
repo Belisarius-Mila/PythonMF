@@ -163,7 +163,8 @@ class PersonalConnector:
                     relay=json.loads(row['body']) if row else {}
         connected=bool(config['enabled'] and relay.get('generation')==config.get('generation') and relay.get('last_success',0)>self.clock()-90)
         from app.personal_connector_send import NativeWhatsAppTransport
-        sender_ready=NativeWhatsAppTransport(self.private_root).available()
+        transport = NativeWhatsAppTransport(self.private_root)
+        sender_ready = transport.available() or transport.available(text_only=True)
         return {'mode': 'local-readonly', 'enabled': config['enabled'],
                 'directory_id': 'documents', 'folder': Path(config['root']).name if config['root'] else None,
                 'downloads_enabled': bool(config['enabled'] and config.get('downloads')),

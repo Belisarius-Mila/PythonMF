@@ -87,7 +87,7 @@
 <div class="actions"><button id="photos" disabled>Z výchozí složky</button><button id="downloadPhotos" disabled>Ze Stažených souborů</button></div>
 <ul id="results"></ul></section>
 <section><h2>WhatsApp · návrhy a potvrzované odeslání</h2><p id="waStatus">Načítám…</p>
-<p>Z pluginu nebo SDK přijde návrh. Zkontroluj příjemce, celý text a fotografii. Místní odeslání je dostupné až po přejímce adaptéru; ruční podklady zůstávají jako druhá možnost.</p>
+<p>Z pluginu nebo SDK přijde návrh. Zkontroluj příjemce, celý text a případnou fotografii. Odeslat z Cockpitu můžeš po ověření adaptéru pro daný typ zprávy.</p>
 <details><summary>Spárovat kontakt</summary>
 <p>Číslo nejprve ověř přímo v kontaktních informacích WhatsAppu. Jméno samotné nestačí.</p>
 <label for="contactAlias">Krátké označení (např. Jana)</label><input id="contactAlias" maxlength="100" autocomplete="off">
@@ -104,7 +104,7 @@
 <section id="waPreview" hidden><h2>Kontrola návrhu</h2><p id="waRecipient"></p><pre id="waBody"></pre><p id="waExpiry"></p><ul id="waAttachments"></ul>
 <label class="check"><input type="checkbox" id="waReviewed">Zkontroloval jsem příjemce, celý text a všechny uvedené přílohy.</label>
 <button id="sendWa" disabled>Potvrdit a odeslat ve WhatsAppu</button>
-<button id="confirmWa">Připravit podklady k ručnímu vložení</button><button id="cancelWa">Zrušit návrh</button>
+<button id="confirmWa">Připravit podklady a otevřít WhatsApp</button><button id="cancelWa">Zrušit návrh</button>
 <div id="waHandoff" hidden><p>Konektor nic neodeslal. Výsledek ručního odeslání tady nesledujeme. Zkontroluj správný chat a ručně vložené přílohy ještě před Odeslat.</p>
 <a id="openWa" target="_blank" rel="noopener noreferrer">Otevřít chat ve WhatsAppu</a><button id="copyWa">Zkopírovat text</button><div id="waDownloads"></div></div></section>
 <p id="message" role="status" aria-live="polite"></p>

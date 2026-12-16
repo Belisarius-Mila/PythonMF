@@ -43,15 +43,15 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         notes="Bounded metadata-free JPEG preview only, no arbitrary path; originals remain local.",
     ),
     CapabilityRecord(
-        capability_id="send_whatsapp", label="Vyžádat potvrzované odeslání fotografie WhatsAppem",
-        risk=RiskLevel.LOCAL_WRITE, reads=("exact paired alias, text and verified photo IDs",),
+        capability_id="send_whatsapp", label="Vyžádat potvrzované odeslání zprávy WhatsAppem",
+        risk=RiskLevel.LOCAL_WRITE, reads=("exact paired alias, text and/or one verified photo ID",),
         writes=("private immutable draft awaiting trusted human confirmation",),
         tool="send_whatsapp", audit=AuditPolicy.REDACTED,
         notes="This model tool cannot grant confirmation or click Send. One stable request ID, no replay.",
     ),
     CapabilityRecord(
         capability_id="personal_connector_send_confirm", label="Potvrdit konkrétní místní odeslání WhatsAppu",
-        risk=RiskLevel.EXTERNAL_SEND, reads=("complete preview, pinned contact revision, digest and photo hash",),
+        risk=RiskLevel.EXTERNAL_SEND, reads=("complete preview, pinned contact revision, digest and optional photo hash",),
         writes=("durable sending receipt before native GUI effect",),
         tool="app.personal_connector_send.PersonalWhatsAppSender.confirm_send", requires_confirmation=True,
         confirmation_policy=ConfirmationPolicy.EXACT_CURRENT_MESSAGE, audit=AuditPolicy.REDACTED,

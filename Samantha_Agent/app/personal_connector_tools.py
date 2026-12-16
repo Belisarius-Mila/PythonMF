@@ -2,6 +2,7 @@
 import json
 from typing import Literal
 from agents import function_tool
+from pydantic import Field
 from agents.tool import ToolOutputImage, ToolOutputText
 from app.personal_connector import PersonalConnector, ConnectorError
 
@@ -65,7 +66,7 @@ def personal_connector_whatsapp_prepare(contact_id: str, text: str, file_ids: li
 
 @function_tool
 def personal_connector_whatsapp_operation(request_id: str) -> str:
-    """Read the original operation receipt without replay, text, phone or grants."""
+    """Read delivery_state for the original request_id without replay, text, phone or grants."""
     from app.personal_connector_whatsapp import PersonalWhatsApp
     try:
         return json.dumps(PersonalWhatsApp().operation_status(request_id),ensure_ascii=False)
@@ -94,9 +95,13 @@ def get_latest_photo(include_preview: bool = True, directory: Literal['documents
     except Exception:return [ToolOutputText(text=json.dumps({'error':'UNAVAILABLE','message':'Fotografie není potvrzená.'}))]
 
 
-@function_tool
-def send_whatsapp(contact_alias: str, text: str, photo_ids: list[str], request_id: str) -> str:
-    """Request a WhatsApp send with one verified photo and a paired exact alias.
+@function_tool(strict_mode=False)
+def send_whatsapp(contact_alias: str, request_id: str, text: str = Field("", max_length=4096),
+                  photo_ids: list[str] = Field(default_factory=list, max_length=1)) -> str:
+    """Request exact text, one verified photo, or both for a paired WhatsApp alias.
+
+    Omit photo_ids for text only. Omit text for a photo only. Preserve every
+    character, emoji and line break. Never fetch a photo for a text request.
 
     Returns awaiting_confirmation until the human reviews the complete preview
     and presses Send in local Cockpit. Model text is never confirmation. Keep
@@ -104,5 +109,8 @@ def send_whatsapp(contact_alias: str, text: str, photo_ids: list[str], request_i
     """
     from app.personal_connector_actions import PersonalConnectorActions
     try:return json.dumps(PersonalConnectorActions().send_whatsapp(contact_alias,text,photo_ids,request_id),ensure_ascii=False)
-    except ConnectorError as exc:return json.dumps({'error':exc.code,'message':str(exc)},ensure_ascii=False)
-    except Exception:return json.dumps({'error':'UNAVAILABLE','message':'Původní požadavek ověř; automaticky ho neopakuj.'})
+    except ConnectorError as exc:return json.dumps({'state':'failed','error':exc.code,'message':str(exc)},ensure_ascii=False)
+    except Exception:return json.dumps({'state':'unknown','error':'UNAVAILABLE','message':'Původní požadavek ověř, automaticky ho neopakuj.'})
+
+
+send_whatsapp.params_json_schema['additionalProperties'] = False
