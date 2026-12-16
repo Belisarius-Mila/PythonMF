@@ -3937,6 +3937,7 @@ Soubor nebude trvale smazán.`);
         if (window.SamanthaBookQuickUI) window.SamanthaBookQuickUI.refreshGroups();
       }
       libraryBookOptions = {locations: Array.isArray(options.locations) ? options.locations.map(String) : libraryBookOptions.locations};
+      if (window.SamanthaBookQuickUI) window.SamanthaBookQuickUI.setLocations(libraryBookOptions.locations);
       renderLibraryBookLocationOptions(libraryBookLocationInput, libraryBookOptions.locations);
       renderLibraryBookLocationOptions(libraryEditBookLocationInput, libraryBookOptions.locations);
     }

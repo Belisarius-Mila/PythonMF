@@ -152,7 +152,12 @@ async function run() {
   global.fetch = async () => new Promise(resolve => { answer = data => resolve({ok: true, json: async () => data}); });
   const doc = dom(); const ui = boot(doc); ui.setAvailable(true);
   const e = id => doc.getElementById(id);
+  const locations = ["obývák", "jídelna", "půda", "Police A"];
+  ui.setLocations(locations);
   e("quickBookOpen").dispatch("click");
+  const place = e("quickBookLocation");
+  assert.deepEqual(place.children.map(x => x.value), locations);
+  assert.equal(place.value, "půda");
   e("quickBookISBN").value = "0385472579";
   const loading = e("quickBookLookup").dispatch("click");
   e("quickBookTitle").value = "My correction"; e("quickBookTitle").dispatch("input");
@@ -168,15 +173,23 @@ async function run() {
   answer({ok: true, found: true, book: {title: "Late", categories: ["román"]}}); await loading3;
   assert.deepEqual(e("quickBookSubject").selectedOptions.map(x=>x.value),["Matematika"],"late lookup preserves manual subject");
   const loading4 = e("quickBookLookup").dispatch("click");
+  place.value = "jídelna"; place.dispatch("change");
   const classification = {version: 1, isbn: "9788025229033", source_url: "https://www.knihovny.cz/Record/test", subjects: ["Beletrie"], genres: ["humoristické příběhy"], topics: ["humor"], languages: ["Czech"]};
   answer({ok: true, found: true, book: {title: "Book", categories: ["české příběhy", "humoristické příběhy"], book_classification: classification}}); await loading4;
+  assert.equal(e("quickBookTitle").value, "Book", "a location change does not discard the catalog result");
+  assert.equal(place.value, "jídelna");
   assert.deepEqual(e("quickBookSubject").selectedOptions.map(x=>x.value),["Matematika"],"manual assignment stays distinct from catalog data");
   let savedPayload;
   global.fetch = async (_url, options) => {
     savedPayload = JSON.parse(options.body);
-    return {ok: true, json: async () => ({ok: true, state: "done", item: {id: "one", book_cover_attachment_id: "catalog-cover"}})};
+    return {ok: true, json: async () => ({ok: true, state: "done", item: {id: "one", book_location: savedPayload.book_location, book_cover_attachment_id: "catalog-cover"}})};
   };
   e("quickBookTitle").value = "Saved book"; e("quickBookSave").dispatch("click"); await tick(); await tick();
+  assert.equal(savedPayload.book_location, "jídelna");
+  assert.match(e("quickBookStatus").textContent, /jídelna/);
+  ui.setLocations(locations);
+  assert.equal(place.value, "jídelna");
+  assert.equal(place.disabled, true);
   assert.equal("categories" in savedPayload,false);
   assert.deepEqual(savedPayload.book_subjects_manual,["Matematika"]);
   assert.deepEqual(savedPayload.book_classification, classification);
@@ -189,7 +202,33 @@ async function run() {
   assert.equal(e("quickBookTitle").value, "");
   assert.deepEqual(e("quickBookSubject").selectedOptions, []);
   assert.equal(e("quickBookCover").hidden, true);
+  assert.equal(place.disabled, false);
+  e("quickBookISBN").value = "0385472579"; e("quickBookISBN").dispatch("input");
+  assert.equal(place.value, "jídelna", "the next ISBN keeps the last room");
+  e("quickBookTitle").value = "Another book"; e("quickBookSave").dispatch("click"); await tick();
+  assert.equal(savedPayload.book_location, "jídelna");
+  e("quickBookNext").dispatch("click");
+  place.value = "Police A"; place.dispatch("change");
+  ui.setLocations([...locations, "Police B"]);
+  assert.equal(place.value, "Police A", "refreshing the options preserves a custom choice");
   ui.setAvailable(false); assert.equal(e("quickBookPanel").hidden, true); assert.equal(e("quickBookOpen").hidden, true);
+
+  const reload = (choices) => {
+    const page = dom(), form = boot(page); form.setLocations(choices); form.setAvailable(true);
+    return id => page.getElementById(id);
+  };
+  assert.equal(reload(locations)("quickBookLocation").value, "Police A");
+  assert.equal(reload(locations.slice(0, 3))("quickBookLocation").value, "půda", "ignore stale locations");
+  const interrupted = new PendingWrite(global.localStorage, async () => { throw Error("offline"); }, null, () => "pending_location_123");
+  await assert.rejects(() => interrupted.save("create", {book_location: "obývák"}));
+  const after = reload(locations);
+  global.fetch = async () => ({ok: true, json: async () => ({ok: true, state: "done", item: {book_location: "obývák"}})});
+  after("quickBookOpen").dispatch("click");
+  assert.equal(after("quickBookLocation").value, "obývák");
+  assert.equal(after("quickBookLocation").disabled, true);
+  await tick();
+  after("quickBookNext").dispatch("click");
+  assert.equal(after("quickBookLocation").value, "Police A", "recovery does not change the next book's preference");
   global.fetch = originalFetch;
   console.log("Quick book frontend: ISBN, durable writes/reload, double click, unavailable storage, camera cancellation, stale lookup and explicit next: OK");
 }

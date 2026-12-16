@@ -19,10 +19,14 @@ fotografie čárového kódu, případně ruční ISBN-10/13. Náhled názvu, au
 roku, dostupných kategorií a obálky; údaje lze opravit. Uložit do knihovny je samostatné potvrzení.
 Další kniha začíná nový záměr, dokončené uložení nejde dvojklikem opakovat.
 
-Umístění se při načítání knih na telefonu nezadává. Základní karta může
-mít prázdné umístění, autora a anotaci. Nevkládá se fiktivní obsah. Později
-Doplnit umístění na Macu → vybrat knihy → přiřadit společné umístění.
-Výchozí přehled ukazuje knihy bez umístění; lze zobrazit i ostatní.
+Od úpravy 16. 12. 2026 lze nad tlačítkem Uložit do knihovny zvolit umístění
+ze stejné nabídky jako při běžném přidání knihy. Výchozí je „půda“. Po změně
+platí poslední volba pro další skeny, fotografie i ruční ISBN v tomto formuláři.
+Prohlížeč ji uchovává v localStorage pro danou adresu Cockpitu i po načtení
+stránky znovu. Když už místo v nabídce není, předvolí se opět „půda“.
+
+Hromadné přiřazení přes Doplnit umístění na Macu zůstává samostatné a nemění
+volbu pro příští sken. Výchozí přehled ukazuje knihy bez umístění, lze zobrazit i ostatní.
 Základní kartu lze také upravit stávajícím editorem. Podrobný původní
 formulář pro nové knihy si ponechává své validace a stávající funkce.
 
@@ -77,8 +81,13 @@ ISBN ani ruční opravu. Odkaz na obálku není důkaz její skutečné dostupno
 
 Používá současný soukromý article_archive, sdílený .archive-write zámek,
 stejný registr a článkové soubory. Nová karta má book_record_state=basic,
-skutečně prázdný article.txt a nepřiřazené umístění. Kompletní anotace/autor/
-umístění mohou základní stav při editaci dokončit. Staré karty se nemigrují.
+prázdný article.txt a zvolené umístění. Doplněním anotace, autora a umístění
+lze základní kartu dokončit. Staré karty se nemigrují.
+
+Nový formulář posílá `book_location` přímo při vytvoření. Server ověřuje
+hodnotu proti `list_book_options` před rezervací a zahrne ji do otisku i metadat.
+Při obnově platí původní požadavek bez ohledu na novější volbu v prohlížeči.
+Staré požadavky bez tohoto pole mají původní otisk a prázdné umístění.
 
 inventory_operations.json je privátní evidence původních požadavků. Před
 zápisem souborů se rezervuje konkrétní request_id, otisk a přesná metadata;
@@ -134,7 +143,7 @@ Viewport390/1280 ověřený přes CDP bez přetékání, vizuální kontrola390p
 To není fyzická přejímka iPhone kamery nebo nasazeného kompletního Cockpitu.
 
 Po samostatně schváleném p+n ověřit Mílův iPhone, oprávnění/ostření/rotaci,
-Safari i ikonu Cockpitu, skutečná ISBN přibližně20 knih a doplnění na Macu.
+Safari i ikonu Cockpitu, skutečná ISBN přibližně 20 knih a navazující výběr umístění.
 Měřit první start zvlášť od opakovaného skenu, katalog, obálky a zápis.
 
 Zdroje: https://github.com/Sec-ant/zxing-wasm ;

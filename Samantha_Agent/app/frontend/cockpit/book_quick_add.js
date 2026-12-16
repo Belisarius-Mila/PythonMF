@@ -1,6 +1,8 @@
 (function (root) {
   "use strict";
   const KEY = "samantha-book-inventory-pending-v1";
+  const LOCATION_KEY = "samantha-book-inventory-location-v1";
+  const DEFAULT_LOCATION = "půda";
   function normalizeISBN(value) {
     let code = String(value || "").replace(/^\s*ISBN(?:-1[03])?\s*:?/i, "").replace(/[^0-9xX]/g, "").toUpperCase();
     if (/^[0-9]{9}[0-9X]$/.test(code)) {
@@ -195,9 +197,37 @@
       id => request("/api/library/book/quick-status?request_id=" + encodeURIComponent(id)), () => root.crypto.randomUUID()); ledger.pending(); }
     catch (_) { notice("Úložiště pro bezpečné potvrzení není dostupné. Povol ukládání dat této stránky."); }
     const pending = () => { try { return ledger && ledger.pending(); } catch (_) { return true; } };
+    const bookLocation = el("quickBookLocation");
+    let preferredLocation = DEFAULT_LOCATION;
+    let locations = [DEFAULT_LOCATION];
+    try { preferredLocation = root.localStorage.getItem(LOCATION_KEY) || DEFAULT_LOCATION; }
+    catch (_) { /* Keep the choice in this form when storage is unavailable. */ }
+    function showLocation(p) {
+      // A pending save owns its value, even after a reload or a change in another tab.
+      if (p && p.kind === "create" && p.payload) bookLocation.value = p.payload.book_location || "";
+      else if (!completed) bookLocation.value = locations.includes(preferredLocation) ? preferredLocation : DEFAULT_LOCATION;
+    }
+    function setLocations(values) {
+      const previous = bookLocation.value;
+      locations = values;
+      bookLocation.replaceChildren();
+      for (const value of values) {
+        const option = doc.createElement("option");
+        option.value = value; option.textContent = value; bookLocation.append(option);
+      }
+      if (completed) bookLocation.value = previous;
+      else showLocation(pending());
+    }
+    setLocations(locations);
+    bookLocation.addEventListener("change", () => {
+      preferredLocation = bookLocation.value;
+      try { root.localStorage.setItem(LOCATION_KEY, preferredLocation); }
+      catch (_) { notice("Umístění si zapamatuji jen do zavření stránky."); }
+    });
     function controls() {
       const p = pending(), busy = ledger && ledger.busy;
-      [isbn, title, author, year, subject, group, scan, el("quickBookLookup"), el("quickBookImage"), el("quickBookLocationsOpen"), el("quickBookAdditional")].forEach(x => { x.disabled = !!p || !!busy || !ledger || completed; });
+      showLocation(p);
+      [isbn, title, author, year, subject, group, bookLocation, scan, el("quickBookLookup"), el("quickBookImage"), el("quickBookLocationsOpen"), el("quickBookAdditional")].forEach(x => { x.disabled = !!p || !!busy || !ledger || completed; });
       scan.disabled = scan.disabled || startingCamera; scan.textContent = startingCamera ? "Otevírám kameru…" : "Skenovat kamerou";
       save.disabled = !!busy || !ledger || completed; save.textContent = p ? "Dokončit původní zápis" : "Uložit do knihovny";
       el("quickBookRecover").hidden = !p; el("quickBookNext").hidden = !!p || !el("quickBookNext").dataset.ready;
@@ -232,13 +262,19 @@
         classification = b.book_classification || null;
         if (!manualSubjectsTouched) root.LibraryBookFacets.fillSubjects(subject, classification ? classification.subjects : [], doc);
         refreshGroups();
-        notice(data.found ? "Zkontroluj knihu a ulož ji. Umístění doplníš později na Macu." : data.message); title.focus();
+        notice(data.found ? "Zkontroluj knihu i umístění a ulož ji." : data.message); title.focus();
       } catch (_) { if (token === generation && opened) notice("Katalog neodpověděl. Doplň název a knihu ulož ručně."); }
     }
     function complete(data, kind) {
       if (!data.ok || data.state !== "done") return false;
-      notice(kind === "locations" ? "Umístění vybraných knih bylo uloženo." : "Kniha je uložená na Macu. Umístění doplníš později.");
-      if (kind !== "locations") { completed = true; el("quickBookNext").dataset.ready = "1"; el("quickBookNext").hidden = false; }
+      if (kind === "locations") {
+        notice("Umístění vybraných knih bylo uloženo.");
+      } else {
+        const savedLocation = data.item && data.item.book_location;
+        bookLocation.value = savedLocation || "";
+        notice(savedLocation ? `Kniha uložena · ${savedLocation}` : "Kniha je uložená bez umístění.");
+        completed = true; el("quickBookNext").dataset.ready = "1"; el("quickBookNext").hidden = false;
+      }
       if (kind !== "locations" && data.item) {
         if (data.item.book_cover_attachment_id) {
           setCover("");
@@ -346,7 +382,7 @@
       if (pending()) { perform("create", {}); return; }
       try { const code = normalizeISBN(isbn.value); if (!title.value.trim()) { notice("Doplň název knihy."); title.focus(); return; }
         perform("create", {isbn: code, title: title.value.trim(), author: author.value.trim(), publication_year: year.value.trim(), additional_copy: additional,
-          store_cover: true,
+          store_cover: true, book_location: bookLocation.value,
           ...(manualSubjectsTouched ? {book_subjects_manual: root.LibraryBookFacets.selectedSubjects(subject)} : {}),
           ...(manualGroupsTouched ? {book_groups_manual: root.LibraryBookFacets.selectedGroups(group)} : {}),
           ...(classification ? {book_classification: classification} : {})});
@@ -384,7 +420,7 @@
     });
     doc.addEventListener("visibilitychange", () => { if (doc.hidden) { generation++; stop(); } });
     root.addEventListener("pagehide", stop);
-    return {close, refreshGroups, setAvailable(value) { available = value; open.hidden = !value; open.disabled = !value; if (!value) close(); }};
+    return {close, refreshGroups, setLocations, setAvailable(value) { available = value; open.hidden = !value; open.disabled = !value; if (!value) close(); }};
   }
   const api = {normalizeISBN, safeCover, coverSources, bindCover, PendingWrite, Camera, boot};
   if (typeof module !== "undefined" && module.exports) module.exports = api;

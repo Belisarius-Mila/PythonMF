@@ -1,6 +1,31 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 ## Aktuální stav
 
+### 2026-12-16 21:41 CET — Umístění knihy při skenování ISBN
+
+**Hotovo**
+Před uložením lze na telefonu vybrat umístění ze seznamu Knihovny.
+Další kniha převezme poslední volbu. Prohlížeč si ji pamatuje i po
+opětovném otevření stejné adresy Cockpitu.
+
+**Rozhodnutí**
+Míla zvolil jako výchozí místo „půda“. Po změně platí nové místo,
+dokud ho sám nezmění. Dříve uložené knihy zůstávají beze změny.
+
+**Další krok**
+Po souhlasu s p+n vydat místní úpravu Knihovny.
+
+**Navrhované další kroky**
+Po vydání ověřit na iPhonu sken s výchozí půdou, změnu na jídelnu
+a další knihu bez opětovného výběru.
+
+**Technický důkaz**
+V izolovaném Cockpitu při šířce 390 px prošly čtyři snímky čárových
+kódů přes čtečku až do testovacího archivu. Ověřena půda, dvakrát
+jídelna, vlastní místo a jeho zachování po obnovení stránky. Testy
+ověřily i obnovu přerušeného zápisu. Fyzická kamera iPhonu zatím
+nebyla vyzkoušena.
+
 ### 2026-12-15 22:14 CET — Hledání v Knihovně na kartě Knihy
 
 **Hotovo**

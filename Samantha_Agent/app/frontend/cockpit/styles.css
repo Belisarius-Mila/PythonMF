@@ -657,7 +657,7 @@
 .quick-book-preview small { display: block; overflow-wrap: anywhere; }
 .quick-book-fields { display: grid; gap: 8px; min-width: 0; }
 .quick-book-panel input:not([type=checkbox]) { box-sizing: border-box; width: 100%; min-width: 0; }
-.quick-book-panel input[type=text] { min-height: 44px; padding: 9px 10px; border: 1px solid #b9c6d3; border-radius: 8px; font: inherit; font-size: 16px; background: white; color: #172536; }
+.quick-book-panel input[type=text], #quickBookLocation { min-height: 44px; padding: 9px 10px; border: 1px solid #b9c6d3; border-radius: 8px; font: inherit; font-size: 16px; background: white; color: #172536; }
 #quickBookVideo { display: block; width: 100%; max-height: 320px; object-fit: contain; background: #101b25; border-radius: 10px; }
 .quick-book-location-list { max-height: 360px; overflow: auto; margin: 12px 0; }
 .quick-book-location-row { display: flex; gap: 10px; align-items: start; padding: 9px 0; overflow-wrap: anywhere; }

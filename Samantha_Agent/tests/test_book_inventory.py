@@ -234,6 +234,40 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(archive.search_articles(query="0385472579", archive_root=self.root)["count"], 1)
         self.assertEqual(books.inventory_books(archive_root=self.root)["missing_location_count"], 1)
 
+    def test_quick_location_is_saved_with_each_copy_and_not_reapplied_on_replay(self):
+        first = self.save(book_location="půda")["item"]
+        second = {"request_id": "book_inventory_test_0002", "book_location": "jídelna"}
+        self.assertEqual(self.save(**second)["state"], "duplicate")
+        copy = self.save(**second, additional_copy=True)["item"]
+        overview = books.inventory_books(archive_root=self.root)
+        self.assertEqual(overview["missing_location_count"], 0)
+        self.assertEqual({row["id"]: row["book_location"] for row in overview["items"]},
+                         {first["id"]: "půda", copy["id"]: "jídelna"})
+        self.locations([first], location="obývák")
+        self.assertEqual(self.save(book_location="půda")["item"]["book_location"], "obývák")
+
+    def test_quick_custom_location_is_reserved_and_survives_interruption(self):
+        archive.add_book_option(kind="location", value="Police A", archive_root=self.root)
+        with patch.object(books, "_finish", side_effect=OSError("interrupted")), self.assertRaises(OSError):
+            self.save(book_location="Police A")
+        with self.assertRaisesRegex(ValueError, "identita"):
+            self.save(book_location="jídelna")
+        with patch.object(archive, "list_book_options", return_value={"locations": ["půda"]}):
+            result = routes.inventory_action({**self.payload, "book_location": "Police A"}, archive_root=self.root)
+        self.assertEqual(result["item"]["book_location"], "Police A")
+        self.assertEqual(len(archive.load_article_registry(self.root)), 1)
+
+    def test_quick_location_must_be_an_available_option_before_reservation(self):
+        with patch.object(books, "fetch_thumbnail") as fetch:
+            for value in (None, [], "", "   ", "Unknown", "x" * 81):
+                with self.subTest(value=value):
+                    result = routes.inventory_action({**self.payload, "book_location": value, "store_cover": True},
+                                                     archive_root=self.root)
+                    self.assertFalse(result["accepted"])
+            fetch.assert_not_called()
+        self.assertFalse((self.root / "inventory_operations.json").exists())
+        self.assertFalse((self.root / "registry.jsonl").exists())
+
     def test_replay_returns_same_card_and_changed_payload_rejected(self):
         item = self.save()["item"]
         self.assertEqual(self.save()["item"]["id"], item["id"])

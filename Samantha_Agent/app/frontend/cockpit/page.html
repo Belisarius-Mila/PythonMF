@@ -860,7 +860,7 @@
         </div>
         <section id="quickBookPanel" class="quick-book-panel" hidden aria-labelledby="quickBookHeading">
           <div class="quick-book-toolbar"><h3 id="quickBookHeading">Rychlé přidání knihy</h3><button type="button" class="secondary" id="quickBookClose">Zavřít</button></div>
-          <p>Naskenuj ISBN, zkontroluj knihu a ulož. Umístění doplníš později na Macu.</p>
+          <p>Naskenuj ISBN a před uložením zkontroluj knihu i její umístění.</p>
           <div class="quick-book-toolbar"><button class="primary" type="button" id="quickBookScan">Skenovat kamerou</button><button class="secondary" type="button" id="quickBookStop" hidden>Zastavit kameru</button></div>
           <div id="quickBookStatus" class="status-line" role="status" aria-live="polite">Kamera i fotografie kódu se zpracují v telefonu. Katalogům odešleme jen ISBN.</div>
           <video id="quickBookVideo" muted playsinline hidden aria-label="Náhled zadní kamery pro čtení ISBN"></video>
@@ -881,6 +881,11 @@
             </div>
           </div>
           <p>Dostupnou miniaturu z Open Library uložíme na Mac. Náhled z Obálkyknih.cz zůstává online.</p>
+          <label class="library-field">
+            <span class="library-field-label">Umístění</span>
+            <select id="quickBookLocation" autocomplete="off"></select>
+            <span class="library-field-hint">Výběr platí i pro další knihy, dokud ho nezměníš.</span>
+          </label>
           <div id="quickBookDuplicate" class="quick-book-toolbar"></div>
           <div class="quick-book-toolbar">
             <button class="primary" id="quickBookSave" type="button">Uložit do knihovny</button>

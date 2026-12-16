@@ -2608,6 +2608,11 @@ omezit na potřebný hlavní dokument a pevný katalogový host, ostatní trasy
 ponechat v původní politice. Ověřeno skutečnou HTTP odpovědí a prohlížečem
 s mock video-only kamerou, stop tracků a dekódováním WASM.
 
+Doplnění k LL-130 ze 16. 12. 2026 — Předvolbu pro další sken držet odděleně
+od rozpracovaného zápisu. Nové pole zahrnout do otisku, jen když je v požadavku.
+Ověřeno na umístění knihy při obnově s odlišnou předvolbou, při změně nabídky
+i při dokončení původního požadavku bez tohoto pole.
+
 ### 2026-11-12 — Append do tahu nesmí zrušit ani rozvolnit důkaz původního zadání
 
 - Kontext: turn/steer může přidat další userMessage do stejného tahu; dosavadní kontrola všech user items jako jediné by po platném doplnění zneplatnila výsledek, obecné povolení více vstupů by zase obešlo guard.

@@ -170,7 +170,10 @@ def _finish(root, operation):
 
 @archive._serialized_archive_write
 def save_inventory_book(payload, *, archive_root=archive.DEFAULT_ARCHIVE_ROOT):
-    if not isinstance(payload, dict) or set(payload) - {"request_id", "isbn", "title", "author", "publication_year", "additional_copy", "categories", "store_cover", "book_classification", "book_subjects_manual", "book_groups_manual"}:
+    if not isinstance(payload, dict) or set(payload) - {
+        "request_id", "isbn", "title", "author", "publication_year", "additional_copy", "categories",
+        "store_cover", "book_location", "book_classification", "book_subjects_manual", "book_groups_manual",
+    }:
         raise ValueError("Neplatný požadavek knihy.")
     identity = _request(payload.get("request_id"))
     isbn = canonical_isbn(payload.get("isbn"))
@@ -190,6 +193,8 @@ def save_inventory_book(payload, *, archive_root=archive.DEFAULT_ARCHIVE_ROOT):
     if type(store_cover) is not bool:
         raise ValueError("Neplatný požadavek miniatury.")
     # Preserve the fingerprint of pending requests created by older clients.
+    if "book_location" in payload:
+        content["book_location"] = _text(payload["book_location"], 80)
     if "categories" in payload:
         content["categories"] = categories
     if "store_cover" in payload:
@@ -219,6 +224,9 @@ def save_inventory_book(payload, *, archive_root=archive.DEFAULT_ARCHIVE_ROOT):
                 return {"ok": False, "state": "unavailable", "message": "Původně uložená kniha už není v knihovně."}
             return {"ok": True, "state": "done", "item": _summary(root, item)}
     else:
+        # A retry uses the original reservation even if the location list has changed.
+        if "book_location" in content and content["book_location"] not in archive.list_book_options(archive_root=root)["locations"]:
+            raise ValueError("Vyber umístění knihy z nabídky.")
         matches = _existing(root, isbn)
         if matches and not additional:
             return {"ok": False, "state": "duplicate", "message": "Tuto knihu už máš.", "existing": matches}
@@ -227,7 +235,7 @@ def save_inventory_book(payload, *, archive_root=archive.DEFAULT_ARCHIVE_ROOT):
             raise ValueError("Identita rozepsané knihy není ověřená.")
         raw = {"id": item_id, "title": title, "one_line_title": archive.compact_title(title), "category": "books",
                "tags": [], "source_type": "manual_text", "source_label": "Domácí knihovna", "source_note": "",
-               "book_author": author, "book_location": "", "book_isbn": isbn, "book_publication_year": year,
+               "book_author": author, "book_location": content.get("book_location", ""), "book_isbn": isbn, "book_publication_year": year,
                "book_record_state": "basic", "book_cover_url": cover_url(isbn), "source_url": "", "canonical_url": "",
                "archived_at": datetime.now(timezone.utc).isoformat(), "text_file": f"articles/{item_id}/article.txt",
                "html_file": "", "text_chars": "0", "read_state": "normal", "read_note": "",
