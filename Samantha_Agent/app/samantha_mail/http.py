@@ -5,11 +5,13 @@ import time
 from http.server import ThreadingHTTPServer
 
 from app.cockpit_frontend import load_frontend_page
-from . import drafts, MailError
+from . import delivery, drafts, MailError
 from .local import redeem
-from .service import MailService
+from .service import CONTROLS, MailService
 
-CONFIRM = {"disconnect", "clear", "content"}
+CONFIRM = {"disconnect", "clear", "content", "connect_writer"}
+REQUIRES_REF = set(drafts.FIELDS) | set(delivery.FIELDS) | {"dismiss_review"}
+PRIVATE_FIELDS = {**drafts.FIELDS, **delivery.FIELDS, **CONTROLS}
 
 
 class MailRoutes:
@@ -27,6 +29,8 @@ class MailRoutes:
                 self.mail.salt = secrets.token_bytes(32)
                 self.token = secrets.token_urlsafe(32)
                 self.until = self.clock() + 900
+                self.mail.session_until = self.until
+                self.mail.outbox.pending.clear()
                 return dict(session=self.token, **self.mail.status())
         with self.lock:
             if (not self.token or self.clock() >= self.until
@@ -34,6 +38,8 @@ class MailRoutes:
                 raise MailError("forbidden")
             if action == "lock":
                 self.token = ""
+                self.mail.session_until = 0
+                self.mail.outbox.pending.clear()
                 return {"locked": True}
         if not isinstance(action, str):
             raise MailError("invalid")
@@ -44,9 +50,9 @@ class MailRoutes:
                 raise MailError("invalid")
         if action == "open":
             expected.add("ref")
-        if action in drafts.FIELDS or action == "terra_enable":
-            keys = drafts.FIELDS.get(action, {"confirm", "training_off"})
-            if action in drafts.FIELDS:
+        if action in PRIVATE_FIELDS:
+            keys = PRIVATE_FIELDS[action]
+            if action in REQUIRES_REF:
                 expected.add("ref")
             expected.update(keys)
             if set(payload) != expected or not isinstance(payload.get("ref", ""), str):
@@ -58,10 +64,11 @@ class MailRoutes:
                 editor = self.mail.command(action, payload.get("ref", ""), fields=fields)
                 if self.clock() >= self.until:
                     raise MailError("forbidden")
-                return dict(self.mail.status(), editor=editor)
+                return dict(self.mail.status(), **{"editor" if action in drafts.FIELDS else "operation": editor})
         if set(payload) != expected:
             raise MailError("invalid")
-        extra = {} if action == "status" else self.mail.command(action, payload.get("ref", ""))
+        extra = {} if action == "status" else self.mail.command(
+            action, payload.get("ref", ""), fields={"confirm":True} if action in CONFIRM else None)
         with self.lock:
             if self.clock() >= self.until or not self.token or self.token != token:
                 raise MailError("forbidden")

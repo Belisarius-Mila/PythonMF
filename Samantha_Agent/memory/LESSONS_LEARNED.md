@@ -3525,3 +3525,13 @@ Doplnění 2026-12-03 07:37 CET: oprava vydaná 470e4502, nový CI 47049473059 o
   Ověřit zachování existujících voleb a pokračování po restartu.
 - Důkaz: živý soupis všech 390 snímků, čtyři ověřené vzorové náhledy
   a cílené regrese opakovaného načtení ve vybrané sadě.
+
+### 2026-12-15 22:55 CET — Rozpoznání žádosti a její provedení
+
+- **Problém.** Terra hodnotila běžnou prosbu o překlad i žádost o informace
+  jako riziko, když neměla přílohu nebo podklady k výsledku.
+- **Řešení.** V zadání rozlišit záměr pisatele, možnost sepsat návrh a právo
+  provést akci. Uvést bezpečné příklady i odmítnutí předání třetí osobě.
+  Původ, adresy a odesílání musí dál kontrolovat aplikace.
+- **Ověření.** Na stejných čtyřech smyšlených zprávách skutečná Terra po úpravě
+  správně rozlišila oba úkoly, pozdrav i automatickou zprávu.

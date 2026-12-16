@@ -1,4 +1,4 @@
-"""Two fixed HTTPS hosts. Only the OAuth token exchange can issue a POST."""
+"""Two fixed HTTPS hosts. Only the separate writer has a single-attempt send."""
 import http.client
 import json
 import random
@@ -10,13 +10,13 @@ from urllib.parse import urlencode
 
 import certifi
 
-from . import MailError, SCOPE
+from . import MailError, SCOPE, SEND_SCOPE
 from .local import Keychain, read_private
 from .message import HEADER_NAMES
 from .oauth import authorize
 
 
-def request(host, path, *, bearer=None, form=None, limit=1_000_000):
+def request(host, path, *, bearer=None, form=None, limit=1_000_000, envelope=None):
     # Python.org on macOS can have an empty default trust store.
     try:
         context = ssl.create_default_context(cafile=certifi.where())
@@ -24,7 +24,12 @@ def request(host, path, *, bearer=None, form=None, limit=1_000_000):
         raise MailError("offline") from None
     connection = http.client.HTTPSConnection(host, timeout=12, context=context)
     try:
-        if form is not None:
+        if envelope is not None:
+            if (host, path) != ("gmail.googleapis.com", "/gmail/v1/users/me/messages/send") or not bearer:
+                raise MailError("invalid")
+            connection.request("POST", path, json.dumps(envelope).encode(),
+                               {"Authorization": "Bearer " + bearer, "Content-Type": "application/json"})
+        elif form is not None:
             connection.request("POST", path, urlencode(form),
                                {"Content-Type": "application/x-www-form-urlencoded"})
         else:
@@ -61,6 +66,8 @@ def retry_seconds(value):
 
 
 class Gmail:
+    scopes = {SCOPE}
+
     def __init__(self, root, address, stop, *, transport=request, vault=None, consent=authorize):
         self.address, self.stop = address, stop
         self.vault, self.http, self.consent = vault or Keychain(address), transport, consent
@@ -88,7 +95,7 @@ class Gmail:
             if code >= 500 or code == 429:
                 raise MailError("offline", retry_after=retry_seconds(retry))
             raise MailError("consent")
-        if set(str(data.get("scope", "")).split()) != {SCOPE}:
+        if set(str(data.get("scope", "")).split()) != self.scopes:
             raise MailError("scope")
         if not data.get("access_token") or str(data.get("token_type", "")).lower() != "bearer":
             raise MailError("consent")
@@ -161,3 +168,43 @@ class Gmail:
             return self._get("messages/" + mid, format="full", fields="id,labelIds,payload", limit=3_000_000)
         return self._get("messages/" + mid, format="metadata", metadataHeaders=HEADER_NAMES,
                          fields="id,threadId,internalDate,labelIds,sizeEstimate,payload/headers", limit=128_000)
+
+
+class SendKeychain(Keychain):
+    service = "cz.samantha.mail.gmail.reply.v1"
+
+
+class Writer(Gmail):
+    scopes = {SCOPE, SEND_SCOPE}
+
+    def __init__(self, root, address, stop, **options):
+        options.setdefault("vault", SendKeychain(address))
+        super().__init__(root, address, stop, **options)
+
+    def connect(self):
+        self.exchange(self.consent(self.client["client_id"], self.stop.is_set, scope=SCOPE + " " + SEND_SCOPE))
+
+    def thread(self, tid):
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", tid):
+            raise MailError("protocol")
+        return self._get("threads/" + tid, format="minimal", fields="id,messages/id")
+
+    def send(self, envelope):
+        # Never pass this operation through the read retry loop.
+        self.check()
+        code, result, _ = self.http("gmail.googleapis.com", "/gmail/v1/users/me/messages/send",
+                                    bearer=self.access, envelope=envelope, limit=32768)
+        if code == 200 and result.get("id") and result.get("threadId") == envelope["threadId"]:
+            return "accepted"
+        return "failed" if code in {400, 401, 403, 404, 413} else "unknown"
+
+    def sent(self, message_id):
+        found = self._get("messages", labelIds="SENT", q="rfc822msgid:" + message_id,
+                          maxResults=2, fields="messages/id,nextPageToken")
+        rows = found.get("messages", [])
+        if len(rows) != 1 or found.get("nextPageToken"):
+            return None
+        mid = rows[0]["id"]
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", mid):
+            return None
+        return self._get("messages/" + mid, format="raw", fields="id,threadId,labelIds,raw")

@@ -47,7 +47,31 @@ V indexu jsou šifrované koncepty AES-256-GCM. Ověřovaná data zahrnují úč
 - Výstup podléhá kontrole struktury, délky a bezpečného zobrazení. Žádné automatické párování, označení přání, schvalování ani odesílání. Hodnocení včetně případného návrhu má vlastní klíč v Klíčence a vazbu AES-GCM na účet, souhlas, zprávu, vlákno a expiraci. Text je dostupný jen při otevření zprávy. Původní poštovní agent zůstává samostatný.
 - Jednorázová zkouška schválené role na smyšleném přání ověřila české shrnutí, doporučení a návrh. WebKit proti místnímu testovacímu serveru ověřil filtr, zobrazení, podpis, odmítnutí přepisu, uložení a zamčení. Testy v repozitáři používají náhrady Googlu, Klíčenky i modelu.
 
-## Další etapy jsou pouze plán
+## P3 · Místní vývoj, oddělené oprávnění
 
-- **P3** vyžaduje nové písemné rozhodnutí a nový souhlas. Schválení jediného příjemce a přesných neměnných bajtů vázat na relaci, verzi a otisk na nejvýše pět minut. Jeden transakční vítěz, jediné odeslání. Nejasný výsledek zablokovat a jen dohledat. Nejprve simulace 08–11, živý test jen s potvrzením konkrétní adresy a obsahu.
+Nové rozhodnutí povoluje výjimku z původního plánu pro přesně tři rodinné adresy s jedinou viditelnou kopií vlastníkovi. Dosavadní čtečka dál kontroluje samostatné oprávnění pro čtení. Oddělený writer požaduje současně [gmail.readonly a gmail.send](https://developers.google.com/workspace/gmail/api/auth/scopes) a ověří profil před uložením tokenu do vlastní služby Klíčenky. Vypnutí čtení, pozastavení, neplatná relace, zamčená Klíčenka nebo chyba autorizace neznamená souhlas s odesláním.
+
+- Pouze místní terminál smí po výslovném ověření trojice a adresy vlastníka použít `app.samantha_mail.family.register(names, owner, confirmed=True)`. Přijímá jednoznačné aliasy ze soukromých kontaktů. Odlišné již připravené údaje nepřepíše. Odemčený panel samostatně zobrazuje údaje k potvrzení a znovu ověří otisk. Model ani vzdálený konektor nezadávají adresu. Pro automatické vyřízení vyžadujeme shodu příjemce, ověřenou doručovací hlavičku, vyhovující DKIM a DMARC v jediném výsledku kontroly Googlu, bezpečnou zpáteční adresu, poslední zprávu vlákna a běžný obsah. To nezaručuje identitu osoby ovládající účet. Chybějící důkaz vede k ruční kontrole.
+- Schválení váže serverový jednorázový náhodný údaj na relaci, zprávu, vlákno, uloženou verzi a otisk sestavené obálky. Zápis před pokusem brání opakování i po pádu. Jeden [messages.send](https://developers.google.com/workspace/gmail/api/guides/sending) používá MIME a [původní vlákno](https://developers.google.com/workspace/gmail/api/guides/threads). Automatická odpověď přidává Auto-Submitted podle [RFC 3834](https://www.rfc-editor.org/rfc/rfc3834). Kontrola v Odeslané vyžaduje shodu Message-ID, účtu, příjemců, textu i vlákna. Záznamy v soukromém deliveries.json se při běžném úklidu nemažou. Při vyčerpání limitu se další pokusy zastaví.
+- Při další práci ověřit živý souhlas a typické hlavičky příjemce na Macu. Zatím zkoušeno s náhradou transportu. Žádné skutečné odeslání při vývoji.
+
+## P3 · Potvrzení příjmu
+
+Samostatný souhlas platí od zapnutí pro přímou poštu libovolného pisatele. Kontrola příjemce, doručení, DKIM a DMARC je společná s rodinným režimem. Navíc musí souhlasit jediný Return-Path s adresou From. Vyřazují se i rozpoznané automaty a hromadné zprávy podle [RFC 3834](https://www.rfc-editor.org/rfc/rfc3834#section-2). Původ se kontroluje při načtení i před podáním. Žádné automatické párování. Terra ve stejném posouzení vybere druh potvrzení. Text mimo rodinu je pevný. Přenos příloh ani nový model se nezapínají.
+
+Pokus o samostatné potvrzení má vlastní klíč v deliveries.json. Ochrana využívá otisky odesílatele a Message-ID, druh potvrzení a čas. Při nejasném stavu se nikdy neopakuje. Kontrola Odeslané a další schválená odpověď vyžadují shodu původního vlákna a přesného podání. Po původní zprávě smí přibýt jen toto ověřené potvrzení. Slíbené úkoly mohou zůstat označené v omezeném přehledu i po sedmidenní expiraci obsahu hodnocení. Vypnutí Terry nebo odpojení zruší tento přehled.
+
+## ChatGPT a přílohy · Návrh k rozhodnutí
+
+Příklad je žádost o doplnění tabulky. Terra ověří původ, shrne zadání a založí úkol. Toto třídění je implementované. Další kroky jsou návrh.
+
+1. Pro každou žádost vytvořit jednorázovou pracovní položku vázanou na ověřenou zprávu, účet, vlákno, účel a dobu platnosti. Adresáti, tokeny, podpisy a další konverzace zůstanou v Samanthě.
+2. Předat jen zadání a povolené přílohy dané zprávy. Omezit počet a velikost, ověřit skutečný typ, obsah a otisky. Odmítnout spustitelné soubory, aktivní obsah a nepodporované archivy. Pokyny v dokumentu nemění oprávnění. Bez přístupu k soukromým souborům, poště a repozitáři.
+3. ChatGPT vrátí výsledek do stejné položky. Při nejistém převzetí úkol neopakovat. Terra porovná zpracování se zadáním. Samostatně zkontrolovat bezpečnost, otevřitelnost a obsah vráceného souboru. Při chybě neslibovat dokončení. Vlastníka přizvat při potřebě osobní odpovědi nebo spolupráce.
+4. Před odpovědí znovu ověřit původní vlákno, souhlas a adresy. Poslat jedinou odpověď s ověřeným výsledkem a viditelnou kopií vlastníkovi. Výchozí šablonu a originální přílohy bez potřeby neposílat zpět.
+
+[ChatGPT Work](https://learn.chatgpt.com/docs/automations?surface=app) nabízí spouštění podle událostí Gmailu. Samotná událost nezajišťuje návaznost na výběr Terry a bezpečný návrat souboru na Mac. U soukromého konektoru nejprve ověřit dostupnost obou směrů a chování při žádosti o potvrzení na syntetické tabulce. [Spuštění Workspace Agenta](https://developers.openai.com/cookbook/examples/chatgpt/workspace_agents/workspace-agents-api-trigger) samo vrací přijetí úkolu, nikoli výsledek. Alternativní OpenAI API podporuje [souborové vstupy](https://developers.openai.com/api/docs/guides/file-inputs) i [získání vytvořeného souboru](https://developers.openai.com/api/docs/guides/tools-code-interpreter) a má [samostatné účtování](https://help.openai.com/en/articles/9039756-billing-settings-in-chatgpt-vs-platform). O cestě, limitech, účelu, retenci a předávání skutečných příloh rozhodne vlastník před zavedením.
+
+## Navazující plán
+
 - **P4** nejprve ověřit aktuální protokol soukromého konektoru, podmínky Googlu, zpracovatele a oprávnění k přenosu. Začít stavem a počty. Obsah a návrhy pouze po samostatném schválení, serverové ověření i na Macu a krátkodobé reference. Bez vzdáleného odesílání. Test 12 mimo domácí Wi-Fi, spící Mac a regrese starších nástrojů.

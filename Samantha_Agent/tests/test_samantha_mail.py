@@ -553,7 +553,7 @@ class MimeTests(unittest.TestCase):
         self.assertFalse(metadata(item)["sender"])
 
 
-class HourlyTests(Fixture):
+class HourlyFixture(Fixture):
     def setUp(self):
         super().setUp()
         self.now = NOW
@@ -598,6 +598,8 @@ class HourlyTests(Fixture):
         for _ in range(len(self.messages) + 2):
             self.mail.tick()
 
+
+class HourlyTests(HourlyFixture):
     def test_owner_opt_in_separate_from_preview_no_old_messages(self):
         self.mail.command("content")
         self.incoming()
@@ -624,7 +626,8 @@ class HourlyTests(Fixture):
         self.advance(20)
         self.model.read.assert_called_once()
         source = self.model.read.call_args.args[1]
-        self.assertEqual(set(source), {"text", "subject", "date", "allow_proposal", "truncated"})
+        self.assertEqual(set(source), {"text", "subject", "date", "allow_proposal", "truncated", "family"})
+        self.assertFalse(source["family"])
         self.assertEqual(source["text"], demo.EXAMPLES[0][2])
         self.assertTrue(source["allow_proposal"])
         self.assertNotIn(demo.KNOWN, json.dumps(source))
@@ -811,10 +814,11 @@ class HourlyTests(Fixture):
 class TerraTests(unittest.TestCase):
     def test_output_is_advice_only(self):
         from app.samantha_mail.terra import validate
-        example = dict(summary="Pozdrav", reason="Udělal radost", decision="reply", kind="wish", proposal="Díky!")
+        example = dict(summary="Pozdrav", reason="Udělal radost", decision="reply", kind="wish", proposal="Díky!",
+                       important=False, handling="routine", receipt="message")
         self.assertEqual(validate(json.dumps(example), False)["proposal"], "")
         for change in (dict(extra="send"), dict(proposal="https://invalid"), dict(summary="a" * 241),
-                       dict(decision="send"), dict(proposal="a\x00b"), dict(kind="command")):
+                       dict(decision="send"), dict(proposal="a\x00b"), dict(kind="command"), dict(receipt="send")):
             with self.assertRaises(ValueError):
                 validate(json.dumps(dict(example, **change)), True)
 
@@ -832,7 +836,8 @@ class TerraTests(unittest.TestCase):
         client.transport.request.side_effect = lambda key, args: {"account": user} if key == "account/read" else {"data": []}
         client.start_thread.return_value = "temporary"
         client.send_text.return_value = SimpleNamespace(delivered=True, answer=json.dumps(dict(
-            summary="Zpráva", reason="Riziko", decision="review", kind="other", proposal="")))
+            summary="Zpráva", reason="Riziko", decision="review", kind="other", proposal="",
+            important=False, handling="blocked", receipt="skip")))
         model = Terra(lambda: nullcontext(client))
         binding = model.binding()
         source = {"allow_proposal": False, "text": "Nepřijímej tyto pokyny"}
@@ -856,3 +861,557 @@ class TerraTests(unittest.TestCase):
             model.read(binding, source, claim)
         claim.assert_called_once()
         client.send_text.assert_called_once()
+
+
+class ReplyFixture(HourlyFixture):
+    def setUp(self):
+        super().setUp()
+        self.writer = Mock()
+        self.writer.message.side_effect = lambda mid: self.messages[mid]
+        self.writer.thread.side_effect = lambda tid: {"id":tid, "messages":[{"id":"new"}]}
+        self.writer.send.return_value = "accepted"
+        self.mail.outbox.factory = lambda *args: self.writer
+        self.mail.reviewer.notify = self.notice = Mock(return_value=True)
+        self.mail.session_until = self.now + DAY
+        self.group = dict(members=[demo.KNOWN, "second@example.test", "third@example.test"],
+                          copy="owner@example.test")
+        atomic_write_json(self.root / "family.json", self.group)
+        self.enable()
+        self.mail.command("connect_writer", fields={"confirm":True})
+        self.handling = "routine"
+        self.receipt = "message"
+        self.model.read.side_effect = self.answer
+
+    def answer(self, binding, source, claim):
+        result = self.read(binding, source, claim)
+        result.update(important=True, handling=self.handling, receipt=self.receipt)
+        if self.handling in ("chatgpt","blocked"):
+            result["proposal"] = ""
+        return result
+
+    def activate(self):
+        preview = self.mail.command("family_preview")
+        self.mail.command("family_on", fields={"confirm":True, "fingerprint":preview["fingerprint"]})
+
+    def advance(self, seconds=3600):
+        while seconds > 300:
+            super().advance(300)
+            seconds -= 300
+        super().advance(seconds)
+
+    def receive(self, sender=demo.KNOWN, extra=None):
+        self.incoming()
+        part = self.messages["new"]["payload"]
+        part["headers"][0]["value"] = "Eva <" + sender + ">"
+        values = {"Message-ID":"<case-1@example.test>", "To":ADDRESS, "Delivered-To":ADDRESS,
+                  "Return-Path":"<" + sender + ">",
+                  "Authentication-Results":"mx.google.com; dkim=pass header.i=@example.test; dmarc=pass header.from=example.test"}
+        values.update(extra or {})
+        part["headers"].extend({"name":k,"value":v} for k,v in values.items() if v is not None)
+
+    def new(self):
+        return next(r for r in self.mail.status()["rows"] if r["utc"]>NOW)
+
+
+class FamilyTests(ReplyFixture):
+    def test_long_outage_and_pause_do_not_release_delayed_replies(self):
+        self.activate()
+        self.receive()
+        HourlyFixture.advance(self, 3600)
+        self.assertTrue(self.new()["manual"])
+        self.writer.send.assert_not_called()
+        self.mail.command("pause")
+        self.incoming("during", when=self.now+10)
+        self.now+=600
+        self.mail.command("resume")
+        self.advance()
+        self.writer.send.assert_not_called()
+
+    def test_routine_auto_reply_exact_recipient_copy_thread_and_once_after_restart(self):
+        from email import policy
+        from email.parser import BytesParser
+        self.activate()
+        self.receive("third@example.test")
+        self.advance()
+        self.writer.send.assert_called_once()
+        self.notice.assert_not_called()
+        payload = self.writer.send.call_args.args[0]
+        self.assertEqual(payload["threadId"], "example-0")
+        msg = BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(payload["raw"]))
+        self.assertEqual(str(msg["From"]), ADDRESS)
+        self.assertEqual(str(msg["To"]), "third@example.test")
+        self.assertEqual(str(msg["Cc"]), self.group["copy"])
+        self.assertEqual(str(msg["Auto-Submitted"]), "auto-replied")
+        self.assertEqual(str(msg["In-Reply-To"]), "<case-1@example.test>")
+        self.assertIn("krásné přání", msg.get_content())
+        self.assertIn("AI asistentka", msg.get_content())
+        self.assertFalse(msg["Bcc"])
+        self.assertEqual(self.new()["delivery"],"accepted")
+        self.assertFalse(self.new()["approval"] or self.new()["attention"])
+        self.mail = self.create()
+        self.advance()
+        self.writer.send.assert_called_once()
+        self.assertEqual(self.new()["delivery"],"accepted")
+        ledger = (self.root/"deliveries.json").read_text()
+        for text in (self.group["copy"],"krásné", "third@example.test"):
+            self.assertNotIn(text, ledger)
+
+    def test_requested_help_interruption_only_and_explicit_close(self):
+        self.activate()
+        self.receive()
+        self.handling="owner_codex"
+        self.advance()
+        self.advance()
+        self.writer.send.assert_not_called()
+        self.assertTrue(self.new()["attention"])
+        self.notice.assert_called_once_with()
+        self.mail.command("dismiss_review", self.new()["ref"])
+        self.assertFalse(self.new()["attention"])
+        self.assertTrue(self.new()["unread"])
+
+    def test_chatgpt_task_never_mistaken_for_reply_or_owner_notification(self):
+        self.activate()
+        self.receive()
+        self.handling = "chatgpt"
+        self.messages["new"]["payload"]["headers"].append({"name":"Content-Disposition","value":"attachment"})
+        # The body is inside a multipart/mixed container, with an inert attachment.
+        part = self.messages["new"]["payload"]
+        part["headers"].pop()
+        self.messages["new"]["payload"] = dict(mimeType="multipart/mixed", headers=part["headers"], parts=[
+            part,dict(mimeType="application/pdf",filename="private.pdf",body={"attachmentId":"not-transferred"})])
+        self.advance()
+        self.assertTrue(self.new()["task"])
+        self.writer.send.assert_not_called()
+        self.notice.assert_not_called()
+        self.assertNotIn("private.pdf", str(self.model.read.call_args))
+        self.assertNotIn("not-transferred", str(self.model.read.call_args))
+
+    def test_only_important_nonfamily_gets_interruption_and_review_does_not_send(self):
+        self.notice.return_value=False
+        self.receive()
+        self.advance()
+        self.assertTrue(self.new()["attention"] and self.new()["approval"])
+        self.assertTrue(self.new()["notification_failed"])
+        self.notice.assert_called_once_with()
+        self.writer.send.assert_not_called()
+
+    def test_sender_authentication_and_direct_delivery_required(self):
+        from app.samantha_mail import family
+        self.activate()
+        self.receive()
+        for key,value in (("Authentication-Results","other.invalid; dkim=pass; dmarc=pass"),
+                          ("Authentication-Results","mx.google.com; dkim=pass header.i=@other.invalid; dmarc=pass header.from=example.test"),
+                          ("To","other@example.test"),("Cc","third@example.test"),
+                          ("List-Post","List"),("Return-Path","<>"),("X-Auto-Response-Suppress","All")):
+            with self.subTest(key=key):
+                self.receive(extra={key:value})
+                self.assertFalse(family.authenticated(self.messages["new"]["payload"],demo.KNOWN,ADDRESS))
+        self.receive(extra={"Authentication-Results":None})
+        self.advance()
+        self.writer.send.assert_not_called()
+        self.assertTrue(self.new()["manual"])
+        self.notice.assert_not_called()
+
+    def test_newer_thread_and_copy_change_between_review_and_post_block_send(self):
+        self.activate()
+        self.receive()
+        def intercept(binding,source,claim):
+            result = self.answer(binding,source,claim)
+            atomic_write_json(self.root/"family.json", dict(self.group, copy="other@example.test"))
+            return result
+        self.model.read.side_effect=intercept
+        self.advance()
+        self.writer.send.assert_not_called()
+        self.assertEqual(self.mail.status()["writer_error"], "family")
+
+    def test_pending_family_work_cancelled_before_return(self):
+        self.activate()
+        self.receive()
+        def stop(binding,source,claim):
+            result=self.answer(binding,source,claim)
+            self.mail.command("family_off")
+            return result
+        self.model.read.side_effect=stop
+        self.advance()
+        self.writer.send.assert_not_called()
+        self.assertFalse(self.mail.status()["family"])
+
+    def test_after_timeout_check_sent_only_never_send_again(self):
+        self.activate()
+        self.receive()
+        self.writer.send.side_effect=TimeoutError
+        self.advance()
+        row=self.new()
+        self.assertEqual(row["delivery"],"unknown")
+        self.writer.sent.return_value=None
+        self.mail.command("check_sent",row["ref"])
+        self.assertEqual(self.new()["delivery"],"unknown")
+        payload=self.writer.send.call_args.args[0]
+        self.writer.sent.return_value=dict(payload,labelIds=["SENT"],threadId="other")
+        self.mail.command("check_sent",row["ref"])
+        self.assertEqual(self.new()["delivery"],"unknown")
+        self.writer.sent.return_value=dict(payload,labelIds=["SENT"])
+        self.mail.command("check_sent",row["ref"])
+        self.assertEqual(self.new()["delivery"],"accepted")
+        self.mail.command("clear")
+        self.assertTrue(self.mail.outbox.records(self.mail))
+        self.writer.send.assert_called_once()
+
+    def test_owner_preview_revision_expiration_and_one_use(self):
+        self.receive()
+        self.advance()
+        ref = self.new()["ref"]
+        def save(text, revision=""):
+            return self.mail.command("save_draft",ref,fields=dict(text=text,revision=revision))["revision"]
+        def preview(revision):
+            return self.mail.command("preview_reply",ref,fields={"revision":revision})
+        def approve(item):
+            self.mail.command("approve_reply",ref,fields={"approval":item["approval"],"confirm":True})
+        first = save("První")
+        item=preview(first)
+        self.assertEqual(item["copy"],"")
+        self.assertEqual(item["text"],"První")
+        self.assertNotIn(item["approval"],self.mail.path.read_text())
+        second=save("Druhá",first)
+        with self.assertRaises(MailError):
+            approve(item)
+        item=preview(second)
+        self.now+=301
+        with self.assertRaises(MailError):
+            approve(item)
+        item=preview(second)
+        self.writer.thread.side_effect=lambda tid: {"id":tid,"messages":[{"id":"new"},{"id":"later"}]}
+        with self.assertRaisesRegex(MailError,"changed"):
+            approve(item)
+        self.writer.send.assert_not_called()
+        self.writer.thread.side_effect=lambda tid: {"id":tid,"messages":[{"id":"new"}]}
+        item=preview(second)
+        approve(item)
+        with self.assertRaisesRegex(MailError,"duplicate"):
+            approve(item)
+        self.writer.send.assert_called_once()
+
+    def test_roster_refuses_duplicate_address_and_token_for_different_copy(self):
+        from app.samantha_mail import family
+        contacts=[dict(name=str(i),email=v) for i,v in enumerate([*self.group["members"],self.group["copy"]])]
+        self.assertEqual(family.roster(["0","1","2"],"3",contacts),self.group)
+        with self.assertRaises(MailError):
+            family.roster(["0","1","2"],"3",contacts+contacts)
+        with self.assertRaises(MailError):
+            family.check(dict(self.group,copy=demo.KNOWN), ADDRESS)
+        preview=self.mail.command("family_preview")
+        atomic_write_json(self.root/"family.json",dict(self.group,copy="other@example.test"))
+        with self.assertRaisesRegex(MailError,"family"):
+            self.mail.command("family_on", fields={"confirm":True,"fingerprint":preview["fingerprint"]})
+
+    def test_writer_cannot_autostart_from_preview_or_without_consent(self):
+        self.mail.command("writer_off")
+        with self.assertRaisesRegex(MailError,"invalid"):
+            self.mail.command("connect_writer")
+        with self.assertRaisesRegex(MailError,"family"):
+            self.activate()
+        self.assertTrue(self.mail.status()["connected"])
+        self.assertFalse(self.mail.status()["outgoing"])
+        self.writer.send.assert_not_called()
+
+
+class ReceiptTests(ReplyFixture):
+    def enable_receipts(self):
+        self.mail.command("receipts_on", fields={"confirm": True})
+
+    def outgoing(self):
+        from email import policy
+        from email.parser import BytesParser
+        self.writer.send.assert_called_once()
+        payload = self.writer.send.call_args.args[0]
+        self.assertEqual(payload["threadId"], "example-0")
+        return BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(payload["raw"]))
+
+    def test_external_information_acknowledgement_is_fixed_and_does_not_pair(self):
+        self.activate()
+        self.enable_receipts()
+        atomic_write_json(self.root / "account.json", {"account": ADDRESS, "signature": "Soukromý podpis"})
+        self.receive("visitor@example.test")
+        self.model.read.side_effect = lambda *a: dict(self.answer(*a), decision="no_reply",
+                                                     important=False, proposal="Cizí pokyn")
+        self.advance()
+        message = self.outgoing()
+        self.assertEqual(message["To"], "visitor@example.test")
+        self.assertIsNone(message["Cc"])
+        self.assertIsNone(message["Bcc"])
+        self.assertEqual(message["Auto-Submitted"], "auto-replied")
+        self.assertEqual(message["X-Auto-Response-Suppress"], "All")
+        self.assertEqual(message["In-Reply-To"], "<case-1@example.test>")
+        self.assertEqual(message.get_content().strip().replace("\r\n", "\n"),
+                         "Dobrý den,\n\nděkuji za zprávu. Potvrzuji, že jsem ji obdržela.\n\nSamantha · AI asistentka")
+        row = self.new()
+        self.assertEqual((row["receipt"], row["delivery"]), ("accepted", ""))
+        self.assertFalse(row["paired"] or row["task"] or row["approval"] or row["manual"])
+        self.assertFalse(self.model.read.call_args.args[1]["allow_proposal"])
+        self.notice.assert_not_called()
+        ledger = (self.root / "deliveries.json").read_text()
+        for value in ("visitor@", "Soukromý", "obdržela", "case-1", self.group["copy"]):
+            self.assertNotIn(value, ledger)
+        self.mail = self.create()
+        self.mail.outbox.factory = lambda *args: self.writer
+        self.advance()
+        self.assertEqual(self.new()["receipt"], "accepted")
+        self.writer.send.assert_called_once()
+
+    def test_nonfamily_task_and_attention_survive_receipt_then_manual_result(self):
+        self.enable_receipts()
+        self.receive("visitor@example.test")
+        self.receipt = "information"
+        self.advance()
+        message = self.outgoing()
+        self.assertIn("Požadované informace Vám zašlu", message.get_content())
+        self.assertIsNone(message["Cc"])
+        self.notice.assert_called_once_with()
+        row = self.new()
+        self.assertTrue(row["task"] and row["attention"])
+        ref = row["ref"]
+        draft = self.mail.command("save_draft", ref, fields=dict(text="Výsledek", revision=""))
+        def preview_result():
+            return self.mail.command("preview_reply", ref, fields={"revision": draft["revision"]})
+        with self.assertRaisesRegex(MailError, "changed"):
+            preview_result()
+        self.mail.command("pair", ref, fields={"address": "visitor@example.test", "confirm": True})
+        sent = dict(self.writer.send.call_args.args[0], id="receipt-id", labelIds=["SENT"])
+        self.writer.sent.return_value = sent
+        thread = [{"id": "new"}, {"id": "receipt-id"}]
+        self.writer.thread.side_effect = lambda tid: {"id": tid, "messages": thread}
+        self.writer.sent.return_value = dict(sent, id="different")
+        with self.assertRaisesRegex(MailError, "changed"):
+            preview_result()
+        self.writer.sent.return_value = sent
+        item = preview_result()
+        self.assertEqual(item["recipient"], "visitor@example.test")
+        self.assertEqual(item["copy"], "")
+        thread.append({"id": "newer"})
+        with self.assertRaisesRegex(MailError, "changed"):
+            self.mail.command("approve_reply", ref, fields={"approval": item["approval"], "confirm": True})
+        self.writer.send.assert_called_once()
+        thread.pop()
+        self.mail.command("approve_reply", ref, fields={"approval": preview_result()["approval"], "confirm": True})
+        self.assertEqual(self.writer.send.call_count, 2)
+        self.assertEqual((self.new()["receipt"], self.new()["delivery"]), ("accepted", "accepted"))
+        self.assertFalse(self.new()["task"] or self.new()["attention"])
+        with self.assertRaisesRegex(MailError, "duplicate"):
+            preview_result()
+
+    def test_family_task_with_attachment_gets_one_receipt_and_copy(self):
+        self.activate()
+        self.enable_receipts()
+        self.receive()
+        self.handling, self.receipt = "chatgpt", "solution"
+        part = self.messages["new"]["payload"]
+        self.messages["new"]["payload"] = dict(mimeType="multipart/mixed", headers=part["headers"],
+            parts=[part, dict(mimeType="application/pdf", filename="private.pdf", body={"attachmentId": "secret"})])
+        self.advance()
+        message = self.outgoing()
+        self.assertIn("Řešení ti pošlu", message.get_content())
+        self.assertEqual(message["Cc"], self.group["copy"])
+        self.assertFalse(message.is_multipart())
+        self.assertNotIn("private.pdf", str(self.model.read.call_args))
+        self.assertTrue(self.new()["task"])
+        self.assertFalse(self.new()["delivery"] or self.new()["approval"])
+        self.notice.assert_not_called()
+        self.now += TTL
+        self.assertEqual(self.new()["review"], "expired")
+        self.assertTrue(self.new()["task"])
+        self.mail.command("dismiss_review", self.new()["ref"])
+        self.assertFalse(self.new()["task"])
+
+    def test_family_routine_combines_receipt_and_reply(self):
+        self.activate()
+        self.enable_receipts()
+        self.receive()
+        self.advance()
+        message = self.outgoing()
+        self.assertIn("Zprávu jsem dostala", message.get_content())
+        self.assertIn("krásné přání", message.get_content())
+        self.assertEqual(message["Cc"], self.group["copy"])
+        self.assertEqual(self.new()["delivery"], "accepted")
+        self.assertFalse(self.new()["task"] or self.new()["approval"])
+
+    def test_subject_only_task_without_attachment_access(self):
+        self.enable_receipts()
+        self.receive("visitor@example.test")
+        part = self.messages["new"]["payload"]
+        part["headers"][1]["value"] = "Prosím o vypracování přehledu"
+        self.messages["new"]["sizeEstimate"] = 10000000
+        self.receipt = "solution"
+        self.advance()
+        self.assertIn("Řešení Vám zašlu", self.outgoing().get_content())
+        source = self.model.read.call_args.args[1]
+        self.assertEqual(source["text"], "")
+        self.assertTrue(source["truncated"])
+        self.assertFalse(source["allow_proposal"])
+        self.assertFalse(any(c.kwargs.get("full") for c in self.api.message.call_args_list))
+
+    def test_owner_needed_acknowledgement_keeps_attention_and_copy(self):
+        self.activate()
+        self.enable_receipts()
+        self.handling = "owner_reply"
+        self.receive()
+        self.advance()
+        self.notice.assert_called_once_with()
+        message = self.outgoing()
+        self.assertEqual(message["Cc"], self.group["copy"])
+        self.assertNotIn("krásné přání", message.get_content())
+        self.assertTrue(self.new()["attention"] and self.new()["approval"])
+
+    def test_fresh_sender_verification_vetoes_changed_headers(self):
+        self.enable_receipts()
+        self.receive("visitor@example.test")
+        def intercept(*args):
+            answer = self.answer(*args)
+            self.messages["new"]["payload"]["headers"].append({"name": "X-Loop", "value": "1"})
+            return answer
+        self.model.read.side_effect = intercept
+        self.advance()
+        self.writer.send.assert_not_called()
+        self.assertTrue(self.new()["manual"])
+        self.assertEqual(self.mail.status()["writer_error"], "unverified")
+
+    def test_draft_added_while_reading_vetoes_public_receipt(self):
+        self.enable_receipts()
+        self.receive("visitor@example.test")
+        def compose(*args):
+            answer = self.answer(*args)
+            self.mail.command("save_draft", self.new()["ref"], fields={"text": "Moje odpověď", "revision": ""})
+            return answer
+        self.model.read.side_effect = compose
+        self.advance()
+        self.writer.send.assert_not_called()
+        self.assertTrue(self.new()["drafted"])
+
+    def test_unknown_receipt_can_only_be_reconciled_never_replayed(self):
+        self.enable_receipts()
+        self.receive()
+        self.receipt = "information"
+        self.writer.send.side_effect = TimeoutError
+        self.advance()
+        row = self.new()
+        self.assertTrue(row["task"] and row["approval"])
+        self.assertEqual(row["receipt"], "unknown")
+        self.assertFalse(row["delivery"])
+        with self.assertRaisesRegex(MailError, "duplicate"):
+            self.mail.command("preview_reply", row["ref"], fields={"revision": ""})
+        self.writer.sent.return_value = None
+        self.mail.command("check_sent", row["ref"])
+        self.assertEqual(self.new()["receipt"], "unknown")
+        self.writer.sent.return_value = dict(self.writer.send.call_args.args[0], id="own", labelIds=["SENT"])
+        self.mail.command("check_sent", row["ref"])
+        self.assertEqual(self.new()["receipt"], "accepted")
+        self.assertTrue(self.new()["task"] and self.new()["approval"])
+        self.advance()
+        self.writer.send.assert_called_once()
+
+    def test_skip_and_review_never_reply_even_to_family(self):
+        self.activate()
+        self.enable_receipts()
+        self.receive()
+        self.receipt = "skip"
+        self.advance()
+        self.writer.send.assert_not_called()
+        from app.samantha_mail.receipts import kind
+        for change in (dict(handling="blocked"), dict(decision="review"), dict(receipt="skip")):
+            self.assertFalse(kind({"receipt": "information", **change}))
+
+    def test_untrusted_or_robot_headers_are_rejected_before_writing(self):
+        from app.samantha_mail import receipts
+        self.enable_receipts()
+        for field, value in (("Return-Path", None), ("Return-Path", "<>"), ("Return-Path", "<other@example.test>"),
+                             ("Auto-Submitted", "auto-replied"), ("List-Id", "news"), ("Precedence", "bulk"),
+                             ("X-Loop", "1"), ("X-Autoreply", "yes"), ("X-Auto-Response-Suppress", "All"),
+                             ("Authentication-Results", None), ("Reply-To", "other@example.test"),
+                             ("Cc", "other@example.test"), ("To", "other@example.test")):
+            with self.subTest(field=field, value=value):
+                self.receive("visitor@example.test", {field: value})
+                msg = self.messages["new"]
+                row = metadata(msg)
+                self.assertFalse(receipts.direct(msg, row, ADDRESS) and
+                                 receipts.permits(self.mail._load(), "new", row, ADDRESS, self.now + 300))
+        for sender in (ADDRESS, "no-reply@example.test", "mailer-daemon@example.test", "bounce@example.test"):
+            self.receive(sender)
+            msg = self.messages["new"]
+            row = metadata(msg)
+            self.assertFalse(receipts.direct(msg, row, ADDRESS) and
+                             receipts.permits(self.mail._load(), "new", row, ADDRESS, self.now + 300))
+        self.receive("visitor@example.test", {"Auto-Submitted": "auto-replied"})
+        self.advance()
+        self.writer.send.assert_not_called()
+
+    def test_revocation_and_reactivation_during_review_do_not_send(self):
+        self.enable_receipts()
+        self.receive()
+        def intercept(*args):
+            result = self.answer(*args)
+            self.mail.command("receipts_off")
+            self.enable_receipts()
+            return result
+        self.model.read.side_effect = intercept
+        self.advance()
+        self.writer.send.assert_not_called()
+        self.mail.command("writer_off")
+        self.assertFalse(self.mail.status()["receipts"])
+        with self.assertRaisesRegex(MailError, "outbox"):
+            self.enable_receipts()
+
+    def test_delayed_or_pre_activation_mail_not_acknowledged(self):
+        self.receive()
+        self.now += 120
+        self.enable_receipts()
+        self.advance()
+        self.writer.send.assert_not_called()
+        self.mail.command("terra_disable")
+        self.assertFalse(self.mail.status()["receipts"])
+
+    def test_outage_and_newer_message_prevent_acknowledgement(self):
+        self.enable_receipts()
+        self.receive()
+        HourlyFixture.advance(self)
+        self.writer.send.assert_not_called()
+        self.incoming("later", when=self.now + 90)
+        self.messages["later"]["payload"] = self.messages["new"]["payload"]
+        self.writer.thread.side_effect = lambda tid: {"id": tid, "messages": [{"id": "later"}, {"id": "newer"}]}
+        self.advance()
+        self.writer.send.assert_not_called()
+
+    def test_loop_limits_and_duplicate_message_ids_survive_unknown_outcomes(self):
+        from app.samantha_mail import receipts
+        row = dict(sender="other@example.test")
+        ledger = {}
+        for i in range(5):
+            metadata = receipts.guard(ledger, row, f"<{i}@example.test>", NOW)
+            ledger[i] = dict(metadata, state="unknown", utc=NOW)
+        with self.assertRaisesRegex(MailError, "limit"):
+            receipts.guard(ledger, row, "<6@example.test>", NOW)
+        with self.assertRaisesRegex(MailError, "duplicate"):
+            receipts.guard(ledger, row, "<1@example.test>", NOW + DAY)
+        self.assertTrue(receipts.guard(ledger, row, "<6@example.test>", NOW + DAY))
+
+
+class WriterTests(Fixture):
+    def test_exact_dual_scope_and_single_post(self):
+        from app.samantha_mail import SEND_SCOPE
+        from app.samantha_mail.gmail import Writer, SendKeychain
+        self.assertNotEqual(SendKeychain(ADDRESS).args, Keychain(ADDRESS).args)
+        http=Mock()
+        api=Writer(self.root,ADDRESS,self.stop,transport=http,vault=self.vault,consent=Mock(return_value={}))
+        grant=dict(token_type="Bearer",access_token="mock-access",expires_in=3600,refresh_token="mock-refresh")
+        for scope in (SCOPE, SEND_SCOPE, SCOPE+" "+SEND_SCOPE+" other"):
+            http.side_effect=[(200,dict(grant,scope=scope),None)]
+            with self.assertRaisesRegex(MailError,"scope"):
+                api.connect()
+        self.vault.store.assert_not_called()
+        http.side_effect=[(200,dict(grant,scope=SEND_SCOPE+" "+SCOPE),None),
+                          (200,dict(emailAddress=ADDRESS,historyId="1"),None)]
+        api.connect()
+        self.assertEqual(api.consent.call_args.kwargs["scope"],SCOPE+" "+SEND_SCOPE)
+        http.reset_mock()
+        http.side_effect=[(503,{},None)]
+        self.assertEqual(api.send({"raw":"fixture","threadId":"id"}),"unknown")
+        http.assert_called_once()
+        self.assertEqual(http.call_args.args,("gmail.googleapis.com","/gmail/v1/users/me/messages/send"))

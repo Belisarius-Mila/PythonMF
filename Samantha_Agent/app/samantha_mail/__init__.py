@@ -1,8 +1,9 @@
-"""Private, read-only mailbox. Never registered as an agent or relay tool."""
+"""Private mailbox. Never registered as an agent or relay tool."""
 from pathlib import Path
 
 ROOT = Path.home() / "Library/Application Support/SamanthaMail"
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 MAX_SIZE = 2_000_000
 
 
@@ -14,6 +15,7 @@ class MailError(Exception):
             "account", "scope", "consent", "state", "client", "keychain", "reauth",
             "offline", "busy", "limit", "missing", "private", "invalid", "cancelled",
             "forbidden", "storage", "protocol", "expired", "draft_key", "conflict", "pairing", "terra",
+            "family", "delivery", "changed", "duplicate", "outbox", "unverified",
         } else "protocol"
         self.retry_after = retry_after
         super().__init__(self.code)

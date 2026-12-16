@@ -1,5 +1,25 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-15 22:55 CET — Pošta Samanthy, potvrzování příjmu místně
+
+Nová volba pro přímou poštu všech ověřitelných odesílatelů. Běžná rodinná
+odpověď může potvrdit přijetí rovnou s kopií. Ostatním pouze pevné potvrzení.
+Příslib výsledku zůstane v Otevřených úkolech. Ověřeno na simulovaném Gmailu,
+ve WebKitu a skutečnou Terrou na syntetických zprávách. Bez živého odeslání.
+Po samostatném p+n ověřit souhlas Googlu pro odesílání, rodinné adresy,
+aktivaci a na vlastní kontrolní zprávě průchod vlákna. Zatím hodinové čtení
+zapnuté, odesílání vypnuté. Vyřízení a předávání příloh ChatGPT stále otevřené.
+
+## 2026-12-15 22:32 CET — P2+ nasazeno, P3 místně
+
+Nasazený ebef172c, Terra zapnutá pro nové zprávy. Hodinový plán od 23:00
+ověřit samostatně. Lokální P3 přidává oznámení na Macu, schválení textové
+odpovědi, ověření v Odeslané a vypnutou rodinnou výjimku s kopií vlastníkovi.
+Simulovaný Gmail a WebKit prošly včetně zamčení. Žádná skutečná odpověď
+neodešla. Po samostatném p+n řešit souhlas Googlu k odesílání a potvrzení
+přesných adres. Předávat úkoly ChatGPT s přílohami je návrh. Astra není
+aktivní. Pro rozhodnutí viz docs/samantha_mail/DISCOVERY.md.
+
 ## 2026-12-15 22:02 CET — Pošta Samanthy, hodinová Terra P2+
 
 P1 a P2 vydány v 88f1e5b8. Nová místní změna přidává hodinovou kontrolu

@@ -67,6 +67,34 @@
         </div>
         <button data-action="terra_disable" hidden>Vypnout Terru</button>
       </details>
+      <details id="outgoing" hidden>
+        <summary id="writerStatus"></summary>
+        <p>Odpovědi vyžadují zvláštní souhlas Googlu se čtením a odesíláním ze stejné schránky.
+          Samotné připojení odesílání nepovolí automatické odpovědi.</p>
+        <div class="actions">
+          <button data-action="connect_writer">Připojit odesílání přes Google</button>
+          <button data-action="writer_off" hidden>Odpojit odesílání</button>
+          <button data-action="family_preview" hidden>Zkontrolovat rodinné adresy</button>
+          <button data-action="family_off" hidden>Vypnout rodinné odpovědi</button>
+        </div>
+        <div id="familySetup" hidden>
+          <p>Na nové běžné zprávy z těchto ověřených adres odpoví Samantha automaticky.
+            V každé odpovědi bude jedna viditelná kopie. Adresy se zároveň spárují.</p>
+          <p id="familyAddresses"></p>
+          <button id="enableFamily">Zapnout rodinné odpovědi s kopií</button>
+        </div>
+        <p>Po zapnutí potvrzení Terra při hodinové kontrole odpoví i novým pisatelům.
+          U úkolu přislíbí pozdější zaslání informací nebo řešení. Úkol zůstane otevřený.
+          Automatům, hromadné poště a zprávám bez ověřeného původu neodpoví.</p>
+        <div class="actions">
+          <button data-action="receipts_on" hidden>Zapnout potvrzení příjmu</button>
+          <button data-action="receipts_off" hidden>Vypnout potvrzení příjmu</button>
+        </div>
+        <p id="writerError" role="alert"></p>
+      </details>
+      <div class="actions" id="queue" aria-label="Čeká na vyřízení" hidden>
+        <button id="attention"></button><button id="approval"></button><button id="task"></button>
+      </div>
       <div class="grid">
         <section class="inbox" aria-label="Doručené zprávy">
           <div class="inbox-tools">
@@ -79,6 +107,11 @@
                 <option value="drafted">Rozepsané</option>
                 <option value="wish">Přání pro Sami</option>
                 <option value="review">Přečtené Terrou</option>
+                <option value="attention">Pro mě</option>
+                <option value="approval">Ke schválení</option>
+                <option value="task">Otevřené úkoly</option>
+                <option value="manual">Ruční kontrola</option>
+                <option value="unknown">Nejasné odeslání</option>
                 <option value="unread">Nepřečtené v Gmailu</option>
                 <option value="new">Nové v Cockpitu</option>
                 <option value="files">Možná příloha</option>
@@ -97,12 +130,15 @@
             <p id="sender"></p>
             <p id="reply"></p>
             <div id="warning" hidden></div>
+            <p id="deliveryState" role="status" hidden></p>
+            <button id="verifyDelivery" hidden>Ověřit v Odeslané</button>
             <section id="assessment" hidden aria-label="Hodnocení Terry">
               <b id="decision"></b>
               <p id="summary"></p>
               <small id="reason"></small>
               <p id="proposal"></p>
               <button id="useProposal" hidden>Převzít do konceptu</button>
+              <button id="resolveReview" hidden>Označit za vyřízené</button>
             </section>
             <div id="text" dir="auto"></div>
             <p id="files"></p>
@@ -139,8 +175,17 @@
                 <div class="line"><small id="draftState" role="status"></small><small id="length"></small></div>
                 <div class="actions">
                   <button id="saveDraft" class="primary">Uložit koncept</button>
+                  <button id="previewReply" hidden>Zkontrolovat před odesláním</button>
                   <button id="discard" class="danger" hidden>Smazat koncept</button>
                 </div>
+                <section id="envelope" hidden>
+                  <b>Kontrola odpovědi</b>
+                  <p id="envelopeText"></p>
+                  <div class="actions">
+                    <button id="approveReply" class="primary">Schválit odeslání</button>
+                    <button id="cancelReply">Zrušit</button>
+                  </div>
+                </section>
                 <small id="draftInfo"></small>
               </div>
             </section>

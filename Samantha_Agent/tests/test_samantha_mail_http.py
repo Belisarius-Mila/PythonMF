@@ -186,12 +186,70 @@ class LocalMailTests(unittest.TestCase):
         self.assertTrue(json.loads(raw)["strict"])
         self.assertNotIn("terra", json.loads(raw))
 
+    def test_receipt_switch_is_scoped_to_authorized_live_mail_only(self):
+        session = self.unlock()
+        self.mail.provider = Mock()
+        self.mail.outbox.factory = writer = Mock()
+        self.mail.reviewer.driver = driver = Mock()
+        driver.binding.return_value = {"account": "fake"}
+        consent = {"action": "receipts_on", "confirm": True}
+        self.assertEqual(self.call(consent)[0], 403)
+        self.call({"action": "demo"}, session=session)
+        self.assertEqual(self.call(consent, session=session)[0], 400)
+        for action in ("disable", "live", "connect"):
+            self.call({"action": action}, session=session)
+        self.call(dict(action="terra_enable", confirm=True, training_off=True), session=session)
+        self.assertEqual(self.call(consent, session=session)[0], 400)
+        code, raw, _ = self.call(dict(action="connect_writer", confirm=True), session=session)
+        self.assertEqual(code, 200)
+        self.assertFalse(json.loads(raw)["receipts"])
+        for payload in ({"action": "receipts_on"}, dict(consent, confirm=1), dict(consent, confirm=False),
+                        dict(consent, text="custom"), dict(consent, copy="other@example.test"),
+                        {"action": "auto_reply"}, {"action": "auto_reply", "ref": "new", "confirm": True}):
+            self.assertEqual(self.call(payload, session=session)[0], 400)
+        code, raw, _ = self.call(consent, session=session)
+        self.assertEqual(code, 200)
+        self.assertTrue(json.loads(raw)["receipts"])
+        self.assertFalse(json.loads(raw)["family"])
+        self.assertEqual(self.call(consent, session=session)[0], 400)
+        code, raw, _ = self.call({"action": "receipts_off"}, session=session)
+        self.assertFalse(json.loads(raw)["receipts"])
+        self.assertTrue(json.loads(raw)["outgoing"])
+        writer.return_value.send.assert_not_called()
+
     def test_tick_runs_without_any_browser(self):
         for _ in range(50):
             if self.mail.next_check:
                 break
             time.sleep(.01)
         self.assertGreater(self.mail.next_check, self.now)
+
+    def test_writer_and_family_controls_cannot_be_forged_or_used_from_demo(self):
+        session = self.unlock()
+        self.mail.outbox.factory = writer = Mock()
+        for action in ("family_preview", "connect_writer", "approve_reply", "auto_reply"):
+            self.assertEqual(self.call({"action":action})[0],403)
+        self.call({"action":"demo"},session=session)
+        for payload in ({"action":"family_preview"},{"action":"auto_reply"},
+                        {"action":"approve_reply","ref":"a","approval":"x","confirm":True},
+                        {"action":"connect_writer"}, {"action":"family_on","confirm":True,
+                         "fingerprint":"x","copy":"substitute@example.test"}):
+            self.assertEqual(self.call(payload,session=session)[0],400)
+        self.call({"action":"disable"},session=session)
+        self.mail.provider=Mock()
+        for action in ("live","connect"):
+            self.call({"action":action},session=session)
+        self.call({"action":"connect_writer","confirm":True},session=session)
+        writer.assert_not_called()
+        self.call({"action":"content","confirm":True},session=session)
+        self.assertEqual(self.call({"action":"connect_writer","confirm":1},session=session)[0],400)
+        self.assertEqual(self.call({"action":"connect_writer","confirm":True},session=session)[0],200)
+        writer.return_value.connect.assert_called_once()
+        writer.return_value.send.assert_not_called()
+        self.mail.outbox.pending["example"]={"approval":"private"}
+        self.call({"action":"lock"},session=session)
+        self.assertFalse(self.mail.outbox.pending)
+        self.assertEqual(self.mail.session_until,0)
 
     def test_new_owner_session_invalidates_previous_window_and_refs(self):
         first = self.unlock()

@@ -1,3 +1,36 @@
+## 2026-12-15 22:55 CET — Pošta Samanthy, potvrzení každé přímé zprávy
+
+Míla rozšířil automatiku o slušné potvrzení příjmu i mimo rodinu. U úkolu
+má Samantha přislíbit pozdější zaslání informací nebo řešení. Terra vybírá
+druh potvrzení v běžném hodinovém posouzení. Aplikace ověří přímé doručení,
+původ, zpáteční adresu a aktuální vlákno. Vynechá automaty a rizikovou poštu.
+Mimo rodinu použije pevný text bez soukromého podpisu a kopie. Při aktivní
+rodinné výjimce zachová kopii vlastníkovi a sloučí běžnou odpověď s potvrzením.
+
+Místní samostatný přepínač vyžaduje Terru a odesílání. Potvrzení nezavře
+úkol ani upozornění. Před finální odpovědí se ověřuje i vlastní potvrzení
+v Odeslané. Vyřízení zatím ručně. ChatGPT ani přenos příloh nejsou připojené.
+WebKit a simulovaný Gmail ověřeny, skutečná Terra na čtyřech umělých vstupech.
+Bez nového vydání, připojení odesílání či skutečného e-mailu. Viz NAVOD.md.
+
+## 2026-12-15 22:32 CET — Odpovědi a třídění úkolů
+
+P2+ ebef172c vydán přes Lunu, účtenka 608e92c6165563c68771e2643d623ba2,
+163 testů a 5 provozních kontrol. Hodinová Terra zapnuta v 22:14 CET.
+První termín je 23:00. Samostatně ověřit skutečné zpracování bez obsahu.
+
+Míla požaduje aktivní upozornění a schvalování. Výjimkou jsou tři předem
+ověřené rodinné adresy s povinnou viditelnou kopií vlastníkovi. V rodině
+oslovit vlastníka pouze kvůli osobní odpovědi či spolupráci na práci.
+Místní P3 má oddělený přístup pro odesílání a soukromou evidenci pokusů.
+Přesné přiřazení adres a platný nový souhlas Googlu před aktivací ověřit.
+Rodinnou výjimku nespouštět podle shody jména nebo samotné hlavičky From.
+
+Po zkoušce Astry na umělém textu Míla zvažuje ChatGPT s přílohami místo
+Codexu. Astra nebyla aktivována. Terra třídí složitější žádosti do fronty.
+Propojení, přenos příloh, zpracování a vrácení výsledku v příloze dosud
+nejsou implementované. Podrobnosti a dostupné cesty v DISCOVERY.md.
+
 ## 2026-12-15 22:02 CET — Pošta Samanthy P2+ s Terrou
 
 P1 a P2 vydány v 88f1e5b8. Míla požaduje obsahové hodnocení nových

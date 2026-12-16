@@ -10,21 +10,54 @@ Příjem Gmailu byl připojen a vyzkoušen na Macu. Pokud už panel ukazuje při
 2. Otevři zprávu a zvol **Rozepsat odpověď**. U staršího záznamu si panel při prvním otevření doplní identifikátor vlákna z metadat. Jestli chybí, zkontroluj připojení. V režimu pouze metadata se text zprávy nestahuje.
 3. Ručně můžeš psát i bez určeného příjemce. Pokud znáš adresu z nezávislého zdroje, vyplň ji a potvrď **Spárovat adresu**. Párování platí jen v tomto panelu. Jméno ani adresa v e-mailu samy nepotvrzují totožnost. U konfliktu hlaviček, automatických zpráv nebo vlastní adresy se příjemce nevyplní.
 4. Pro spárovanou adresu zvol šablonu a **Vložit šablonu**. Text můžeš libovolně změnit nebo zavřít bez uložení. Tlačítko pracuje místně bez modelu. **Označit jako přání pro Sami** přidá místní značku a zpřístupní šablonu poděkování za přání. Datum je pouze vodítko. Do rodinného kalendáře se nepřenáší žádný obsah.
-5. Zvol **Uložit koncept**. Před zamčením zkontroluj uloženou verzi. Panel při zamčení zahodí neuložené úpravy. V nabídce **Rozepsané** můžeš pokračovat nebo koncept smazat. Starší verze nepřepíše novější. Limit je 2 000 znaků. Koncept zůstane zašifrovaný na Macu nejdéle sedm dní od posledního uložení a jen po dobu přítomnosti zprávy v místním seznamu. Vyčištění nebo odpojení odstraní i koncepty a značky. Samostatný klíč spravuje Klíčenka. Do Gmailu se nic neukládá ani neodesílá.
+5. Zvol **Uložit koncept**. Před zamčením zkontroluj uloženou verzi. Panel při zamčení zahodí neuložené úpravy. V nabídce **Rozepsané** můžeš pokračovat nebo koncept smazat. Starší verze nepřepíše novější. Limit je 2 000 znaků. Koncept zůstane zašifrovaný na Macu nejdéle sedm dní od posledního uložení a jen po dobu přítomnosti zprávy v místním seznamu. Vyčištění nebo odpojení odstraní i koncepty a značky. Samostatný klíč spravuje Klíčenka. Uložení konceptu neodešle zprávu ani nezaloží koncept v Gmailu.
 
 ## P2+ · Terra pro novou poštu
 
 1. V odemčeném panelu zkontroluj řádek **Terra**. Pokud už ukazuje čas další kontroly, vše je nastavené. Jinak ho rozbal. Zapnutí povolí i náhledy zpráv. Potvrď souhlas s předáním a vypnutý trénink v účtu ChatGPT, který používá Codex. Zvol **Zapnout hodinové čtení**.
 2. V každou celou hodinu při běžícím Cockpitu se obnoví seznam. Terra čte jednotlivé nové zprávy doručené od zapnutí do konce předchozí hodiny, včetně přečtených v Gmailu. Po probuzení nebo návratu sítě se kontrola doplní z dostupného přehledu. Platí limit 100 zpráv za posledních 30 dní. Při větším provozu nebo delším výpadku zkontroluj i Gmail. Bez nových zpráv se model nevolá.
-3. Ve filtru **Přečtené Terrou** otevři zprávu. V detailu najdeš druh zprávy, shrnutí a zdůvodnění doporučení. Zkontroluj je oproti originálu. Přání pro Sami označuješ dál sám. U bezpečně spárované adresy může Terra připojit návrh. **Převzít do konceptu** ho vloží do editoru s místním podpisem. Uprav ho a ulož podle potřeby. Nic se samo neukládá jako koncept ani neodesílá.
+3. Ve filtru **Přečtené Terrou** otevři zprávu. V detailu najdeš druh zprávy, shrnutí a zdůvodnění doporučení. Zkontroluj je oproti originálu. Přání pro Sami označuješ dál sám. U bezpečně spárované adresy může Terra připojit návrh. **Převzít do konceptu** ho vloží do editoru s místním podpisem. Uprav ho a ulož podle potřeby. Samotné hodinové čtení nic neodesílá.
 4. U velké zprávy, přílohy bez textu nebo nečitelné struktury uvidíš informaci o chybějícím náhledu. Při zkrácení textu chybí návrh. Při nedostupném Codexu nebo Klíčence se další kontrola pokusí pokračovat. Při nejasném výsledku po zahájení přenosu se zpráva znovu automaticky nepředá. Ověř ji sám.
 5. **Pozastavit** přeruší další čtení i obnovy, **Pokračovat** je obnoví. **Vypnout Terru** zruší hodinové předávání a odstraní hodnocení, vlastní koncepty zůstanou. Totéž pro hodnocení platí při přepnutí na **Pouze metadata** nebo vypnutí modulu. Vyčištění seznamu či odpojení odstraní také koncepty. Zamčení karty hodinový plán nepřeruší. Probíhající předání nelze vzít zpět.
 
 ### Které údaje opustí Mac
 
-OpenAI přes Codex dostane pro toto posouzení předmět, čas, nejvýše 8 000 znaků textu, příznak zkrácení a povolení k návrhu. V textu mohou být osobní údaje a citované zprávy. Nepřidáváme adresář, hlavičky adres, názvy ani obsah příloh, přihlašovací údaje k účtu nebo další zprávy z vlákna. Používají se kredity účtu ChatGPT. Schránka zůstává Googlu připojena jen pro čtení.
+OpenAI přes Codex dostane pro toto posouzení předmět, čas, nejvýše 8 000 znaků textu, příznak zkrácení a povolení k návrhu. V textu mohou být osobní údaje a citované zprávy. Nepřidáváme adresář, hlavičky adres, názvy ani obsah příloh, přihlašovací údaje k účtu nebo další zprávy z vlákna. Používají se kredity účtu ChatGPT. Samotná Terra nemá přístup k účtu Gmail. Po povolení rodinného režimu se navíc dozví, zda jde o ověřenou rodinnou zprávu.
 
 Dodržuj [pravidla Google Workspace pro uživatelská data](https://developers.google.com/workspace/workspace-api-user-data-developer-policy). Před zapnutím v účtu pro [Codex](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) vypni v [ovládání dat ChatGPT](https://help.openai.com/en/articles/7730893-data-controls-faq) „Zlepšovat model pro všechny“. Před změnou tohoto nastavení Terru vypni. Cockpit ověřuje shodu účtu a schválené role. Vypnutí tréninku potvrzuje vlastník, samotné připojení údaj neposkytuje. Nejde o záruku nulové retence u poskytovatele. V Cockpitu se hodnocení a návrh ukládají šifrovaně na Macu nejdéle sedm dní a jen po dobu přítomnosti zprávy v přehledu.
+
+## P3 · Upozornění a odpovědi po vydání
+
+- **Pro mě** ukáže důležitou poštu a žádosti o tvou odpověď nebo spolupráci. U rodinných adres Terra vyvolá oznámení jen tehdy, když potřebuje přímo tebe. Na Macu se pokusí zobrazit obecné upozornění bez adresy, předmětu a textu. Zobrazení závisí na nastavení oznámení a soustředění. Nejde o SMS ani o zprávu na telefon.
+- **Ke schválení** ukáže nevyřízené návrhy. Převzatý text uprav a ulož. **Označit za vyřízené** skryje požadavek z pracovního přehledu. Zprávu v Gmailu nezmění.
+- **Otevřené úkoly** zahrnují náročnější rodinné žádosti i úkoly od dalších pisatelů při zapnutém potvrzování. Zařazení do přehledu ani potvrzení příjmu nepředá práci nebo přílohu ChatGPT. Vyřízení zatím vyžaduje ruční práci. Zkontroluj také filtr **Ruční kontrola**.
+
+### Odesílání je při instalaci vypnuté
+
+1. V odemčeném panelu při aktivním Gmailu a povoleném náhledu rozbal **Odesílání je vypnuté**. Vyber **Připojit odesílání přes Google**. V Googlu zvol tutéž schránku Samanthy a ověř pouze čtení a odesílání. Aplikace požádá o celou dvojici oprávnění. Připojení má vlastní položku v Klíčence. Zůstane-li jen původní čtení, žádné odpovědi neodejdou.
+2. U ručně spárované adresy otevři uložený koncept. Zvol **Zkontrolovat před odesláním**. Ověř celý text, předmět, příjemce a případnou viditelnou kopii. Pouze **Schválit odeslání** s dalším potvrzením podá tento návrh Gmailu. Náhled platí nejvýše pět minut v této relaci. Změna verze, vlákna nebo adresy vyžaduje novou kontrolu.
+3. **Přijato Gmailem** znamená úspěch u poskytovatele. Doručení tím není prokázáno. Při nejasném výsledku zvol **Ověřit v Odeslané**. Pokud se shoda nepotvrdí, prohlédni Odeslanou ručně. Neopakuj odeslání naslepo. Ochranný záznam bez obsahu přežije i vyčištění místního seznamu a odpojení.
+4. **Odpojit odesílání** zastaví rodinné odpovědi i potvrzování příjmu a odebere místní klíč pro odesílání. Samostatné čtení a hodnocení mohou pokračovat. Při nedostupné Klíčence ověř skutečný výsledek odpojení.
+
+### Potvrzení příjmu i mimo rodinu
+
+Při zapnuté Terře a připojeném odesílání zvol **Zapnout potvrzení příjmu**. Po potvrzení volby se pravidlo vztahuje na nové přímé zprávy při hodinové kontrole. Platí i pro lidi mimo seznam kontaktů. Přijetí potvrzuješ i neznámému pisateli, který se tak dozví, že schránka funguje. Vypneš ho volbou **Vypnout potvrzení příjmu**.
+
+Terra rozliší běžnou poštu, žádost o informace a úkol. U běžné pošty Samantha poděkuje a potvrdí přijetí. U žádosti doplní například „Požadované informace Vám zašlu, jakmile budu mít vše připravené.“ U úkolu přislíbí zaslání řešení. Při chybějícím náhledu může Terra posoudit samotný předmět. Velkou přílohu kvůli tomu nestahuje.
+
+Mimo rodinu odejde jen pevný text se stručným podpisem, bez kopie, citace těla, příloh či párování adresy. Při zapnuté rodinné výjimce dostaneš kopii u ověřené trojice. Běžná rodinná odpověď obsahuje potvrzení rovnou v jednom e-mailu.
+
+Potvrzení nezavře úkol ani upozornění. Stav potvrzení a výsledné odpovědi uvidíš v detailu zvlášť. Před zasláním výsledku ověř a případně spáruj adresu, ulož koncept a schval ho. Při nejasném výsledku potvrzení nejprve použij **Ověřit v Odeslané**. Při novější zprávě ve vlákně otevři nejnovější zprávu. Otevřené úkoly kontroluj průběžně, dokud jsou zprávy v přehledu. Platí limity seznamu a vypnutí Terry odstraní její hodnocení i frontu.
+
+Potvrzení se přeskočí u automatů, hromadných zásilek, nejasného nebo rizikového obsahu, neověřeného původu, jiné zpáteční adresy, více příjemců, uloženého konceptu či starší zprávy ve vlákně. Ochrana může zachytit i běžnou poštu, například přeposlanou. Po delším výpadku zkontroluj schránku ručně. Za hodinu se připustí nejvýše pět pokusů o potvrzení stejnému pisateli a třicet celkem.
+
+### Rodinná výjimka
+
+Po potvrzení přesné trojice adres a vlastní adresy pro viditelnou kopii je připraví místní správce z rodinných kontaktů. V panelu zvol **Zkontrolovat rodinné adresy** a ověř všechny čtyři. Teprve potvrzením **Zapnout rodinné odpovědi s kopií** povolíš samočinné odpovědi od této chvíle. Všichni tři pisatelé uvidí adresu pro kopii.
+
+Na běžnou přímou zprávu bez příloh s ověřitelným původem může Samantha odpovědět v původním vlákně. Odpověď dostane jen ověřený pisatel a vlastník v kopii. Terra nesmí měnit adresy. Pokud už jsi uložil vlastní koncept, přišla novější zpráva ve vlákně nebo se změní oprávnění, automatická odpověď se zastaví. Po delším výpadku zkontroluj zmeškané zprávy ručně. Nerozesílají se dodatečně v dávce.
+
+**Vypnout rodinné odpovědi** ponechá ruční párování, schvalování a čtení. Také vypnutí Terry nebo odpojení schránky ukončí automatické odpovědi. Pozastavení zabrání zahájení dalších operací. Probíhající přenos už nelze odvolat.
 
 ## Jak otevřít demo po nasazení
 

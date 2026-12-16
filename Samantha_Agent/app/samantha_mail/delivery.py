@@ -1,0 +1,226 @@
+"""One at-most-once writer, with separate records for receipts and final answers."""
+import base64
+import json
+import re
+import secrets
+from email import policy
+from email.message import EmailMessage
+from email.parser import BytesParser
+from email.utils import formatdate
+
+from app.file_persistence import atomic_write_json
+from . import drafts, family, receipts, MailError
+from .gmail import Writer
+from .local import account, digest, read_private
+from .message import headers, metadata, clean
+
+FIELDS = {"preview_reply": {"revision"}, "approve_reply": {"approval", "confirm"}, "check_sent": set()}
+ID = re.compile(r"<[a-zA-Z0-9._%+=$-]+@[a-zA-Z0-9.-]+>")
+
+
+def signature(root):
+    value = read_private(root / "account.json").get("signature")
+    return (clean(value, 120) if isinstance(value, str) else "") or "Samantha · AI asistentka rodiny"
+
+
+def reference(part):
+    values = headers(part, "Message-ID")
+    if len(values) != 1 or len(values[0]) > 255 or not ID.fullmatch(values[0]):
+        raise MailError("unverified")
+    return values[0]
+
+
+def body_digest(message):
+    if (message.is_multipart() or message.get_content_type() != "text/plain"
+            or any(len(message.get_all(key, [])) > 1 for key in
+                   ("From", "To", "Cc", "Subject", "Message-ID", "In-Reply-To", "References"))
+            or message.get_all("Bcc")):
+        raise MailError("unverified")
+    values = [str(message.get(k, "")) for k in (
+        "From","To","Cc","Subject","Message-ID","In-Reply-To","References")]
+    values.append(message.get_content().replace("\r\n","\n").rstrip("\n"))
+    return digest(json.dumps(values))
+
+
+def compose(mailbox, row, part, text, copy, op, now, auto):
+    original = reference(part)
+    refs = headers(part, "References")
+    previous = refs[0].split() if len(refs)==1 else []
+    if len(refs)>1 or len(previous)>40 or any(not ID.fullmatch(v) or len(v)>255 for v in previous):
+        raise MailError("unverified")
+    if (not text.strip() or len(text)>2000 or drafts.CONTROL.search(text)
+            or not family.ADDRESS.fullmatch(row["sender"].lower())):
+        raise MailError("invalid")
+    msg = EmailMessage(policy=policy.SMTP)
+    msg["From"], msg["To"] = mailbox, row["sender"]
+    if copy:
+        msg["Cc"] = copy
+    msg["Date"] = formatdate(now, usegmt=True)
+    msg["Message-ID"] = f"<sami.{op}@{mailbox.split('@')[1]}>"
+    msg["Subject"] = row["subject"] if row["subject"].lower().startswith("re:") else "Re: " + row["subject"]
+    msg["In-Reply-To"] = original
+    msg["References"] = " ".join([*previous, original])
+    if auto:
+        msg["Auto-Submitted"] = "auto-replied"
+        msg["X-Auto-Response-Suppress"] = "All"
+    msg.set_content(text, charset="utf-8", cte="base64")
+    wire = msg.as_bytes()
+    return dict(raw=base64.urlsafe_b64encode(wire).decode(), threadId=row["thread"]), msg
+
+
+class Delivery:
+    def __init__(self, factory=Writer):
+        self.factory = factory
+        self.pending = {}
+
+    @staticmethod
+    def records(mail):
+        return read_private(mail.root / "deliveries.json", default={})
+
+    @staticmethod
+    def key(data, mid, *, receipt=False):
+        return digest(("receipt:" if receipt else "") + data["owner"] + ":" + mid)
+
+    def ready(self, mail, data):
+        if (data["mode"] != "live" or not data["connected"] or data["paused"] or not data.get("outgoing")
+                or data["error"] or data["strict"] or mail.clock() < data["retry"]):
+            raise MailError("outbox")
+        writer = self.factory(mail.root, account(mail.root), mail.stop)
+        try:
+            writer.ready()
+        except MailError:
+            raise MailError("outbox") from None
+        return writer
+
+    @staticmethod
+    def _matching_sent(writer, record):
+        sent = writer.sent(record["message_id"])
+        if sent and "SENT" in sent["labelIds"] and digest(sent["threadId"]) == record["thread"]:
+            msg = BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(sent["raw"]+"==="))
+            if body_digest(msg) == record["proof"]:
+                return sent
+        return None
+
+    def source(self, mail, data, mid, writer, *, auto, receipt=False, prior=None):
+        mailbox = account(mail.root)
+        original = data["rows"][mid]
+        current = writer.message(mid)
+        row = metadata(current)
+        if (not row or current["id"] != mid or not row["thread"]
+                or any(row[k] != original.get(k) for k in ("thread","sender","reply","utc","subject"))
+                or (not receipt and not drafts.decorate(row, data["notes"], mid, mailbox)["paired"])):
+            raise MailError("changed")
+        part = current["payload"]
+        reference(part)
+        if receipt:
+            if (not auto or not receipts.permits(data, mid, row, mailbox, mail.clock())
+                    or not receipts.direct(current, row, mailbox)):
+                raise MailError("unverified")
+        elif auto and (not family.permits(data, mid, row, mailbox, mail.clock())
+                       or not family.authenticated(part, row["sender"], mailbox)):
+            raise MailError("unverified")
+        tail = [mid]
+        if prior and prior["state"] == "accepted":
+            # Only our exact receipt may follow the original. Never bypass a newer reply.
+            sent = self._matching_sent(writer, prior)
+            if not sent or not sent.get("id"):
+                raise MailError("changed")
+            tail.append(sent["id"])
+        thread = writer.thread(row["thread"])
+        if (thread["id"] != row["thread"]
+                or [msg["id"] for msg in thread.get("messages", [])[-len(tail):]] != tail):
+            raise MailError("changed")
+        return row, part, family.copy_for(mail.root, data, row)
+
+    def apply(self, mail, data, action, mid, fields):
+        if (set(fields) != FIELDS[action] or ("confirm" in fields and fields["confirm"] is not True)
+                or data["mode"] != "live" or mail.clock() >= mail.session_until):
+            raise MailError("invalid")
+        writer = self.ready(mail, data)
+        ledger = self.records(mail)
+        key = self.key(data, mid)
+        prior = ledger.get(self.key(data, mid, receipt=True))
+        if action == "check_sent":
+            record = ledger.get(key) or prior or {}
+            if record.get("state") != "unknown":
+                raise MailError("invalid")
+            if self._matching_sent(writer, record):
+                record["state"] = "accepted"
+                atomic_write_json(mail.root / "deliveries.json", ledger)
+            return {}
+        if key in ledger or (prior and prior["state"] == "unknown"):
+            raise MailError("duplicate")
+        row, part, copy = self.source(mail, data, mid, writer, auto=False, prior=prior)
+        mailbox = account(mail.root)
+        draft = mail.notebook.apply("draft", {}, data, mid, row, mailbox, mail.clock())
+        if not draft["revision"]:
+            raise MailError("conflict")
+        now = int(mail.clock())
+        if action == "preview_reply":
+            if fields["revision"] != draft["revision"]:
+                raise MailError("conflict")
+            op, created = secrets.token_hex(16), now
+        else:
+            pending = self.pending.pop(key, None)
+            if (not pending or pending["ref"] != mail._ref(data, mid) or now >= pending["until"]
+                    or pending["revision"] != draft["revision"] or not isinstance(fields["approval"], str)
+                    or not secrets.compare_digest(pending["approval"], fields["approval"])):
+                raise MailError("expired")
+            op, created = pending["op"], pending["created"]
+        envelope, msg = compose(mailbox, row, part, draft["text"], copy, op, created, False)
+        proof = digest(json.dumps(envelope))
+        if action == "preview_reply":
+            token = secrets.token_urlsafe(32)
+            self.pending[key] = dict(ref=mail._ref(data, mid), revision=draft["revision"], approval=token,
+                                     op=op, created=created, until=now+300, proof=proof)
+            return dict(approval=token, until=now+300, recipient=row["sender"], copy=copy,
+                        subject=str(msg["Subject"]), text=draft["text"])
+        if proof != pending["proof"] or mail.clock() >= mail.session_until:
+            raise MailError("changed")
+        self.dispatch(mail, data, mid, writer, envelope, msg, ledger)
+        return {}
+
+    def automatic(self, mail, data, mid, text, *, receipt=""):
+        ledger = self.records(mail)
+        if self.key(data, mid) in ledger or self.key(data, mid, receipt=True) in ledger:
+            raise MailError("duplicate")
+        writer = self.ready(mail, data)
+        row, part, copy = self.source(mail, data, mid, writer, auto=True, receipt=bool(receipt))
+        if (text and not copy) or (not text and not receipt):
+            raise MailError("family")
+        extra = {}
+        if receipt:
+            extra = receipts.guard(ledger, row, reference(part), mail.clock())
+            if text:
+                if receipt != "message":
+                    raise MailError("invalid")
+                text = "Zprávu jsem dostala.\n\n" + text
+            else:
+                text = receipts.text(receipt, bool(copy))
+                extra["receipt"] = receipt
+        # A custom family signature may contain private contact information.
+        footer = signature(mail.root) if copy else "Samantha · AI asistentka"
+        envelope, msg = compose(account(mail.root), row, part, text + "\n\n" + footer, copy,
+                                secrets.token_hex(16), int(mail.clock()), True)
+        return self.dispatch(mail, data, mid, writer, envelope, msg, ledger, **extra)
+
+    def dispatch(self, mail, data, mid, writer, envelope, msg, ledger, **extra):
+        # Caller holds the mailbox transaction, including during this single POST.
+        key = self.key(data, mid, receipt="receipt" in extra)
+        if key in ledger or mail.stop.is_set():
+            raise MailError("cancelled")
+        record = dict(state="unknown", utc=int(mail.clock()), message_id=str(msg["Message-ID"])[1:-1],
+                      proof=body_digest(msg), thread=digest(envelope["threadId"]), **extra)
+        ledger[key] = record
+        if len(json.dumps(ledger, indent=2)) >= 1_990_000:
+            raise MailError("limit")
+        path = mail.root / "deliveries.json"
+        atomic_write_json(path, ledger)
+        try:
+            state = writer.send(envelope)
+        except Exception:
+            return "unknown"
+        if state in {"accepted","failed"}:
+            record["state"] = state
+            atomic_write_json(path, ledger)
+        return record["state"]

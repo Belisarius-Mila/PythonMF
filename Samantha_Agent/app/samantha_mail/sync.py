@@ -1,5 +1,5 @@
 """Build the next complete snapshot without modifying the committed one."""
-from . import hourly, MailError
+from . import hourly, receipts, MailError
 from .drafts import retain_notes
 from .message import metadata
 
@@ -18,7 +18,7 @@ def retain(data, now):
     return hourly.retain(data, now) or pruned or len(data["rows"]) + len(data["audit"]) != previous_count
 
 
-def current(api, mid):
+def current(api, mid, *, receipt_mailbox=None):
     try:
         message = api.message(mid)
     except MailError as error:
@@ -27,7 +27,10 @@ def current(api, mid):
         raise
     if message["id"] != mid:
         raise MailError("protocol")
-    return metadata(message)
+    row = metadata(message)
+    if row and receipt_mailbox:
+        row["direct"] = receipts.direct(message, row, receipt_mailbox)
+    return row
 
 
 def changes(api, cursor):

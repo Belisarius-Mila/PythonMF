@@ -47,6 +47,13 @@ label { display: block; margin: 1.5rem 0 .4rem; }
 #assessment { padding: .9rem 1rem; border-left: .25rem solid var(--green); background: #eff7f4; border-radius: .6rem; }
 #proposal { white-space: pre-wrap; }
 #proposal:empty, #summary:empty { display: none; }
+#queue { margin: 0 0 1rem; }
+#queue button { color: var(--green); border-color: #9ebfb9; }
+#attention, #envelope { background: #fff3da; }
+#deliveryState { font-weight: 600; color: var(--green); }
+#envelope { padding: .9rem; border-radius: .7rem; }
+#envelopeText, #familyAddresses { white-space: pre-wrap; overflow-wrap: anywhere; }
+#writerError { color: #962e20; }
 #workspace { border-top: 1px solid var(--edge); margin-top: 1.1rem; padding-top: 1rem; }
 #workspace .actions { margin: .7rem 0; }
 #workspace button { font-size: .88rem; }

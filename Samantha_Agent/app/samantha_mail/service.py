@@ -5,15 +5,20 @@ import threading
 import time
 
 from app.file_persistence import FileLockTimeoutError, atomic_write_json, exclusive_file_lock
-from . import demo, drafts, hourly, MailError, MAX_SIZE, ROOT
+from . import delivery, demo, drafts, family, hourly, MailError, MAX_SIZE, ROOT
 from .gmail import Gmail
 from .local import Keychain, account, digest, private_directory, read_private
-from .message import clean, in_inbox, preview
+from .message import in_inbox, preview
 from .sync import current, retain, synchronize
 
 BLOCKED = {"account", "scope", "consent", "state", "reauth", "keychain", "client", "private"}
-JOBS = {"connect", "refresh", "more"}
-ACTIONS = JOBS | set(drafts.FIELDS) | {"demo", "live", "disable", "pause", "resume", "disconnect", "clear",
+JOBS = {"connect", "refresh", "more", "connect_writer"}
+CONTROLS = {"terra_enable": {"confirm","training_off"}, "family_preview": set(),
+            "family_on": {"fingerprint","confirm"}, "family_off": set(), "writer_off": set(),
+            "receipts_on": {"confirm"}, "receipts_off": set(), "dismiss_review": set()}
+AUTOMATIONS = ("family", "receipts")
+INTERACTIVE = set(drafts.FIELDS) | set(delivery.FIELDS) | set(CONTROLS) | {"terra_disable"}
+ACTIONS = JOBS | INTERACTIVE | {"demo", "live", "disable", "pause", "resume", "disconnect", "clear",
                   "strict", "content", "open", "terra_enable", "terra_disable"}
 
 
@@ -28,12 +33,14 @@ def background(target):
 
 class MailService:
     def __init__(self, root=ROOT, *, clock=time.time, start=background, provider=Gmail, vault=Keychain,
-                 draft_vault=drafts.DraftKeychain, reviewer=None):
+                 draft_vault=drafts.DraftKeychain, reviewer=None, outbox=None):
         self.root, self.clock, self.start = root, clock, start
         self.path = root / "index.json"
         self.provider, self.vault = provider, vault
         self.notebook = drafts.Notebook(draft_vault)
         self.reviewer = reviewer or hourly.Hourly()
+        self.outbox = outbox or delivery.Delivery()
+        self.session_until = 0
         self.guard = threading.Lock()
         self.idle = threading.Event()
         self.idle.set()
@@ -72,6 +79,10 @@ class MailService:
         else:
             rows = data["rows"]
             notes = data.get("notes", {})
+            ledger = self.outbox.records(self)
+            result.update(outgoing=bool(data.get("outgoing")), family=bool(data.get("family")),
+                          receipts=bool(data.get("receipts")),
+                          writer_error=data.get("writer_error", ""))
             if state := data.get("terra"):
                 result["terra"] = dict(checked=state["checked"], next=hourly.next_hour(state),
                                        error=state["error"], reading=bool(self.reviewer.current))
@@ -80,7 +91,9 @@ class MailService:
                           error=self.failure or data["error"], blocked=data["error"] in BLOCKED,
                           retry=data["retry"] if data["retry"] > self.clock() else 0)
         result["rows"] = [dict(drafts.decorate(row, notes, mid, result["mailbox"]),
-                               review=self.reviewer.status(data, mid) if mode == "live" else "",
+                               **(self.reviewer.flags(data, mid, ledger.get(self.outbox.key(data, mid), {}),
+                                                      ledger.get(self.outbox.key(data, mid, receipt=True), {}))
+                                  if mode == "live" and data.get("owner") else {"review": ""}),
                                ref=self._ref(data, mid)) for mid, row in rows.items()]
         return result
 
@@ -109,9 +122,12 @@ class MailService:
             self.failure = "storage"
 
     def command(self, action, ref="", *, scheduled=False, fields=None):
-        if action not in ACTIONS and not (scheduled and action == "terra_prepare"):
+        if action == "connect_writer" and (fields or {}).get("confirm") is not True:
             raise MailError("invalid")
-        if action in {"disable", "disconnect", "pause", "clear", "strict", "terra_disable"} and self.busy:
+        if action not in ACTIONS and not (scheduled and action in {"terra_prepare","auto_reply"}):
+            raise MailError("invalid")
+        if self.busy and action in {"disable","disconnect","pause","clear","strict","terra_disable",
+                                    "family_off","receipts_off","writer_off"}:
             self.stop.set()
             if not self.idle.wait(35):
                 raise MailError("busy")
@@ -138,9 +154,9 @@ class MailService:
             self.idle.set()
 
     def _run(self, action, ref, scheduled, fields=None):
-        interactive = action in drafts.FIELDS or action in {"terra_enable", "terra_disable"}
+        interactive = action in INTERACTIVE
         try:
-            if action in JOBS:
+            if action in JOBS - {"connect_writer"}:
                 # Even a failed atomic write must not trigger a fast retry loop.
                 self.hold_until = self.clock() + 300
             private_directory(self.root)
@@ -169,7 +185,39 @@ class MailService:
         retain(old, now)
         data, response, code = dict(old), {}, ""
         try:
-            if action == "terra_enable":
+            if action in {"disable","disconnect","pause","clear","strict","terra_disable","family_on",
+                          "family_off","receipts_on","receipts_off","writer_off","unpair","pair","connect_writer"}:
+                self.outbox.pending.clear()
+            if action in CONTROLS and (data["mode"] != "live" or set(fields or {}) != CONTROLS[action]
+                    or ("confirm" in CONTROLS[action] and fields["confirm"] is not True)):
+                raise MailError("invalid")
+            if action in delivery.FIELDS:
+                mid, _ = self._resolve(data, ref)
+                response = self.outbox.apply(self, data, action, mid, fields or {})
+            elif action == "dismiss_review":
+                mid, _ = self._resolve(data, ref)
+                entry = data.get("terra", {}).get("entries", {}).get(digest(mid))
+                if not entry or (entry["state"] != "ready" and not entry.get("task")):
+                    raise MailError("expired")
+                entry["closed"] = True
+            elif action == "family_preview":
+                response = family.preview(self.root)
+            elif action == "family_on":
+                family.enable(data, self.root, fields["fingerprint"], now)
+            elif action == "family_off":
+                data.pop("family", None)
+            elif action == "receipts_on":
+                if (not hourly.active(data) or not data.get("outgoing") or data.get("receipts")
+                        or data.get("writer_error") or now < data["retry"]):
+                    raise MailError("outbox")
+                data["receipts"] = dict(since=now, generation=secrets.token_hex(16))
+            elif action == "receipts_off":
+                data.pop("receipts", None)
+            elif action == "writer_off":
+                self._forget_writer(data)
+            elif action == "auto_reply":
+                self.reviewer.reply(self, data, ref, fields)
+            elif action == "terra_enable":
                 if (set(fields or {}) != {"confirm", "training_off"} or fields["confirm"] is not True
                         or fields["training_off"] is not True or data.get("terra") or data["mode"] != "live"
                         or not data["connected"] or data["paused"] or data["error"]):
@@ -188,11 +236,11 @@ class MailService:
                     drafts.retain_notes(self.notebook.practice, demo.rows(data["demo_at"]), now)
                 response = self.notebook.apply(action, fields or {}, data, mid, row,
                                                demo.ADDRESS if simulated else account(self.root), now)
+                if not simulated and action == "unpair" and family.member(data, row):
+                    data.pop("family", None)
                 if "revision" in response:
-                    profile = {} if simulated else read_private(self.root / "account.json")
-                    signature = profile.get("signature")
-                    response["signature"] = (clean(signature, 120) if isinstance(signature, str) else "") or (
-                        "Samantha · AI asistentka rodiny")
+                    response["signature"] = ("Samantha · AI asistentka rodiny" if simulated
+                                             else delivery.signature(self.root))
             else:
                 response = self._apply(data, action, ref, scheduled)
         except Exception as exc:
@@ -201,13 +249,21 @@ class MailService:
             data = old
             if action == "disconnect":
                 data["paused"] = True
-            if (action not in drafts.FIELDS and action != "terra_enable" and old["mode"] == "live"
+                for name in AUTOMATIONS:
+                    data.pop(name, None)
+            if action in {"refresh","more","terra_prepare"} and code not in {"invalid","busy"}:
+                for name in AUTOMATIONS:
+                    if data.get(name):
+                        data[name]["interrupted"] = True
+            if action in {"connect_writer","auto_reply"}:
+                data["writer_error"] = code
+            elif (action not in INTERACTIVE and old["mode"] == "live"
                     and code not in {"invalid", "expired", "cancelled", "busy", "limit"}):
                 data.update(error=code, due=self.clock() + 300,
                             retry=max(data["retry"], self.clock() + error.retry_after))
                 if code in BLOCKED:
                     self.api = None
-            if action not in drafts.FIELDS:
+            if action not in INTERACTIVE and action not in {"connect_writer","auto_reply"}:
                 self.failure = code
         now = self.clock()
         data["audit"].append(dict(utc=int(now), event=action, id=secrets.token_hex(8),
@@ -217,7 +273,7 @@ class MailService:
         if not code and action in {"refresh", "more"}:
             self.hold_until = 0
         self.next_check = 0
-        if code and (action in drafts.FIELDS or action == "terra_enable"):
+        if code and action in INTERACTIVE:
             raise MailError(code)
         return response
 
@@ -247,6 +303,7 @@ class MailService:
             raise MailError("invalid")
         elif action == "disconnect":
             self.api = None
+            self._forget_writer(data)
             self.vault(account(self.root)).forget()
             hourly.disable(data)
             data.update(empty(), audit=data["audit"], mode="live", owner=data["owner"])
@@ -261,8 +318,17 @@ class MailService:
             data.update(strict=action == "strict")
         elif action in {"pause", "resume"} and data["connected"]:
             data.update(paused=action == "pause", due=now)
+            for name in AUTOMATIONS:
+                if data.get(name):
+                    data[name].update(since=now, generation=secrets.token_hex(16))
             if action == "pause":
                 self.api = None
+        elif action == "connect_writer":
+            if not data["connected"] or data["paused"] or data["error"] or data["strict"]:
+                raise MailError("invalid")
+            candidate = self.outbox.factory(self.root, account(self.root), self.stop)
+            candidate.connect()
+            data.update(outgoing=True, writer_error="")
         elif action == "connect":
             if data["connected"] and data["error"] not in BLOCKED:
                 raise MailError("invalid")
@@ -279,11 +345,23 @@ class MailService:
             data.update(synchronize(api, data, self.clock(), more=action == "more"))
             if self.stop.is_set():
                 raise MailError("cancelled")
+            for name in AUTOMATIONS:
+                group = data.get(name)
+                if group and (group.pop("interrupted", False) or (data["last"] and now - data["last"] > 900)):
+                    # Resume assessment, never send a batch of delayed replies after an outage.
+                    group.update(since=now, generation=secrets.token_hex(16))
             data.update(last=int(self.clock()), due=self.clock() + 300, error="", retry=0)
             hourly.checked(data, now)
         else:
             raise MailError("invalid")
         return {}
+
+    def _forget_writer(self, data):
+        if data.get("outgoing"):
+            self.outbox.factory(self.root, account(self.root), self.stop).vault.forget()
+        for name in AUTOMATIONS:
+            data.pop(name, None)
+        data.update(outgoing=False, writer_error="")
 
     def _ready(self):
         if not self.api:
@@ -308,7 +386,8 @@ class MailService:
                     or self.clock() < data["retry"] or not data["connected"]):
                 return {"notice": "metadata"}
             api = self._ready()
-            row = current(api, mid)
+            mailbox = account(self.root) if reviewing and data.get("receipts") else None
+            row = current(api, mid, receipt_mailbox=mailbox)
             if not row:
                 data["rows"].pop(mid)
                 return {"notice": "missing"}

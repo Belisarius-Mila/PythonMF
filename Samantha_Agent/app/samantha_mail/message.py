@@ -8,7 +8,10 @@ from html.parser import HTMLParser
 from . import MailError
 
 HEADER_NAMES = ("From", "Subject", "Reply-To", "Auto-Submitted", "List-Id",
-                "Content-Type", "Content-Disposition", "Sender", "List-Unsubscribe", "Precedence")
+                "Content-Type", "Content-Disposition", "Sender", "List-Unsubscribe", "Precedence",
+                "To", "Cc", "Bcc", "Delivered-To", "Authentication-Results", "Message-ID", "References",
+                "X-Auto-Response-Suppress", "Return-Path", "Resent-From", "List-Post",
+                "X-Autoreply", "X-Autorespond", "X-Loop", "List-Help", "List-Subscribe", "List-Owner")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 PREVIEW_LIMIT = 8000
 UNKNOWN = "Neznámá adresa. Zobrazené jméno nepotvrzuje totožnost."

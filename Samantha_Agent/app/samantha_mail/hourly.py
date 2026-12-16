@@ -6,7 +6,7 @@ import threading
 from datetime import datetime
 
 from app.file_persistence import atomic_write_json, exclusive_file_lock
-from . import drafts, MailError
+from . import alerts, drafts, family, receipts, MailError
 from .local import Keychain, account, digest
 from .terra import Terra
 
@@ -25,6 +25,8 @@ def enable(data, binding, now):
 
 
 def disable(data):
+    data.pop("family", None)
+    data.pop("receipts", None)
     state = data.pop("terra", {})
     if state.get("restore_strict"):
         data["strict"] = True
@@ -58,8 +60,10 @@ def retain(data, now):
             changed = True
         elif "box" in entry and (entry["until"] <= now or
                 data["rows"].get(entry["mid"], {}).get("thread") != entry["thread"]):
-            # Keep only a short-lived fingerprint, even after archival and re-entry.
-            entries[key] = {"utc": entry["utc"], "state": "expired"}
+            # Forget the advice, but keep an open task visible for the life of the inbox row.
+            entries[key] = {"utc": entry["utc"], "state": "expired",
+                            "task": bool(entry.get("task") and not entry.get("closed")
+                                         and data["rows"].get(entry["mid"], {}).get("thread") == entry["thread"])}
             changed = True
     if len(entries) > MAX_RECORDS:
         # Forget only fingerprints for absent messages. Advance the time floor so
@@ -85,17 +89,28 @@ def allowed(data, mid, mailbox):
     return bool(row["thread"] and drafts.decorate(row, data.get("notes", {}), mid, mailbox)["paired"])
 
 
+def binding(data, mid):
+    row = data["rows"][mid]
+    return (data.get("family", {}).get("generation"), data.get("receipts", {}).get("generation"),
+            row["thread"], row["sender"], row["reply"], row["subject"], row["utc"])
+
+
 def aad(data, mid, entry):
     return json.dumps(["sami-review-v1", data["owner"], data["terra"]["consent"], mid,
                        entry["thread"], entry["until"]]).encode()
 
 
 class Hourly:
-    def __init__(self, driver=None, vault=ReviewKeychain):
+    def __init__(self, driver=None, vault=ReviewKeychain, notifier=alerts.notify_owner):
         self.driver = driver or Terra()
         self.vault = vault
         self.flight = threading.Lock()
         self.current = None
+        self.notify = notifier
+
+    def flags(self, data, mid, record, receipt):
+        entry = data.get("terra", {}).get("entries", {}).get(digest(mid), {})
+        return dict(review=self.status(data, mid), **alerts.flags(entry, record, receipt))
 
     def status(self, data, mid):
         entry = data.get("terra", {}).get("entries", {}).get(digest(mid), {})
@@ -145,19 +160,57 @@ class Hourly:
         if mid not in data["rows"] or not eligible(data, mid):
             return {}
         row = data["rows"][mid]
-        if detail.get("notice") or not detail.get("text", "").strip():
-            data["terra"]["entries"][digest(mid)] = dict(state="skipped", utc=row["utc"])
-            return {}
         mailbox = account(mail.root)
+        candidate = row.pop("direct", False) and receipts.permits(data, mid, row, mailbox, mail.clock())
+        if detail.get("notice") or not detail.get("text", "").strip():
+            if not candidate or not row["subject"] or detail.get("notice") not in (None, "large"):
+                data["terra"]["entries"][digest(mid)] = dict(state="skipped", utc=row["utc"])
+                return {}
+            # Only the subject can be assessed. Never request an attachment or allow a draft.
+            detail = dict(text="", files=[], truncated=True)
+        relative = family.member(data, row)
+        authenticated = False
+        if relative and not detail["truncated"] and family.permits(data, mid, row, mailbox, mail.clock()):
+            try:
+                writer = mail.outbox.ready(mail, data)
+                mail.outbox.source(mail, data, mid, writer, auto=True)
+                authenticated = True
+            except Exception:
+                # The read-only flow stays available without a working write grant.
+                authenticated = False
+        files = bool(row["possible_files"] or detail["files"])
         source = dict(subject=row["subject"], date=datetime.fromtimestamp(row["utc"], drafts.PRAGUE).isoformat(),
-                      text=detail["text"], truncated=detail["truncated"],
-                      allow_proposal=allowed(data, mid, mailbox) and not detail["truncated"])
+                      text=detail["text"], truncated=detail["truncated"], family=authenticated,
+                      allow_proposal=allowed(data, mid, mailbox) and not detail["truncated"] and not files)
         return dict(source=source, thread=row["thread"], mailbox=mailbox, binding=data["terra"]["binding"],
+                    relative=relative, files=files, authority=binding(data, mid), candidate=candidate,
                     create=not any("box" in e for e in data["terra"]["entries"].values()))
+
+    def reply(self, mail, data, mid, fields):
+        """Only the live review can initiate an automatic reply. Never drain a backlog of proposals."""
+        state = data.get("terra", {})
+        entry = state.get("entries", {}).get(digest(mid), {})
+        if (not active(data) or mid not in data["rows"] or state.get("consent") != fields["consent"]
+                or binding(data, mid) != fields["authority"]
+                or not entry.get("automatic") or entry.get("closed")):
+            return
+        value = self.detail(data, mid, account(mail.root)).get("assessment", {})
+        receipt = receipts.kind(value) if entry.get("acknowledge") else ""
+        if entry.get("acknowledge") and not receipt:
+            return
+        text = ""
+        if entry.get("answer"):
+            if value.get("handling") != "routine" or value.get("decision") != "reply" or not value.get("proposal"):
+                return
+            text = value["proposal"]
+        mail.outbox.automatic(mail, data, mid, text, receipt=receipt)
+        if text or not family.member(data, data["rows"][mid]):
+            entry.pop("manual", None)
 
     def _run(self, mail, mid, consent):
         key = digest(mid)
         claimed = False
+        automatic = alert = False
 
         def claim():
             nonlocal claimed
@@ -199,12 +252,37 @@ class Hourly:
                       and data["rows"].get(mid, {}).get("thread") == job["thread"]):
                     if not allowed(data, mid, job["mailbox"]):
                         result["proposal"] = ""
+                    unchanged = job["authority"] == binding(data, mid)
+                    same_family = job["source"]["family"] and unchanged
+                    receipt = receipts.kind(result) if job["candidate"] and unchanged else ""
+                    answer = (same_family and not job["files"] and bool(result.get("proposal"))
+                              and result.get("handling") == "routine" and result["decision"] == "reply"
+                              and result.get("receipt") != "skip"
+                              and (not data.get("receipts") or receipt == "message"))
+                    automatic = bool((answer or receipt) and not data.get("notes", {}).get("drafts", {}).get(mid))
+                    entry.update(alerts.classify(result, job["relative"]))
+                    entry["task"] = (entry["task"] and same_family) or receipt in receipts.TASKS
+                    alert = entry["attention"]
+                    entry.update(automatic=automatic, acknowledge=bool(receipt), answer=answer,
+                                 manual=(job["relative"] or bool(receipt)) and not entry["task"])
                     entry.update(state="ready", mid=mid, thread=job["thread"], until=int(mail.clock()) + drafts.TTL)
                     nonce = secrets.token_bytes(12)
                     raw = json.dumps(result, ensure_ascii=False).encode()
                     box = cipher.encrypt(nonce, raw, aad(data, mid, entry))
                     entry["box"] = base64.b64encode(nonce + box).decode()
                 atomic_write_json(mail.path, data)
+            if alert:
+                with exclusive_file_lock(mail.root / "transaction"):
+                    data = mail._load()
+                    state = data.get("terra", {})
+                    entry = state.get("entries", {}).get(key, {})
+                    if (state.get("consent") == consent and active(data) and entry.get("attention")
+                            and not entry.get("closed") and not self.notify()):
+                        entry["notification_failed"] = True
+                        atomic_write_json(mail.path, data)
+            if automatic:
+                mail.command("auto_reply", mid, scheduled=True,
+                             fields={"consent":consent, "authority":job["authority"]})
         except MailError as error:
             if error.code != "busy":
                 mail.failure = error.code

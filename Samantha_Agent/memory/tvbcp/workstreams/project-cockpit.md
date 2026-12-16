@@ -4329,3 +4329,62 @@ Dál platí samostatná kontrola obnovy přístupu v režimu Google Testing.
 - Skutečná Terra zpracovala jediné smyšlené přání a vytvořila český návrh.
 - Místní WebKit ověřil filtr, převzetí, podpis, odmítnutí přepisu, uložení a zamčení.
 - Syntetické testy pokrývají čas, souhlas, výpadek, restart, šifrování a souběh.
+
+## 2026-12-15 22:32 CET — Pošta Samanthy, osobní upozornění a rodinné odpovědi
+
+**Hotovo**
+
+P2+ vydáno a zapnuto. Lokální P3 přidává soukromé upozornění, přehled
+návrhů, samostatné odesílání a výjimku pro ověřené rodinné zprávy.
+
+**Rozhodnutí**
+
+Rodinná odpověď má vždy jednu kopii vlastníkovi. Aktivně ho přizvat
+jen pro osobní odpověď či spolupráci. Pro náročné úkoly je nově ve hře
+ChatGPT s přílohami. Do vyjasnění cesty zůstávají úkoly v přehledu.
+
+**Další krok**
+
+Před aktivací ověřit vydání, nový souhlas Googlu a přesné čtyři adresy.
+Při nejasném stavu příjem ověřit, neopakovat přenos.
+
+**Navrhované další kroky**
+
+Na smyšleném dokumentu ověřit cestu k ChatGPT i bezpečný návrat výsledku.
+Žádný soukromý soubor při vývoji nepředán.
+
+**Technický důkaz**
+
+- Luna potvrdila ebef172c, 163 testů a 5 kontrol, Terra zapnuta v 22:14 CET.
+- WebKit s náhradou Gmailu ověřil adresy, kopii, zrušení, potvrzení a zamčení.
+- Skutečná Terra odlišila syntetický úkol s tabulkou bez pokusu o odpověď.
+- Syntetické testy ověřily výpadek, změnu kopie a jednorázové podání.
+
+## 2026-12-15 22:55 CET — Pošta Samanthy, potvrzení příjmu
+
+**Hotovo**
+
+Místně lze zapnout potvrzení přímých zpráv i od nových pisatelů. U úkolu
+Samantha přislíbí zaslání informací nebo řešení. Úkol zůstane otevřený.
+
+**Rozhodnutí**
+
+Terra rozpoznává obsah. Potvrzení příjmu má vlastní stav. U rodiny se
+zachová kopie, mimo ni odejde pouze pevný text. Automaty a neověřené zprávy
+se přeskočí. Přijetí úkolu samo nepovoluje přístup k souborům ani předání.
+
+**Další krok**
+
+Po vydání ověřit Google oprávnění k odeslání na účtu Samanthy.
+
+**Navrhované další kroky**
+
+Ověřit rodinné adresy, skutečné kontrolní vlákno a cestu zpracování příloh
+přes ChatGPT. Zatím je potřeba slíbené výsledky vyřídit ručně.
+
+**Technický důkaz**
+
+- Skutečná Terra správně vyhodnotila čtyři smyšlené zprávy. WebKit ověřil
+  odmítnutí, zapnutí a vypnutí volby, otevřený úkol i zamčení.
+- Simulovaný Gmail ověřil oddělené potvrzení a výsledek ve stejném vlákně,
+  rodinnou kopii, kontrolu po výpadku a ochranu před opakováním.

@@ -1,3 +1,9 @@
+## 2026-12-15 22:32 CET — Pokračování samostatné Pošty Samanthy
+
+P2+ je vydaná a aktivní. Místní P3 přidává upozornění a odpovědi pouze
+pro tuto schránku. Stávající poštovní služba i centrální role jsou beze změn.
+ChatGPT s přílohami čeká na rozhodnutí. Viz handoff a TVBCP project-cockpit.
+
 ## 2026-12-15 22:02 CET — Samostatné čtení Gmailu Terrou
 
 Pošta Samanthy P2+ sdílí schválenou modelovou roli continuous_email.

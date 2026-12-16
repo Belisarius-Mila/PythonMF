@@ -11,11 +11,11 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from . import MailError, SCOPE
 
 
-def authorization_url(client_id, redirect, verifier, state):
+def authorization_url(client_id, redirect, verifier, state, *, scope=SCOPE):
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     return "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
         "client_id": client_id, "redirect_uri": redirect, "response_type": "code",
-        "scope": SCOPE, "access_type": "offline", "prompt": "select_account consent",
+        "scope": scope, "access_type": "offline", "prompt": "select_account consent",
         "code_challenge": challenge, "code_challenge_method": "S256", "state": state,
     })
 
@@ -32,7 +32,7 @@ def validate_callback(path, state, deadline):
     return params["code"][0]
 
 
-def authorize(client_id, cancelled, opener=webbrowser.open):
+def authorize(client_id, cancelled, opener=webbrowser.open, *, scope=SCOPE):
     verifier, state = secrets.token_urlsafe(64), secrets.token_urlsafe(32)
     deadline = time.monotonic() + 180
     result = {"error": "state"}
@@ -70,7 +70,7 @@ def authorize(client_id, cancelled, opener=webbrowser.open):
         server.timeout = 0.3
         authority = f"127.0.0.1:{server.server_port}"
         redirect = f"http://{authority}/callback"
-        if cancelled() or not opener(authorization_url(client_id, redirect, verifier, state)):
+        if cancelled() or not opener(authorization_url(client_id, redirect, verifier, state, scope=scope)):
             raise MailError("consent")
         while not cancelled() and time.monotonic() < deadline:
             # A timeout isn't a request. Consume at most one TCP connection.
