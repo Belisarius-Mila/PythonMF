@@ -1,5 +1,20 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
+## Skupiny bez názvu, místní změna 16. 12. 2026
+
+Některé skupiny nemají ve WhatsAppu uložený název. Pro pokyn v chatu
+použij jejich spárovaný alias. SDK ověří databázi, identifikátor skupiny,
+vazbu na konkrétní chat a otisk aktivních členů. Při stejném složení
+dvou bezejmenných skupin či chybějící identitě člena se zastaví.
+Po přejmenování nebo změně členů je nutné skupinu znovu ověřit.
+
+Místní alias se zobrazuje v náhledu. Adaptér musí najít jednoznačný
+řádek s přesným identifikátorem skupiny. U skupiny bez názvu navíc
+porovná neprázdný titul vybraného řádku s hlavičkou otevřeného chatu.
+Jestliže WhatsApp tyto údaje nezpřístupní, odeslání se zastaví.
+U pojmenovaných skupin nadále vyžaduje shodu s uloženým názvem.
+Každá další skupina potřebuje vlastní souhlas.
+
 ## Nastavení dalších příjemců, místní změna 16. 12. 2026
 
 V oddílu **Komu může Samantha psát** najdi příjemce a zvol **Upravit**.

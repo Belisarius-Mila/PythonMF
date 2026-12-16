@@ -206,8 +206,11 @@ class PersonalWhatsAppSender:
                      'expires_at':row['expires'],'request_id':data['request_id'],
                      'generation':config['generation'],'digest':row['digest']}
             if group:
-                payload['group'] = body['recipient']['display_name']
-                payload['group_id'] = config['wa_search'][body['recipient']['contact_id']]['jid']
+                cid = body['recipient']['contact_id']
+                # Empty means a verified group without a subject. Never pass
+                # its local display alias to the adapter as a search term.
+                payload['group'] = config['wa_send']['recipients'][cid]['group']['title']
+                payload['group_id'] = config['wa_search'][cid]['jid']
             else:
                 payload['phone'] = body['recipient']['phone']
             if items:

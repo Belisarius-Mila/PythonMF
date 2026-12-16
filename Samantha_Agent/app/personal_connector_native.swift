@@ -74,6 +74,22 @@ func setText(_ e:AXUIElement,_ value:String)throws {
 }
 func digits(_ s:String)->String{s.filter{$0.isNumber}}
 func privateRoot()->URL {URL(fileURLWithPath:CommandLine.arguments[0]).standardizedFileURL.deletingLastPathComponent().deletingLastPathComponent()}
+// An empty subject is never a display-name match. Only a pinned, untitled
+// group may use its local alias for the human preview.
+func groupBinding(_ subject:String,_ rule:[String:Any],_ recipient:[String:Any],_ alias:String?)->Bool {
+ guard let stored=rule["title"] as? String,stored==subject,
+       let display=recipient["display_name"] as? String,!uiName(display).isEmpty else{return false}
+ if subject.isEmpty {
+  return rule["untitled"] as? Bool==true && display==alias && recipient["alias"] as? String==alias
+     && (rule["members"] as? Int ?? 0)>0 && (rule["binding"] as? String)?.count==64
+ }
+ return rule["untitled"]==nil && display==subject
+}
+func groupHeader(_ subject:String,_ header:String,_ rowTitle:String)->Bool {
+ guard !uiName(header).isEmpty else{return false}
+ if subject.isEmpty {return !ownTitle(header) && rowTitle==header}
+ return subject==header
+}
 func valid(_ p:Payload)throws {
  guard Date().timeIntervalSince1970<p.expires_at,p.text.unicodeScalars.count<=4096,
        (p.phone == nil) != (p.group == nil) else{throw Stop.changed}
@@ -128,7 +144,8 @@ func valid(_ p:Payload)throws {
   guard let jid=p.group_id,group?["kind"] as? String=="group",group?["jid"] as? String==jid,
         group?["nonce"] as? String==recipient["revision"] as? String,
         rule?["revision"] as? String==recipient["revision"] as? String,
-        (rule?["group"] as? Dict)?["title"] as? String==p.group,recipient["display_name"] as? String==p.group
+        let subject=p.group,let pin=rule?["group"] as? Dict,
+        groupBinding(subject,pin,recipient,group?["alias"] as? String)
         else{throw Stop.changed}
  }
  var required=Set<String>()
@@ -416,8 +433,13 @@ func execute(_ p:Payload)throws {
   let row=try one(elements(app)){node in
    guard string(node,kAXRoleAttribute)==kAXRowRole else{return false}
    let subtree=walk(node)
-   return subtree.contains{string($0,kAXIdentifierAttribute)==jid} &&
-          subtree.contains{string($0,kAXTitleAttribute)==title || string($0,kAXValueAttribute)==title}
+   guard subtree.contains(where:{string($0,kAXIdentifierAttribute)==jid}) else{return false}
+   if title.isEmpty {
+    // Match the exact group identifier on the row itself, never a message,
+    // a guessed list of members or the local alias.
+    return string(node,kAXIdentifierAttribute)==jid && !uiName(string(node,kAXTitleAttribute)).isEmpty
+   }
+   return subtree.contains{string($0,kAXTitleAttribute)==title || string($0,kAXValueAttribute)==title}
   }
   try press(row);uiTick()
  }
@@ -440,13 +462,15 @@ func execute(_ p:Payload)throws {
   if let jid=p.group_id {
    let selected=try one(elements(app)){string($0,kAXRoleAttribute)==kAXRowRole &&
         attr($0,kAXSelectedAttribute) as? Bool==true && walk($0).contains{string($0,kAXIdentifierAttribute)==jid}}
-   guard header==p.group,attr(selected,kAXSelectedAttribute) as? Bool==true else{throw Stop.changed}
+   guard let subject=p.group,groupHeader(subject,header,string(selected,kAXTitleAttribute)),
+         !subject.isEmpty || string(selected,kAXIdentifierAttribute)==jid else{throw Stop.changed}
   }
  }
  try verifyGroup()
  let priorCells=elements(app).filter{string($0,kAXIdentifierAttribute)=="WAMessageBubbleTableViewCell"}
  let before=Set(priorCells.map{label($0)})
  try valid(p)
+ try verifyGroup()
  let editor:AXUIElement
  if let file=p.file {
   editor=try attach(app,p,file)

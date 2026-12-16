@@ -317,6 +317,18 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         self.assertTrue(marker)
         sandbox=self.base/'identity.swift'
         sandbox.write_text(helpers+r'''
+let unnamed:[String:Any]=["title":"","untitled":true,"members":3,"binding":String(repeating:"0",count:64)]
+let preview=["display_name":"Local","alias":"Local"]
+precondition(groupBinding("",unnamed,preview,"Local"))
+precondition(!groupBinding("",unnamed,preview,"Other"))
+precondition(!groupBinding("Local",unnamed,preview,"Local"))
+precondition(!groupBinding("",["title":""],preview,"Local"))
+precondition(groupBinding("Real",["title":"Real"],["display_name":"Real"],"Local"))
+precondition(!groupHeader("","",""))
+precondition(!groupHeader("","Generated","Different"))
+precondition(!groupHeader("","Moje poznámky (Vy)","Moje poznámky (Vy)"))
+precondition(groupHeader("","Generated","Generated"))
+precondition(!groupHeader("Real","Other","Other"))
 let number="+12025550123"
 let other="+12025550124"
 let row="\u{2068}Test\u{2069} (\u{200e}Vy), Moje poznámky"
@@ -1077,6 +1089,73 @@ class SearchHistoryTests(unittest.TestCase):
             self.db.commit()
             with self.assertRaises(ConnectorError):send()
             sink.assert_called_once()
+
+    def test_untitled_group_pins_roster_and_keeps_alias_out_of_adapter(self):
+        from app.personal_connector_actions import PersonalConnectorActions
+        from app.personal_connector_policy import control
+        self.group_fixture()
+        self.grant()
+        gid=self.wa.state()['search_groups'][0]['group_id']
+        actions=PersonalConnectorActions(self.connector)
+        def send(rid):
+            return actions.send_whatsapp('Team',text='Čau 🙂',request_id=rid,intent='send_now')
+        with self.assertRaises(ConnectorError):
+            send(request_id())
+        control(self.wa,dict(action='wa_permission',mode='auto',recipient_id=gid,allow=['text'],
+                             confirmed=True,request_id=request_id()))
+        control(self.wa,dict(action='wa_master',enabled=True,confirmed=True,request_id=request_id()))
+        draft=self.wa.prepare(gid,'test',[],request_id())
+        self.assertEqual(draft['recipient']['display_name'],'Team')
+        self.assertEqual(draft['recipient']['members'],3)
+        self.assertNotIn('@g.us',json.dumps(draft))
+        sink=Mock(return_value={'state':'sent','verified':True})
+        with patch('app.personal_connector_send.NativeWhatsAppTransport',return_value=sink):
+            rid=request_id()
+            self.assertEqual(send(rid)['state'],'sent')
+            self.assertEqual(send(rid)['state'],'sent')
+            payload=sink.call_args.args[0]
+            self.assertEqual((payload['group'],payload['group_id']),('','12345-67@g.us'))
+            self.assertEqual(payload['requirements'],['autonomous','group'])
+            self.assertNotIn('Team',json.dumps(payload))
+            self.db.execute("UPDATE ZWAGROUPMEMBER SET ZMEMBERJID='99999@lid' WHERE Z_PK=12")
+            self.db.commit()
+            with self.assertRaises(ConnectorError) as changed:
+                send(request_id())
+            self.assertEqual(changed.exception.code,'CONTACT_CHANGED')
+            self.db.execute("UPDATE ZWAGROUPMEMBER SET ZMEMBERJID='12346@lid' WHERE Z_PK=12")
+            self.db.execute("UPDATE ZWACHATSESSION SET ZPARTNERNAME='Renamed' WHERE Z_PK=3")
+            self.db.commit()
+            with self.assertRaises(ConnectorError) as renamed:
+                send(request_id())
+            self.assertEqual(renamed.exception.code,'CONTACT_CHANGED')
+            sink.assert_called_once()
+
+    def test_untitled_group_rejects_duplicate_roster_missing_or_ambiguous_members(self):
+        from app.personal_connector_policy import control
+        self.group_fixture()
+        self.grant()
+        gid=self.wa.state()['search_groups'][0]['group_id']
+        def reject():
+            with self.assertRaises(ConnectorError) as problem:
+                control(self.wa,dict(action='wa_permission',mode='auto',recipient_id=gid,allow=['text'],
+                                     confirmed=True,request_id=request_id()))
+            self.assertEqual(problem.exception.code,'AMBIGUOUS_CONTACT')
+            self.assertNotIn(gid,self.wa.state()['send_policy']['recipients'])
+        for value in (None,'12345@lid','invalid'):
+            self.db.execute("UPDATE ZWAGROUPMEMBER SET ZMEMBERJID=? WHERE Z_PK=12",(value,))
+            self.db.commit()
+            reject()
+        self.db.executescript("""
+            UPDATE ZWAGROUPMEMBER SET ZMEMBERJID='12346@lid' WHERE Z_PK=12;
+            UPDATE ZWACHATSESSION SET ZPARTNERNAME=NULL WHERE Z_PK=4;
+            UPDATE ZWAGROUPMEMBER SET ZISACTIVE=0 WHERE ZCHATSESSION=4;
+            INSERT INTO ZWAGROUPMEMBER SELECT Z_PK+100,4,1,ZMEMBERJID,NULL,NULL
+                FROM ZWAGROUPMEMBER WHERE ZCHATSESSION=3 AND ZISACTIVE=1;
+        """)
+        reject()
+        self.db.execute("UPDATE ZWACHATSESSION SET ZPARTNERNAME='Same' WHERE Z_PK IN (3,4)")
+        self.db.commit()
+        reject()
 
     def test_group_scope_author_history_date_and_global_limit(self):
         self.group_fixture()

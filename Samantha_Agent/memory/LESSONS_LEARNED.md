@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-155 — WhatsApp může zobrazovat skupinu bez uloženého názvu
+
+- **Problém.** Vyhledávání spárované skupiny funguje, ale nastavení odesílání vrací AMBIGUOUS_CONTACT při prázdném předmětu.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 16122026
+- **Řešení.** Ověřit přesnou vazbu skupiny na úložiště, identifikátor chatu a členy. Pro bezejmennou skupinu odmítnout neúplný nebo nejednoznačný seznam členů. Místní alias neslouží k výběru řádku v aplikaci.
+- **Ověření.** Nastavení oprávnění ověřeno na dvou reálných skupinách v izolovaném úložišti. Odesílání v aplikaci se netestovalo.
+
 ### LL-154 — Vlastní chat ve WhatsAppu na Macu
 
 - **Problém.** Karta vlastního chatu neukazuje číslo. Aplikace může ohlásit úspěch akce, i když panel zůstane otevřený.

@@ -3502,3 +3502,24 @@ zaměření nebo nejisté identitě se zastaví. Pro další příjemce určit
 konkrétní rozsah souhlasu. K přejímce je nutná samostatně odsouhlasená
 zkouška skutečného odeslání a ověření výsledku. Vlastní zpráva bez
 potvrzení stavu nestačí. Nejisté odeslání se nesmí opakovat.
+
+## 2026-12-16 16:12 CET — WhatsApp, skupiny bez předmětu
+
+**Stav**
+Po schválení čistého textu pro obě stávající skupiny přijala běžící
+verze 0.8.0 nastavení u jedné z nich. Druhou odmítla kvůli prázdnému
+předmětu. Přímé kontakty a oprávnění k přílohám zůstaly beze změny.
+Místní oprava rozlišuje uložený alias a název ve WhatsAppu. Nemění
+skupiny ani databáze WhatsAppu.
+
+**Ověření**
+Na skutečných metadatech obou spárovaných skupin prošla izolovaná
+zkouška povolení textu a odmítnutí příloh. Kontroly nad umělými daty
+odmítly nejednoznačné členství, změnu složení, přejmenování a chybnou
+hlavičku. Swift se sestavil. Žádné skutečné odeslání ani přejímka.
+
+**Rizika a další krok**
+Po samostatném vydání konektoru znovu ověřit cílovou identitu, uložit
+chybějící schválenou volbu v místním Cockpitu a zkontrolovat obě
+oprávnění. Fyzicky ověřit dostupnost identifikátoru skupiny a názvu
+řádku v rozhraní Macu. Dokud chybí přejímka, odesílání zůstává uzavřené.

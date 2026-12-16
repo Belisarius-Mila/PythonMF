@@ -1,5 +1,6 @@
 """Local-only WhatsApp grants. A search grant never grants permission to send."""
 import json
+import re
 import secrets
 
 from app.personal_connector import ConnectorError, _photo_mapping
@@ -27,11 +28,26 @@ def _group(grant):
         if identity["store"] != grant["store"] or any(
                 grant.get(k) != v for k, v in verify_group(db, grant["jid"]).items()):
             deny("CONTACT_CHANGED")
-        matches = [(token, title, members) for token, jid, title, members
-                   in candidates(db, identity["store"]) if jid == grant["jid"]]
-        if len(matches) != 1 or not matches[0][1]:
+        matches, unnamed = [], []
+        for token, jid, title, members in candidates(db, identity["store"]):
+            if jid == grant["jid"]:
+                matches.append((token, title, members))
+            if title is None or title == "":
+                unnamed.append(frozenset(row[1] for row in members))
+        if len(matches) != 1:
             deny("AMBIGUOUS_CONTACT")
         token, title, members = matches[0]
+        if title is None or title == "":
+            # A local alias is not a WhatsApp subject. Require the exact store,
+            # chat and JID above, plus one distinct, nonempty active roster.
+            roster = frozenset(row[1] for row in members)
+            if (not roster or len(roster) != len(members) or unnamed.count(roster) != 1
+                    or any(not isinstance(j, str) or not re.fullmatch(r"[0-9]{1,24}@(?:lid|s\.whatsapp\.net)", j)
+                           for j in roster)):
+                deny("AMBIGUOUS_CONTACT")
+            return {"title": "", "untitled": True, "members": len(members), "binding": token}
+        if not isinstance(title, str) or not title.strip():
+            deny("AMBIGUOUS_CONTACT")
         if db.execute("""SELECT count(*) FROM ZWACHATSESSION
                          WHERE ZPARTNERNAME=? AND ZREMOVED=0 AND ZHIDDEN=0""", (title,)).fetchone()[0] != 1:
             deny("AMBIGUOUS_CONTACT")
@@ -109,7 +125,7 @@ def recipient(con, config, cid):
         if current != rule.get("group"):
             deny("CONTACT_CHANGED")
         result = {"contact_id": cid, "revision": group["nonce"], "alias": group["alias"],
-                  "display_name": current["title"], "kind": "group", "members": current["members"]}
+                  "display_name": current["title"] or group["alias"], "kind": "group", "members": current["members"]}
     if rule.get("mode") == "blocked":
         deny()
     if rule and result["revision"] != rule["revision"]:

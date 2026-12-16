@@ -42,6 +42,7 @@
 
 - 2026-12-03 09:27 CET — UcitelFrancouzstiny: skutečný starý pending2.12.20:51 unknown bez modelového journalu; přesný historický důvod není uložený. Lokálně opravené meze čekání, GET recovery během busy, původní zadání i čerstvému browseru, explicitní abandon fence a preflight journal.54 Python včetně20 Node PASS; Safari synteticky až do nové lekce/historie bez replay. Main/runtime beze změny, bez nového modelu/p+n. Handoff/TVBCP project-ucitel-francouzstiny, projects/ucitel_francouzstiny.md; autorita private/french_tutor_recovery_20261203/completion.json.
 
+- 2026-12-16 16:12 CET — [Osobní konektor](projects/personal_connector.md) má místní opravu pro skupiny bez názvu. Živý souhlas pro text uložen u jedné ze dvou skupin. Zbývá vydání, druhý souhlas a ověření adaptéru.
 - 2026-12-16 16:01 CET — [Osobní konektor](projects/personal_connector.md) 0.8.0 vydán na Macu a v soukromém MCP. Lokálně přehled jednotlivých příjemců a ověřená kontrola vlastního chatu bez odeslání. Přejímka odesílání čeká. [Postup](technical/personal_connector_whatsapp.md).
 - 2026-12-16 14:25 CET — [Osobní konektor](projects/personal_connector.md) 0.8.0 ve vývoji. Souhlasy pro WhatsApp, ověřené přílohy a ochrana při restartu. Bez aktivace a reálných zpráv. [Vzdálený provoz](technical/personal_connector_sdk_relay.md).
 - 2026-12-16 13:40 CET — Osobní konektor 0.7.0. Text, fotografie nebo obojí. Místní potvrzení zůstává povinné. Testy bez skutečného odeslání. Přejímka adaptéru čeká. Viz [projekt](projects/personal_connector.md).
