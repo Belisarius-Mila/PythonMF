@@ -3754,3 +3754,115 @@ import původní přílohy v původním chatu. Bez dostupné reference
 skončit a sdělit diagnostic.reason. Žádné automatické opakování,
 žádná náhrada souboru ani odeslání textu. Přejímka odesílání příloh
 zůstává samostatná. Podrobnosti viz personal_connector_sdk_relay.md.
+
+## 2026-12-16 22:33 CET — Příjem fotografie z ChatGPT a kontrola WhatsAppu
+
+**Hotovo**
+Obrázek dorazil z ChatGPT do SDK. Při jediném povoleném testu do vlastního
+chatu se odeslání nespustilo. Na Macu je ověřena nová lokální kontrola
+připravenosti chatu, která končí ještě před výběrem souboru.
+
+**Rozhodnutí**
+Povolit fotografie až po průkazné fyzické zkoušce. Souhlas platil pro jeden
+test do vlastního chatu. Tento pokus se nebude opakovat.
+
+**Další krok**
+Pro novou přejímku opraveného adaptéru získat samostatný souhlas.
+
+**Navrhované další kroky**
+Před aktivací ověřit náhled, přesný popisek, shodu bajtů v historii
+a zachování funkčního textového režimu.
+
+**Technický důkaz**
+Účtenka importu souhlasila s návrhem. Chybí ověření příloh. U testu
+send_attempted=false a žádná nová odchozí zpráva. Kontrola načtení chatu
+prošla na Macu za 2,67 s, následovalo ověření vlastního účtu. Odvolání
+oprávnění v izolovaném testu znemožnilo přijetí připravené fotografie.
+
+## 2026-12-16 22:39 CET — Výsledek druhé zkoušky ve vlastním chatu
+
+**Hotovo**
+Opravený adaptér se při ověřování kontaktu zastavil před vložením přílohy.
+Kontrola nezjistila žádnou novou odchozí zprávu. Fotografii nelze zatím
+automaticky odeslat, textový režim se nezměnil.
+
+**Rozhodnutí**
+Samostatný souhlas platil pouze pro druhou zkoušku ve vlastním chatu.
+
+**Další krok**
+Prověřit předvídatelnost výběru kontaktu bez jakéhokoli odesílání.
+
+**Navrhované další kroky**
+Při dalším vývoji odlišit neúspěšný výběr od chybějícího zaměření macOS.
+
+**Technický důkaz**
+Jedno zavolání nové binárky, send_attempted=false. Samostatná kontrola
+identity bez odesílací funkce prošla, přejímka příloh zůstala vypnutá.
+
+## 2026-12-17 06:23 CET — Kontrola vlastního chatu i při minimalizaci
+
+**Hotovo**
+Na Macu se podařilo opakovaně ověřit vlastní kontakt i po obnovení
+minimalizovaného okna. Adaptér také rozliší chybějící zaměření od neúčinného
+výběru. Běžící verze a oprávnění zůstaly zachované.
+
+**Rozhodnutí**
+Použít jediný stisk ověřeného řádku, potvrdit přechod a totožnost kontaktu.
+Při nejasném výsledku neopakovat stisk.
+
+**Další krok**
+Před novým fyzickým testem fotografie vyžádat samostatný souhlas.
+
+**Navrhované další kroky**
+Při případné přejímce ověřit náhled, přesný popisek a shodu souboru
+v jediném novém odchozím záznamu. Zachovat přejatý textový adaptér.
+
+**Technický důkaz**
+Pět ověření identity, dvě po minimalizaci. Samostatná kontrola sestaveného
+adaptéru potvrdila nulový počet odeslání. Prošlo 19 cílených testů.
+
+## 2026-12-17 06:34 CET — Dokončení jednoho otevřeného náhledu
+
+**Hotovo**
+Ověřeno jediné odeslání zkušebního PNG s popiskem do vlastního chatu.
+Záhlaví v náhledu chybělo. Původní automat skončil unknown, poslední stisk
+byl na pokyn vlastníka samostatný. Kontrola příjemce v náhledu i vyhodnocení
+úplného jména dokumentu jsou opravené lokálně.
+
+**Rozhodnutí**
+Samostatnou účtenku nepočítat jako přejímku automatiky. Při nejasném
+výsledku nikdy automaticky neopakovat odeslání.
+
+**Další krok**
+Případnou další skutečnou zkoušku omezit na nový samostatný souhlas.
+
+**Navrhované další kroky**
+Ověřit automatický průchod bez pomoci a samostatně posoudit kontakty,
+u nichž náhled nezobrazí ověřitelné číslo. Neměnit přejímku textů.
+
+**Technický důkaz**
+Před stiskem nula nových zpráv, po něm jediná s přesným souborem,
+časem odeslání a popiskem. Ověřena shoda SHA-256 a zamítnutí odlišného
+popisku. Doručení ani přečtení nejsou doložené.
+
+## 2026-12-17 20:22 CET — První automatické odeslání zkušebního obrázku
+
+**Hotovo**
+Obrázek s popiskem odešel do vlastního chatu bez ručního zásahu.
+SDK ověřilo odeslání a obsah z historie aplikace WhatsApp.
+
+**Rozhodnutí**
+Samostatný souhlas platil pro jeden test. Provozní adaptér a oprávnění
+zůstaly beze změny. Výsledek neprokazuje doručení ani přečtení.
+
+**Další krok**
+Před případným vydáním prověřit časovou rezervu a vázání dalších příjemců.
+
+**Navrhované další kroky**
+Odděleně ověřit úplnou cestu z iPhonu včetně přenosu skutečného souboru.
+Čtvrtý test už neopakovat.
+
+**Technický důkaz**
+Jeden nový odchozí dokument, shodný název, velikost, SHA-256 a popisek.
+Automatické vyhodnocení historie změnilo unknown na sent bez opakování.
+Lokální zkouška se simulovaným stažením trvala od spuštění adaptéru 57,2 s.

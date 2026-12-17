@@ -1,5 +1,90 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Kontrola vlastního kontaktu na WhatsAppu 26.49.74
+
+Při otevření jediného minimalizovaného okna může NSWorkspace hlásit správný
+proces, ale čtení systémového AXFocusedApplication vrátí noValue. Objekt
+vrácený spolu s chybou se nepoužívá. Pouze obnovení konkrétního jediného
+minimalizovaného okna může proběhnout i v tomto stavu. Je třeba ověřit aplikaci,
+její aktivitu v systému i AX, PID okna, chybějící dialog a odemčenou relaci.
+Před další interakcí musí systém i Accessibility shodně potvrdit zaměření.
+
+Při výběru vlastního čísla mají vnořené tlačítko a jeho nadřazený řádek
+stejné PickerView_ContactCell. Zkouška prokázala, že AXPress na tlačítku
+může skončit úspěchem a výběr přesto zůstane otevřený. Dvě shodná čtení
+musí najít stejný jediný výsledek ve správné sekci se shodou vlastní identity,
+čísla ve vyhledávacím poli a viditelných aktivních prvků. Stisknout pouze
+řádek, jednou. Poté kontrolovat zavření výběru, stabilní vlastní chat,
+prázdný editor a kartu kontaktu. Nesmí následovat druhý stisk ani výběr
+podle názvu samotného.
+
+Lokální kontrola a soukromá účtenka před zahájením odesílání rozlišují
+selection_focus, selection_rejected, selection_no_effect a selection_return.
+Do výstupu MCP se nedoplňují kontakty, obsah UI ani důvod ze surového výstupu
+programu. Přechod do unknown a zákaz opakování zůstaly beze změny.
+Kontrola --check-self se spouští bez příloh a zpráv. Při úspěchu vyžadovat
+self_verified=true a sends_performed=0. Nezapisovat tím přejímku odesílání.
+
+## Přejímka fotografie a přechod mezi chaty na Macu
+
+Na WhatsAppu 26.49.74 krátce po otevření cíle existovalo záhlaví, ale při
+následujícím dotazu chyběl editor. Až později byla obě pole současně viditelná.
+Lokální readyChat čeká na dvě po sobě jdoucí shodná čtení záhlaví a prázdného
+editoru. Ztráta popředí či rozpracovaná zpráva přeruší operaci. Samotné
+čekání nesmí opakovat navigaci ani akci. Příjemce se nadále ověřuje samostatně.
+Při AXError.noValue se prázdný obsah uzná jen s nulovým počtem znaků.
+Před výběrem souboru se ověřuje i stejný editor. Nativní validace kontroluje
+také aktuální oprávnění a generaci zdroje chatgpt u fotografie.
+
+Při přejímce používat samostatný profil s jediným ověřeným vlastním kontaktem,
+jedním syntetickým obrázkem a přesným popiskem. Jednorázová značka na Macu
+musí předcházet volání. Zkouška z 16. 12. 2026 skončila před odesláním.
+Nesmí se automaticky opakovat. Zkouška přechodu bez přílohy ani shoda
+importu neudělují právo vytvořit doklad o úspěšném odeslání. Přejímka
+vyžaduje skutečný náhled, správný popisek a ověřené odeslání téže přílohy.
+Doklad je vázaný na konkrétní binárku a verzi WhatsAppu. Nové sestavení
+nesmí přepsat funkční textový adaptér bez vlastního ověření.
+
+Druhá zkouška s lokálním sestavením c4d0c2999f99 skončila ve výběru
+vlastního kontaktu před výběrem souboru. Záznam o odeslání nevznikl.
+Oddělená sonda bez odesílacího kódu zachytila při neúspěchu nulový PID
+aktivní aplikace v Accessibility při současném WhatsAppu v popředí.
+Při úspěšném ověření samotné identity se shodovaly oba signály.
+Nepřebírat souhlas ze zkoušky, nevynucovat zaměření a nic znovu neposílat.
+
+## Náhled dokumentu a doklad o odeslání na WhatsAppu 26.49.74
+
+V náhledu dokumentu záhlaví konverzace zmizí. Před otevřením je třeba
+ověřit účet, příjemce a okno. Lokální adaptér váže náhled na stejné
+jediné okno v popředí, jediného příjemce, úplnou sadu názvů, editor
+popisku a konkrétní tlačítko Odeslat. Vlastní účet se musí předem ověřit
+přes profil, výběr a kartu kontaktu. Až poté lze přijmout údaj Vy.
+U jiného přímého chatu vyžaduje tato větev úplné odpovídající číslo.
+Samotné jméno ani název skupiny při skrytém záhlaví nestačí. Po zápisu
+popisku obnovit kontrolu obsahu, identity ovládacích prvků a oprávnění.
+
+Při třetí fyzické zkoušce zůstalo otevřené původní potvrzení. Po výslovném
+pokynu vlastníka a ověření nulového počtu nových zpráv, totožné kopie
+souboru i cíle byl tento náhled dokončen jediným samostatným stiskem.
+Výsledek zůstal oddělený od původní účtenky unknown. Takové dokončení
+není automatické opakování ani postup pro worker. Worker smí po nejasném
+výsledku jen znovu číst důkazy. Žádná nová přejímka adaptéru nevznikla.
+
+V dokumentu typu 8 v historii byl celý název v ZAUTHORNAME, kmen souboru
+v ZTEXT a přesný popisek v ZTITLE. Bez potvrzeného plného jména se kmen
+nikdy nepřijímá. Starší rozložení se zachovaným plným jménem a bez
+ZAUTHORNAME je podporované. Vždy vyžadovat jedinou úplnou dávku ve správné
+konverzaci a časovém okně i shodu bajtů podle SHA-256. Stav odeslání
+v databázi nedokládá doručení ani přečtení.
+
+Čtvrtá zkouška 17. 12. 2026 v izolovaném profilu potvrdila automatický
+stisk Odeslat pro jediný PNG s popiskem do vlastního chatu. V historii
+vznikl dokument po 42,2 s od spuštění adaptéru. Rozhraní vrátilo unknown
+po 57,2 s, SDK z historie doložilo sent bez druhého pokusu. Zkouška
+použila limit 65 s. Provozní transport má 60 s, tedy malou časovou rezervu.
+Při zkoušce bylo simulované stažení bajtů, fyzické odeslání bylo skutečné.
+Nevznikla provozní přejímka pro jiné kontakty ani pro další typy příloh.
+
 ## Ověření původu při střídání serverů v MCP 0.9.7
 
 Při diagnostice z 16. 12. 2026 odpovídá nový otisk jménu regionálního

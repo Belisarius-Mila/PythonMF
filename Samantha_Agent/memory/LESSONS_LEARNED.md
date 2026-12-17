@@ -58,6 +58,8 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - **Řešení.** Porovnat původní účtenku, jediný nový odchozí záznam v autorizovaném chatu, čas a přesný obsah. Doručení či přečtení tvrdit pouze se samostatným dokladem. Při nejistotě číst stav stejného požadavku. Opravenou účtenku lze předat přes send-status bez opakování zprávy.
 - **Ověření.** Živý operation_status potvrdil změnu unknown na sent a delivered. Syntetická zkouška opožděného záznamu přes restart doložila jediné volání odesílače.
 
+- **Doplnění 17. 12. 2026 k dokumentům.** U ověřeného PNG v aplikaci 26.49.74 bylo celé jméno v ZAUTHORNAME, základ bez přípony v ZTEXT a popisek v ZTITLE. Ověřit všechna tři pole, přesnou velikost a SHA-256. Samotný základ jména nikdy nestačí. Na skutečné příloze prošla shoda a selhal změněný popisek.
+
 ### LL-157 — Odesílací adaptér WhatsAppu a potvrzení textu
 
 - **Problém.** GUI_UNAVAILABLE může znamenat chybějící přejímku. Viditelná změna AXValue sama v aplikaci WhatsApp 26.49.74 nemusí aktivovat Odeslat.
@@ -65,6 +67,10 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - **Řešení nalezeno.** 16122026
 - **Řešení.** Nejdřív prověřit doklad pro konkrétní otisk, verzi a režim. Po ověření příjemce vložit čistý text do prázdného zaměřeného pole a znovu porovnat bajty. Pokud stav ukazuje jen seznam chatů, vyžadovat současně nový odeslaný záznam stejnému příjemci.
 - **Ověření.** Průchod bez koncového stisku odhalil neaktivní editor. Po samostatném povolení proběhlo jediné odeslání do vlastního chatu. Shoda účtenky, stavu aplikace a historie. Při nejistotě číst původní operaci.
+
+- **Doplnění 16. 12. 2026 k načítání chatu.** Po otevření adresy WhatsAppu může na okamžik zůstat staré záhlaví a zároveň chybět editor. Čekat pouze čtením na shodu obou prvků ve dvou vzorcích, potom ověřit identitu kontaktu. Prázdný editor s AXError.noValue musí současně uvádět nula znaků. Ověřeno na Macu bez výběru přílohy. Přejímku odeslání tím nelze nahradit.
+
+- **Doplnění 17. 12. 2026 k výběru vlastního čísla.** Odlišit nepotvrzené zaměření od neúčinného AXPress. U jediného minimalizovaného okna nejprve ověřit vlastnictví a obnovit okno, pak vyžadovat shodu obou signálů zaměření. U ověřeného výsledku PickerView_ContactCell tlačítko uvnitř řádku potvrdilo stisk bez přechodu. Jeden stisk stabilního řádku a kontrola návratu do vlastního chatu fungovaly včetně minimalizace. Pět úspěšných kontrol identity, žádné odeslání.
 
 ### LL-156 — Kontrola upravené přílohy před vrácením
 

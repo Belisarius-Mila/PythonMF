@@ -335,6 +335,74 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         helpers=helpers.replace(root,'URL(fileURLWithPath:CommandLine.arguments[1])')
         sandbox=self.base/'identity.swift'
         sandbox.write_text(helpers+r'''
+let ownPreview="Moje poznámky (Vy)",numberPreview="+12025550129",pngPreview="Míca.png"
+func acceptsPreview(_ chips:[String],shown:[String]=[pngPreview],expected:[String]=[pngPreview],
+                    header:String=ownPreview,phone:String?=numberPreview)->Bool {
+ previewBinding(phone,header,chips,expected,shown)
+}
+precondition(acceptsPreview(["Vy"]))
+precondition(acceptsPreview(["Vy"],shown:["b.pdf",pngPreview],expected:[pngPreview,"b.pdf"]))
+precondition(acceptsPreview(["+1 202 555 0129"],header:"Fixture"))
+for chips in [[],["Vy","Vy"],["Vy","Other"],["Vy 2"],["Other"],[numberPreview]] {
+ precondition(!acceptsPreview(chips))
+}
+for files in [[],["Other.png"],[pngPreview,"b.pdf"],[pngPreview,pngPreview],["Mi\u{301}ca.png"]] {
+ precondition(!acceptsPreview(["Vy"],shown:files))
+}
+precondition(!acceptsPreview(["Vy"],shown:[],expected:[]))
+precondition(!acceptsPreview(["Vy"],header:"Fixture"))
+precondition(!acceptsPreview(["Fixture"],header:"Fixture"))
+precondition(!acceptsPreview(["+12025550120"],header:"Fixture"))
+precondition(!acceptsPreview(["Vy"],phone:nil))
+precondition(!acceptsPreview(["Vy"],phone:""))
+for state in [AppFocus.confirmed,.noValue,.other,.unavailable] {
+ for active in [true,false] {for owned in [true,false] {for single in [true,false] {
+  let allowed=canRestoreWindow(state,active:active,owned:owned,soleMinimized:single)
+  precondition(allowed == (active && owned && single && (state == .confirmed || state == .noValue)))
+ }}}
+}
+func checkPress(_ samples:[AppFocus],open:Int,expected:String?,reject:Bool=false)throws {
+ var attempts=0,reads=0,remaining=samples
+ do {
+  try selectOnce(pressRow:{
+   attempts+=1
+   if reject{throw Stop.unavailable}
+  },focus:{ remaining.isEmpty ? samples.last!:remaining.removeFirst() },
+    pickerOpen:{reads+=1;return reads<=open},tick:{})
+  precondition(expected==nil)
+ }catch{precondition(checkStage==expected)}
+ precondition(attempts == (samples.first == .confirmed ? 1:0))
+}
+try checkPress([.confirmed,.confirmed,.noValue,.confirmed],open:1,expected:nil)
+try checkPress([.confirmed],open:100,expected:"selection_no_effect")
+try checkPress([.noValue],open:0,expected:"selection_focus")
+try checkPress([.confirmed,.other,.confirmed],open:0,expected:"selection_focus")
+try checkPress([.confirmed,.unavailable],open:0,expected:"selection_focus")
+try checkPress([.confirmed],open:0,expected:"selection_rejected",reject:true)
+precondition(editorValue(.noValue,nil,0)=="")
+precondition(editorValue(.noValue,nil,nil)==nil)
+precondition(editorValue(.noValue,nil,1)==nil)
+precondition(editorValue(.cannotComplete,nil,0)==nil)
+precondition(editorValue(.success,nil,0)==nil)
+precondition(editorValue(.success,"",1)==nil)
+precondition(editorValue(.success,"",0)=="")
+precondition(editorValue(.success,"Příloha 😀",nil)=="Příloha 😀")
+// The previous header can be visible once, disappear, then be replaced.
+var frames:[String?]=["old",nil,nil,"new",nil,"new","new","unused"]
+let stable=try stableChat({ frames.removeFirst() },tick:{})
+precondition(stable=="new" && frames.count==1)
+for blocked in [false,true] {
+ var reads=0
+ do {
+  let _:String=try stableChat({
+   reads+=1
+   if blocked && reads==2 {throw Stop.changed}
+   return reads % 2 == 0 ? nil : "transient"
+  },tick:{})
+  preconditionFailure("An unstable or interrupted transition was accepted")
+ }catch Stop.changed {precondition(blocked && reads==2)}
+ catch Stop.unavailable {precondition(!blocked && reads==24)}
+}
 let unnamed:[String:Any]=["title":"","untitled":true,"members":3,"binding":String(repeating:"0",count:64)]
 let preview=["display_name":"Local","alias":"Local"]
 precondition(groupBinding("",unnamed,preview,"Local"))
@@ -431,6 +499,11 @@ sqlite3_close(db)
             self.assertEqual(t.check_self(),{'self_verified':True,'sends_performed':0})
             self.assertEqual(run.call_args.args[0],[str(t.binary),'--check-self'])
             self.assertNotIn('input',run.call_args.kwargs)
+            for stage, message in [('selection_focus','zaměření'),('selection_no_effect','zůstal otevřený'),
+                                   ('selection_rejected','nepotvrdil stisk'),('window_restore','obnovit okno')]:
+                run.return_value=check(self_verified=False,stage=stage)
+                with self.assertRaisesRegex(ConnectorError,message):
+                    t.check_self()
             for raw in (check(self_verified=False),check(sends_performed=1),check(sends_performed=False),check(self_verified=False,stage='card'),
                         SimpleNamespace(returncode=0,stdout='invalid')):
                 run.return_value=raw
@@ -438,6 +511,29 @@ sqlite3_close(db)
         with patch.object(t,'preflight',return_value={'session_ready':False}):
             self.assertCode('GUI_UNAVAILABLE',t.check_self)
         self.assertFalse((t.binary.parent/'acceptance.json').exists())
+
+    def test_picker_diagnostic_is_redacted_local_and_never_resends(self):
+        from app.personal_connector_send import NativeWhatsAppTransport, PersonalWhatsAppSender
+        self.enabled(); self.pair()
+        transport=NativeWhatsAppTransport(self.connector.private_root)
+        sender=PersonalWhatsAppSender(self.whatsapp,transport)
+        for stage in ('selection_no_effect','selection_focus','private-name',['selection_focus'],None):
+            draft=self.actions().send_whatsapp('Jana','Fixture',request_id=request_id())
+            body=dict(request_id=request_id(),confirmed=True,draft_id=draft['draft_id'],digest=draft['digest'])
+            value=dict(state='failed',send_attempted=False,stage=stage,raw='private-name')
+            with patch.object(transport,'require_ready',return_value='26.49.74'), \
+                 patch('app.personal_connector_send.subprocess.run',return_value=Mock(
+                     returncode=0,stdout=json.dumps(value))) as run:
+                result=sender.confirm_send(body)
+                self.assertEqual(sender.confirm_send(body),result)
+                run.assert_called_once()
+            self.assertEqual(result['state'],'failed')
+            self.assertFalse(result['retry_allowed'])
+            self.assertNotIn('stage',result)
+            with self.connector._db() as db:
+                raw=db.execute('SELECT result FROM wa_sends WHERE id=?',(body['request_id'],)).fetchone()[0]
+            self.assertNotIn('private-name',raw)
+            self.assertEqual(json.loads(raw).get('stage'),stage if stage in ('selection_focus','selection_no_effect') else None)
 
     def test_scoped_text_photo_multiple_documents_and_video(self):
         import shutil,subprocess

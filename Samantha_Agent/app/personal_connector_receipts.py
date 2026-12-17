@@ -5,6 +5,7 @@ record in the already authorized live conversation, never an exported chat.
 """
 import hashlib
 import math
+from pathlib import Path
 import sqlite3
 
 from app.personal_connector import ConnectorError
@@ -57,15 +58,19 @@ def _media_matches(db, rows, body, grant):
     if len(expected) != len(items):
         return False
     folders = media_folders(body['recipient']['phone'], grant)
+    # 26.49.74 can store a document's basename without its extension in
+    # ZTEXT. Its complete filename is then in ZAUTHORNAME, not the caption.
+    has_filename = any(col[1] == 'ZAUTHORNAME' for col in db.execute('PRAGMA table_info(ZWAMEDIAITEM)'))
+    filename = 'ZAUTHORNAME' if has_filename else 'NULL'
     captions = []
     for row in rows:
-        meta = db.execute("""
-            SELECT ZTITLE, ZMEDIALOCALPATH, ZFILESIZE FROM ZWAMEDIAITEM
+        meta = db.execute(f"""
+            SELECT ZTITLE, ZMEDIALOCALPATH, ZFILESIZE, {filename} FROM ZWAMEDIAITEM
             WHERE ZMESSAGE=? AND Z_PK=?
         """, (row[0], row[9])).fetchall()
         if len(meta) != 1 or row[7] not in (1, 2, 8):
             return False
-        title, path, size = meta[0]
+        title, path, size, full_name = meta[0]
         if type(size) is not int or size not in {item['size_bytes'] for item in expected.values()}:
             return False
         stamp = local_stamp(path, size, folders)
@@ -82,9 +87,15 @@ def _media_matches(db, rows, body, grant):
             return False
         labels = [v for v in (row[8], title) if v not in (None, '')]
         if row[7] == 8:
-            if item['name'] not in labels:
+            name = item['name']
+            if full_name not in (None, ''):
+                if full_name != name or row[8] not in (name, Path(name).stem):
+                    return False
+                labels = [title] if title not in (None, '') else []
+            elif name in labels:
+                labels.remove(name)
+            else:
                 return False
-            labels.remove(item['name'])
         captions.extend(labels)
     return not expected and captions == ([body['text']] if body['text'] else [])
 

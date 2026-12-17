@@ -47,11 +47,21 @@ func sessionReady()->Bool {
        session[kCGSessionLoginDoneKey as String] as? Bool == true else{return false}
  return session["CGSSessionScreenIsLocked"] as? Bool != true
 }
-func frontmost()->Bool {
- guard sessionReady(), let pid=targetPID,NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
-       let focused=element(attr(AXUIElementCreateSystemWide(),kAXFocusedApplicationAttribute)) else{return false}
- var actual:pid_t=0;guard AXUIElementGetPid(focused,&actual) == .success else{return false};return actual==pid
+enum AppFocus {case confirmed, noValue, other, unavailable}
+func appFocus()->AppFocus {
+ guard sessionReady(),let pid=targetPID,pid>0,
+       NSWorkspace.shared.frontmostApplication?.processIdentifier==pid else{return .other}
+ var raw:CFTypeRef?
+ let status=AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(),kAXFocusedApplicationAttribute as CFString,&raw)
+ // On a minimized window AX may return an object alongside a failing status.
+ // Never use that object as proof of focus.
+ if status == .noValue {return .noValue}
+ var actual:pid_t=0
+ guard status == .success,let focused=element(raw),AXUIElementGetPid(focused,&actual) == .success,
+       actual>0 else{return .unavailable}
+ return actual==pid ? .confirmed:.other
 }
+func frontmost()->Bool {appFocus() == .confirmed}
 func press(_ e:AXUIElement)throws {guard frontmost() else{throw Stop.changed};guard AXUIElementPerformAction(e,kAXPressAction as CFString) == .success else{throw Stop.unavailable}}
 func uiTick(){
  // NSWorkspace delivers foreground changes on the main run loop.
@@ -158,7 +168,7 @@ func valid(_ p:Payload)throws {
         attachment["name"] as? String==URL(fileURLWithPath:item.file).lastPathComponent else{throw Stop.changed}
   let kind=attachment["kind"] as? String ?? "photo"
   required.insert(kind)
-  if kind != "photo" {
+  if kind != "photo" || attachment["directory"] as? String == "chatgpt" {
    guard let directory=attachment["directory"] as? String,
          let pin=(body?["file_grants"] as? [String:String])?[directory],
          let grant=(policy?["directories"] as? [String:Dict])?[directory],
@@ -177,7 +187,60 @@ func valid(_ p:Payload)throws {
  }
 }
 var mayHaveSent=false
-func attach(_ app:AXUIElement,_ p:Payload,_ file:String)throws->AXUIElement {
+// The document preview replaces the chat, including its header. A display
+// name alone cannot stand in for the previously verified phone or group ID.
+func previewBinding(_ phone:String?,_ header:String,_ chips:[String],
+                    _ expected:[String],_ shown:[String])->Bool {
+ guard let phone=phone,accountNumber(phone)==phone,chips.count==1,
+       !expected.isEmpty,Set(expected).count==expected.count,shown.count==expected.count,
+       Set(expected.map{Data($0.utf8)})==Set(shown.map{Data($0.utf8)}) else{return false}
+ if ownTitle(header){return uiName(chips[0])=="vy"}
+ return !uiName(header).isEmpty && accountNumber(chips[0])==phone
+}
+struct DocumentPreview:Equatable {
+ let window:AXUIElement,chip:AXUIElement,editor:AXUIElement,send:AXUIElement
+ static func ==(a:Self,b:Self)->Bool {
+  CFEqual(a.window,b.window) && CFEqual(a.chip,b.chip) &&
+  CFEqual(a.editor,b.editor) && CFEqual(a.send,b.send)
+ }
+}
+func readPreview(_ app:AXUIElement,_ window:AXUIElement,_ header:String,_ p:Payload,
+                 _ caption:String)throws->DocumentPreview {
+ guard frontmost(),let windows=attr(app,kAXWindowsAttribute) as? [AXUIElement],windows.count==1,
+       CFEqual(windows[0],window),attr(window,kAXMinimizedAttribute) as? Bool==false,
+       [kAXMainWindowAttribute,kAXFocusedWindowAttribute].allSatisfy({key in
+        element(attr(app,key)).map{CFEqual($0,window)}==true
+       }) else{throw Stop.changed}
+ let roots=activeRoots(app)
+ guard roots.count==1,CFEqual(roots[0],window) else{throw Stop.changed}
+ let nodes=controls(window)
+ func find(_ id:String,_ role:String)throws->AXUIElement {
+  let node=try one(nodes){string($0,kAXIdentifierAttribute)==id}
+  guard string(node,kAXRoleAttribute)==role else{throw Stop.changed}
+  return node
+ }
+ let chip=try find("WAMultiSendBottomBarView_AudienceSelector_ContactChip",kAXButtonRole)
+ let send=try find("WAMultiSendBottomBarView_SendButton",kAXButtonRole)
+ let editor=try find("CaptionBar_TextView",kAXTextAreaRole)
+ let back=try find("MultiSend_BackButton",kAXButtonRole)
+ let files=nodes.filter{string($0,kAXRoleAttribute)==kAXStaticTextRole}
+ let expected=(p.files ?? []).map{URL(fileURLWithPath:$0.file).lastPathComponent}
+ guard !nodes.contains(where:{string($0,kAXIdentifierAttribute)=="NavigationBar_HeaderViewButton"}),
+       nodes.filter({string($0,kAXRoleAttribute)==kAXTextAreaRole}).count==1,
+       ([chip,editor,send,back]+files).allSatisfy({node in
+        attr(node,kAXEnabledAttribute) as? Bool==true &&
+        element(attr(node,kAXWindowAttribute)).map{CFEqual($0,window)}==true
+       }),["odeslat","send"].contains(uiName(label(send))),
+       previewBinding(p.phone,header,[desc(chip)],expected,files.map(desc)),
+       let value=editorValue(editor),value.utf8.elementsEqual(caption.utf8),frontmost() else{throw Stop.changed}
+ return DocumentPreview(window:window,chip:chip,editor:editor,send:send)
+}
+func attach(_ app:AXUIElement,_ p:Payload,_ file:String,_ chat:ChatSurface)throws->(AXUIElement,DocumentPreview?) {
+ let window=element(attr(chat.header,kAXWindowAttribute))
+ if let window=window {
+  guard let editorWindow=element(attr(chat.composer,kAXWindowAttribute)),CFEqual(editorWindow,window)
+      else{throw Stop.changed}
+ }
  try press(byId(app,"ChatBar_AttachMediaButton"));uiTick()
  try press(byId(app,"WAActionSheetController_Document"))
  guard waitFor({try? byId(app,"open-panel")}) != nil else{throw Stop.unavailable}
@@ -211,9 +274,15 @@ func attach(_ app:AXUIElement,_ p:Payload,_ file:String)throws->AXUIElement {
   let labels=elements(app).filter{string($0,kAXIdentifierAttribute) != "WAMessageBubbleTableViewCell"}.map{label($0)}
   return files.allSatisfy{item in labels.contains(URL(fileURLWithPath:item.file).lastPathComponent)} ? true:nil
  }) != nil else{throw Stop.unavailable}
+ if (try? byId(app,"NavigationBar_HeaderViewButton"))==nil {
+  guard let window=window else{throw Stop.changed}
+  let preview=try stableChat({try readPreview(app,window,chat.title,p,"")})
+  if !p.text.isEmpty {try setText(preview.editor,p.text)}
+  return (preview.editor,preview)
+ }
  let editor=try one(elements(app)){string($0,kAXRoleAttribute)==kAXTextAreaRole&&string($0,kAXIdentifierAttribute) != "ChatBar_ComposerTextView"}
- guard string(editor,kAXValueAttribute).isEmpty else{throw Stop.changed};if !p.text.isEmpty {try setText(editor,p.text)}
- return editor
+ guard editorValue(editor)=="" else{throw Stop.changed};if !p.text.isEmpty {try setText(editor,p.text)}
+ return (editor,nil)
 }
 
 let whatsAppURL=URL(fileURLWithPath:"/Applications/WhatsApp.app",isDirectory:true)
@@ -247,6 +316,52 @@ func visibleID(_ app:AXUIElement,_ id:String)throws->AXUIElement {
  guard let e=waitFor({frontmost() ? try? byId(app,id):nil}) else{throw Stop.unavailable}
  return e
 }
+// A deep link can briefly leave the old header in the AX tree, then
+// remove the entire chat while WhatsApp loads the destination. Wait only
+// on reads. Never repeat navigation, attachment selection or Send.
+struct ChatSurface:Equatable {
+ let header:AXUIElement,composer:AXUIElement,title:String
+ static func ==(a:Self,b:Self)->Bool {
+  a.title==b.title && CFEqual(a.header,b.header) && CFEqual(a.composer,b.composer)
+ }
+}
+func stableChat<T:Equatable>(_ sample:()throws->T?,tick:()->Void=uiTick)throws->T {
+ var previous:T?
+ for _ in 0..<24 {
+  let current=try sample()
+  if let current=current,previous==current{return current}
+  previous=current
+  tick()
+ }
+ throw Stop.unavailable
+}
+// Catalyst reports AXError.noValue for an empty WhatsApp editor. Require
+// an independent zero character count before treating this as empty.
+func editorValue(_ status:AXError,_ value:String?,_ count:Int?)->String? {
+ if status == .success,let value=value {
+  if value.isEmpty,let count=count,count != 0{return nil}
+  return value
+ }
+ return status == .noValue && value==nil && count==0 ? "":nil
+}
+func editorValue(_ node:AXUIElement)->String? {
+ var raw:CFTypeRef?
+ let status=AXUIElementCopyAttributeValue(node,kAXValueAttribute as CFString,&raw)
+ let count=(attr(node,kAXNumberOfCharactersAttribute) as? NSNumber)?.intValue
+ return editorValue(status,raw as? String,count)
+}
+func readyChat(_ app:AXUIElement)throws->ChatSurface {
+ try stableChat({
+  guard frontmost() else{throw Stop.changed}
+  guard let h=try? byId(app,"NavigationBar_HeaderViewButton"),
+        let c=try? byId(app,"ChatBar_ComposerTextView"),
+        let value=editorValue(c) else{return nil}
+  guard value.isEmpty,frontmost() else{throw Stop.changed}
+  let title=desc(h)
+  guard !norm(title).isEmpty else{return nil}
+  return ChatSurface(header:h,composer:c,title:title)
+ })
+}
 func activeRoots(_ app:AXUIElement)->[AXUIElement] {
  // Catalyst exposes settings and the contact picker as a focused AXSheet.
  // Do not match background contacts in a covered conversation.
@@ -272,6 +387,37 @@ func viewNodes(_ app:AXUIElement)->[AXUIElement] {
  activeRoots(app).flatMap{controls($0)}
 }
 var checkStage="chat"
+func canRestoreWindow(_ focus:AppFocus,active:Bool,owned:Bool,soleMinimized:Bool)->Bool {
+ active && owned && soleMinimized && (focus == .confirmed || focus == .noValue)
+}
+func activateChat(_ running:NSRunningApplication,_ app:AXUIElement)throws {
+ checkStage="activation"
+ guard sessionReady(),running.processIdentifier==targetPID,
+       running.bundleURL?.standardizedFileURL==whatsAppURL,
+       running.bundleIdentifier==whatsAppID else{throw Stop.changed}
+ running.activate(options:[])
+ guard waitFor({running.isActive && NSWorkspace.shared.frontmostApplication?.processIdentifier==targetPID ? true:nil})==true
+       else{throw Stop.unavailable}
+ // A minimized WhatsApp can be the active app without any focused window.
+ // Restore only its own known window. No clicks, typing or navigation until
+ // both the system and Accessibility confirm the foreground PID again.
+ if let windows=attr(app,kAXWindowsAttribute) as? [AXUIElement],windows.count==1,
+    attr(windows[0],kAXMinimizedAttribute) as? Bool==true {
+  checkStage="window_restore"
+  let window=windows[0]
+  var pid:pid_t=0
+  let owned=AXUIElementGetPid(window,&pid) == .success && pid==targetPID && pid>0
+  guard let current=attr(app,kAXWindowsAttribute) as? [AXUIElement],current.count==1,
+        CFEqual(current[0],window),string(window,kAXRoleAttribute)==kAXWindowRole,
+        !children(window).contains(where:{string($0,kAXRoleAttribute)==kAXSheetRole}),
+        canRestoreWindow(appFocus(),active:running.isActive && attr(app,kAXFrontmostAttribute) as? Bool==true,
+                         owned:owned,soleMinimized:attr(window,kAXMinimizedAttribute) as? Bool==true),
+        AXUIElementSetAttributeValue(window,kAXMinimizedAttribute as CFString,kCFBooleanFalse) == .success,
+        waitFor({attr(window,kAXMinimizedAttribute) as? Bool==false ? true:nil})==true else{throw Stop.changed}
+ }
+ guard waitFor({frontmost() ? true:nil})==true else{throw Stop.unavailable}
+ checkStage="chat"
+}
 func readAccount(_ app:AXUIElement)throws->(String,String) {
  checkStage="settings"
  let profile=try one(viewNodes(app)){string($0,kAXRoleAttribute)==kAXButtonRole && uiName(desc($0))=="vy"}
@@ -331,10 +477,32 @@ func readAccount(_ app:AXUIElement)throws->(String,String) {
  _=try visibleID(app,"NavigationBar_NewChatButton")
  return (name,phone)
 }
+struct SelfRow:Equatable {
+ let row:AXUIElement,button:AXUIElement
+ static func ==(a:Self,b:Self)->Bool {CFEqual(a.row,b.row) && CFEqual(a.button,b.button)}
+}
+// One action only. A successful AXPress alone does not establish a selection.
+func selectOnce(pressRow:()throws->Void,focus:()->AppFocus=appFocus,
+                pickerOpen:()->Bool,tick:()->Void=uiTick)throws {
+ checkStage="selection_focus"
+ guard focus() == .confirmed else{throw Stop.changed}
+ do {try pressRow()}
+ catch Stop.changed {throw Stop.changed}
+ catch {checkStage="selection_rejected";throw error}
+ var stillOpen=false
+ for _ in 0..<24 {
+  let state=focus()
+  if state == .other {checkStage="selection_focus";throw Stop.changed}
+  stillOpen=state == .confirmed
+  if stillOpen && !pickerOpen(){return}
+  tick()
+ }
+ checkStage=stillOpen ? "selection_no_effect":"selection_focus"
+ throw Stop.unavailable
+}
 func bindSelf(_ app:AXUIElement,expected:String?)throws {
  let original=try byId(app,"NavigationBar_HeaderViewButton")
- guard ownTitle(desc(original)) else{throw Stop.changed}
- let old=string(try byId(app,"ChatBar_ComposerTextView"),kAXValueAttribute)
+ guard ownTitle(desc(original)),editorValue(try byId(app,"ChatBar_ComposerTextView"))=="" else{throw Stop.changed}
  let (name,phone)=try readAccount(app)
  guard expected == nil || phone==expected else{throw Stop.changed}
  checkStage="picker"
@@ -346,28 +514,34 @@ func bindSelf(_ app:AXUIElement,expected:String?)throws {
        AXUIElementSetAttributeValue(box,kAXValueAttribute as CFString,phone as CFString) == .success else{throw Stop.changed}
  // Suggested contacts also remain in the accessibility tree. Only count the
  // buttons inside the search result region, never the suggestions underneath.
- func matchingResult()->AXUIElement? {
-  guard frontmost(),string(box,kAXValueAttribute)==phone,
+ func matchingResult()throws->SelfRow? {
+  guard frontmost() else{checkStage="selection_focus";throw Stop.changed}
+  guard let current=try? byId(app,"PickerView_SearchBar"),CFEqual(box,current),
+        string(box,kAXValueAttribute)==phone,
         let section=try? one(viewNodes(app),{uiName(desc($0))=="výsledky hledání"}) else{return nil}
   let buttons=walk(section).filter{string($0,kAXRoleAttribute)==kAXButtonRole}
   guard buttons.count==1,string(buttons[0],kAXIdentifierAttribute)=="PickerView_ContactCell",
-        selfResult(name,buttons.map(desc)) else{return nil}
-  return buttons[0]
+        selfResult(name,buttons.map(desc)),
+        let row=element(attr(buttons[0],kAXParentAttribute)),string(row,kAXRoleAttribute)==kAXGroupRole,
+        string(row,kAXIdentifierAttribute)=="PickerView_ContactCell",
+        walk(section).contains(where:{CFEqual($0,row)}),
+        [row,buttons[0]].allSatisfy({attr($0,kAXEnabledAttribute) as? Bool==true &&
+                                     attr($0,"AXVisible") as? Bool==true}) else{return nil}
+  return SelfRow(row:row,button:buttons[0])
  }
  checkStage="result"
- guard waitFor(matchingResult) != nil else{throw Stop.ambiguous}
- uiTick()
- guard let match=matchingResult(),string(box,kAXValueAttribute)==phone else{throw Stop.changed}
- checkStage="selection"
- try press(match)
- guard waitFor({()->Bool? in
-  if !frontmost() || viewNodes(app).contains(where:{string($0,kAXIdentifierAttribute)=="PickerView_SearchBar"}){return nil}
-  return true
- })==true,ownTitle(desc(try visibleID(app,"NavigationBar_HeaderViewButton"))),
-    string(try visibleID(app,"ChatBar_ComposerTextView"),kAXValueAttribute).utf8.elementsEqual(old.utf8)
-    else{throw Stop.changed}
+ let match=try stableChat(matchingResult)
+ guard string(box,kAXValueAttribute)==phone else{throw Stop.changed}
+ // Catalyst exposes a nested button that can acknowledge a press without
+ // changing the chat. The containing contact row performs the selection.
+ try selectOnce(pressRow:{try press(match.row)},pickerOpen:{
+  viewNodes(app).contains(where:{string($0,kAXIdentifierAttribute)=="PickerView_SearchBar"})
+ })
+ checkStage="selection_return"
+ guard ownTitle(try readyChat(app).title) else{throw Stop.changed}
  checkStage="info"
  try contactInfo(app,expected:phone,ownName:name)
+ checkStage="chat"
 }
 func contactInfo(_ app:AXUIElement,expected:String,ownName:String?=nil)throws {
  let header=desc(try byId(app,"NavigationBar_HeaderViewButton"))
@@ -397,8 +571,8 @@ func checkSelfOnly()throws {
  let app=AXUIElementCreateApplication(apps[0].processIdentifier)
  targetPID=apps[0].processIdentifier
  guard ownTitle(desc(try byId(app,"NavigationBar_HeaderViewButton"))) else{throw Stop.changed}
- apps[0].activate(options:[])
- guard waitFor({frontmost() ? true:nil})==true else{throw Stop.unavailable}
+ try activateChat(apps[0],app)
+ guard ownTitle(try readyChat(app).title) else{throw Stop.changed}
  try bindSelf(app,expected:nil)
 }
 
@@ -536,17 +710,12 @@ func execute(_ p:Payload)throws {
  if selfOnly {
   guard p.phone != nil,p.file==nil,p.automatic,ownTitle(desc(try byId(app,"NavigationBar_HeaderViewButton"))) else{throw Stop.changed}
  }
- running.activate(options:[])
+ try activateChat(running,app)
  if !selfOnly,let phone=p.phone {
   guard let url=URL(string:"whatsapp://send?phone="+digits(phone)) else{throw Stop.changed}
   NSWorkspace.shared.open([url],withApplicationAt:whatsAppURL,configuration:.init(),completionHandler:nil)
  }
  guard waitFor({frontmost() ? true:nil}) == true else{throw Stop.changed}
- if let windows=attr(app,kAXWindowsAttribute) as? [AXUIElement],windows.count==1,
-    attr(windows[0],kAXMinimizedAttribute) as? Bool==true {
-  guard frontmost(),AXUIElementSetAttributeValue(windows[0],kAXMinimizedAttribute as CFString,kCFBooleanFalse) == .success else{throw Stop.changed}
-  uiTick()
- }
  if let jid=p.group_id,let title=p.group {
   // Never pick a chat by title alone. A client hiding group IDs is not supported.
   let row=try one(elements(app)){node in
@@ -562,17 +731,16 @@ func execute(_ p:Payload)throws {
   }
   try press(row);uiTick()
  }
- guard waitFor({try? byId(app,"NavigationBar_HeaderViewButton")}) != nil else{throw Stop.unavailable}
- let composer=try byId(app,"ChatBar_ComposerTextView");guard string(composer,kAXValueAttribute).isEmpty else{throw Stop.changed}
- let initial=desc(try byId(app,"NavigationBar_HeaderViewButton"))
+ let initial=try readyChat(app).title
  let own=p.phone != nil && ownTitle(initial)
  guard !selfOnly || own else{throw Stop.changed}
  if let phone=p.phone {
   if own {try bindSelf(app,expected:phone)}
   else {try contactInfo(app,expected:phone)}
  }
- let headerNode=try byId(app,"NavigationBar_HeaderViewButton")
- let header=desc(headerNode)
+ let bound=try readyChat(app)
+ let headerNode=bound.header
+ let header=bound.title
  guard !norm(header).isEmpty,header==initial else{throw Stop.changed}
  func sameChat()->Bool {
   guard let current=try? byId(app,"NavigationBar_HeaderViewButton") else{return false}
@@ -597,9 +765,13 @@ func execute(_ p:Payload)throws {
  try valid(p)
  try verifyGroup()
  let editor:AXUIElement
+ let preview:DocumentPreview?
  if let file=p.file {
-  editor=try attach(app,p,file)
+  guard frontmost(),sameChat(),CFEqual(bound.composer,try byId(app,"ChatBar_ComposerTextView")),
+        editorValue(bound.composer)=="" else{throw Stop.changed}
+  (editor,preview)=try attach(app,p,file,bound)
  } else {
+  preview=nil
   editor=try byId(app,"ChatBar_ComposerTextView")
   guard frontmost(),sameChat(),string(editor,kAXValueAttribute).isEmpty,
         !viewNodes(app).contains(where:{string($0,kAXIdentifierAttribute)=="ChatBar_SendButton"}) else{throw Stop.changed}
@@ -619,10 +791,15 @@ func execute(_ p:Payload)throws {
     attr($0,kAXEnabledAttribute) as? Bool==true && ["odeslat","send"].contains(norm(label($0)))}}) else{throw Stop.changed}
  let baseline=priorPreview != nil ? DirectReceipt.read(p):nil
  if selfOnly && baseline==nil {throw Stop.changed}
- guard sameChat() else{throw Stop.changed}
+ func boundTarget()throws->Bool {
+  guard let preview=preview else{return sameChat()}
+  guard CFEqual(send,preview.send) else{return false}
+  return try readPreview(app,preview.window,header,p,p.text)==preview
+ }
+ guard try boundTarget() else{throw Stop.changed}
  try valid(p)
- guard let actual=attr(editor,kAXValueAttribute) as? String,actual.utf8.elementsEqual(p.text.utf8),
-       sameChat(),
+ guard let actual=editorValue(editor),actual.utf8.elementsEqual(p.text.utf8),
+       try boundTarget(),
        frontmost() else{throw Stop.changed}
  try verifyGroup()
  let pressed=Date.timeIntervalSinceReferenceDate
@@ -701,6 +878,6 @@ if CommandLine.arguments.count==2 && CommandLine.arguments[1]=="--check-self" {
   try execute(p);output(["state":"sent","verified":true,"delivery_status":delivery])
  } catch {
   if mayHaveSent {output(["state":"unknown","error":"UNKNOWN_SEND_STATE","retry_allowed":false])}
-  else {output(["state":"failed","send_attempted":false,"retry_allowed":false])}
+  else {output(["state":"failed","send_attempted":false,"retry_allowed":false,"stage":checkStage])}
  }
 }

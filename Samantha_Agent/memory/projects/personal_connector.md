@@ -1,5 +1,109 @@
 # Samantha Personal Connector
 
+## 2026-12-17 20:22 CET — Automatická zkouška fotografie č. 4
+
+**Stav**
+Po samostatném souhlasu odeslal adaptér jeden testovací PNG s popiskem
+do vlastního chatu. Závěrečný stisk proběhl automaticky. Test použil
+izolovaný profil SDK, simulované stažení a skutečný WhatsApp na Macu.
+Provozní oprávnění i instalovaný adaptér pro text zůstaly beze změny.
+
+**Důkaz**
+Sestavení 7148a21a7f0a, WhatsApp 26.49.74. Jedno volání, jeden nový
+odchozí dokument. SDK vyřešilo výsledek rozhraní unknown kontrolou historie
+na sent, send_verified=true, retry_allowed=false. Nezávislá kontrola potvrdila
+název, popisek, velikost a SHA-256. Doručení ani přečtení nejsou doložené.
+
+**Další krok**
+Neopakovat test. Před případným vydáním posoudit časovou rezervu transportu
+a ověření ostatních příjemců při skrytém záhlaví. Zkouška nezahrnovala
+odeslání z iPhonu, jiné kontakty ani skupiny.
+
+## 2026-12-17 06:34 CET — Jedna fotografie do vlastního chatu
+
+**Stav**
+Třetí zkouška dospěla k náhledu s přesným popiskem. Adaptér vrátil unknown.
+Po pokynu vlastníka a kontrole, že nic neodešlo, byl v tomtéž náhledu
+samostatně jednou stisknut ověřený ovladač Odeslat. Žádné nové zadání SDK.
+Odeslání je doložené, doručení a přečtení se z toho neodvozují.
+
+**Důkaz**
+Před stiskem seděla jediná volba vlastního účtu, popisek, jméno i SHA-256
+dočasné kopie. V historii poté přibyl jeden nový odchozí dokument
+se správným popiskem, názvem, velikostí a obsahem. Opravená kontrola
+rozpoznala tutéž přílohu a odmítla pozměněný popisek. Oddělená účtenka
+zachovává původní výsledek automatiky i zákaz opakování.
+
+**Další krok**
+Lokální sestavení 7148a21a7f0a kontroluje příjemce přímo v náhledu,
+který překrývá ověřené záhlaví. Samotné jméno kontaktu nestačí.
+Automatické dokončení ověřit jen novou samostatně povolenou zkouškou.
+Žádný přenos přejímky, změna produkčních oprávnění ani nasazení.
+
+## 2026-12-17 06:23 CET — Ověření vlastního kontaktu bez odesílání
+
+**Stav**
+Při kontrole vlastního chatu prošly oba způsoby otevření včetně obnovy
+minimalizovaného okna. Lokální sestavení d07ec37dd9dd zůstalo oddělené
+od instalovaného adaptéru pro text. Nevznikla žádná příloha ani zpráva.
+Okno bylo po kontrole opět minimalizované.
+
+**Důkaz**
+U původního postupu bylo zaměření potvrzené, ale po stisku vnitřního tlačítka
+zůstal výběr otevřený déle než osm sekund. Řádek ověřeného výsledku reagoval.
+Při minimalizaci se samostatně projevila absence zaměření v Accessibility.
+Původní účtenka druhého testu nerozlišuje, co přesně nastalo tehdy.
+Pět kontrol aktuální verze prošlo, z toho dvě z minimalizovaného okna.
+Sestavený adaptér potvrdil self_verified=true a sends_performed=0.
+
+**Další krok**
+Přejímka odesílání jedné fotografie s přesným popiskem je samostatná.
+Pouze po novém výslovném souhlasu použít jeden syntetický obrázek a vlastní
+účet. Obě předchozí operace jsou uzavřené. Bez přenosu oprávnění na nový otisk.
+
+## 2026-12-16 22:39 CET — Druhá samostatná zkouška fotografie
+
+**Stav**
+Po novém souhlasu proběhlo jedno volání opravené binárky v izolovaném
+profilu s jediným vlastním kontaktem, syntetickým PNG a popiskem.
+Výsledek failed, send_attempted=false. Historie vlastního chatu po zkoušce
+neobsahovala žádnou novou odchozí zprávu. Žádné jiné odeslání. Nic neopakovat.
+
+**Důkaz**
+Po přechodu do vlastního chatu byl vidět výběr kontaktu. V popředí byl
+WhatsApp, ale při následné kontrole chyběla aktivní aplikace v Accessibility.
+Původní účtenka neodlišuje přesnou příčinu. Oddělená kontrola bez příloh
+a bez funkce odeslání poté ověřila vlastní profil i kartu kontaktu.
+Přejímka fotografie se tím nepotvrdila. Nasazený adaptér textů se nezměnil.
+
+**Další krok**
+Než se nabídne další skutečná zkouška, ověřit stabilitu výběru vlastního
+kontaktu bez přílohy a odlišit ztrátu zaměření od neúčinného výběru.
+Oba souhlasy jsou vyčerpané. Nepovolovat fotografie bez důkazu.
+
+## 2026-12-16 22:33 CET — Přejímka jedné fotografie z ChatGPT
+
+**Stav**
+Přenos obrázku z ChatGPT do SDK na Macu skutečně prošel. Účtenka importu
+a návrh souhlasily v počtu bajtů a SHA-256. Návrh pro povolený kontakt
+obsahoval jednu fotografii bez popisku. Zastavil se ještě před spuštěním
+nativního adaptéru, chybí attachment_preview_verified.
+
+**Ověření**
+Jediný výslovně povolený fyzický test se syntetickým obrázkem a popiskem
+do vlastního chatu skončil failed, send_attempted=false. Historie nepotvrdila
+žádný nový odchozí záznam. Pokus je uzavřen. Při samostatné diagnostice bylo
+po otevření odkazu krátce vidět jen předchozí záhlaví. Editor pak chyběl
+až do načtení chatu. Jde o reprodukovanou chybu, přesné místo původního
+selhání nelze ze staré účtenky potvrdit.
+
+**Další krok**
+Lokální Swift oprava čeká na dvě stabilní čtení, kontroluje prázdný editor
+a oprávnění k importované fotografii. Ověření vlastního účtu na Macu prošlo
+bez výběru přílohy. Produkční adaptér pro text zůstal beze změny. Novou
+přejímku provést pouze po dalším konkrétním souhlasu, opět výhradně ve vlastním
+chatu. Nepřenášet doklad mezi různými otisky. Původní operace neopakovat.
+
 ## 2026-12-16 22:06 CET — Ověření původu při změně regionálního serveru
 
 **Stav**

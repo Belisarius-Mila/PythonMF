@@ -105,6 +105,27 @@ class OutboundReceiptTests(unittest.TestCase):
                                         'sha256':hashlib.sha256(content).hexdigest()})
         return file
 
+    def test_mac_document_stem_requires_exact_full_name_caption_and_bytes(self):
+        name = 'ChatGPT-a.b-žluťoučký.png'
+        file = self.attachment(2, name, 'photo', self.text)
+        self.db.execute('UPDATE ZWAMESSAGE SET ZTEXT=? WHERE Z_PK=2', (Path(name).stem,))
+        self.assertFalse(self.verify())
+        self.db.execute('ALTER TABLE ZWAMEDIAITEM ADD COLUMN ZAUTHORNAME')
+        for value in (None, '', Path(name).stem, Path(name).stem+'.jpg', 'other.png'):
+            self.db.execute('UPDATE ZWAMEDIAITEM SET ZAUTHORNAME=?', (value,))
+            self.assertFalse(self.verify())
+        self.db.execute('UPDATE ZWAMEDIAITEM SET ZAUTHORNAME=?', (name,))
+        self.assertTrue(self.verify())
+        self.db.execute("UPDATE ZWAMESSAGE SET ZTEXT='other' WHERE Z_PK=2")
+        self.assertFalse(self.verify())
+        self.db.execute('UPDATE ZWAMESSAGE SET ZTEXT=? WHERE Z_PK=2', (Path(name).stem,))
+        self.db.execute('UPDATE ZWAMEDIAITEM SET ZTITLE=NULL')
+        self.assertFalse(self.verify())
+        self.body['text'] = ''
+        self.assertTrue(self.verify())
+        file.write_bytes(b'X' * file.stat().st_size)
+        self.assertFalse(self.verify())
+
     def test_photo_video_document_whole_batch_or_nothing(self):
         photo=self.attachment(2,'image.jpg','photo',self.text)
         self.assertTrue(self.verify())
@@ -132,7 +153,7 @@ class OutboundReceiptTests(unittest.TestCase):
         self.assertIsNone(receipts.capture(self.cfg,self.body,receipts.CLIENT))
         self.assertFalse(self.verify())
 
-    def worker(self, *, late=False, reply=None, media=False, changed=False):
+    def worker(self, *, late=False, reply=None, media=False, changed=False, mac_name=False):
         home=Path.home()
         (home/'photos').mkdir()
         self.pc=PersonalConnector(home/'private',clock=lambda:self.now)
@@ -162,6 +183,10 @@ class OutboundReceiptTests(unittest.TestCase):
             self.now=self.end
             if media:
                 file=self.attachment(2,'test.txt','document',self.text)
+                if mac_name:
+                    self.db.execute('ALTER TABLE ZWAMEDIAITEM ADD COLUMN ZAUTHORNAME')
+                    self.db.execute('UPDATE ZWAMEDIAITEM SET ZAUTHORNAME=?', (file.name,))
+                    self.db.execute('UPDATE ZWAMESSAGE SET ZTEXT=? WHERE Z_PK=2', (file.stem,))
                 if changed:
                     file.write_bytes(b'X'*file.stat().st_size)
             elif not late:
@@ -225,6 +250,16 @@ class OutboundReceiptTests(unittest.TestCase):
         self.assertTrue(self.status()['delivery_verified'])
         self.assertTrue(self.status()['read_verified'])
         self.assertTrue(self.wa.operation_status(self.rid)['read_verified'])
+        self.send.assert_called_once()
+
+    def test_mac_document_after_unknown_proves_sent_only_and_cannot_replay(self):
+        self.assertEqual(self.worker(media=True, mac_name=True)['state'], 'sent')
+        self.assertTrue(self.status()['send_verified'])
+        self.assertFalse(self.status()['delivery_verified'])
+        self.assertFalse(self.status()['read_verified'])
+        self.assertFalse(self.status()['retry_allowed'])
+        self.job['lease'] = str(uuid4())
+        self.assertEqual(ConnectorWorker(self.relay,self.pc).once()['state'], 'sent')
         self.send.assert_called_once()
 
     def test_attachment_gui_plus_file_preserves_delivered(self):

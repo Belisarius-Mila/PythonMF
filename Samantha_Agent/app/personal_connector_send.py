@@ -14,6 +14,22 @@ from app import personal_connector_receipts as receipts
 from app.personal_connector_whatsapp import PersonalWhatsApp, check_id, encoded, fingerprint
 
 
+_SELECTION_HINTS = {
+    'activation': 'WhatsApp se nepodařilo bezpečně přenést do popředí.',
+    'window_restore': 'Nelze bezpečně obnovit okno WhatsAppu. Zkontroluj jeho stav na Macu.',
+    'selection_focus': 'Při výběru kontaktu nelze potvrdit zaměření WhatsAppu.',
+    'selection_rejected': 'WhatsApp nepotvrdil stisk řádku vlastního kontaktu.',
+    'selection_no_effect': 'WhatsApp potvrdil stisk, ale výběr kontaktu zůstal otevřený.',
+    'selection_return': 'Po zavření výběru nebyl potvrzen vlastní chat a prázdný editor.',
+}
+
+
+def _selection_diagnostic(value):
+    # Never retain arbitrary native output, UI labels, numbers or messages.
+    stage = value.get('stage')
+    return {'stage': stage} if isinstance(stage, str) and stage in _SELECTION_HINTS else {}
+
+
 class NativeWhatsAppTransport:
     def __init__(self, root):
         self.binary=Path(root)/'native/whatsapp-sender'
@@ -46,7 +62,9 @@ class NativeWhatsAppTransport:
                 or type(reply.get('sends_performed')) is not int or reply['sends_performed'] != 0):
             stage = reply.get('stage') if isinstance(reply,dict) else None
             hint = 'Otevři Moje poznámky (Vy) a nech WhatsApp v popředí.'
-            if stage in ('profile','settings','open_profile','number','number_field','back','settings_close','settings_return'):
+            if isinstance(stage, str) and stage in _SELECTION_HINTS:
+                hint = _SELECTION_HINTS[stage]
+            elif stage in ('profile','settings','open_profile','number','number_field','back','settings_close','settings_return'):
                 hint = 'Kontrola se zastavila v nastavení profilu. Vrať se do vlastního chatu.'
             elif stage in ('picker','picker_search','result','selection'):
                 hint = 'Vyhledání vlastního čísla v nabídce Nový chat se nepodařilo ověřit.'
@@ -115,7 +133,7 @@ class NativeWhatsAppTransport:
                 and value['retry_allowed'] is False):
             return {'state':'unknown','error':'UNKNOWN_SEND_STATE','native_uncertain':True}
         if value.get('state')=='failed' and value.get('send_attempted') is False:
-            return {'state':'failed','send_attempted':False}
+            return {'state':'failed','send_attempted':False,**_selection_diagnostic(value)}
         if value.get('state')=='sent' and value.get('verified') is True:
             delivery = value.get('delivery_status')
             return {'state':'sent','verified':True,
@@ -273,6 +291,8 @@ class PersonalWhatsAppSender:
         delivery = result.get('delivery_status') if state == 'sent' else None
         receipt = {'state': state, 'automatic': automatic,
                    'delivery_status': delivery if delivery in ('delivered','read') else 'unknown'}
+        if state == 'failed':
+            receipt.update(_selection_diagnostic(result))  # Local receipt only, not the MCP result.
         # A filename in a bubble is not an identity proof for an attachment.
         # Native direct media need exact new files even after a positive UI result.
         media_claim = bool(version and items and not group and state == 'sent')
