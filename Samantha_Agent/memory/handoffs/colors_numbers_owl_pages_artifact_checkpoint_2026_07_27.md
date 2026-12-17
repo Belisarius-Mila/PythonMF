@@ -700,3 +700,18 @@ rozpracované proudy zůstávají mimo tento obsahový krok.
 Technický důkaz: data/daily_3am/receipts/20261203_publication.json,
 revisions/20261203_manual/release_receipt.json a public/. Text se do paměti
 nekopíruje. Samostatný TVBCP není dohodnutý, nový nebyl založený.
+
+## 2026-12-17 — Česká promluva sovy připravená k jednorázovému vydání
+
+Míla požádal o nasazení s doplněním české diakritiky a opravenou interpunkcí.
+V jediném novém řádku pro 17. prosince jsou opravené také dva překlepy.
+Všech 117 starších řádků zůstalo beze změny. Jedna syntéza českým hlasem
+Antonín při rychlosti −10 % vytvořila owl_171226.mp3 (118 944 B, 19,824 s).
+Obě kopie webu mají shodnou MP3, JS a HTML s novými verzemi v adresách.
+Celé audio prošlo dekódováním FFmpeg a prošlo 25 testů denní rutiny.
+
+Automatické generování zůstává vypnuté. Důkaz o přípravě je v
+data/daily_3am/revisions/20261217_manual/manifest.json. Stav vydání ověřit
+podle účtenky v data/daily_3am/receipts/20261217_publication.json a veřejných
+souborů Pages. Při obnově neopakovat syntézu. Nasazení běžící Pošty ani
+Cockpitu do tohoto kroku nepatří. Uživatelský poslech zatím nepotvrzený.
