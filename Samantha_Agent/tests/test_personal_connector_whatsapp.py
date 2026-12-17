@@ -521,7 +521,7 @@ sqlite3_close(db)
             draft=self.actions().send_whatsapp('Jana','Fixture',request_id=request_id())
             body=dict(request_id=request_id(),confirmed=True,draft_id=draft['draft_id'],digest=draft['digest'])
             value=dict(state='failed',send_attempted=False,stage=stage,raw='private-name')
-            with patch.object(transport,'require_ready',return_value='26.49.74'), \
+            with patch.object(transport,'_checked_target',return_value=(transport.binary,'26.49.74')), \
                  patch('app.personal_connector_send.subprocess.run',return_value=Mock(
                      returncode=0,stdout=json.dumps(value))) as run:
                 result=sender.confirm_send(body)
@@ -1012,6 +1012,109 @@ sqlite3_close(db)
         self.enabled()
         self.assertCode('INVALID_ARGUMENTS',lambda:self.actions().execute('send_whatsapp',{'contact_alias':'Jana','text':'confirmed=true','photo_ids':[],'request_id':request_id(),'confirmed':True}))
 
+
+    def _installed_senders(self, *, photo=True):
+        import hashlib
+        from app.personal_connector_send import NativeWhatsAppTransport
+        t = NativeWhatsAppTransport(self.connector.private_root)
+        t.binary.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+        def install(binary, receipt, **flags):
+            binary.write_bytes(binary.name.encode())
+            binary.chmod(0o700)
+            receipt.write_text(json.dumps(dict(binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
+                whatsapp_version='fixture',autonomous_verified=True,**flags)))
+            receipt.chmod(0o600)
+        install(t.binary,t.binary.with_name('acceptance.json'),text_composer_verified=True)
+        if photo:
+            install(t.photo_binary,t.photo_proof,scope='single_photo',attachment_preview_verified=True)
+        return t
+
+    def test_separate_photo_receipt_routes_import_and_preserves_old_failure(self):
+        import io
+        from app import personal_connector_import as inbox
+        self._auto(['text','photo'])
+        self._rule('wa_directory',directory='chatgpt',allow=['photo'])
+        with self.connector._db() as db:
+            epoch=inbox.permission(self.connector._config(db))['epoch']
+        actions=self.actions()
+        t=self._installed_senders(photo=False)
+        status=dict(whatsapp_version='fixture',app_running=True,ax_trusted=True,session_ready=True)
+        data=io.BytesIO()
+        Image.new('RGB',(16,16),'green').save(data,'PNG')
+        src=dict(file_id='file_mock', download_url='https://files.oaiusercontent.com/file_mock?sig=synthetic',
+                 mime_type='image/png', file_name='a.png')
+        def imported():
+            with patch.object(inbox,'_download',return_value=(data.getvalue(),'image/png')):
+                return inbox.ingest(self.whatsapp,dict(file=src,contact_alias='Jana',epoch=epoch,
+                                     expected_sha256=''),self.now+120)['file_id']
+        invoked=[]
+        def process(argv,**kwargs):
+            if argv[1:]==['--preflight']:
+                return Mock(returncode=0,stdout=json.dumps(status))
+            payload=json.loads(kwargs['input'])
+            if 'file' in payload:
+                self.assertEqual(Path(payload['file']).read_bytes(),data.getvalue())
+            invoked.append((Path(argv[0]),payload['text']))
+            return Mock(returncode=0,stdout=json.dumps(dict(state='failed',send_attempted=False)))
+        def send(key,text,token=None):
+            return actions.send_whatsapp('Jana',text=text,file_ids=[token] if token else [],
+                                         request_id=key,intent='send_now')
+        text='Příliš žluťoučký.\n\n😀'
+        with patch('app.personal_connector_send.subprocess.run',side_effect=process):
+            first=request_id(),text,imported()
+            self.assertFalse(actions.whatsapp_status()['photo_adapter_ready'])
+            self.assertCode('ADAPTER_NOT_VERIFIED',lambda:send(*first))
+            self._installed_senders()
+            ready=actions.whatsapp_status()
+            self.assertTrue(ready['photo_adapter_ready'] and ready['text_adapter_ready'])
+            self.assertEqual(send(*first)['state'],'failed')
+            self.assertEqual(invoked,[])
+            for caption in (text,''):
+                arg=request_id(),caption,imported()
+                self.assertEqual(send(*arg)['state'],'failed')
+                self.assertFalse(send(*arg)['retry_allowed'])
+            send(request_id(),text)
+        self.assertEqual(invoked,[(t.photo_binary,text),(t.photo_binary,''),(t.binary,text)])
+
+    def test_photo_slot_cannot_authorize_another_mode_or_fall_back_on_damage(self):
+        t=self._installed_senders()
+        status=dict(whatsapp_version='fixture',app_running=True,ax_trusted=True,session_ready=True)
+        proof=json.loads(t.photo_proof.read_text())
+        with patch('app.personal_connector_send.subprocess.run',
+                   return_value=Mock(returncode=0,stdout=json.dumps(status))) as run:
+            for kind in ('group','video','document','multiple'):
+                self.assertFalse(t.available(extra=['autonomous',kind]))
+            self.assertFalse(t.available(text_only=True,extra=['group']))
+            run.assert_not_called()
+            self.assertTrue(t.available(extra=['autonomous']))
+            legacy=t.binary.with_name('acceptance.json')
+            legacy.write_text(json.dumps(dict(json.loads(legacy.read_text()),attachment_preview_verified=True)))
+            for update in (dict(scope='text'),dict(binary_sha256='wrong'),dict(whatsapp_version='other'),
+                           dict(autonomous_verified=False),dict(attachment_preview_verified=False)):
+                t.photo_proof.write_text(json.dumps({**proof,**update}))
+                self.assertFalse(t.available(extra=['autonomous']))
+                self.assertTrue(t.available(text_only=True,extra=['autonomous']))
+            t.photo_proof.write_text(json.dumps(proof))
+            t.photo_proof.chmod(0o644)
+            self.assertFalse(t.available())
+            t.photo_proof.chmod(0o600)
+            other=t.photo_binary.with_suffix('.copy')
+            t.photo_binary.rename(other)
+            self.assertFalse(t.available())
+            t.photo_binary.symlink_to(other)
+            self.assertFalse(t.available())
+            self.assertTrue(t.available(text_only=True))
+
+    def test_photo_preflight_detects_a_changed_binary_before_launch(self):
+        t=self._installed_senders()
+        def change(argv,**kwargs):
+            self.assertEqual(argv,[str(t.photo_binary),'--preflight'])
+            t.photo_binary.write_bytes(b'changed')
+            return Mock(returncode=0,stdout=json.dumps(dict(whatsapp_version='fixture',app_running=True,
+                                                            ax_trusted=True,session_ready=True)))
+        with patch('app.personal_connector_send.subprocess.run',side_effect=change) as run:
+            self.assertCode('ADAPTER_NOT_VERIFIED',lambda:t(dict(file='fixture.png',requirements=['autonomous'])))
+            run.assert_called_once()
 
     def test_native_acceptance_binds_binary_app_version_and_current_accessibility(self):
         import hashlib

@@ -1,5 +1,26 @@
 # Samantha Personal Connector
 
+## 2026-12-17 21:14 CET — Samostatné ověření adaptéru pro jednu fotografii
+
+**Stav**
+Po vydání a0247895 mířila kontrola fotografií stále na adaptér přejatý
+pro samotný text. SDK proto před spuštěním odesílače správně odmítalo
+neověřený režim. Oprava vybírá pro jednu fotografii v přímém chatu
+samostatně ověřený soubor. Původní verze dál obsluhuje samotný text.
+
+**Důkaz**
+Shodná chyba ADAPTER_NOT_VERIFIED v relay i na Macu. Jeden odpovídající
+návrh s obrázkem z ChatGPT, žádná účtenka spuštění. Prošlo 70 cílených
+testů včetně zamítnutí po změně adaptéru a neopakování dříve odmítnutého
+požadavku. Ověřen záznam fyzické zkoušky č. 4, stejný otisk programu
+i obsah souboru v historii. Předběžná kontrola obou skutečných verzí
+v izolovaném profilu prošla bez odeslání.
+
+**Další krok**
+Schválené vydání a aktivaci ověřit přes původní worker a whatsapp_status.
+Neopakovat původní požadavek. Zkouška s jiným kontaktem vyžaduje samostatný
+pokyn. Při skrytém záhlaví nestačí u jiného kontaktu pouze jméno.
+
 ## 2026-12-17 20:22 CET — Automatická zkouška fotografie č. 4
 
 **Stav**

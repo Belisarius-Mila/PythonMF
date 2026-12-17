@@ -4,8 +4,10 @@ Only trusted local control may call confirm_send. Neither SDK nor MCP can
 supply the confirmation. A timeout/crash never turns into another send.
 """
 from pathlib import Path
+import hashlib
 import json
 import os
+import stat
 import subprocess
 from app.file_persistence import exclusive_file_lock, FileLockTimeoutError
 from app.personal_connector import ConnectorError
@@ -33,6 +35,36 @@ def _selection_diagnostic(value):
 class NativeWhatsAppTransport:
     def __init__(self, root):
         self.binary=Path(root)/'native/whatsapp-sender'
+        # Swift resolves the SDK root from its own path. Both executables
+        # must live directly in native/, never in the staging subdirectory.
+        self.photo_binary=self.binary.with_name('whatsapp-sender-photo')
+        self.photo_proof=self.binary.with_name('photo-acceptance.json')
+
+    def _target(self, text_only, extra):
+        # Requirements are computed by the SDK from the authorized draft.
+        # Never choose a path supplied by a caller or an acceptance file.
+        if not text_only and set(extra) <= {'autonomous'}:
+            for path in (self.photo_proof, self.photo_binary):
+                try:
+                    path.lstat()  # A dangling link is an invalid installation too.
+                except FileNotFoundError:
+                    continue
+                except OSError as exc:
+                    raise ConnectorError('ADAPTER_NOT_VERIFIED','Nelze ověřit adaptér fotografií.') from exc
+                return self.photo_binary, self.photo_proof
+        return self.binary, self.binary.with_name('acceptance.json')
+
+    @staticmethod
+    def _private_pair(binary, proof):
+        folder = binary.parent
+        if folder.is_symlink() or folder.stat().st_uid != os.getuid() or folder.stat().st_mode & 0o022:
+            return False
+        for path in (binary, proof):
+            entry = path.lstat()
+            if (not stat.S_ISREG(entry.st_mode) or entry.st_uid != os.getuid()
+                    or entry.st_nlink != 1 or entry.st_mode & 0o077):
+                return False
+        return True
 
     def preflight(self):
         if not self.binary.is_file() or self.binary.is_symlink() or not os.access(self.binary,os.X_OK):
@@ -82,23 +114,29 @@ class NativeWhatsAppTransport:
 
     def require_ready(self, *, text_only=False, extra=()):
         """Distinguish local acceptance from access to the active desktop."""
-        import hashlib
-        if not self.binary.is_file() or self.binary.is_symlink() or not os.access(self.binary,os.X_OK):
+        return self._checked_target(text_only=text_only, extra=extra)[1]
+
+    def _checked_target(self, *, text_only, extra):
+        binary,proof = self._target(text_only, extra)
+        single = binary == self.photo_binary
+        if not single and (not binary.is_file() or binary.is_symlink() or not os.access(binary,os.X_OK)):
             raise ConnectorError('GUI_UNAVAILABLE','Místní adaptér pro WhatsApp není dostupný.')
-        proof = self.binary.parent/'acceptance.json'
         required = ['text_composer_verified' if text_only else 'attachment_preview_verified']
         required.extend(key+'_verified' for key in extra)
         try:
+            if single and (not self._private_pair(binary, proof) or not os.access(binary,os.X_OK)):
+                raise ValueError('Invalid photo installation')
             value = json.loads(proof.read_text()) if proof.is_file() and not proof.is_symlink() else None
             if (not isinstance(value,dict) or not all(value.get(key) is True for key in required)
-                    or value.get('binary_sha256') != hashlib.sha256(self.binary.read_bytes()).hexdigest()):
+                    or (single and value.get('scope') != 'single_photo')
+                    or value.get('binary_sha256') != hashlib.sha256(binary.read_bytes()).hexdigest()):
                 value = None
         except (OSError,ValueError):
             value = None
         if value is None:
             raise ConnectorError('ADAPTER_NOT_VERIFIED','Pro zvolený způsob odeslání chybí platné ověření adaptéru.')
         try:
-            result = subprocess.run([str(self.binary),'--preflight'],capture_output=True,text=True,timeout=5,check=False)
+            result = subprocess.run([str(binary),'--preflight'],capture_output=True,text=True,timeout=5,check=False)
             status = json.loads(result.stdout) if result.returncode == 0 else None
         except (OSError,ValueError,TypeError,subprocess.TimeoutExpired):
             status = None
@@ -113,12 +151,23 @@ class NativeWhatsAppTransport:
             raise ConnectorError('ACCESSIBILITY_UNAVAILABLE','Adaptér nemá přístup ke zpřístupnění macOS.')
         if extra and status.get('session_ready') is not True:
             raise ConnectorError('MAC_SESSION_UNAVAILABLE','Je potřeba aktivní odemčená relace Macu.')
-        return version
+        if single:
+            try:
+                if (not self._private_pair(binary, proof) or json.loads(proof.read_text()) != value
+                        or hashlib.sha256(binary.read_bytes()).hexdigest() != value['binary_sha256']):
+                    raise ValueError('Photo installation changed')
+            except (OSError,ValueError) as exc:
+                raise ConnectorError('ADAPTER_NOT_VERIFIED','Ověření adaptéru fotografií se změnilo.') from exc
+        return binary, version
 
     def __call__(self, payload):
-        self.require_ready(text_only='file' not in payload, extra=payload.get('requirements',()))
+        binary, _ = self._checked_target(text_only='file' not in payload, extra=payload.get('requirements',()))
+        if binary == self.photo_binary and (not payload.get('phone') or 'group_id' in payload
+                or 'group' in payload or payload.get('files') != [
+                    {'file':payload.get('file'), 'sha256':payload.get('sha256')}]):
+            raise ConnectorError('ADAPTER_NOT_VERIFIED','Adaptér vyžaduje jedinou fotografii v přímém chatu.')
         try:
-            result=subprocess.run([str(self.binary)],input=encoded(payload),text=True,
+            result=subprocess.run([str(binary)],input=encoded(payload),text=True,
                                   capture_output=True,timeout=60,check=False)
         except (OSError,subprocess.TimeoutExpired):
             return {'state':'unknown','error':'UNKNOWN_SEND_STATE'}

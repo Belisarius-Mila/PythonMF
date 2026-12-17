@@ -60,6 +60,8 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 - **Doplnění 17. 12. 2026 k dokumentům.** U ověřeného PNG v aplikaci 26.49.74 bylo celé jméno v ZAUTHORNAME, základ bez přípony v ZTEXT a popisek v ZTITLE. Ověřit všechna tři pole, přesnou velikost a SHA-256. Samotný základ jména nikdy nestačí. Na skutečné příloze prošla shoda a selhal změněný popisek.
 
+- **Doplnění 17. 12. 2026 k výběru adaptéru.** Při ADAPTER_NOT_VERIFIED porovnat otisk skutečně vybíraného souboru s dokladem pro požadovaný režim. Po úspěchu samostatné zkoušky fotografie stále probíhala kontrola textové verze. Dvě samostatně ověřené dvojice prošly kontrolou na Macu bez odeslání. Nepřenášet příznaky mezi otisky.
+
 ### LL-157 — Odesílací adaptér WhatsAppu a potvrzení textu
 
 - **Problém.** GUI_UNAVAILABLE může znamenat chybějící přejímku. Viditelná změna AXValue sama v aplikaci WhatsApp 26.49.74 nemusí aktivovat Odeslat.

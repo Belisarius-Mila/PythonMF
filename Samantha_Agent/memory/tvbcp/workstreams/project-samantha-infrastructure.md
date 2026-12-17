@@ -3866,3 +3866,25 @@ Odděleně ověřit úplnou cestu z iPhonu včetně přenosu skutečného soubor
 Jeden nový odchozí dokument, shodný název, velikost, SHA-256 a popisek.
 Automatické vyhodnocení historie změnilo unknown na sent bez opakování.
 Lokální zkouška se simulovaným stažením trvala od spuštění adaptéru 57,2 s.
+
+## 2026-12-17 21:14 CET — Výběr ověřené verze pro fotografii
+
+**Hotovo**
+Konektor umí vybrat ověřený adaptér pro jedinou fotografii v přímém
+chatu a zachovat původní adaptér pro samotný text.
+
+**Rozhodnutí**
+Míla schválil vydání i aktivaci se stávajícími oprávněními. Bez nových
+zpráv, opakování starých pokusů nebo změn povolených kontaktů.
+
+**Další krok**
+Po vydání ověřit obě možnosti přes soukromý plugin.
+
+**Navrhované další kroky**
+Při novém výslovném pokynu ověřit zobrazení identity příjemce v náhledu.
+Samotné jméno u skrytého záhlaví jiného kontaktu nestačí.
+
+**Technický důkaz**
+Shodná chyba v relay a SDK vznikla před odesláním. V izolovaném prostředí
+prošly obě skutečné binárky kontrolou bez odeslání. Žádné rozšíření na
+skupiny, videa, dokumenty nebo více příloh. Prošlo 70 cílených testů.

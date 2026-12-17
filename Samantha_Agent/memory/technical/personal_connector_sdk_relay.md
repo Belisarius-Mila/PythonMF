@@ -1,5 +1,29 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Volba adaptéru pro jednu fotografii od 17. 12. 2026
+
+SDK vybírá režim z autorizovaného návrhu. V soukromé složce native
+zůstává whatsapp-sender a acceptance.json pro samotný text. Jedna
+fotografie v přímém chatu s popiskem i bez něj může používat samostatnou
+dvojici whatsapp-sender-photo a photo-acceptance.json. Obě binárky musí
+být přímo v native, protože odtud Swift odvozuje cestu k soukromé databázi.
+MCP nepředává cestu k programu ani oprávnění.
+
+Při aktivaci nejprve ověřit původní fyzický test, odeslání, náhled,
+popisek, otisk souboru, verzi aplikace a přesné bajty spouštěného programu.
+Zachovat původní textový adaptér i jeho doklad. Pod zámky workeru a
+odesílání uložit samostatnou binárku a nakonec její soukromý doklad
+se scope single_photo, binary_sha256, whatsapp_version a fyzicky
+ověřenými příznaky attachment_preview_verified a autonomous_verified.
+Neaktivovat jiné druhy příloh ani skupiny. Oprávnění příjemce a zdroje
+se kontrolují samostatně. Při chybném dokladu nebo chybějící polovině
+dvojice se požadavek zastaví. Bez obou souborů zůstává původní chování.
+
+Ověřit novou verzi v samostatném procesu konektoru. Dotaz whatsapp_status
+má na aktivním Macu potvrdit text_adapter_ready i photo_adapter_ready.
+Tato kontrola nedokládá identitu konkrétního příjemce ani doručení.
+Původní operace zůstávají uzavřené. Neposílat znovu ani po změně stavu.
+
 ## Kontrola vlastního kontaktu na WhatsAppu 26.49.74
 
 Při otevření jediného minimalizovaného okna může NSWorkspace hlásit správný

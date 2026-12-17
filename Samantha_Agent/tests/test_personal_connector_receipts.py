@@ -178,7 +178,8 @@ class OutboundReceiptTests(unittest.TestCase):
             self.job['args']['file_ids'] = [fid]
         self.relay=Mock()
         self.relay.call.side_effect=lambda method,_:{'job':self.job} if method=='claim' else {}
-        self.enterContext(patch.object(NativeWhatsAppTransport,'require_ready',return_value=receipts.CLIENT))
+        self.enterContext(patch.object(NativeWhatsAppTransport,'_checked_target',
+                                       return_value=(home/'fixture-sender',receipts.CLIENT)))
         def fake_process(*args,**kwargs):
             self.now=self.end
             if media:
