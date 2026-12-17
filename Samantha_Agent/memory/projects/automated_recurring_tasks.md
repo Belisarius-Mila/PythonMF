@@ -994,3 +994,16 @@ data/daily_3am/revisions/20261217_manual/manifest.json. Stav vydání ověřit
 podle účtenky v data/daily_3am/receipts/20261217_publication.json a veřejných
 souborů Pages. Při obnově neopakovat syntézu. Nasazení běžící Pošty ani
 Cockpitu do tohoto kroku nepatří. Uživatelský poslech zatím nepotvrzený.
+
+## 2026-12-17 09:29 CET — Česká promluva sovy je na webu
+
+V Numbers se po třetím stisku Result přehraje nová česká promluva. Přehrávač
+a veřejnou MP3 jsem ověřil proti vydané verzi 0711083f. Soubor owl_171226.mp3
+má 118 944 B a trvá 19,824 s. Poslech místní kopie a úplné dekódování shodné
+veřejné kopie prošly. Spuštění po třetím stisku a zavření po dohrání ověřila
+simulace. Poslech přímo na zařízení zatím není potvrzený.
+
+Jednorázové vydání skončilo úspěšně. Automatika zůstala vypnutá.
+Při obnově neopakovat syntézu ani publikaci. Původní proud Cockpitu obnoven.
+Důkaz je v data/daily_3am/receipts/20261217_publication.json, Pages běh
+50010059253, nasazení 8626240445. HTML, JS i audio jsou bajtově shodné.

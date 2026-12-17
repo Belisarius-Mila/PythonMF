@@ -1,3 +1,15 @@
+## 2026-12-17 09:29 CET — Pošta Samanthy, nasazená oprava přeposílání a čištění skenů
+
+Míla schválil nasazení celého čekajícího balíčku. Oprava 3c16bf9a běží
+v Cockpitu z verze 0711083f. Po restartu prošlo pět kontrol, panel Pošty
+odpovídá a všechny tři upravené moduly v adresáři běžící služby se shodují
+s vydanou verzí. Pošta je připojená, kontrola po pěti minutách a schválený
+limit 20 MB zůstávají aktivní.
+
+Původní zprávu znovu nezpracovávat. Skutečné doručení opraveného skenu
+zbývá ověřit na novém zadání. Důkaz o nasazení má úloha
+8dac3aab7c45f227fd3e539a354dc14e. Chráněné služby zůstaly beze změny.
+
 ## 2026-12-17 06:32 CET — Pošta Samanthy, přeposlání s původní zprávou a skenem
 
 Po vydání 276dc7e0 byl ověřen limit 20 MB a pětiminutové čtení. Živý pokus prokázal načtení obou textových částí kolem přílohy a správnou volbu čištění. Gmail přijal potvrzení a následně vysvětlení bez výsledné přílohy. Zastavení způsobila kontrola souboru vloženého uvnitř PDF.

@@ -4609,3 +4609,22 @@ Ověřit doručení výsledku bez opakování předchozích podání.
 
 **Technický důkaz**
 191 poštovních testů. PDFium a Poppler ověřily výsledek skutečného skenu v paměti bez vloženého souboru. Skutečná Terra rozpoznala syntetickou žádost s původním textem. Odeslání bylo simulované.
+
+## 2026-12-17 09:29 CET — Pošta Samanthy, nasazená oprava přeposílání a čištění skenů
+
+**Hotovo**
+Pošta nyní v provozu rozlišuje vlastní pokyn od původní přeposlané zprávy.
+Při čištění skenu zpracuje viditelné stránky PDF a vynechá vložené soubory.
+
+**Rozhodnutí**
+Míla schválil vydání obou připravených změn.
+
+**Další krok**
+Ověřit doručení vyčištěného PDF při novém zadání. Starou zprávu neopakovat.
+
+**Navrhované další kroky**
+Žádné nové.
+
+**Technický důkaz**
+Verze 0711083f prošla 299 testy a pěti kontrolami po restartu. Pošta je
+připojená, schválený limit je 20 MB. Živý test s odesláním neproběhl.
