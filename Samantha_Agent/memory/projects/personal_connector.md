@@ -1,5 +1,123 @@
 # Samantha Personal Connector
 
+## 2026-12-17 23:28 CET — Ověřené automatické odeslání jedné fotografie
+
+**Stav**
+Po uzavření předchozího náhledu uživatelem proběhl poslední povolený pokus
+ve vlastním chatu. Adaptér c062ce612848 automaticky vložil jednu fotografii,
+zkontroloval náhled před popiskem i po něm a jednou stiskl Odeslat.
+Požadavek je uzavřený, neopakovat.
+
+**Důkaz**
+V odděleném SDK se simulovaným stažením a skutečnou aplikací WhatsApp 26.49.74
+potvrdila historie za 24,1 s jednu odchozí fotografii se shodným popiskem
+a odpovídajícím obrazem po kompresi. Doklad direct_history, automatic=true,
+sent, send_verified=true, retry_allowed=false. Doručení a přečtení neověřeno.
+
+**Další krok**
+Schváleno společné p+n a místní nasazení přesně ověřené binárky pro jednu
+fotografii. Zachovat oddělený textový adaptér a stávající oprávnění. Stav
+ověřit bez odesílání. Jiný příjemce a celý průchod z iPhonu nejsou ověřeny.
+
+## 2026-12-17 23:19 CET — Druhý pokus se schránkou zastaven na náhledu
+
+**Stav**
+Jediné povolené vložení druhé karty do vlastního chatu. Adaptér ed51f49a3a1d
+skončil ve fázi clipboard_preview se stavem unknown, bez popisku a bez stisku.
+Při kontrole nulový přírůstek odchozích zpráv. Při pozdější změně obsahu
+editoru ukončena obsluha okna, nic nepřepsáno. Neopakovat ani nedokončovat.
+
+**Důkaz**
+Čtecí diagnostika našla polohu na půlbodu a průhledný pruh. Místní reprodukce
+na samostatném okně se stejnou geometrií byla před opravou záporná a po ní
+kladná. Zůstaly původní prahy i kontrola neprůhlednosti. Sestavení c062ce612848
+je lokální bez aktivace. Podrobnosti v technickém zápisu konektoru.
+
+**Další krok**
+Nechat uživatelský náhled na pokoji. Jedině po nové dohodě lze v prázdném
+vlastním chatu zkoušet nový požadavek. Plná automatika v aplikaci neověřena.
+
+## 2026-12-17 23:07 CET — Kontrola náhledu a převodu jedné fotky na JPEG
+
+**Stav**
+Místní adaptér porovnává obraz v náhledu s originálem před popiskem
+a před stiskem. SDK přiřazuje novou odchozí fotografii k přesnému požadavku
+a kontroluje i pozdní potvrzení. Dosavadní doklady a běžící instalace
+zůstaly beze změny. Žádné nové odeslání ani změna oprávnění.
+
+**Důkaz**
+134 cílených testů prošlo. Ve čtyřech izolovaných simulacích byla použita
+dříve ověřená dvojice PNG a JPEG testovací karty. Nativní náhledy ověřeny
+na umělých datech. Kontrola sestavení ed51f49a3a1d na Macu hlásila dostupné
+AX i snímání okna, relace v době kontroly nebyla připravena. Nula odeslání.
+
+**Další krok**
+Živá kontrola polohy a obsahu skutečného náhledu a automatického dokončení
+čeká na samostatně povolenou novou zkoušku ve vlastním chatu při odemčené
+relaci. Původní pokus je uzavřen. Přejímku nepřenášet na jiné sestavení.
+
+## 2026-12-17 22:49 CET — Fotografie ze schránky Macu do vlastního chatu
+
+**Stav**
+Přímé vložení přes schránku otevřelo náhled fotografie bez výběru souboru.
+Jediný výslovně povolený test skončil jednou odeslanou fotkou s přesným
+popiskem ve vlastním chatu. Zkouška je uzavřená. Nic z ní neopakovat.
+
+**Důkaz**
+Místní sestavení a5e4bd13fb5b skončilo u náhledu bez jména souboru
+se stavem unknown a fází clipboard_preview. Po ověření původního náhledu,
+testovací karty, cíle a prázdné odchozí historie následovalo samostatné
+dokončení téhož náhledu. Jeden stisk, v historii jeden odpovídající
+odchozí záznam. PNG se změnil na JPEG se stejnými rozměry. Doklad je
+oddělený od původní účtenky. Bez změny přejímky, oprávnění nebo nasazení.
+56 cílených testů prošlo.
+
+**Další krok**
+Navrhnout automatickou kontrolu fotografického náhledu bez názvu a důkaz
+pro překódovanou fotku. Zachovat přesnou kontrolu originálu. Samotná
+podobnost obrázků k automatickému potvrzení nestačí.
+
+## 2026-12-17 22:24 CET — Poslední zkouška přiložení přes výběr souboru
+
+**Stav**
+Pátý test skončil chybou ATTACHMENT_PATH_DIALOG před vložením cesty.
+Zkouška je uzavřená, neopakovat. Žádné nové odeslání ani aktivace.
+Původní instalace, povolení a textový adaptér zůstaly beze změny.
+
+**Důkaz**
+Jediná zkouška v izolovaném profilu s ověřeným vlastním kontaktem.
+Verze af553f52762b vrátila po 20,7 s send_attempted=false. Historie
+vlastního chatu po výchozí značce bez odchozí zprávy. Dialog se zobrazil
+krátce před koncem procesu. Přesná podmínka ztráty připravenosti neznámá.
+Po kontrole identity obou listů byl výběr zrušen samostatně. Editor prázdný.
+
+**Další krok**
+Doporučená alternativa je předání souboru přes lokální schránku jako fileURL.
+Ověřený je jen přenos uvnitř macOS. Ověření náhledu v aplikaci vyžaduje
+samostatný souhlas. Při vložení by již mohlo dojít k odeslání.
+
+## 2026-12-17 22:14 CET — Bezpečný výběr cesty k příloze ve WhatsAppu
+
+**Stav**
+Místní oprava rozlišuje vyhledávací pole od samostatného dialogu pro cestu.
+Adaptér čeká na stabilní zaměření, vloží cestu jednou a kontroluje její
+přesnou shodu před potvrzením. Při chybě smí zrušit jen vlastní výběr před
+možným odesláním. SDK vrátí přes původní operaci pevný důvod bez soukromých
+údajů. Ochrana proti opakování a kontrola příjemce zůstávají v platnosti.
+
+**Důkaz**
+Systém zobrazil vnořený dialog až po skončení adaptéru. Při kontrole byl
+v poli starý údaj. Čtecí zkouška v reálném okně rozpoznala PathTextField,
+vyloučila hledání a při simulaci zápisu odmítla starou hodnotu. Prošlo 38
+testů odesílání včetně ztráty zaměření, změny cesty a restartu workeru.
+Sestavení 855271d28cea prošlo místní kontrolou bez odeslání. V samostatné
+testovací aplikaci se druhý dialog neotevřel, celý průchod nebyl ověřen.
+
+**Další krok**
+Před aktivací ověřit nové sestavení ve vlastním chatu jen s výslovným
+souhlasem. Nepřebírat doklad předchozí verze ani neopakovat starou operaci.
+Dosud bez změny provozní instalace, povolených kontaktů či pluginu.
+
 ## 2026-12-17 21:14 CET — Samostatné ověření adaptéru pro jednu fotografii
 
 **Stav**

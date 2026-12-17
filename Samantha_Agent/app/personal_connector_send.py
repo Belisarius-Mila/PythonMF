@@ -6,6 +6,7 @@ supply the confirmation. A timeout/crash never turns into another send.
 from pathlib import Path
 import hashlib
 import json
+import math
 import os
 import stat
 import subprocess
@@ -25,11 +26,28 @@ _SELECTION_HINTS = {
     'selection_return': 'Po zavření výběru nebyl potvrzen vlastní chat a prázdný editor.',
 }
 
+_ATTACHMENT_HINTS = {
+    'attachment_picture': 'Mac nemůže bezpečně zkontrolovat obraz náhledu. Ověř oprávnění k záznamu obrazovky a formát fotky.',
+    'attachment_clipboard_focus': 'Před vložením obrázku nelze potvrdit prázdné pole správného chatu.',
+    'attachment_clipboard': 'Před vložením obrázku selhala kontrola schránky, souboru nebo oprávnění.',
+    'attachment_busy': 'V okně WhatsAppu už byl otevřený jiný dialog. Zůstal beze změny.',
+    'attachment_panel': 'Nepodařilo se ověřit nové okno pro výběr přílohy ve WhatsAppu.',
+    'attachment_path_dialog': 'macOS nepotvrdil aktivní pole pro cestu k příloze.',
+    'attachment_path_value': 'V poli pro výběr přílohy se nepodařilo ověřit přesnou cestu.',
+    'attachment_path_confirm': 'macOS nepotvrdil přechod k požadované příloze.',
+    'attachment_selection': 'Ve výběru souborů nelze ověřit požadované přílohy.',
+    'attachment_revalidate': 'Závěrečná kontrola přílohy nebo oprávnění před otevřením selhala.',
+}
+
+_UNCERTAIN_PHOTO_STAGES = frozenset({'clipboard_preview','clipboard_caption','clipboard_send'})
+
 
 def _selection_diagnostic(value):
     # Never retain arbitrary native output, UI labels, numbers or messages.
     stage = value.get('stage')
-    return {'stage': stage} if isinstance(stage, str) and stage in _SELECTION_HINTS else {}
+    if isinstance(stage, str) and (stage in _SELECTION_HINTS or stage in _ATTACHMENT_HINTS):
+        return {'stage': stage}
+    return {}
 
 
 class NativeWhatsAppTransport:
@@ -152,6 +170,8 @@ class NativeWhatsAppTransport:
         if extra and status.get('session_ready') is not True:
             raise ConnectorError('MAC_SESSION_UNAVAILABLE','Je potřeba aktivní odemčená relace Macu.')
         if single:
+            if 'photo_capture_ready' in status and status['photo_capture_ready'] is not True:
+                raise ConnectorError('ATTACHMENT_PICTURE', _ATTACHMENT_HINTS['attachment_picture'])
             try:
                 if (not self._private_pair(binary, proof) or json.loads(proof.read_text()) != value
                         or hashlib.sha256(binary.read_bytes()).hexdigest() != value['binary_sha256']):
@@ -178,9 +198,20 @@ class NativeWhatsAppTransport:
             return {'state':'unknown','error':'UNKNOWN_SEND_STATE'}
         # Only the native adapter's post-effect branch emits this exact envelope.
         # Neither a killed process nor malformed output proves an attempted send.
-        if (value == {'state':'unknown','error':'UNKNOWN_SEND_STATE','retry_allowed':False}
-                and value['retry_allowed'] is False):
-            return {'state':'unknown','error':'UNKNOWN_SEND_STATE','native_uncertain':True}
+        uncertain = {'state':'unknown','error':'UNKNOWN_SEND_STATE','retry_allowed':False}
+        if 'file' in payload and isinstance(value.get('stage'),str) and value['stage'] in _UNCERTAIN_PHOTO_STAGES:
+            uncertain['stage'] = value['stage']
+        if 'photo_press' in value:
+            marker = value['photo_press']
+            if (binary != self.photo_binary or uncertain.get('stage') != 'clipboard_send'
+                    or not isinstance(marker,dict) or set(marker) != {'at','request_id','sha256'}
+                    or type(marker['at']) is not float or not math.isfinite(marker['at'])
+                    or marker['request_id'] != payload['request_id'] or marker['sha256'] != payload['sha256']
+                    or value != {**uncertain,'photo_press':marker} or value['retry_allowed'] is not False):
+                return {'state':'unknown','error':'UNKNOWN_SEND_STATE'}
+            return {**uncertain, 'native_uncertain':True, 'photo_pressed_at':marker['at']}
+        if value == uncertain and value['retry_allowed'] is False:
+            return {**uncertain, 'native_uncertain':True}
         if value.get('state')=='failed' and value.get('send_attempted') is False:
             return {'state':'failed','send_attempted':False,**_selection_diagnostic(value)}
         if value.get('state')=='sent' and value.get('verified') is True:
@@ -201,6 +232,14 @@ class PersonalWhatsAppSender:
     @staticmethod
     def _view(row):
         receipt = json.loads(row['result'] or '{}')
+        # Reconstruct only fixed, public error codes and messages. Never expose
+        # native output or use a pre-send hint for an uncertain outcome.
+        stage = receipt.get('stage')
+        failure = {}
+        if row['state']=='failed' and isinstance(stage, str) and stage in _ATTACHMENT_HINTS:
+            failure = {'error':stage.upper(), 'message':_ATTACHMENT_HINTS[stage]}
+        if row['state']=='unknown' and isinstance(stage,str) and stage in _UNCERTAIN_PHOTO_STAGES:
+            failure = {'diagnostic':{'stage':stage}}
         delivery = receipt.get('delivery_status','unknown')
         if row['state'] != 'sent' or delivery not in ('delivered', 'read'):
             delivery = 'unknown'
@@ -209,7 +248,7 @@ class PersonalWhatsAppSender:
                 'send_verified':row['state']=='sent','delivery_status':delivery,
                 'delivery_verified':delivery in ('delivered','read'),'read_verified':delivery=='read',
                 'verification_pending':row['state']=='unknown' and 'pending_proof' in receipt,
-                'retry_allowed':False}
+                'retry_allowed':False, **failure}
 
     def status(self, operation_id):
         check_id(operation_id)
@@ -341,11 +380,22 @@ class PersonalWhatsAppSender:
         receipt = {'state': state, 'automatic': automatic,
                    'delivery_status': delivery if delivery in ('delivered','read') else 'unknown'}
         if state == 'failed':
-            receipt.update(_selection_diagnostic(result))  # Local receipt only, not the MCP result.
+            receipt.update(_selection_diagnostic(result))
         # A filename in a bubble is not an identity proof for an attachment.
-        # Native direct media need exact new files even after a positive UI result.
+        # A clipboard preview alone cannot cause a coincidental outgoing
+        # message to be attributed to this operation.
         media_claim = bool(version and items and not group and state == 'sent')
         uncertain = state == 'unknown' and isinstance(result, dict) and result.get('native_uncertain') is True
+        if (uncertain and items and isinstance(result.get('stage'),str)
+                and result['stage'] in _UNCERTAIN_PHOTO_STAGES):
+            receipt['stage'] = result['stage']
+            if len(items)==1 and items[0]['kind']=='photo' and not group:
+                pressed = result.get('photo_pressed_at')
+                if (pin and result['stage']=='clipboard_send' and type(pressed) is float
+                        and math.isfinite(pressed) and pressed<=ended):
+                    pin = {**pin,'photo_pressed_at':pressed}
+                else:
+                    pin = None
         if media_claim:
             state = 'unknown'
             receipt.update(state=state, delivery_status='unknown')
@@ -386,7 +436,11 @@ class PersonalWhatsAppSender:
                 return receipt, False
         except (ConnectorError, KeyError, TypeError, ValueError):
             return receipt, False
-        if not receipts.verify(config, body, pin, row['created'], end, now):
+        def original(item):
+            _, _, data = self.wa.connector._verified_reference(con, config, item['file_id'], include_bytes=True)
+            return data
+
+        if not receipts.verify(config, body, pin, row['created'], end, now, original=original):
             return receipt, wait
         delivery = pin.get('ui_delivery')
         return {'state':'sent', 'automatic':receipt['automatic'], 'proof':'direct_history',

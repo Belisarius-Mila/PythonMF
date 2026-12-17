@@ -1,5 +1,6 @@
 """Synthetic local WhatsApp store. No launcher, real contact or network."""
 import hashlib
+import io
 import json
 from pathlib import Path
 import sqlite3
@@ -9,6 +10,8 @@ import unittest
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
+from PIL import Image, ImageDraw
+
 from app.personal_connector import PersonalConnector
 from app import personal_connector_policy as policy
 from app import personal_connector_receipts as receipts
@@ -16,6 +19,22 @@ from app.personal_connector_search import APPLE_EPOCH, STORE, control_search
 from app.personal_connector_send import NativeWhatsAppTransport, PersonalWhatsAppSender
 from app.personal_connector_whatsapp import PersonalWhatsApp
 from app.personal_connector_worker import ConnectorWorker
+
+
+def picture(*, jpeg=False, quality=75, altered=False, blank=False, progressive=True):
+    image = Image.new('RGB',(480,300),'navy')
+    if not blank:
+        draw = ImageDraw.Draw(image)
+        draw.ellipse((45,46,242,242),fill='skyblue')
+        draw.line((70,146,132,205,192,87),fill='white',width=9)
+        if altered:
+            draw.rectangle((79,70,83,74),fill='red')
+    encoded = io.BytesIO()
+    if jpeg:
+        image.save(encoded,'JPEG',subsampling=2,progressive=progressive,quality=quality)
+    else:
+        image.save(encoded,'PNG')
+    return encoded.getvalue()
 
 
 class OutboundReceiptTests(unittest.TestCase):
@@ -153,7 +172,50 @@ class OutboundReceiptTests(unittest.TestCase):
         self.assertIsNone(receipts.capture(self.cfg,self.body,receipts.CLIENT))
         self.assertFalse(self.verify())
 
-    def worker(self, *, late=False, reply=None, media=False, changed=False, mac_name=False):
+    def test_recompression_requires_controlled_jpeg_and_exact_original(self):
+        raw = picture()
+        item = dict(size_bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest())
+        self.assertTrue(receipts._compressed_photo(item,raw,picture(jpeg=True)))
+        for change in (dict(quality=74),dict(altered=True),dict(progressive=False),dict(blank=True)):
+            self.assertFalse(receipts._compressed_photo(item,raw,picture(jpeg=True,**change)))
+        for other in (raw, b'broken', b'bad\xff\xd9', picture(jpeg=True)[:-10]):
+            self.assertFalse(receipts._compressed_photo(item,raw,other))
+        self.assertFalse(receipts._compressed_photo(item,picture(altered=True),picture(jpeg=True)))
+        blank = picture(blank=True)
+        self.assertFalse(receipts._compressed_photo(
+            dict(size_bytes=len(blank),sha256=hashlib.sha256(blank).hexdigest()),blank,picture(jpeg=True,blank=True)))
+
+    def test_clipboard_requires_unique_post_press_ack_caption_and_source(self):
+        path=self.attachment(2,'image.jpg','photo',self.text,as_document=False)
+        raw=picture()
+        self.body['attachments'][0].update(name='original.png',size_bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest())
+        path.write_bytes(picture(jpeg=True))
+        self.db.execute('UPDATE ZWAMEDIAITEM SET ZFILESIZE=?',(path.stat().st_size,))
+        self.assertFalse(self.verify())  # no clipboard marker, original bytes mandatory
+        self.pin['photo_pressed_at']=self.now+11.0
+        def proof(reader=lambda _:raw):
+            return receipts.verify(self.cfg,self.body,self.pin,self.now,self.end,self.end+1,original=reader)
+        self.assertTrue(proof())
+        self.assertFalse(proof(None))
+        self.assertFalse(proof(lambda _:picture(altered=True)))
+        for pressed in (self.now-1.0, self.now+1.0, self.now+11.5, self.end+1.0, float('nan'), True):
+            self.pin['photo_pressed_at']=pressed
+            self.assertFalse(proof())
+        self.pin['photo_pressed_at']=self.now+11.0
+        for column, value, good in [('ZTEXT',self.text,''),('ZMESSAGETYPE',8,1),
+                                    ('ZSENTDATE',None,1011.518),('ZMESSAGESTATUS',1,6)]:
+            self.db.execute(f'UPDATE ZWAMESSAGE SET {column}=? WHERE Z_PK=2',(value,))
+            self.assertFalse(proof())
+            self.db.execute(f'UPDATE ZWAMESSAGE SET {column}=? WHERE Z_PK=2',(good,))
+        self.db.execute('UPDATE ZWAMEDIAITEM SET ZTITLE=?',(self.text+' ',))
+        self.assertFalse(proof())
+        self.db.execute('UPDATE ZWAMEDIAITEM SET ZTITLE=NULL')
+        self.body['text']=''
+        self.assertTrue(proof())
+        self.add(3)
+        self.assertFalse(proof())
+
+    def worker(self, *, late=False, reply=None, media=False, changed=False, mac_name=False, photo=False):
         home=Path.home()
         (home/'photos').mkdir()
         self.pc=PersonalConnector(home/'private',clock=lambda:self.now)
@@ -164,13 +226,18 @@ class OutboundReceiptTests(unittest.TestCase):
                                             display_name='Test',phone=self.phone))['contact_id']
         policy.control(self.wa,dict(action='wa_master',enabled=True,confirmed=True,request_id=str(uuid4())))
         policy.control(self.wa,dict(action='wa_permission',recipient_id=self.cid,mode='auto',
-                                     allow=['text','document'],confirmed=True,request_id=str(uuid4())))
+                                     allow=['text','photo','document'],confirmed=True,request_id=str(uuid4())))
         control_search(self.pc,dict(action='enable_search',contact_id=self.cid,confirmed=True))
         self.rid=str(uuid4())
         self.job=dict(id=str(uuid4()),kind='send_whatsapp',lease=str(uuid4()),expires_at=self.now+300,
                       args=dict(request_id=self.rid,text=self.text,contact_alias='Fixture',intent='send_now'))
-        if media:
+        if media or photo:
             control_search(self.pc,dict(action='enable_media_search',grant_id=self.cid,confirmed=True))
+        if photo:
+            (home/'photos'/'test.png').write_bytes(picture())
+            fid=self.pc.list_files('documents','photo',1)['files'][0]['file_id']
+            self.job['args']['file_ids'] = [fid]
+        elif media:
             policy.control(self.wa,dict(action='wa_directory',directory='documents',allow=['document'],
                                         confirmed=True,request_id=str(uuid4())))
             (home/'photos'/'test.txt').write_bytes(b'test.txt-fixture')
@@ -178,11 +245,19 @@ class OutboundReceiptTests(unittest.TestCase):
             self.job['args']['file_ids'] = [fid]
         self.relay=Mock()
         self.relay.call.side_effect=lambda method,_:{'job':self.job} if method=='claim' else {}
-        self.enterContext(patch.object(NativeWhatsAppTransport,'_checked_target',
-                                       return_value=(home/'fixture-sender',receipts.CLIENT)))
+        target=NativeWhatsAppTransport(home/'private').photo_binary if photo else home/'fixture-sender'
+        self.enterContext(patch.object(NativeWhatsAppTransport,'_checked_target',return_value=(target,receipts.CLIENT)))
         def fake_process(*args,**kwargs):
             self.now=self.end
-            if media:
+            if photo:
+                self.photo_in_history(changed=changed,late=late)
+                marker=dict(at=self.now-9.0,request_id=self.rid,sha256=hashlib.sha256(picture()).hexdigest())
+                result=dict(state='unknown',error='UNKNOWN_SEND_STATE',retry_allowed=False,
+                            stage='clipboard_send',photo_press=marker)
+                if reply is not None:
+                    result=reply(result)
+                return SimpleNamespace(returncode=0,stdout=json.dumps(result))
+            elif media:
                 file=self.attachment(2,'test.txt','document',self.text)
                 if mac_name:
                     self.db.execute('ALTER TABLE ZWAMEDIAITEM ADD COLUMN ZAUTHORNAME')
@@ -196,6 +271,63 @@ class OutboundReceiptTests(unittest.TestCase):
             return SimpleNamespace(returncode=0,stdout=json.dumps(result))
         self.send=self.enterContext(patch('app.personal_connector_send.subprocess.run',side_effect=fake_process))
         return ConnectorWorker(self.relay,self.pc).once()
+
+    def photo_in_history(self, *, changed, late):
+        path=self.attachment(2,'image.jpg','photo',self.text,as_document=False)
+        path.write_bytes(picture(jpeg=True,altered=changed))
+        self.db.execute('UPDATE ZWAMEDIAITEM SET ZFILESIZE=?',(path.stat().st_size,))
+        if late:
+            self.db.execute('UPDATE ZWAMESSAGE SET ZSENTDATE=NULL WHERE Z_PK=2')
+
+    def test_real_transport_contract_photo_ack_once_without_delivery_claim(self):
+        self.assertEqual(self.worker(photo=True)['state'],'sent')
+        self.assertTrue(self.status()['send_verified'])
+        self.assertFalse(self.status()['delivery_verified'] or self.status()['read_verified'])
+        self.assertFalse(self.status()['retry_allowed'])
+        self.job['lease']=str(uuid4())
+        self.assertEqual(ConnectorWorker(self.relay,self.pc).once()['state'],'sent')
+        self.assertNotIn('photo_press',str(self.relay.call.call_args_list))
+        self.send.assert_called_once()
+
+    def test_photo_delayed_ack_restart_no_resend(self):
+        self.assertEqual(self.worker(photo=True,late=True)['state'],'unknown')
+        self.assertTrue(self.status()['verification_pending'])
+        self.now+=32
+        self.db.execute('UPDATE ZWAMESSAGE SET ZSENTDATE=1042 WHERE Z_PK=2')
+        ConnectorWorker(self.relay,self.pc)._heartbeat()
+        self.assertEqual(self.status()['state'],'sent')
+        self.send.assert_called_once()
+
+    def test_photo_cannot_be_confirmed_after_source_changed(self):
+        self.assertEqual(self.worker(photo=True,late=True)['state'],'unknown')
+        (Path.home()/'photos'/'test.png').write_bytes(picture(altered=True))
+        self.now+=32
+        self.db.execute('UPDATE ZWAMESSAGE SET ZSENTDATE=1042 WHERE Z_PK=2')
+        ConnectorWorker(self.relay,self.pc)._heartbeat()
+        self.assertEqual(self.status()['state'],'unknown')
+        self.assertFalse(self.status()['retry_allowed'])
+        self.send.assert_called_once()
+
+    def test_photo_different_pixels_are_not_confirmed(self):
+        self.assertEqual(self.worker(photo=True,changed=True)['state'],'unknown')
+        self.assertFalse(self.status()['retry_allowed'])
+        self.send.assert_called_once()
+
+    def test_photo_no_press_must_ignore_matching_history(self):
+        def before(result):
+            result.pop('photo_press')
+            return dict(result,stage='clipboard_preview')
+        self.assertEqual(self.worker(photo=True,reply=before)['state'],'unknown')
+        self.assertFalse(self.status()['verification_pending'] or self.status()['retry_allowed'])
+        self.send.assert_called_once()
+
+    def test_photo_marker_for_different_request_rejected(self):
+        def wrong(result):
+            result['photo_press']['request_id']=str(uuid4())
+            return result
+        self.assertEqual(self.worker(photo=True,reply=wrong)['state'],'unknown')
+        self.assertFalse(self.status()['verification_pending'] or self.status()['retry_allowed'])
+        self.send.assert_called_once()
 
     def status(self):
         return PersonalWhatsAppSender(self.wa).status(self.rid)
@@ -243,6 +375,30 @@ class OutboundReceiptTests(unittest.TestCase):
     def test_untrusted_or_incomplete_reply_is_not_an_attempt(self):
         self.assertEqual(self.worker(reply={'state':'unknown'})['state'],'unknown')
         self.assertFalse(self.status()['send_verified'])
+        self.send.assert_called_once()
+
+    def test_paste_uncertain_keeps_safe_stage_and_does_not_repeat(self):
+        reply=dict(state='unknown',error='UNKNOWN_SEND_STATE',retry_allowed=False,stage='clipboard_preview')
+        self.assertEqual(self.worker(media=True,changed=True,reply=reply)['state'],'unknown')
+        self.assertEqual(self.status()['diagnostic'],{'stage':'clipboard_preview'})
+        self.assertFalse(self.status()['retry_allowed'])
+        self.assertTrue(self.status()['verification_pending'])
+        self.job['lease']=str(uuid4())
+        self.assertEqual(ConnectorWorker(self.relay,self.pc).once()['state'],'unknown')
+        self.send.assert_called_once()
+
+    def test_clipboard_stage_must_be_allowlisted_and_exact(self):
+        reply=dict(state='unknown',error='UNKNOWN_SEND_STATE',retry_allowed=False,stage='clipboard_private_info')
+        self.assertEqual(self.worker(media=True,reply=reply)['state'],'unknown')
+        self.assertNotIn('diagnostic',self.status())
+        self.assertFalse(self.status()['verification_pending'])
+        self.send.assert_called_once()
+
+    def test_paste_verified_by_history_drops_provisional_diagnostic(self):
+        reply=dict(state='unknown',error='UNKNOWN_SEND_STATE',retry_allowed=False,stage='clipboard_send')
+        self.assertEqual(self.worker(media=True,reply=reply)['state'],'sent')
+        self.assertNotIn('diagnostic',self.status())
+        self.assertFalse(self.status()['delivery_verified'])
         self.send.assert_called_once()
 
     def test_native_read_status_is_preserved(self):

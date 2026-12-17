@@ -3,6 +3,8 @@
 import AppKit
 import ApplicationServices
 import CryptoKit
+import ImageIO
+import ScreenCaptureKit
 import SQLite3
 
 struct FileItem: Decodable { let file:String, sha256:String }
@@ -13,7 +15,7 @@ struct Payload: Decodable {
  // Optional extra restriction for the local physical acceptance run.
  var self_only:Bool?=nil
 }
-enum Stop: Error { case unavailable, changed, ambiguous }
+enum Stop: Error { case unavailable, changed, ambiguous, awaitingHistory }
 func output(_ value:[String:Any]) { if let d=try? JSONSerialization.data(withJSONObject:value,options:[.sortedKeys]) { print(String(decoding:d,as:UTF8.self)) } }
 func attr(_ e:AXUIElement,_ key:String)->CFTypeRef? {var v:CFTypeRef?;guard AXUIElementCopyAttributeValue(e,key as CFString,&v) == .success else{return nil};return v}
 func string(_ e:AXUIElement,_ key:String)->String {attr(e,key) as? String ?? ""}
@@ -69,13 +71,21 @@ func uiTick(){
 }
 func waitFor<T>(_ predicate:()->T?)->T? {for _ in 0..<24{if let v=predicate(){return v};uiTick()};return nil}
 func key(_ code:CGKeyCode,flags:CGEventFlags=[]){guard frontmost() else{return};let source=CGEventSource(stateID:.combinedSessionState);for down in [true,false]{let e=CGEvent(keyboardEventSource:source,virtualKey:code,keyDown:down);e?.flags=flags;e?.post(tap:.cghidEventTap)}}
-func paste(_ text:String){
- guard frontmost() else{return}
+@discardableResult
+func paste(_ text:String,stillFocused:()->Bool={true})->Bool {
+ guard frontmost() else{return false}
  let board=NSPasteboard.general
+ let original=board.changeCount
  let old=board.pasteboardItems?.map{item -> [NSPasteboard.PasteboardType:Data] in var saved:[NSPasteboard.PasteboardType:Data]=[:];for type in item.types{saved[type]=item.data(forType:type)};return saved} ?? []
- board.prepareForNewContents(with:.currentHostOnly);board.setString(text,forType:.string);let count=board.changeCount
+ guard stillFocused(),board.changeCount==original else{return false}
+ board.prepareForNewContents(with:.currentHostOnly)
+ let ready=board.setString(text,forType:.string),count=board.changeCount
+ defer {
+  if board.changeCount==count{board.prepareForNewContents(with:.currentHostOnly);let items=old.map{saved -> NSPasteboardItem in let i=NSPasteboardItem();for(type,data)in saved{i.setData(data,forType:type)};return i};board.writeObjects(items)}
+ }
+ guard ready,stillFocused(),board.changeCount==count else{return false}
  key(9,flags:.maskCommand);Thread.sleep(forTimeInterval:0.3)
- if board.changeCount==count{board.prepareForNewContents(with:.currentHostOnly);let items=old.map{saved -> NSPasteboardItem in let i=NSPasteboardItem();for(type,data)in saved{i.setData(data,forType:type)};return i};board.writeObjects(items)}
+ return board.changeCount==count
 }
 func setText(_ e:AXUIElement,_ value:String)throws {
  guard frontmost() else{throw Stop.changed}
@@ -102,7 +112,13 @@ func groupHeader(_ subject:String,_ header:String,_ rowTitle:String)->Bool {
  if subject.isEmpty {return !ownTitle(header) && rowTitle==header}
  return subject==header
 }
-func valid(_ p:Payload)throws {
+// The local draft selects the transport. No request parameter or filename
+// can turn a group, document, video or batch into a single photo paste.
+func clipboardPhoto(_ phone:String?,_ kinds:[String])->Bool {
+ phone != nil && kinds==["photo"]
+}
+@discardableResult
+func valid(_ p:Payload)throws->Bool {
  guard Date().timeIntervalSince1970<p.expires_at,p.text.unicodeScalars.count<=4096,
        (p.phone == nil) != (p.group == nil) else{throw Stop.changed}
  if let phone=p.phone {
@@ -185,27 +201,31 @@ func valid(_ p:Payload)throws {
         policy?["epoch"] as? String==epoch,rule?["epoch"] as? String==permission,
         required.isSubset(of:Set(rule?["allow"] as? [String] ?? [])) else{throw Stop.changed}
  }
+ return clipboardPhoto(p.phone,attachments.map{$0["kind"] as? String ?? "photo"})
 }
 var mayHaveSent=false
 // The document preview replaces the chat, including its header. A display
 // name alone cannot stand in for the previously verified phone or group ID.
-func previewBinding(_ phone:String?,_ header:String,_ chips:[String],
-                    _ expected:[String],_ shown:[String])->Bool {
- guard let phone=phone,accountNumber(phone)==phone,chips.count==1,
-       !expected.isEmpty,Set(expected).count==expected.count,shown.count==expected.count,
-       Set(expected.map{Data($0.utf8)})==Set(shown.map{Data($0.utf8)}) else{return false}
+func previewRecipient(_ phone:String?,_ header:String,_ chips:[String])->Bool {
+ guard let phone=phone,accountNumber(phone)==phone,chips.count==1 else{return false}
  if ownTitle(header){return uiName(chips[0])=="vy"}
  return !uiName(header).isEmpty && accountNumber(chips[0])==phone
 }
+func previewBinding(_ phone:String?,_ header:String,_ chips:[String],
+                    _ expected:[String],_ shown:[String])->Bool {
+ previewRecipient(phone,header,chips) && !expected.isEmpty && Set(expected).count==expected.count &&
+ shown.count==expected.count && Set(expected.map{Data($0.utf8)})==Set(shown.map{Data($0.utf8)})
+}
 struct DocumentPreview:Equatable {
  let window:AXUIElement,chip:AXUIElement,editor:AXUIElement,send:AXUIElement
+ let photo:AXUIElement?
  static func ==(a:Self,b:Self)->Bool {
   CFEqual(a.window,b.window) && CFEqual(a.chip,b.chip) &&
-  CFEqual(a.editor,b.editor) && CFEqual(a.send,b.send)
+  CFEqual(a.editor,b.editor) && CFEqual(a.send,b.send) && a.photo==b.photo
  }
 }
 func readPreview(_ app:AXUIElement,_ window:AXUIElement,_ header:String,_ p:Payload,
-                 _ caption:String)throws->DocumentPreview {
+                 _ caption:String,photo:Bool=false)throws->DocumentPreview {
  guard frontmost(),let windows=attr(app,kAXWindowsAttribute) as? [AXUIElement],windows.count==1,
        CFEqual(windows[0],window),attr(window,kAXMinimizedAttribute) as? Bool==false,
        [kAXMainWindowAttribute,kAXFocusedWindowAttribute].allSatisfy({key in
@@ -224,36 +244,155 @@ func readPreview(_ app:AXUIElement,_ window:AXUIElement,_ header:String,_ p:Payl
  let editor=try find("CaptionBar_TextView",kAXTextAreaRole)
  let back=try find("MultiSend_BackButton",kAXButtonRole)
  let files=nodes.filter{string($0,kAXRoleAttribute)==kAXStaticTextRole}
- let expected=(p.files ?? []).map{URL(fileURLWithPath:$0.file).lastPathComponent}
+ let image:AXUIElement?
+ if photo {
+  // Only the single fileURL paste may use this layout. A label alone is
+  // insufficient: the caller must also compare the rendered photo twice.
+  let picture=try one(nodes){uiName(desc($0))=="fotka"}
+  let count=try one(nodes){uiName(desc($0))=="1 mediální soubor."}
+  guard p.files?.count==1,previewRecipient(p.phone,header,[desc(chip)]),
+        string(picture,kAXRoleAttribute)=="AXGenericElement",
+        [picture,count].allSatisfy({element(attr($0,kAXWindowAttribute))==window}),
+        files.allSatisfy({CFEqual($0,count)}) else{throw Stop.changed}
+  image=picture
+ } else {
+  let expected=(p.files ?? []).map{URL(fileURLWithPath:$0.file).lastPathComponent}
+  guard previewBinding(p.phone,header,[desc(chip)],expected,files.map(desc)) else{throw Stop.changed}
+  image=nil
+ }
  guard !nodes.contains(where:{string($0,kAXIdentifierAttribute)=="NavigationBar_HeaderViewButton"}),
        nodes.filter({string($0,kAXRoleAttribute)==kAXTextAreaRole}).count==1,
        ([chip,editor,send,back]+files).allSatisfy({node in
         attr(node,kAXEnabledAttribute) as? Bool==true &&
         element(attr(node,kAXWindowAttribute)).map{CFEqual($0,window)}==true
        }),["odeslat","send"].contains(uiName(label(send))),
-       previewBinding(p.phone,header,[desc(chip)],expected,files.map(desc)),
        let value=editorValue(editor),value.utf8.elementsEqual(caption.utf8),frontmost() else{throw Stop.changed}
- return DocumentPreview(window:window,chip:chip,editor:editor,send:send)
+ return DocumentPreview(window:window,chip:chip,editor:editor,send:send,photo:image)
 }
-func attach(_ app:AXUIElement,_ p:Payload,_ file:String,_ chat:ChatSurface)throws->(AXUIElement,DocumentPreview?) {
- let window=element(attr(chat.header,kAXWindowAttribute))
- if let window=window {
-  guard let editorWindow=element(attr(chat.composer,kAXWindowAttribute)),CFEqual(editorWindow,window)
-      else{throw Stop.changed}
+// A file panel has its own search field. Only a *new* nested Go To sheet
+// and its exact, focused path editor are eligible for the single paste.
+func sheet(_ parent:AXUIElement,_ id:String)throws->AXUIElement? {
+ // A lost Accessibility response must not count as a dismissed dialog.
+ guard var nodes=attr(parent,kAXChildrenAttribute) as? [AXUIElement] else{throw Stop.unavailable}
+ for sheet in attr(parent,"AXSheets") as? [AXUIElement] ?? [] where !nodes.contains(sheet){nodes.append(sheet)}
+ let sheets=nodes.filter{string($0,kAXRoleAttribute)==kAXSheetRole}
+ guard let first=sheets.first else{return nil}
+ guard sheets.count==1,string(first,kAXIdentifierAttribute)==id else{throw Stop.ambiguous}
+ return first
+}
+func panelButton(_ panel:AXUIElement,_ id:String)throws->AXUIElement {
+ let button=try one(children(panel)){string($0,kAXIdentifierAttribute)==id}
+ guard string(button,kAXRoleAttribute)==kAXButtonRole,attr(button,kAXEnabledAttribute) as? Bool==true else{throw Stop.changed}
+ return button
+}
+func pathEditor(_ app:AXUIElement,_ dialog:AXUIElement)throws->AXUIElement? {
+ let inputs=children(dialog).filter{string($0,kAXIdentifierAttribute)=="PathTextField"}
+ guard let field=inputs.first else{return nil}
+ guard inputs.count==1,string(field,kAXRoleAttribute)==kAXTextFieldRole else{throw Stop.ambiguous}
+ guard attr(field,kAXEnabledAttribute) as? Bool==true,attr(field,kAXFocusedAttribute) as? Bool==true,
+       element(attr(app,kAXFocusedUIElementAttribute))==field else{return nil}
+ return field
+}
+func enterAttachmentPath<Field:Equatable>(_ path:String,focused:()throws->Field?,
+                                        write:(Field)throws->Void,read:(Field)->String?,
+                                        confirm:(Field)throws->Void,tick:()->Void=uiTick)throws {
+ checkStage="attachment_path_dialog"
+ let field=try stableChat(focused,tick:tick)
+ guard try focused()==field else{throw Stop.changed}
+ checkStage="attachment_path_value"
+ try write(field)
+ func matches()throws->Bool? {
+  guard try focused()==field else{throw Stop.changed}
+  return read(field)?.utf8.elementsEqual(path.utf8)==true ? true:nil
  }
+ _=try stableChat(matches,tick:tick)
+ guard try matches()==true else{throw Stop.changed}
+ checkStage="attachment_path_confirm"
+ try confirm(field)
+}
+
+func cancelAttachmentPanel<Dialog:Equatable>(owned:Dialog?,current:()throws->Dialog?,
+                                            close:(Dialog)throws->Void,cancel:()throws->Void,
+                                            tick:()->Void=uiTick)throws {
+ if let dialog=try current() {
+  guard dialog==owned else{throw Stop.changed}
+  try close(dialog)
+  _=try stableChat({()->Bool? in
+   guard let next=try current() else{return true}
+   guard next==dialog else{throw Stop.changed}
+   return nil
+  },tick:tick)
+ }
+ guard try current()==nil else{throw Stop.changed}
+ try cancel()
+}
+
+func attach(_ app:AXUIElement,_ p:Payload,_ file:String,_ chat:ChatSurface)throws->(AXUIElement,DocumentPreview?) {
+ checkStage="attachment_busy"
+ guard let window=element(attr(chat.header,kAXWindowAttribute)),
+       element(attr(chat.composer,kAXWindowAttribute))==window,
+       try sheet(window,"open-panel")==nil else{throw Stop.changed}
+ checkStage="attachment_panel"
  try press(byId(app,"ChatBar_AttachMediaButton"));uiTick()
  try press(byId(app,"WAActionSheetController_Document"))
- guard waitFor({try? byId(app,"open-panel")}) != nil else{throw Stop.unavailable}
- // Go To Folder is used only while the verified file-open sheet exists.
- key(5,flags:[.maskCommand,.maskShift]);uiTick()
- let focused=element(attr(app,kAXFocusedUIElementAttribute))
- guard let field=focused,[kAXTextFieldRole,kAXComboBoxRole].contains(string(field,kAXRoleAttribute)) else{throw Stop.unavailable}
+ func currentPanel()throws->AXUIElement? {
+  guard frontmost(),attr(app,kAXWindowsAttribute) as? [AXUIElement]==[window] else{throw Stop.changed}
+  return try sheet(window,"open-panel")
+ }
+ let panel=try stableChat(currentPanel)
+ var ownedDialog:AXUIElement?,ownedEditor:AXUIElement?
+ func nested()throws->AXUIElement? {
+  guard try currentPanel()==panel else{throw Stop.changed}
+  return try sheet(panel,"GoToWindow")
+ }
+ // On macOS the Go To sheet's CloseButton clears the text, leaving the
+ // sheet open. Escape is safe only while our exact path editor still has
+ // focus. Never dismiss any UI after the effect boundary.
+ defer {
+  if !mayHaveSent {
+   try? cancelAttachmentPanel(owned:ownedDialog,current:nested,close:{dialog in
+    guard let editor=ownedEditor,try nested()==dialog,
+          try pathEditor(app,dialog)==editor,frontmost() else{throw Stop.changed}
+    key(53)
+   },cancel:{try press(panelButton(panel,"CancelButton"))})
+  }
+ }
+ guard try nested()==nil else{throw Stop.changed}
+ checkStage="attachment_path_dialog"
+ key(5,flags:[.maskCommand,.maskShift])
+ func focused()throws->AXUIElement? {
+  guard let dialog=try nested() else{return nil}
+  if let pinned=ownedDialog,dialog != pinned {throw Stop.changed}
+  ownedDialog=dialog
+  guard let field=try pathEditor(app,dialog) else{return nil}
+  if let pinned=ownedEditor,field != pinned {throw Stop.changed}
+  ownedEditor=field
+  return field
+ }
  let files=p.files ?? []
  let path=files.count>1 ? URL(fileURLWithPath:file).deletingLastPathComponent().path : file
- paste(path);guard string(field,kAXValueAttribute)==path else{throw Stop.changed};key(36);uiTick()
+ try enterAttachmentPath(path,focused:focused,write:{field in
+  // macOS may remember an earlier path. Do not append to an old value.
+  if let old=attr(field,kAXValueAttribute) as? String,!old.isEmpty,
+     string(field,kAXSelectedTextAttribute) != old {
+   var range=CFRange(location:0,length:old.utf16.count)
+   guard let all=AXValueCreate(.cfRange,&range),try focused()==field,
+         AXUIElementSetAttributeValue(field,kAXSelectedTextRangeAttribute as CFString,all) == .success,
+         string(field,kAXSelectedTextAttribute)==old else{throw Stop.changed}
+  }
+  guard paste(path,stillFocused:{(try? focused())==field}) else{throw Stop.changed}
+ },read:{attr($0,kAXValueAttribute) as? String},confirm:{field in
+  guard try focused()==field,string(field,kAXValueAttribute).utf8.elementsEqual(path.utf8) else{throw Stop.changed}
+  key(36)
+ })
+ _=try stableChat({()->Bool? in
+  guard let dialog=try nested() else{return true}
+  guard dialog==ownedDialog else{throw Stop.changed}
+  return nil
+ })
+ checkStage="attachment_selection"
  if files.count>1 {
   // Select only the verified request directory. Refuse an incomplete or extra selection.
-  let panel=try byId(app,"open-panel")
   let expected=Set(files.map{URL(fileURLWithPath:$0.file).standardizedFileURL.path})
   let rows=walk(panel).filter{string($0,kAXRoleAttribute)==kAXRowRole}
   func paths(_ row:AXUIElement)->Set<String> {
@@ -266,8 +405,14 @@ func attach(_ app:AXUIElement,_ p:Payload,_ file:String,_ chat:ChatSurface)throw
         let selected=attr(list,kAXSelectedRowsAttribute) as? [AXUIElement],
         selected.count==files.count,Set(selected.flatMap{paths($0)})==expected else{throw Stop.changed}
  }
+ let open=try stableChat({()->AXUIElement? in
+  guard try nested()==nil else{throw Stop.changed}
+  return try? panelButton(panel,"OKButton")
+ })
+ checkStage="attachment_revalidate"
  try valid(p)
- mayHaveSent=true;try press(byId(app,"OKButton"));uiTick()
+ guard try nested()==nil,try panelButton(panel,"OKButton")==open else{throw Stop.changed}
+ mayHaveSent=true;try press(open);uiTick()
  // If this app version ever sends on file selection, no second press is made.
  // The controller records unknown. Production remains gated by real preview QA.
  guard waitFor({()->Bool? in
@@ -275,7 +420,6 @@ func attach(_ app:AXUIElement,_ p:Payload,_ file:String,_ chat:ChatSurface)throw
   return files.allSatisfy{item in labels.contains(URL(fileURLWithPath:item.file).lastPathComponent)} ? true:nil
  }) != nil else{throw Stop.unavailable}
  if (try? byId(app,"NavigationBar_HeaderViewButton"))==nil {
-  guard let window=window else{throw Stop.changed}
   let preview=try stableChat({try readPreview(app,window,chat.title,p,"")})
   if !p.text.isEmpty {try setText(preview.editor,p.text)}
   return (preview.editor,preview)
@@ -576,31 +720,22 @@ func checkSelfOnly()throws {
  try bindSelf(app,expected:nil)
 }
 
-// AXValue can change the visible string without notifying WhatsApp's editor.
-// Paste plain text into that editor only, using the WhatsApp PID, never Return.
-func pasteMessage(_ text:String, into editor:AXUIElement, sameChat:()->Bool)throws {
- guard let pid=targetPID,
-       let down=CGEvent(keyboardEventSource:nil,virtualKey:9,keyDown:true),
-       let up=CGEvent(keyboardEventSource:nil,virtualKey:9,keyDown:false) else{throw Stop.unavailable}
- let board=NSPasteboard.general,original=board.changeCount
+// Snapshot all representations in memory. Never restore over a newer copy.
+func withLocalItem<T>(_ board:NSPasteboard,_ item:NSPasteboardItem,ready:()->Bool,
+                      use:(_ unchanged:()->Bool)throws->T)throws->T {
+ guard ready() else{throw Stop.changed}
+ let original=board.changeCount
  var saved=[NSPasteboardItem]()
- for item in board.pasteboardItems ?? [] {
+ for previous in board.pasteboardItems ?? [] {
   let snapshot=NSPasteboardItem()
-  for type in item.types {
-   guard let data=item.data(forType:type),snapshot.setData(data,forType:type) else{throw Stop.unavailable}
+  for type in previous.types {
+   guard let data=previous.data(forType:type),snapshot.setData(data,forType:type) else{throw Stop.unavailable}
   }
   saved.append(snapshot)
  }
- func ready()->Bool {
-  guard sameChat(),frontmost(),let focus=element(attr(AXUIElementCreateApplication(pid),kAXFocusedUIElementAttribute)),
-        CFEqual(focus,editor),string(editor,kAXValueAttribute).isEmpty else{return false}
-  return true
- }
+ guard item.setData(Data(),forType:NSPasteboard.PasteboardType("org.nspasteboard.TransientType")),
+       item.setData(Data(),forType:NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")) else{throw Stop.unavailable}
  guard ready(),board.changeCount==original else{throw Stop.changed}
- let plain=NSPasteboardItem()
- guard plain.setString(text,forType:.string),
-       plain.setData(Data(),forType:NSPasteboard.PasteboardType("org.nspasteboard.TransientType")),
-       plain.setData(Data(),forType:NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")) else{throw Stop.unavailable}
  var written=board.prepareForNewContents(with:.currentHostOnly)
  defer {
   if board.changeCount==written {
@@ -608,14 +743,255 @@ func pasteMessage(_ text:String, into editor:AXUIElement, sameChat:()->Bool)thro
    if !saved.isEmpty {board.writeObjects(saved)}
   }
  }
- guard board.writeObjects([plain]) else{throw Stop.unavailable}
+ guard board.writeObjects([item]) else{throw Stop.unavailable}
  written=board.changeCount
- guard ready(),board.string(forType:.string)?.utf8.elementsEqual(text.utf8)==true,
-       board.changeCount==written else{throw Stop.changed}
+ guard board.pasteboardItems?.count==1,ready(),board.changeCount==written else{throw Stop.changed}
+ return try use({board.changeCount==written})
+}
+// Target only the verified process. Never send Return or a global Cmd+V.
+func pasteKeys(_ pid:pid_t)throws->()->Void {
+ guard let down=CGEvent(keyboardEventSource:nil,virtualKey:9,keyDown:true),
+       let up=CGEvent(keyboardEventSource:nil,virtualKey:9,keyDown:false) else{throw Stop.unavailable}
  down.flags = .maskCommand;up.flags = .maskCommand
- down.postToPid(pid);up.postToPid(pid)
- guard waitFor({string(editor,kAXValueAttribute).utf8.elementsEqual(text.utf8) ? true:nil})==true
+ return {down.postToPid(pid);up.postToPid(pid)}
+}
+// AXValue alone may not notify the WhatsApp text editor.
+func pasteMessage(_ text:String, into editor:AXUIElement, sameChat:()->Bool)throws {
+ guard let pid=targetPID else{throw Stop.unavailable}
+ let post=try pasteKeys(pid),board=NSPasteboard.general,plain=NSPasteboardItem()
+ func ready()->Bool {
+  guard sameChat(),frontmost(),let focus=element(attr(AXUIElementCreateApplication(pid),kAXFocusedUIElementAttribute)),
+        CFEqual(focus,editor),string(editor,kAXValueAttribute).isEmpty else{return false}
+  return true
+ }
+ guard plain.setString(text,forType:.string) else{throw Stop.unavailable}
+ try withLocalItem(board,plain,ready:ready){unchanged in
+  guard board.string(forType:.string)?.utf8.elementsEqual(text.utf8)==true,unchanged() else{throw Stop.changed}
+  post()
+  guard waitFor({string(editor,kAXValueAttribute).utf8.elementsEqual(text.utf8) ? true:nil})==true
+        else{throw Stop.changed}
+ }
+}
+
+func pastePhotoOnce<T>(_ board:NSPasteboard,_ url:URL,ready:()->Bool,revalidate:()throws->Void,
+                       post:()->Void,preview:()throws->T?,tick:()->Void=uiTick)throws->T where T:Equatable {
+ checkStage="attachment_clipboard"
+ let item=NSPasteboardItem()
+ guard !mayHaveSent,url.isFileURL,item.setString(url.absoluteString,forType:.fileURL) else{throw Stop.changed}
+ return try withLocalItem(board,item,ready:ready){unchanged in
+  guard let pasted=board.pasteboardItems?.first,!pasted.types.contains(.string),
+        pasted.string(forType:.fileURL)?.utf8.elementsEqual(url.absoluteString.utf8)==true,
+        let urls=board.readObjects(forClasses:[NSURL.self],options:[.urlReadingFileURLsOnly:true]) as? [URL],
+        urls.count==1,urls[0].path.utf8.elementsEqual(url.path.utf8) else{throw Stop.changed}
+  try revalidate()
+  guard ready(),unchanged() else{throw Stop.changed}
+  // Paste may itself have an effect. Never retry or fall back to the picker.
+  mayHaveSent=true
+  checkStage="clipboard_preview"
+  post()
+  return try stableChat({
+   guard unchanged() else{throw Stop.changed}
+   return try preview()
+  },tick:tick)
+ }
+}
+
+// The only pixels sampled are the preview in the already bound WhatsApp
+// window. No display capture, permission prompts, temporary files or OCR.
+func axFrame(_ node:AXUIElement)throws->CGRect {
+ var point=CGPoint.zero,size=CGSize.zero
+ guard let p=attr(node,kAXPositionAttribute),CFGetTypeID(p)==AXValueGetTypeID(),
+       let s=attr(node,kAXSizeAttribute),CFGetTypeID(s)==AXValueGetTypeID(),
+       AXValueGetValue(unsafeBitCast(p,to:AXValue.self),.cgPoint,&point),
+       AXValueGetValue(unsafeBitCast(s,to:AXValue.self),.cgSize,&size),
+       point.x.isFinite,point.y.isFinite,size.width.isFinite,size.height.isFinite,
+       size.width>0,size.height>0 else{throw Stop.changed}
+ return CGRect(origin:point,size:size)
+}
+
+struct PhotoReference {
+ let width:Int,height:Int
+ let pixels:[UInt8]
+ static func render(_ image:CGImage,_ w:Int,_ h:Int)throws->[UInt8] {
+  var bytes=[UInt8](repeating:0,count:w*h*4)
+  try bytes.withUnsafeMutableBytes { ptr in
+   guard let rgb=CGColorSpace(name:CGColorSpace.sRGB),
+         let context=CGContext(data:ptr.baseAddress,width:w,height:h,bitsPerComponent:8,
+           bytesPerRow:w*4,space:rgb,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)
+         else{throw Stop.unavailable}
+   context.interpolationQuality = .high
+   context.draw(image,in:CGRect(x:0,y:0,width:w,height:h))
+  }
+  return bytes
+ }
+ init(_ data:Data,_ digest:String)throws {
+  guard data.count<=25*1024*1024,SHA256.hash(data:data).map({String(format:"%02x",$0)}).joined()==digest,
+        let source=CGImageSourceCreateWithData(data as CFData,nil),CGImageSourceGetCount(source)==1,
+        let meta=CGImageSourceCopyPropertiesAtIndex(source,0,nil) as? [String:Any],
+        let w=meta[kCGImagePropertyPixelWidth as String] as? Int,
+        let h=meta[kCGImagePropertyPixelHeight as String] as? Int,
+        (96...8192).contains(w),(96...8192).contains(h),w*h<=16000000,
+        (meta[kCGImagePropertyOrientation as String] as? Int ?? 1)==1,
+        let image=CGImageSourceCreateImageAtIndex(source,0,nil),image.width==w,image.height==h
+        else{throw Stop.changed}
+  width=w;height=h
+  let (x,y)=Self.sampleSize(w,h)
+  pixels=try Self.render(image,x,y)
+  guard stride(from:3,to:pixels.count,by:4).allSatisfy({pixels[$0]==255}) else{throw Stop.changed}
+ }
+ static func sampleSize(_ w:Int,_ h:Int)->(Int,Int) {
+  let divisor=max(1,(max(w,h)+511)/512)
+  return (w/divisor,h/divisor)
+ }
+ func crop(window:CGRect,photo:CGRect)throws->CGRect {
+  guard window.contains(photo),photo.width>=96,photo.height>=96 else{throw Stop.changed}
+  // The client centers the photo at natural size or fits it down. Never
+  // search the surrounding chat for a matching thumbnail.
+  let scale=min(1,photo.width/CGFloat(width),photo.height/CGFloat(height))
+  let w=CGFloat(width)*scale,h=CGFloat(height)*scale
+  guard min(w,h)>=96 else{throw Stop.changed}
+  return CGRect(x:photo.midX-window.minX-w/2,y:photo.midY-window.minY-h/2,width:w,height:h)
+ }
+ func matches(_ image:CGImage)throws->Bool {
+  let (w,h)=Self.sampleSize(width,height)
+  guard w>=48,h>=48,min(image.width,image.height)>=96,
+        abs(Double(image.width)*Double(height)/Double(image.height*width)-1)<0.012 else{return false}
+  let seen=try Self.render(image,w,h)
+  // Compare all channels and every tile. A matching dominant color or a
+  // nearly blank preview is not an identity check.
+  var error=0,outliers=0
+  var sums=[Int](repeating:0,count:3),squares=sums
+  for top in stride(from:0,to:h,by:16) {
+   for left in stride(from:0,to:w,by:16) {
+    var local=0,n=0
+    for y in top..<min(top+16,h) {
+     for x in left..<min(left+16,w) {
+      let offset=(y*w+x)*4
+      guard seen[offset+3]==255 else{return false}
+      for channel in 0..<3 {
+       let a=Int(pixels[offset+channel]),b=Int(seen[offset+channel]),delta=abs(a-b)
+       sums[channel]+=a;squares[channel]+=a*a
+       local+=delta;n+=1
+       if delta>30 {outliers+=1}
+      }
+     }
+    }
+    guard local<=18*n else{return false}
+    error+=local
+   }
+  }
+  let count=w*h
+  return error<=8*count*3 && outliers*100<=count*3 &&
+    (0..<3).contains{squares[$0]*count-sums[$0]*sums[$0]>=100*count*count}
+ }
+}
+
+// Synchronous command-line adapter. Deliver callbacks on the main run loop;
+// an expired read never initiates another capture or any UI action.
+func captureValue<T>(_ request:(@escaping (T?)->Void)->Void)throws->T {
+ var done=false,value:T?
+ request {result in DispatchQueue.main.async{value=result;done=true}}
+ let deadline=ProcessInfo.processInfo.systemUptime+2
+ while !done && ProcessInfo.processInfo.systemUptime<deadline {
+  RunLoop.current.run(until:Date(timeIntervalSinceNow:0.01))
+ }
+ guard done,let value=value else{throw Stop.unavailable}
+ return value
+}
+// A half-point source origin can make ScreenCaptureKit rescale the entire
+// image and pad it with transparent columns. Capture whole points and cut
+// back to the AX rectangle in backing pixels, without searching for a match.
+@available(macOS 14.0,*)
+struct PhotoCapture {
+ let config=SCStreamConfiguration()
+ let pixels:CGRect
+ init(crop:CGRect,window:CGSize,scale:CGFloat)throws {
+  let source=crop.integral
+  guard scale>=1,scale<=4,scale.rounded()==scale,
+        crop.width>=96,crop.height>=96,
+        CGRect(origin:.zero,size:window).contains(source),
+        source.width*scale<=8192,source.height*scale<=8192,
+        source.width*source.height*scale*scale<=16000000 else{throw Stop.changed}
+  let left=((crop.minX-source.minX)*scale).rounded()
+  let top=((crop.minY-source.minY)*scale).rounded()
+  let right=((crop.maxX-source.minX)*scale).rounded()
+  let bottom=((crop.maxY-source.minY)*scale).rounded()
+  pixels=CGRect(x:left,y:top,width:right-left,height:bottom-top)
+  config.showsCursor=false
+  config.ignoreShadowsSingleWindow=true
+  config.colorSpaceName=CGColorSpace.sRGB
+  config.sourceRect=source
+  config.width=Int(source.width*scale)
+  config.height=Int(source.height*scale)
+ }
+ func extract(_ image:CGImage)throws->CGImage {
+  guard image.width==config.width,image.height==config.height,
+        let photo=image.cropping(to:pixels),
+        photo.width==Int(pixels.width),photo.height==Int(pixels.height) else{throw Stop.changed}
+  return photo
+ }
+}
+func checkPicture(_ preview:DocumentPreview,_ reference:PhotoReference,
+                  stillBound:()throws->Bool)throws {
+ guard #available(macOS 14.0,*),let pid=targetPID,let photo=preview.photo,
+       CGPreflightScreenCaptureAccess(),frontmost() else{throw Stop.unavailable}
+ let frame=try axFrame(preview.window),area=try axFrame(photo)
+ let crop=try reference.crop(window:frame,photo:area)
+ let content:SCShareableContent=try captureValue {reply in
+  SCShareableContent.getExcludingDesktopWindows(true,onScreenWindowsOnly:true){list,error in
+   reply(error==nil ? list:nil)
+  }
+ }
+ let windows=content.windows.filter{$0.owningApplication?.processID==pid && $0.windowLayer==0 && $0.isOnScreen}
+ guard windows.count==1,windows[0].frame==frame,windows[0].owningApplication?.bundleIdentifier==whatsAppID,
+       try stillBound(),try axFrame(photo)==area,try axFrame(preview.window)==frame else{throw Stop.changed}
+ let filter=SCContentFilter(desktopIndependentWindow:windows[0])
+ let capture=try PhotoCapture(crop:crop,window:frame.size,scale:CGFloat(filter.pointPixelScale))
+ let image:CGImage=try captureValue {reply in
+  SCScreenshotManager.captureImage(contentFilter:filter,configuration:capture.config){image,error in
+   reply(error==nil ? image:nil)
+  }
+ }
+ guard try reference.matches(capture.extract(image)),
+       try stillBound(),try axFrame(photo)==area,try axFrame(preview.window)==frame,frontmost()
        else{throw Stop.changed}
+}
+
+func attachPhoto(_ app:AXUIElement,_ p:Payload,_ file:String,_ chat:ChatSurface,
+                 reference:PhotoReference,sameChat:()->Bool)throws->DocumentPreview {
+ checkStage="attachment_clipboard_focus"
+ guard let pid=targetPID,let window=element(attr(chat.header,kAXWindowAttribute)),
+       element(attr(chat.composer,kAXWindowAttribute))==window else{throw Stop.changed}
+ func ready()->Bool {
+  guard frontmost(),sameChat(),attr(app,kAXWindowsAttribute) as? [AXUIElement]==[window],
+        element(attr(app,kAXFocusedWindowAttribute))==window,
+        (try? byId(app,"ChatBar_ComposerTextView"))==chat.composer,
+        editorValue(chat.composer)=="",!viewNodes(app).contains(where:{
+         ["ChatBar_SendButton","CaptionBar_TextView","WAMultiSendBottomBarView_SendButton"].contains(string($0,kAXIdentifierAttribute))
+        }) else{return false}
+  do{return try sheet(window,"open-panel")==nil} catch{return false}
+ }
+ func focused()->Bool {element(attr(app,kAXFocusedUIElementAttribute))==chat.composer}
+ guard ready() else{throw Stop.changed}
+ if !focused() {
+  _=AXUIElementSetAttributeValue(chat.composer,kAXFocusedAttribute as CFString,kCFBooleanTrue)
+ }
+ guard waitFor({focused() ? true:nil})==true else{throw Stop.changed}
+ let post=try pasteKeys(pid)
+ let bound=try pastePhotoOnce(.general,URL(fileURLWithPath:file),ready:{ready() && focused() && frontmost()},
+  revalidate:{guard try valid(p) else{throw Stop.changed}},post:post,preview:{()->DocumentPreview? in
+   guard frontmost() else{throw Stop.changed}
+   return try? readPreview(app,window,chat.title,p,"",photo:true)
+  })
+ try checkPicture(bound,reference){try readPreview(app,window,chat.title,p,"",photo:true)==bound}
+ checkStage="clipboard_caption"
+ guard try valid(p),try readPreview(app,window,chat.title,p,"",photo:true)==bound else{throw Stop.changed}
+ if !p.text.isEmpty {
+  guard AXUIElementSetAttributeValue(bound.editor,kAXValueAttribute as CFString,p.text as CFString) == .success
+        else{throw Stop.changed}
+ }
+ guard try readPreview(app,window,chat.title,p,p.text,photo:true)==bound else{throw Stop.changed}
+ return bound
 }
 
 // Some Catalyst versions expose delivery only in the selected conversation's
@@ -689,9 +1065,17 @@ func previewProof(_ latest:String,_ prior:String,_ header:String,_ p:Payload,own
  return proof([marked(latest)],[marked(prior)],header,p,own:own)
 }
 
+var confirmedPhotoPress:[String:Any]?
 func execute(_ p:Payload)throws {
- try valid(p)
+ let useClipboard=try valid(p)
  guard sessionReady(),AXIsProcessTrusted(),installed() else{throw Stop.unavailable}
+ let picture:PhotoReference?
+ if useClipboard {
+  checkStage="attachment_picture"
+  guard #available(macOS 14.0,*),CGPreflightScreenCaptureAccess(),
+        let file=p.file,let digest=p.sha256 else{throw Stop.unavailable}
+  picture=try PhotoReference(Data(contentsOf:URL(fileURLWithPath:file)),digest)
+ } else {picture=nil}
  func runningApp()->NSRunningApplication? {
   let apps=NSRunningApplication.runningApplications(withBundleIdentifier:whatsAppID)
   guard apps.count==1,apps[0].bundleURL?.standardizedFileURL==whatsAppURL else{return nil}
@@ -704,11 +1088,22 @@ func execute(_ p:Payload)throws {
  try valid(p)
  let app=AXUIElementCreateApplication(running.processIdentifier)
  targetPID=running.processIdentifier
+ if p.file != nil {
+  // A prior interrupted picker belongs to the user. Never navigate through it.
+  checkStage="attachment_busy"
+  for window in attr(app,kAXWindowsAttribute) as? [AXUIElement] ?? [] {
+   guard try sheet(window,"open-panel")==nil else{throw Stop.changed}
+   if useClipboard && controls(window).contains(where:{
+    ["CaptionBar_TextView","WAMultiSendBottomBarView_SendButton"].contains(string($0,kAXIdentifierAttribute))
+   }) {throw Stop.changed}
+  }
+  checkStage="chat"
+ }
  // Preserve any existing draft rather than replacing it.
  if let composer=try? byId(app,"ChatBar_ComposerTextView"),!string(composer,kAXValueAttribute).isEmpty{throw Stop.changed}
  let selfOnly=p.self_only==true
  if selfOnly {
-  guard p.phone != nil,p.file==nil,p.automatic,ownTitle(desc(try byId(app,"NavigationBar_HeaderViewButton"))) else{throw Stop.changed}
+  guard p.phone != nil,p.file==nil || useClipboard,p.automatic,ownTitle(desc(try byId(app,"NavigationBar_HeaderViewButton"))) else{throw Stop.changed}
  }
  try activateChat(running,app)
  if !selfOnly,let phone=p.phone {
@@ -769,7 +1164,12 @@ func execute(_ p:Payload)throws {
  if let file=p.file {
   guard frontmost(),sameChat(),CFEqual(bound.composer,try byId(app,"ChatBar_ComposerTextView")),
         editorValue(bound.composer)=="" else{throw Stop.changed}
-  (editor,preview)=try attach(app,p,file,bound)
+  if let picture=picture {
+   let photo=try attachPhoto(app,p,file,bound,reference:picture,sameChat:sameChat)
+   (editor,preview)=(photo.editor,photo)
+  } else {
+   (editor,preview)=try attach(app,p,file,bound)
+  }
  } else {
   preview=nil
   editor=try byId(app,"ChatBar_ComposerTextView")
@@ -790,21 +1190,33 @@ func execute(_ p:Payload)throws {
     (p.file != nil || string($0,kAXIdentifierAttribute)=="ChatBar_SendButton") &&
     attr($0,kAXEnabledAttribute) as? Bool==true && ["odeslat","send"].contains(norm(label($0)))}}) else{throw Stop.changed}
  let baseline=priorPreview != nil ? DirectReceipt.read(p):nil
- if selfOnly && baseline==nil {throw Stop.changed}
+ if selfOnly && !useClipboard && baseline==nil {throw Stop.changed}
  func boundTarget()throws->Bool {
   guard let preview=preview else{return sameChat()}
   guard CFEqual(send,preview.send) else{return false}
-  return try readPreview(app,preview.window,header,p,p.text)==preview
+  return try readPreview(app,preview.window,header,p,p.text,photo:useClipboard)==preview
  }
  guard try boundTarget() else{throw Stop.changed}
+ if let picture=picture {
+  guard let preview=preview else{throw Stop.changed}
+  try checkPicture(preview,picture,stillBound:boundTarget)
+ }
  try valid(p)
  guard let actual=editorValue(editor),actual.utf8.elementsEqual(p.text.utf8),
        try boundTarget(),
        frontmost() else{throw Stop.changed}
  try verifyGroup()
  let pressed=Date.timeIntervalSinceReferenceDate
+ if useClipboard {checkStage="clipboard_send"}
  mayHaveSent=true
  try press(send) // Sole final Send action. Never repeated.
+ if useClipboard {
+  // Only Python with a fresh, authorized history record can confirm a photo.
+  confirmedPhotoPress=["at":pressed+kCFAbsoluteTimeIntervalSince1970,
+                       "request_id":p.request_id,"sha256":p.sha256 ?? ""]
+  _=waitFor{frontmost() && sameChat() ? true:nil}
+  throw Stop.awaitingHistory
+ }
  let verified=waitFor{()->String? in
   guard frontmost(),sameChat() else{return nil}
   let messages=bubbles().filter{cell in !priorCells.contains(where:{CFEqual($0,cell)})}.map{label($0)}
@@ -870,14 +1282,27 @@ if CommandLine.arguments.count==2 && CommandLine.arguments[1]=="--check-self" {
   output(["self_verified":true,"sends_performed":0])
  } catch {output(["self_verified":false,"sends_performed":0,"stage":checkStage])}
 } else if CommandLine.arguments.contains("--preflight") {
- output(["session_ready":sessionReady(),"can_launch":installed(),"ax_trusted":AXIsProcessTrusted(),"app_installed":FileManager.default.fileExists(atPath:"/Applications/WhatsApp.app"),"sends_performed":0,"app_running":NSRunningApplication.runningApplications(withBundleIdentifier:"net.whatsapp.WhatsApp").count==1,"whatsapp_version":Bundle(path:"/Applications/WhatsApp.app")?.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"])
+ var status:[String:Any]=["session_ready":sessionReady(),"can_launch":installed(),
+  "ax_trusted":AXIsProcessTrusted(),"app_installed":FileManager.default.fileExists(atPath:whatsAppURL.path),
+  "sends_performed":0,"app_running":NSRunningApplication.runningApplications(withBundleIdentifier:whatsAppID).count==1,
+  "whatsapp_version":Bundle(url:whatsAppURL)?.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"]
+ if URL(fileURLWithPath:CommandLine.arguments[0]).lastPathComponent=="whatsapp-sender-photo" {
+  if #available(macOS 14.0,*) {status["photo_capture_ready"]=CGPreflightScreenCaptureAccess()}
+  else {status["photo_capture_ready"]=false}
+ }
+ output(status)
 } else if CommandLine.arguments.count==1 {
  do {
   let input=FileHandle.standardInput.readDataToEndOfFile();guard input.count<=32768 else{throw Stop.changed}
   let p=try JSONDecoder().decode(Payload.self,from:input)
   try execute(p);output(["state":"sent","verified":true,"delivery_status":delivery])
  } catch {
-  if mayHaveSent {output(["state":"unknown","error":"UNKNOWN_SEND_STATE","retry_allowed":false])}
+  if mayHaveSent {
+   var reply:[String:Any]=["state":"unknown","error":"UNKNOWN_SEND_STATE","retry_allowed":false]
+   if ["clipboard_preview","clipboard_caption","clipboard_send"].contains(checkStage){reply["stage"]=checkStage}
+   if let pressed=confirmedPhotoPress {reply["photo_press"]=pressed}
+   output(reply)
+  }
   else {output(["state":"failed","send_attempted":false,"retry_allowed":false,"stage":checkStage])}
  }
 }

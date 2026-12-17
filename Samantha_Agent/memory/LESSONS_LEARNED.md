@@ -62,6 +62,16 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 - **Doplnění 17. 12. 2026 k výběru adaptéru.** Při ADAPTER_NOT_VERIFIED porovnat otisk skutečně vybíraného souboru s dokladem pro požadovaný režim. Po úspěchu samostatné zkoušky fotografie stále probíhala kontrola textové verze. Dvě samostatně ověřené dvojice prošly kontrolou na Macu bez odeslání. Nepřenášet příznaky mezi otisky.
 
+- **Doplnění 17. 12. 2026 k výběru přílohy.** Když se vnořený dialog objeví až po skončení adaptéru, porovnat čas ukončení s událostí zobrazení listu v AppKit. Ověřit hierarchii open-panel → GoToWindow → PathTextField. Vyhledávací pole je také AXTextField. Samotné zaměření nestačí. Čtecí zkouška na Macu obě pole rozlišila a test odmítl starou cestu bez potvrzení.
+
+- **Doplnění 17. 12. 2026 k ukončení výběru.** CloseButton v GoToWindow ohlásil úspěch a jen vyprázdnil pole. Na dvou ověřených případech fungoval Escape při potvrzeném zaměření stejného PathTextField, kontrola zániku vnořeného listu a až pak CancelButton původního panelu. Při ztrátě identity nebo po možném odeslání se ovládání zastaví.
+
+- **Doplnění 17. 12. 2026 ke schránce.** Při přímém předání fileURL otevřel WhatsApp 26.49.74 náhled fotografie bez názvu. Původní PNG se v historii uložil jako JPEG. Oddělit ověření zdrojových bajtů, totožnosti náhledu a výsledného média. Neshoda SHA-256 po překódování není pokyn k opakování. U jediné zkoušky ve vlastním chatu prokázala historie jednu fotku s přesným popiskem po dokončení stejného náhledu.
+
+- **Doplnění 17. 12. 2026 ke kontrole převodu.** Při čtení výsledného JPEG ověřit i čas skutečného stisku a jeho vazbu na požadavek. Na dvojici testovacího PNG a JPEG z WhatsAppu 26.49.74 prošla kontrola proti místnímu převodu ve stejném profilu. Simulace se shodným obrázkem bez značky stisku zůstala neověřená. Změna původní účtenky ani opakování odeslání nejsou součástí tohoto testu.
+
+- **Doplnění 17. 12. 2026 k výřezu na Retině.** ScreenCaptureKit při počátku výřezu na půlbodu přidal průhledný okraj. Na panelu se stejnou geometrií pomohl výřez na celé body, sRGB a přesné oříznutí v pixelech. Před opravou 600 průhledných vzorků, po opravě nula. Nevynechávat kontrolu okrajů. Při změně obsahu editoru nezasahovat do rozepsaného náhledu.
+
 ### LL-157 — Odesílací adaptér WhatsAppu a potvrzení textu
 
 - **Problém.** GUI_UNAVAILABLE může znamenat chybějící přejímku. Viditelná změna AXValue sama v aplikaci WhatsApp 26.49.74 nemusí aktivovat Odeslat.

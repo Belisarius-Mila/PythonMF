@@ -1,5 +1,154 @@
 # Osobní konektor v0.2 — SDK, soukromý relay a potvrzované odeslání
 
+## Fyzické ověření vložení ze schránky, 17. 12. 2026 ve 23:28 CET
+
+Sestavení c062ce612848 pro WhatsApp 26.49.74 splnilo poslední povolený
+samostatný test. Zdroj načten v odděleném SDK simulací stahování testovací
+karty. Skutečná aplikace a ověřený vlastní chat, jeden automatický průchod
+od vložení až po stisk. Potvrzena shoda výsledného obrazu a popisku.
+Původní unknown bezprostředně po stisku přešlo po dočtení důkazu z historie
+do sent za celkem 24,1 sekundy, bez opakování. Přenos z iPhonu, cizí chat,
+doručení a přečtení tím nebyly ověřeny. Žádné další zkušební odeslání.
+
+Při nasazení zachovat přesné bajty tohoto programu. Pod zámky služby
+a odesílání uchovat původní soukromou dvojici pro návrat, změnit jen
+whatsapp-sender-photo a photo-acceptance.json. Rozsah single_photo
+ponechává kontrolu příjemce a zdroje v SDK. Po načtení nového kódu
+samostatným workerem ověřit jeho stav a obě cesty bez zprávy.
+Skutečný výsledek publikace eviduje samostatná provozní účtenka.
+
+## Druhá zkouška schránky a oprava výřezu, 17. 12. 2026 ve 23:19 CET
+
+V odděleném SDK s vlastním ověřeným účtem, syntetickým PNG a simulovaným
+stažením proběhlo jedno vložení ve WhatsAppu 26.49.74. Účtenka ed51f49a3a1d
+obsahuje unknown, clipboard_preview a zákaz opakování. V historii po pokusu
+nebyl žádný nový odchozí záznam. Žádný stisk ani potvrzení odeslání.
+Při pozdější změně editoru skončila diagnostika živého okna. Náhled nebyl
+upraven, odeslán ani zrušen. Původní doklad zůstává uzavřen.
+
+Při čtení otevřeného náhledu prošla kontrola příjemce, jediného média, okna
+a ovládacích prvků. V okně 1424 × 807 bodů byla fotka 480 × 300 na pozici
+472 a 253,5 bodu. ScreenCaptureKit při měřítku 2 vytvořil v porovnávaném
+vzorku dva průhledné sloupce. Tato podmínka sama stačí k odmítnutí náhledu.
+Z původní obecné fáze nelze zjistit, zda se projevila i jiná překážka.
+
+Místní oprava c062ce612848 žádá výřez zaokrouhlený ven na celé body v rámci
+ověřeného okna, v sRGB. V paměti ořízne okraje na původní souřadnice v pixelech.
+Pro tuto geometrii snímá 960 × 602 pixelů a přesně jeden řádek nahoře i dole
+odřízne. Bez hledání v okolí, ukládání snímků či změny mezí shody.
+Na vlastním neaktivujícím testovacím panelu mimo WhatsApp klesl počet vzorků
+s neúplným krytím z 600 na nulu a průměrná absolutní odchylka z 7,75 na 0,81.
+Regrese zahrnuje i změněný okraj, nesprávnou velikost, přesah a neplatné měřítko.
+Opravený adaptér se v živém chatu nepoužil. Běžící verze a oprávnění beze změny.
+
+## Kontrola jedné vložené fotografie, 17. 12. 2026 ve 23:07 CET
+
+Lokální kandidát ed51f49a3a1d, bez aktivace. Nová větev vyžaduje macOS 14+,
+aktivní relaci, Accessibility a již povolené snímání okna. Před vložením
+ověří původní SHA-256, prázdný editor, přímý kontakt a absenci staršího náhledu.
+V českém náhledu vyžaduje jednu fotku, údaj o jednom médiu a jediného adresáta.
+U vlastního ověřeného chatu musí být označen jako Vy, u jiného kontaktu musí
+být vidět odpovídající číslo. Samotné jméno nestačí. Dokumenty stále vyžadují
+přesné názvy a shodu bajtů.
+
+ScreenCaptureKit dostane jediný filtr okna WhatsAppu určeného podle PID, aplikace
+a polohy. Z oblasti fotky v paměti porovná barvy, jednotlivé části a celkovou
+odchylku vůči originálu. Bez ukládání snímků, OCR či prohledávání okolního chatu.
+Kontrola proběhne před vložením popisku i před jediným stiskem Odeslat. Po každé
+kontrole se musí shodovat okno, adresát, prvek fotky, editor, popisek a tlačítko.
+
+Po úspěšném stisku adaptér vrací unknown s místní značkou času, request_id a SHA-256.
+SDK vyžaduje přesnou vazbu na požadavek a samostatný adaptér fotografií. Veřejná
+odpověď značku neobsahuje. Pouhý náhled, změněná značka ani stisk samy nepotvrzují
+odeslání. Při chybném nebo chybějícím důkazu SDK operaci neopakuje.
+
+Pro potvrzení je nutný platný souhlas se čtením historie a médií, nezměněný
+zdroj, jeden nový záznam typu 1 v témže chatu, vznik do osmi sekund od stisku,
+přesný popisek a potvrzení odeslání. Pozdější potvrzení lze ověřit čtením
+v původním okně 120 sekund. Doručení ani přečtení se neodvozují.
+
+Vedle shody bajtů SDK pro tuto větev přijímá omezený profil z WhatsAppu 26.49.74.
+Z ověřeného neprůhledného PNG nebo JPEG bez otočení vytváří místní referenční
+progresivní JPEG kvality 75 se vzorkováním 4:2:0. Vyžaduje stejné rozměry,
+kvantizační tabulky, kontrolu odchylek po kanálech, blocích i pixelech.
+Je to doplňkový důkaz po převodu, nelze z něj vyvodit totožnost původních bajtů.
+Při změně rozměrů, neznámém převodu či nedostatečném obsahu nelze převod potvrdit.
+Jediný podklad z reálného převodu je starší testovací karta 480 × 300.
+Nové sestavení ve WhatsAppu nic neodeslalo, původní účtenka se nemění.
+
+## První zkouška vložení ze schránky Macu, 17. 12. 2026
+
+Místní sestavení a5e4bd13fb5b volí schránku podle obsahu návrhu SDK jen
+pro jednu fotografii v přímém chatu. Kontroluje aktivní proces, chat, prázdný
+editor, otisk souboru a platná oprávnění. Připraví jedinou položku fileURL
+omezenou na tento Mac. Schránku obnoví, jen když se mezitím nezměnila.
+Vloží do ověřeného procesu právě jednou. Od této chvíle je výsledek při chybě
+unknown bez opakování i bez přechodu na výběr souboru. Diagnostika rozlišuje
+clipboard_preview, clipboard_caption a clipboard_send. Neobsahuje cestu,
+číslo ani obsah schránky. Obsluha textu nadále používá prostý text.
+
+Zkouška v odděleném profilu s vlastním účtem, syntetickým PNG a simulovaným
+stažením skončila u clipboard_preview. Ovládací prvky odpovídaly fotografii,
+chyběl ale statický text se jménem souboru potřebný pro kontrolu dokumentu.
+Adaptér nevložil popisek ani nestiskl Odeslat. V historii nic nepřibylo.
+
+Samostatné dokončení v rámci souhlasu s jedinou fotografií bylo omezené
+na toto konkrétní okno a náhled. Potvrzen vlastní účet a jediná fotografie.
+Při místním porovnání vykreslené syntetické karty s originálem byly ověřeny
+i jednotlivé oblasti s obrazcem a nápisy. Poté byl vložen přesný popisek,
+znovu ověřen stejný náhled a provedeno jediné stisknutí. Žádné druhé vložení.
+Historie obsahovala jeden nový odchozí záznam typu 1 se správným popiskem
+a potvrzeným odesláním. Původní PNG měl 8 786 bajtů, výsledný JPEG 8 343
+bajtů, obě verze 480 × 300. Doručení a přečtení se neodvozují.
+
+Tento důkaz se ukládá odděleně. Není přejímkou automatického odesílání.
+Worker nesmí po unknown dokončovat rozpracovaný náhled. Automatická kontrola
+historie stále vyžaduje shodu SHA-256. Před nasazením řešit zvlášť důkaz
+identity fotografie v náhledu a vazbu na překódovanou kopii. Nespouštět
+další fyzický test bez nového souhlasu.
+
+## Ukončená fyzická zkouška č. 5 ze 17. 12. 2026
+
+Jediný pokus se sestavením af553f52762b se zastavil u ATTACHMENT_PATH_DIALOG.
+Čas zobrazení listu předcházel konci procesu asi o 0,1 s. Bez dalšího důkazu
+nelze odlišit změnu zaměření, identity prvků nebo chybu čtení AX.
+Automatické zavření při této chybě neproběhlo. Samostatně ověřen bezpečný
+úklid po kontrole původu listů. CloseButton pouze vyprázdnil pole. Při
+potvrzeném zaměření vlastního PathTextField fungoval Escape a po zániku
+GoToWindow pak CancelButton původního open-panel. Změna je místní.
+
+Další návrh vynechává výběr souboru. V oddělené NSPasteboard s currentHostOnly
+byl uložen jediný fileURL, bez položky prostého textu. Zpětné čtení potvrdilo
+shodu URL, cesty v UTF-8 a SHA-256 celého PNG s diakritikou v názvu. Systémová
+schránka se nezměnila. Do WhatsAppu se nevkládalo. Provozní varianta by musela
+ověřit dostupnost náhledu i možnost zachovat původní bajty a zabránit vložení
+cesty jako zprávy. Už před vložením uplatnit hranici možného odeslání.
+Nejistý výsledek neumožňuje další pokus ani přechod na jiný způsob odeslání.
+
+## Výběr cesty v macOS od 17. 12. 2026, místní změna
+
+V aplikaci WhatsApp 26.49.74 má list open-panel vlastní vyhledávací pole.
+Po ⌘⇧G se teprve otevře vnořený GoToWindow s PathTextField. Při pomalém
+otevření nesmí adaptér vložit cestu do hledání ani přijmout starou hodnotu
+z historie macOS. Ověří původní okno, jediný list, zaměření a totožnost
+pole ve dvou po sobě jdoucích čteních. Po jednom vložení porovnává přesné
+bajty UTF-8 opakovaně i těsně před Enterem. Čekání opakuje pouze čtení.
+
+Před otevřením souboru musí zmizet původní GoToWindow a dvakrát se potvrdit
+stejné aktivní tlačítko OKButton ve stejném listu. Následuje opětovná kontrola
+souboru a oprávnění. Při chybě před touto akcí lze zavřít pouze zachycený
+vlastní dialog a zrušit vlastní výběr. Při změně okna, ztrátě popředí, cizím
+dialogu nebo možném odeslání se adaptér o zavření nepokouší. Předem otevřený
+dialog zůstává na místě.
+
+U neúspěšné operace zpřístupňuje SDK jen pevné kódy ATTACHMENT_BUSY,
+ATTACHMENT_PANEL, ATTACHMENT_PATH_DIALOG, ATTACHMENT_PATH_VALUE,
+ATTACHMENT_PATH_CONFIRM, ATTACHMENT_SELECTION a ATTACHMENT_REVALIDATE
+s českým vysvětlením. Cesty, názvy, obsah schránky ani výstup AX se neposílají.
+Stav unknown se tím nemění. retry_allowed zůstává false. Stávající relay
+přenáší result beze změny. Nový otisk adaptéru vyžaduje samostatnou fyzickou
+zkoušku před aktivací. Dosavadní doklad nelze převzít.
+
 ## Volba adaptéru pro jednu fotografii od 17. 12. 2026
 
 SDK vybírá režim z autorizovaného návrhu. V soukromé složce native

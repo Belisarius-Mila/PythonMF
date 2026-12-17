@@ -312,7 +312,8 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         if sys.platform != 'darwin' or not shutil.which('swiftc'):
             self.skipTest('Swift adapter requires macOS')
         source=(Path(__file__).resolve().parents[1]/'app'/'personal_connector_native.swift').read_text()
-        # Compile the actual helpers without the adapter entry point or any UI calls.
+        # Compile the actual helpers without the entry point. The clipboard
+        # tests use only a private named pasteboard, with no keyboard events.
         helpers, marker, _ = source.partition('if CommandLine.arguments.count==2')
         self.assertTrue(marker)
         import sqlite3
@@ -333,8 +334,80 @@ class ConnectorToolAndSendTests(unittest.TestCase):
         root='FileManager.default.homeDirectoryForCurrentUser'
         self.assertEqual(helpers.count(root),1)
         helpers=helpers.replace(root,'URL(fileURLWithPath:CommandLine.arguments[1])')
+        # Render only synthetic input. No ScreenCaptureKit calls or real UI.
+        from PIL import ImageDraw
+        card=Image.new('RGB',(480,300),'navy')
+        draw=ImageDraw.Draw(card)
+        draw.ellipse((45,46,242,242),fill='skyblue')
+        draw.line((70,146,132,205,192,87),fill='white',width=9)
+        card.save(self.base/'original.png')
+        retina=card.resize((960,600),Image.Resampling.BICUBIC)
+        retina.save(self.base/'retina.png')
+        padded=Image.new('RGBA',(960,602),(0,0,0,0))
+        padded.paste(retina,(0,1))
+        padded.save(self.base/'fractional.png')
+        padded.paste((0,0,0,0),(956,1,960,601))
+        padded.save(self.base/'badedge.png')
+        card.resize((320,200),Image.Resampling.LANCZOS).save(self.base/'fit.png')
+        draw.rectangle((79,70,90,81),fill='red')
+        card.save(self.base/'switched.png')
+        Image.new('RGB',(480,300),'navy').save(self.base/'empty.png')
+        Image.new('RGB',(300,480),'navy').save(self.base/'rotated.png')
         sandbox=self.base/'identity.swift'
         sandbox.write_text(helpers+r'''
+precondition(clipboardPhoto("+12025550129",["photo"]))
+precondition(!clipboardPhoto(nil,["photo"]))
+for kinds in [[],["photo","photo"],["document"],["video"],["photo","document"]] {
+ precondition(!clipboardPhoto("+12025550129",kinds))
+}
+func checkFilePaste(_ mode:String)throws {
+ let board=NSPasteboard.withUniqueName()
+ defer{board.releaseGlobally();mayHaveSent=false}
+ let first=NSPasteboardItem(),second=NSPasteboardItem()
+ let opaque=NSPasteboard.PasteboardType("com.example.fixture")
+ precondition(first.setString("original",forType:.string) && first.setData(Data([0,5,7]),forType:opaque))
+ precondition(second.setString("item 2",forType:.string) && board.writeObjects([first,second]))
+ let url=URL(fileURLWithPath:CommandLine.arguments[1]).appendingPathComponent("Obrázek číslo 1.png")
+ try Data([0,1,2,3]).write(to:url)
+ var pastes=0,frames=0
+ func replace(){
+  board.prepareForNewContents(with:.currentHostOnly)
+  precondition(board.setString("new user copy",forType:.string))
+ }
+ func run()throws->Int{
+  try pastePhotoOnce(board,url,ready:{mode != "lost"},revalidate:{
+   if mode=="revoked"{throw Stop.changed}
+   if mode=="switched"{replace()}
+  },post:{
+   pastes+=1
+   let item=board.pasteboardItems!.first!
+   precondition(!item.types.contains(.string) && item.string(forType:.fileURL)==url.absoluteString)
+   let raw=try? Data(contentsOf:URL(string:item.string(forType:.fileURL)!)!)
+   precondition(raw==Data([0,1,2,3]) && mayHaveSent)
+   if mode=="copied"{replace()}
+  },preview:{()->Int? in
+   frames+=1
+   if mode=="ambiguous"{throw Stop.ambiguous}
+   return mode=="timeout" || frames<4 ? nil:7
+  },tick:{})
+ }
+ let result=try? run()
+ precondition((result==7)==(mode=="success"))
+ let before=["lost","switched","revoked"].contains(mode)
+ precondition(pastes==(before ? 0:1) && mayHaveSent == !before)
+ if !before {
+  let again=try? run()
+  precondition(again==nil && pastes==1)
+ }
+ if ["switched","copied"].contains(mode) {
+  precondition(board.string(forType:.string)=="new user copy")
+ } else {
+  let saved=board.pasteboardItems!
+  precondition(saved.count==2 && saved[0].string(forType:.string)=="original")
+  precondition(saved[0].data(forType:opaque)==Data([0,5,7]) && saved[1].string(forType:.string)=="item 2")
+ }
+}
+for mode in ["success","lost","revoked","switched","copied","timeout","ambiguous"]{try checkFilePaste(mode)}
 let ownPreview="Moje poznámky (Vy)",numberPreview="+12025550129",pngPreview="Míca.png"
 func acceptsPreview(_ chips:[String],shown:[String]=[pngPreview],expected:[String]=[pngPreview],
                     header:String=ownPreview,phone:String?=numberPreview)->Bool {
@@ -355,6 +428,58 @@ precondition(!acceptsPreview(["Fixture"],header:"Fixture"))
 precondition(!acceptsPreview(["+12025550120"],header:"Fixture"))
 precondition(!acceptsPreview(["Vy"],phone:nil))
 precondition(!acceptsPreview(["Vy"],phone:""))
+func samplePreview(_ name:String)throws->Data {
+ try Data(contentsOf:URL(fileURLWithPath:CommandLine.arguments[1]).appendingPathComponent(name+".png"))
+}
+func renderPreview(_ name:String)throws->CGImage {
+ let source=CGImageSourceCreateWithData(try samplePreview(name) as CFData,nil)!
+ return CGImageSourceCreateImageAtIndex(source,0,nil)!
+}
+func testPreview()throws {
+ let original=try samplePreview("original")
+ let digest=SHA256.hash(data:original).map{String(format:"%02x",$0)}.joined()
+ let reference=try PhotoReference(original,digest)
+ precondition((try? PhotoReference(samplePreview("switched"),digest))==nil)
+ for name in ["original","retina","fit","rotated","empty","switched"] {
+  let matches=try reference.matches(renderPreview(name))
+  precondition(matches==["original","retina","fit"].contains(name),name)
+ }
+ let blank=try samplePreview("empty")
+ let flat=try PhotoReference(blank,SHA256.hash(data:blank).map{String(format:"%02x",$0)}.joined())
+ let blankMatch=try flat.matches(renderPreview("empty"))
+ precondition(!blankMatch)
+ let window=CGRect(x:-100,y:50,width:1200,height:850)
+ let crop=try reference.crop(window:window,photo:CGRect(x:0,y:140,width:800,height:500))
+ precondition(crop==CGRect(x:260,y:190,width:480,height:300))
+ if #available(macOS 14.0,*) {
+  let box=CGSize(width:1424,height:807)
+  let fractional=CGRect(x:472,y:253.5,width:480,height:300)
+  let planned=try PhotoCapture(crop:fractional,window:box,scale:2)
+  precondition(planned.config.sourceRect==CGRect(x:472,y:253,width:480,height:301))
+  precondition(planned.config.width==960 && planned.config.height==602)
+  precondition(planned.pixels==CGRect(x:0,y:1,width:960,height:600))
+  let aligned=try reference.matches(planned.extract(renderPreview("fractional")))
+  let opaqueEdgeMissing=try reference.matches(planned.extract(renderPreview("badedge")))
+  precondition(aligned && !opaqueEdgeMissing)
+  precondition((try? planned.extract(renderPreview("retina")))==nil)
+  let both=try PhotoCapture(crop:fractional.offsetBy(dx:0.5,dy:0),window:box,scale:2)
+  precondition(both.pixels==CGRect(x:1,y:1,width:960,height:600))
+  let integer=try PhotoCapture(crop:crop,window:box,scale:1)
+  precondition(integer.pixels==CGRect(x:0,y:0,width:480,height:300))
+  for scale:CGFloat in [0,1.3,5,.infinity,.nan] {
+   precondition((try? PhotoCapture(crop:fractional,window:box,scale:scale))==nil)
+  }
+  precondition((try? PhotoCapture(crop:fractional.offsetBy(dx:-473,dy:0),window:box,scale:2))==nil)
+ }
+ for bad in [CGRect(x:-110,y:50,width:480,height:300),CGRect(x:10,y:100,width:48,height:30)] {
+  precondition((try? reference.crop(window:window,photo:bad))==nil)
+ }
+ let sample:Int=try captureValue {reply in reply(1)}
+ precondition(sample==1)
+ let rejected:Int?=try? captureValue {reply in reply(nil)}
+ precondition(rejected==nil)
+}
+try testPreview()
 for state in [AppFocus.confirmed,.noValue,.other,.unavailable] {
  for active in [true,false] {for owned in [true,false] {for single in [true,false] {
   let allowed=canRestoreWindow(state,active:active,owned:owned,soleMinimized:single)
@@ -379,6 +504,52 @@ try checkPress([.noValue],open:0,expected:"selection_focus")
 try checkPress([.confirmed,.other,.confirmed],open:0,expected:"selection_focus")
 try checkPress([.confirmed,.unavailable],open:0,expected:"selection_focus")
 try checkPress([.confirmed],open:0,expected:"selection_rejected",reject:true)
+// Simulate AX snapshots only. No UI, clipboard, keypresses or sending.
+let targetPath="/fixture/Nová příloha.png"
+func checkPath(_ fields:[Int?],_ values:[String?],expected:String?,writes:Int=1)throws {
+ var samples=fields,content=values,edits=0,confirmations=0
+ do {
+  try enterAttachmentPath(targetPath,focused:{
+   samples.isEmpty ? fields.last! : samples.removeFirst()
+  },write:{field in
+   precondition(field==7)
+   edits+=1
+  },read:{field in
+   precondition(field==7)
+   return content.isEmpty ? values.last! : content.removeFirst()
+  },confirm:{field in
+   precondition(field==7)
+   confirmations+=1
+  },tick:{})
+  precondition(expected==nil)
+ } catch {precondition(checkStage==expected)}
+ precondition(edits==writes && confirmations==(expected==nil ? 1:0))
+}
+try checkPath([nil,nil,nil,6,nil,7,7],["/fixture/old.png",nil,targetPath],expected:nil)
+try checkPath([nil],[],expected:"attachment_path_dialog",writes:0)
+try checkPath([7,7,8],[],expected:"attachment_path_dialog",writes:0)
+try checkPath([7,7,7,nil],[targetPath],expected:"attachment_path_value")
+try checkPath([7,7,7,7,8],[targetPath],expected:"attachment_path_value")
+try checkPath([7],["/fixture/old.png"],expected:"attachment_path_value")
+try checkPath([7],[targetPath,targetPath,"/other.png"],expected:"attachment_path_value")
+try checkPath([7],[targetPath.decomposedStringWithCanonicalMapping],expected:"attachment_path_value")
+try checkPath([7],[targetPath+" "],expected:"attachment_path_value")
+try checkPath([7],[nil],expected:"attachment_path_value")
+func checkCancel(_ frames:[Int?],_ expected:[String],lost:Bool=false){
+ var pending=frames,events=[String]()
+ try? cancelAttachmentPanel(owned:7,current:{
+  if lost{throw Stop.changed}
+  return pending.isEmpty ? frames.last! : pending.removeFirst()
+ },close:{_ in events.append("close")},cancel:{events.append("cancel")},tick:{})
+ precondition(events==expected)
+}
+checkCancel([7,7,nil],["close","cancel"])
+checkCancel([nil],["cancel"])
+checkCancel([7],["close"])
+checkCancel([7,8,nil],["close"])
+checkCancel([8],[])
+checkCancel([nil,8],[])
+checkCancel([],[],lost:true)
 precondition(editorValue(.noValue,nil,0)=="")
 precondition(editorValue(.noValue,nil,nil)==nil)
 precondition(editorValue(.noValue,nil,1)==nil)
@@ -534,6 +705,48 @@ sqlite3_close(db)
                 raw=db.execute('SELECT result FROM wa_sends WHERE id=?',(body['request_id'],)).fetchone()[0]
             self.assertNotIn('private-name',raw)
             self.assertEqual(json.loads(raw).get('stage'),stage if stage in ('selection_focus','selection_no_effect') else None)
+
+    def test_attachment_error_survives_relay_restart_without_replay_or_private_details(self):
+        from app.personal_connector_send import PersonalWhatsAppSender, NativeWhatsAppTransport, _ATTACHMENT_HINTS
+        from app.personal_connector_worker import ConnectorWorker
+        self._auto(['photo','text'])
+        Image.new('RGB',(16,16),'blue').save(self.photos/'private-name.png')
+        photo=self.actions().list_whatsapp_files('documents','photo',1)['files'][0]['file_id']
+        rid=request_id()
+        job={'id':request_id(),'kind':'send_whatsapp','args':{'request_id':rid,'contact_alias':'Jana',
+             'photo_ids':[photo],'text':'private-caption','intent':'send_now'},
+             'lease':request_id(),'expires_at':self.now+300}
+        relay=Mock()
+        relay.call.side_effect=lambda path,body:{'job':job} if path=='claim' else {}
+        def reply(stage):
+            return Mock(returncode=0,stdout=json.dumps(dict(state='failed',send_attempted=False,
+                        stage=stage,error='private-name',message='private-caption')))
+        transport=NativeWhatsAppTransport(self.connector.private_root)
+        with patch.object(NativeWhatsAppTransport,'_checked_target',return_value=(transport.photo_binary,'26.49.74')), \
+             patch('app.personal_connector_send.subprocess.run',return_value=reply('attachment_path_value')) as run:
+            for _ in range(2):
+                job['lease']=request_id()
+                self.assertEqual(ConnectorWorker(relay,self.connector).once()['state'],'failed')
+            run.assert_called_once()
+        reports=[c.args[1]['result'] for c in relay.call.call_args_list if c.args[0]=='result']
+        self.assertEqual(len(reports),2)
+        self.assertEqual(reports[0],reports[1])
+        receipt=PersonalWhatsAppSender(self.whatsapp).status(rid)
+        self.assertEqual(reports[0],{**receipt,'request_id':rid})
+        self.assertEqual(receipt['error'],'ATTACHMENT_PATH_VALUE')
+        self.assertFalse(receipt['sent'] or receipt['retry_allowed'])
+        self.assertNotIn('private-',json.dumps(receipt))
+        self.assertNotIn('stage',receipt)
+        for stage in [*_ATTACHMENT_HINTS,'attachment_private-name',None,['attachment_panel']]:
+            for state in ('failed','unknown','sent'):
+                row=dict(id=rid,draft='d',state=state,result=reply(stage).stdout)
+                public=PersonalWhatsAppSender._view(row)
+                if state=='failed' and isinstance(stage,str) and stage in _ATTACHMENT_HINTS:
+                    self.assertEqual(public['error'],stage.upper())
+                    self.assertEqual(public['message'],_ATTACHMENT_HINTS[stage])
+                else:
+                    self.assertNotIn('error',public)
+                    self.assertNotIn('message',public)
 
     def test_scoped_text_photo_multiple_documents_and_video(self):
         import shutil,subprocess
@@ -1028,6 +1241,17 @@ sqlite3_close(db)
         if photo:
             install(t.photo_binary,t.photo_proof,scope='single_photo',attachment_preview_verified=True)
         return t
+
+    def test_capture_access_is_checked_before_clipboard_and_does_not_block_text(self):
+        from types import SimpleNamespace
+        sender=self._installed_senders()
+        status=dict(whatsapp_version='fixture',app_running=True,ax_trusted=True,session_ready=True,
+                    photo_capture_ready=False)
+        with patch('app.personal_connector_send.subprocess.run',
+                   return_value=SimpleNamespace(returncode=0,stdout=json.dumps(status))) as run:
+            self.assertCode('ATTACHMENT_PICTURE',lambda:sender.require_ready(extra=['autonomous']))
+            self.assertEqual(sender.require_ready(text_only=True,extra=['autonomous']),'fixture')
+            self.assertTrue(all(call.args[0][-1]=='--preflight' for call in run.call_args_list))
 
     def test_separate_photo_receipt_routes_import_and_preserves_old_failure(self):
         import io

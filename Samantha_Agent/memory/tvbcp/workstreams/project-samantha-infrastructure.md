@@ -3888,3 +3888,128 @@ Samotné jméno u skrytého záhlaví jiného kontaktu nestačí.
 Shodná chyba v relay a SDK vznikla před odesláním. V izolovaném prostředí
 prošly obě skutečné binárky kontrolou bez odeslání. Žádné rozšíření na
 skupiny, videa, dokumenty nebo více příloh. Prošlo 70 cílených testů.
+
+## 2026-12-17 22:14 CET — Výběr souboru při pomalé odezvě macOS
+
+**Hotovo**
+Místní verze počká na správné pole, ověří úplnou cestu k souboru a při
+selhání výběru předá ChatGPT konkrétní důvod bez údajů o příjemci a souboru.
+
+**Rozhodnutí**
+Použít stávající adaptér a účtenku. Automaticky lze zrušit pouze vlastní
+rozpracovaný výběr před pokusem o otevření souboru.
+
+**Další krok**
+Před aktivací ověřit novou verzi v samostatně schválené zkoušce.
+
+**Navrhované další kroky**
+Při pozdějším ověření jiného příjemce zachovat kontrolu telefonního čísla
+v náhledu. Starou operaci neopakovat.
+
+**Technický důkaz**
+Dialog se objevil až po ukončení procesu. Čtení skutečného okna potvrdilo
+samostatné pole pro cestu vedle hledání. Stará cesta při simulaci neprošla.
+Prošlo 38 testů a kontrola nového sestavení bez odeslání. Skutečné odeslání
+novým sestavením zatím neověřeno.
+
+## 2026-12-17 22:24 CET — Poslední zkouška výběru souboru
+
+**Hotovo**
+Jediná schválená zkouška č. 5 skončila před odesláním. Oba zbylé dialogy
+byly po kontrole samostatně zavřené. Žádná rozpracovaná zpráva.
+
+**Rozhodnutí**
+Pokus neopakovat, sestavení nepřevzít do provozu.
+
+**Další krok**
+Případnou změnu způsobu předání přílohy projednat samostatně.
+
+**Navrhované další kroky**
+Prověřit předání souboru přes schránku s kontrolou náhledu a originálu.
+
+**Technický důkaz**
+ATTACHMENT_PATH_DIALOG, žádná nová odchozí zpráva ve vlastním chatu.
+Zkouška fileURL v oddělené schránce macOS potvrdila shodu SHA-256.
+Vložení do WhatsAppu se nezkoušelo.
+
+## 2026-12-17 22:49 CET — Jedna fotografie ze schránky Macu
+
+**Hotovo**
+WhatsApp přijal fotografii přímo ze schránky. Po samostatném dokončení
+otevřeného náhledu je ve vlastním chatu jedna zpráva s přesným popiskem.
+
+**Rozhodnutí**
+Samostatné dokončení původního náhledu se eviduje odděleně. Žádné další
+odeslání ani aktivace nové verze.
+
+**Další krok**
+Vyřešit kontrolu fotografického náhledu bez jména souboru.
+
+**Navrhované další kroky**
+Prověřit bezpečné přiřazení výsledného JPEG k ověřenému původnímu PNG.
+
+**Technický důkaz**
+56 cílených testů. Jeden ověřený účet, jedna testovací karta, jediné vložení
+a jediný stisk. Původní výsledek unknown ve fázi clipboard_preview. Samostatně
+ověřena shoda obsahu, rozměrů a popisku v historii. Bajty se převodem změnily.
+
+## 2026-12-17 23:07 CET — Automatická kontrola fotografie ze schránky
+
+**Hotovo**
+Lokální kontrola jedné fotky před popiskem a stiskem. V SDK doplněna kontrola
+převodu na JPEG ve spojení se značkou stisku a potvrzením z historie.
+
+**Rozhodnutí**
+Zachovat přesný otisk originálu a samostatné ověření příjemce. Nepotvrzené
+operace neopakovat. Žádné nasazení ani další odeslání.
+
+**Další krok**
+Ověřit skutečnou geometrii náhledu a samostatné dokončení v odemčené relaci
+pouze s novým souhlasem pro vlastní chat.
+
+**Navrhované další kroky**
+Před aktivací samostatně ověřit přesné sestavení a podporovaný rozsah příloh.
+
+**Technický důkaz**
+134 testů. Čtyři samostatné simulace se skutečnou dvojicí z dřívější zkoušky.
+Původní doklad zůstal nezměněný. Přístup k AX a snímání při místní kontrole
+dostupný, relace nebyla připravena. Bez zkoušky nového sestavení v živém chatu.
+
+## 2026-12-17 23:19 CET — Oprava výřezu fotografie na Retina displeji
+
+**Hotovo**
+Jediný další pokus ve vlastním chatu skončil před vložením popisku a před
+stiskem. Lokální oprava výřezu při poloze na půlbodu a převodu barev do sRGB.
+
+**Rozhodnutí**
+Původní unknown uzavřít bez opakování. Po změně editoru náhled ponechán
+uživateli. Bez aktivace a bez změny oprávnění.
+
+**Další krok**
+Živá přejímka opraveného sestavení zůstává otevřená.
+
+**Navrhované další kroky**
+Případný další test až po samostatném souhlasu a s prázdným editorem.
+
+**Technický důkaz**
+Při kontrole nula nových odchozích zpráv. Samostatný panel mimo WhatsApp
+reprodukoval 600 průhledných pixelů. S opravou nula, porovnání prošlo.
+Změněný okraj test stále odmítá.
+
+## 2026-12-17 23:28 CET — Přejímka jedné fotografie ze schránky
+
+**Hotovo**
+Jeden schválený pokus ve vlastním chatu proběhl automaticky včetně popisku,
+stisku Odeslat a ověření přes historii. Žádný další pokus.
+
+**Rozhodnutí**
+Schválené p+n zahrnuje odesílání jedné fotografie. Beze změny pravidel
+pro kontakty, zdroje, skupiny, další přílohy a dosavadní samostatné texty.
+
+**Další krok**
+Ověřit vydání a aktivaci sestavení c062ce612848 z dokladů bez další zprávy.
+
+**Technický důkaz**
+WhatsApp 26.49.74, simulované stažení v odděleném SDK, skutečné odeslání,
+jeden nový odchozí záznam, shoda obrázku i popisku. Za 24,1 s potvrzeno
+sent s direct_history. Provoz z iPhonu k jinému příjemci neověřen.
