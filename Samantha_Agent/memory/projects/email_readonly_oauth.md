@@ -1,3 +1,11 @@
+## 2026-12-17 06:32 CET — Pošta Samanthy, přeposlání s původní zprávou a skenem
+
+Po vydání 276dc7e0 byl ověřen limit 20 MB a pětiminutové čtení. Živý pokus prokázal načtení obou textových částí kolem přílohy a správnou volbu čištění. Gmail přijal potvrzení a následně vysvětlení bez výsledné přílohy. Zastavení způsobila kontrola souboru vloženého uvnitř PDF.
+
+Míla požaduje běžné přeposlání včetně původní zprávy. Zachovat vlastní úvod odděleně od podkladů, včetně citací z HTML. U nejasně odděleného přeposlání umožnit jen upřesnění bez stažení dokumentu. Pracuje se s jednou přílohou e-mailu. Při grafickém čištění se z PDF převezmou jen viditelné stránky, žádný obsah vložených souborů. Ochrana podepsaných a chráněných vstupů zůstává.
+
+Místní průchod ověřen na skutečném souboru v paměti. Dvě nezávislé čtečky potvrdily obrazový výsledek bez vložených souborů. Se skutečnou Terrou ověřena syntetická přeposlaná zpráva a simulovaná odpověď jen vlastníkovi. Stav původního úkolu i evidence podání zůstaly beze změny. Nové vydání a skutečné doručení jsou samostatné kroky.
+
 ## 2026-12-16 22:34 CET — Pošta Samanthy, větší přílohy a čištění skenů
 
 Gmail započítává zakódovaný soubor do odhadu velikosti celé zprávy. Čtečka nově omezuje skutečný náhled na 3 MB JSON. Místní čtení ověřilo úplný text za samostatnou přílohou bez změny hodnocení. Vložená data mohou stále náhled přesáhnout.

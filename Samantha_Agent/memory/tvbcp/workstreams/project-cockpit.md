@@ -4592,3 +4592,20 @@ U nové žádosti ověřit doručení PDF a porovnat s originálem jemné čáry
 
 **Technický důkaz**
 Při čtení skutečné zprávy získán celý text bez změny hodnocení. Skutečná Terra rozpoznala syntetickou žádost. Simulace Gmailu zvládla vstup 20 000 000 bajtů, větší soubor odmítla před stažením. Na dvou stranách ověřeny rozměry, zesvětlení podkladu a zachování barevné značky. Skutečná odpověď během zkoušek neodeslána.
+
+## 2026-12-17 06:32 CET — Pošta Samanthy, přeposlání s původní zprávou a skenem
+
+**Hotovo**
+Přeposlaná zpráva může obsahovat původní text kolem přílohy i v HTML citaci. Vyčištění skenu zvládne PDF s vloženým souborem. Do výsledku přejdou jen viditelné stránky.
+
+**Rozhodnutí**
+Míla požaduje zpracování přeposlání se zahrnutou původní zprávou. Práci zadává ověřený vlastník a výsledek se vrací pouze jemu.
+
+**Další krok**
+Po souhlasu s p+n ověřit nasazenou verzi.
+
+**Navrhované další kroky**
+Ověřit doručení výsledku bez opakování předchozích podání.
+
+**Technický důkaz**
+191 poštovních testů. PDFium a Poppler ověřily výsledek skutečného skenu v paměti bez vloženého souboru. Skutečná Terra rozpoznala syntetickou žádost s původním textem. Odeslání bylo simulované.

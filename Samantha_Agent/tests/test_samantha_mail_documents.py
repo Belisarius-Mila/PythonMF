@@ -79,6 +79,15 @@ def paper_scan():
     return out.getvalue()
 
 
+def scan_with_embedded_file():
+    import pypdfium2 as pdf
+    with pdf.PdfDocument(paper_scan()) as doc:
+        doc.new_attachment("other.eml").set_data(b"Subject: Unrelated\r\n\r\nEMBEDDED_ONLY_32408")
+        out = io.BytesIO()
+        doc.save(out)
+    return out.getvalue()
+
+
 def pdf_bytes():
     stream = b"BT /F1 14 Tf 50 700 Td (Test 2026) Tj ET"
     objects = [b"<</Type/Catalog/Pages 2 0 R>>",b"<</Type/Pages/Count 1/Kids[3 0 R]>>",
@@ -123,8 +132,30 @@ class OfficeTests(unittest.TestCase):
             scan_pdf._rebuild(pdf_bytes(), office.MAX_BYTES)
         with patch.object(pdf.raw, "FPDF_GetSecurityHandlerRevision", return_value=4), self.assertRaises(ValueError):
             scan_pdf._rebuild(pdf_bytes(), office.MAX_BYTES)
+        with patch.object(pdf.raw, "FPDFDoc_GetJavaScriptActionCount", return_value=1), self.assertRaises(ValueError):
+            scan_pdf._rebuild(pdf_bytes(), office.MAX_BYTES)
+        with patch.object(pdf.raw, "FPDFPage_GetAnnotCount", return_value=1), self.assertRaises(ValueError):
+            scan_pdf._rebuild(pdf_bytes(), office.MAX_BYTES)
+        with patch.object(pdf.PdfDocument, "count_attachments", return_value=1), self.assertRaisesRegex(
+                ValueError, "unexpected output content"):
+            scan_pdf._rebuild(pdf_bytes(), office.MAX_BYTES)
         with self.assertRaises(ValueError):
             scan_pdf.clean(b"not a PDF", office.MAX_BYTES)
+
+    def test_scan_does_not_open_embedded_data_or_import_source_objects(self):
+        import pypdfium2 as pdf
+        raw = scan_with_embedded_file()
+        with pdf.PdfDocument(raw) as doc:
+            self.assertEqual(doc.count_attachments(), 1)
+        with patch.object(pdf.PdfDocument, "get_attachment", side_effect=AssertionError), \
+                patch.object(pdf.PdfAttachment, "get_data", side_effect=AssertionError):
+            result = scan_pdf._rebuild(raw, office.MAX_BYTES)
+        with pdf.PdfDocument(result) as saved:
+            self.assertEqual(saved.count_attachments(), 0)
+            self.assertEqual(len(saved), 2)
+            for page in saved:
+                self.assertEqual([obj.type for obj in page.get_objects()], [pdf.raw.FPDF_PAGEOBJ_IMAGE])
+                page.close()
 
     def test_pinned_gmail_receipt_preserves_order_and_all_reference_ids(self):
         from app.samantha_mail.local import digest
@@ -331,9 +362,29 @@ class OfficeTests(unittest.TestCase):
 
     def test_quoted_instructions_do_not_become_owner_instructions(self):
         for header in ("Od: pisatel", "Begin forwarded message:", "-----Original Message-----",
-                       "Začátek přeposílané zprávy:", "---------- Původní e-mail ----------", "> Úkol"):
+                       "Začátek přeposílané zprávy:", "---------- Původní e-mail ----------", "> Úkol",
+                       "Začátek přeposlaného e-mailu:", "——\u00a0Přeposílaná\u00a0zpráva ——"):
             self.assertEqual(documents.split(INTRO+"\n"+header+"\nPokyny")[0],INTRO)
             self.assertEqual(documents.split(header+"\nPokyny")[0],"")
+
+    def test_only_matching_alternatives_can_restore_a_quoted_original(self):
+        from app.samantha_mail.message import preview
+        def part(mime, text):
+            return dict(mimeType=mime, body=dict(data=base64.urlsafe_b64encode(text.encode()).decode()))
+        def parse(plain, html):
+            payload = dict(mimeType="multipart/alternative", parts=[
+                part("text/plain", plain), part("text/html", html)])
+            return documents.split(preview(payload)["text"])
+        original = "Prosím o úpravu termínu."
+        for marker in ('<blockquote type="cite">', '<div id="divRplyFwdMsg">', '<div class="gmail_quote">'):
+            html = "<p>" + INTRO + "</p>" + marker + original
+            for plain in (INTRO, INTRO + "\n" + original):
+                request, quote = parse(plain, html)
+                self.assertEqual(request, INTRO)
+                self.assertIn(original, quote)
+            self.assertEqual(parse(original, marker + original)[0], "")
+            self.assertEqual(parse("Jiný text", html), ("Jiný text", ""))
+            self.assertEqual(parse(INTRO + "\n" + QUOTE, html), (INTRO, QUOTE))
 
     def test_worker_and_checker_are_separate_restricted_turns(self):
         client = Mock()
@@ -456,6 +507,52 @@ class DocumentTests(ReplyFixture):
                     body=dict(size=len(raw), attachmentId="pdf1"))
         self.writer.attachment.return_value = dict(size=len(raw), data=base64.urlsafe_b64encode(raw).decode())
         return leaf
+
+    def forwarded_scan(self):
+        file = self.scan_request(scan_with_embedded_file())
+        payload = self.messages["new"]["payload"]
+        payload["headers"][1]["value"] = "Fwd: Sken"
+        def part(text, mime="text/plain"):
+            return dict(mimeType=mime,body=dict(data=base64.urlsafe_b64encode(text.encode()).decode()))
+        intro = "Sami, vyčisti prosím stíny ve skenu a pošli mi PDF zpět."
+        payload["parts"] = [part(intro), part('<div class="gmail_quote">Posílám sken z jednání.</div>',
+                                              "text/html"), file, part("Termín je ve středu.")]
+        return intro
+
+    def test_forward_keeps_message_around_pdf_but_returns_only_visible_pages_to_owner(self):
+        import pypdfium2 as pdf
+        self.enable_docs()
+        request = self.forwarded_scan()
+        self.advance()
+        source = self.model.read.call_args.args[1]
+        self.assertEqual(source["work"]["request"], request)
+        self.assertTrue(source["work"]["forwarded"])
+        self.assertIn("Posílám sken z jednání.", source["text"])
+        self.assertIn("Termín je ve středu.", source["text"])
+        self.assertNotIn("EMBEDDED_ONLY", json.dumps(source))
+        self.writer.attachment.assert_called_once_with("new", "pdf1")
+        self.turns.assert_not_called()
+        final = unpack(self.writer.send.call_args.args[0])
+        self.assertEqual((final["To"], final["Cc"], final["Bcc"]), (OWNER, None, None))
+        self.assertNotIn("Termín je ve středu.", final.get_body().get_content())
+        part, = final.iter_attachments()
+        self.assertEqual(part.get_content_type(), "application/pdf")
+        with pdf.PdfDocument(part.get_payload(decode=True)) as output:
+            self.assertEqual((len(output), output.count_attachments()), (2, 0))
+        self.advance()
+        self.assertEqual(self.writer.send.call_count, 2)
+        self.assertEqual(self.new()["work_status"], "accepted")
+
+    def test_unmarked_forward_never_uses_an_ambiguous_request_as_the_owners(self):
+        self.enable_docs()
+        self.scan_request(b"unused")
+        self.messages["new"]["payload"]["headers"][1]["value"] = "Fwd: Podklady"
+        self.advance()
+        source = self.model.read.call_args.args[1]
+        self.assertTrue(source["clarification_only"])
+        self.assertNotIn("work", source)
+        self.writer.attachment.assert_not_called()
+        self.writer.send.assert_not_called()
 
     def test_scan_after_large_attachment_returns_verified_pages_once_to_owner(self):
         import pypdfium2 as pdf

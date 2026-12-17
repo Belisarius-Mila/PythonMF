@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-17 06:32 CET — Pošta Samanthy, přeposlání s původní zprávou a skenem
+
+Pošta s limitem 20 MB funguje. V živém pokusu selhalo čištění na souboru uloženém uvnitř PDF. Nová místní verze ho při vykreslení stránek vynechá. Při přeposlání rozliší původní citovanou zprávu a vlastní zadání i ve smíšeném textu a HTML. Nejasný pokyn se neprovede.
+
+Ověřen skutečný sken v paměti, čtení výstupu druhým nástrojem a simulovaný návrat vlastníkovi. Skutečná opravená příloha neodeslána. Před nasazením vyčkat na samostatný pokyn k p+n. Původní potvrzení i vysvětlení už Gmail přijal, starý pokus automaticky neopakovat.
+
 ## 2026-12-16 22:34 CET — Pošta Samanthy, větší přílohy a čištění skenů
 
 Místně ověřeno čtení úplného textu za samostatnou přílohou, limit dokumentu 20 MB a vrácení obrazového PDF po vyčištění skenu na Macu. Skutečná Terra rozpoznala syntetické zadání. Návrat kopie ověřen se simulovaným Gmailem jen na adresu vlastníka. Při ostrých přehybech může zůstat stín. Bez OCR.

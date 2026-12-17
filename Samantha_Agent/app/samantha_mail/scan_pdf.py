@@ -57,7 +57,9 @@ def _rebuild(raw, limit):
     checks = []
     budget = limit - 64_000
     with pdf.PdfDocument(raw) as source, pdf.PdfDocument.new() as target:
-        if (not 1 <= len(source) <= 20 or source.get_formtype() or source.count_attachments()
+        # A scanner may embed supporting files. Never enumerate or extract them.
+        # Only rendered pixels enter a new document, never objects from the source.
+        if (not 1 <= len(source) <= 20 or source.get_formtype()
                 or pdf.raw.FPDF_GetSecurityHandlerRevision(source) != -1
                 or pdf.raw.FPDF_GetSignatureCount(source) or pdf.raw.FPDFDoc_GetJavaScriptActionCount(source)):
             raise ValueError("unsupported PDF")
@@ -98,12 +100,15 @@ def _rebuild(raw, limit):
         result = stream.getvalue()
     # Reopen the actual PDF, checking every page in order against its cleaned raster.
     with pdf.PdfDocument(result) as saved:
-        if len(saved) != len(checks):
-            raise ValueError("page count")
+        if (len(saved) != len(checks) or saved.count_attachments() or saved.get_formtype()
+                or pdf.raw.FPDFDoc_GetJavaScriptActionCount(saved)):
+            raise ValueError("unexpected output content")
         for index, (width, height, expected) in enumerate(checks):
             page = saved[index]
-            if page.get_size() != (width, height):
-                raise ValueError("page size")
+            if (page.get_size() != (width, height) or pdf.raw.FPDFPage_GetAnnotCount(page)
+                    or pdf.raw.FPDFPage_CountObjects(page) != 1
+                    or pdf.raw.FPDFPageObj_GetType(pdf.raw.FPDFPage_GetObject(page, 0)) != pdf.raw.FPDF_PAGEOBJ_IMAGE):
+                raise ValueError("unexpected output page")
             actual = _render(page, min(2, 1024 / max(width, height)))
             page.close()
             thumb = cv2.resize(actual, (384, 384), interpolation=cv2.INTER_AREA)

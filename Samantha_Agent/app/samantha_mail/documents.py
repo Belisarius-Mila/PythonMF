@@ -10,17 +10,13 @@ from email.parser import BytesParser
 from app.file_persistence import atomic_write_json, exclusive_file_lock
 from . import delivery, document_task, family, hourly, office, receipts, scan_pdf, MailError
 from .local import account, digest
-from .message import headers, in_inbox, preview
+from .message import QUOTE_START, headers, in_inbox, preview
 
 FIELDS = {"documents_preview":set(), "documents_on":{"fingerprint","confirm","training_off"},
           "documents_off":set()}
 MODES = {"edit_document":"edit", "draft_reply":"read", "format_document":"design", "clean_pdf":"scan"}
 PREVIOUS_LIMIT = 900_000
-# Split the common Czech and English inline forward markers before model assessment.
-BOUNDARY = re.compile(
-    r"(?im)^[ \t]*(?:[-–—_ ]*(?:(?:začátek )?přepos(?:í)?lané zprávy|"
-    r"přepos(?:í)?lan[áý] (?:zpráva|e-?mail)|původní (?:zpráva|e-?mail)|begin forwarded message|"
-    r"forwarded message|original message)|(?:from|od|odesílatel|odesláno)\s*:|>)")
+FORWARD_SUBJECT = re.compile(r"(?i)^(?:fw|fwd|přep|přeposláno)\s*:")
 PROBLEMS = {
     "input":"Podklad se mi nepodařilo bezpečně přečíst. Pošli prosím jedinou jednoduchou přílohu "
             "DOCX, XLSX, TXT nebo PDF bez maker, hesla a externích odkazů.",
@@ -74,7 +70,7 @@ def enable(mail, data, fields):
 
 
 def split(text):
-    boundary = BOUNDARY.search(text)
+    boundary = QUOTE_START.search(text)
     if boundary:
         return text[:boundary.start()].strip(), text[boundary.start():].strip()
     return text.strip(), ""
@@ -141,14 +137,12 @@ def offer(mail, data, row, source, files):
     if not request and not quoted:
         return None
     source["clarification_allowed"] = True
-    if not request:
+    if not request or (not quoted and FORWARD_SUBJECT.match(row["subject"])):
         # A forward is not authority to act on the quoted text. Only a fixed
         # question to its verified sender is possible, without opening files.
         source.update(clarification_only=True, has_files=bool(files), allow_proposal=False)
         return cfg["generation"]
     if not (files or quoted):
-        return cfg["generation"]
-    if not quoted and re.match(r"(?i)^(?:fw|fwd|přep|přeposláno)\s*:",row["subject"]):
         return cfg["generation"]
     work = dict(request=request, files=files, forwarded=bool(quoted))
     if files and quoted:
@@ -478,7 +472,8 @@ def _run(mail, mid, job, mode, *, inspect_copy):
                 cleaned = scan_pdf.clean(doc, limit)
                 result = ("Ahoj Mílo,\n\nposílám vyčištěnou kopii PDF. Zesvětlila jsem pozadí a potlačila "
                           "stíny papíru. Zkontroluj prosím drobné detaily proti originálu. "
-                          "Kopie je obrazová, bez vyhledávací vrstvy.\n\nSamantha · AI asistentka",
+                          "Kopie obsahuje jen obrazy stránek bez vložených souborů a textové vrstvy."
+                          "\n\nSamantha · AI asistentka",
                           ("upraveno.pdf", cleaned))
             except Exception:
                 problem = "scan"

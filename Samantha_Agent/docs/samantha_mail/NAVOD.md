@@ -78,7 +78,7 @@ ChatGPT dostane v oddělené relaci přes App Server pouze krátký popis scény
 
 ## Dokumenty a návrhy odpovědí
 
-Přepošli zprávu z ověřené vlastní adresy přímo Samanthě bez dalších adresátů. Terra čte i text od původního pisatele včetně citací. Konkrétní údaje a termíny nemusíš opisovat. Nad přeposlanou zprávu stačí napsat, co chceš dostat zpět. Například
+Přepošli zprávu z ověřené vlastní adresy přímo Samanthě bez dalších adresátů. Ponech v těle e-mailu původní zprávu včetně citací a přiložený dokument. Terra přečte i části zprávy za přílohou. Konkrétní údaje a termíny nemusíš opisovat. Nad přeposlanou zprávu stačí napsat, co chceš dostat zpět. Například
 
 > Sami, uprav přílohu podle požadavků v e-mailu níže a pošli mi ji s návrhem odpovědi.
 
@@ -98,7 +98,7 @@ Když výsledek neprojde kontrolou, v e-mailu a Cockpitu uvidíš, kde se zpraco
 
 Pošta čte i text za přílohou. Při opakování přilož dokument znovu a napiš, že chceš tentýž úkol zopakovat. Ve stejném vlákně může Samantha ověřit úplnou citaci tvého původního zadání proti jedné dřívější neúspěšné žádosti ze stejné adresy. Cizí přeposlaná zpráva ani samotná citace úkol nespustí. Nejjistější je napsat celý vlastní pokyn před citaci.
 
-Když přepošleš běžnou žádost bez vlastního pokynu, Terra shrne, co pisatel potřebuje. Samantha se tě jednou zeptá, co má udělat. V Poště Samanthy uvidíš **Čekám na upřesnění zadání**. Samotný dotaz je bez kopie a bez přílohy. U rizikové nebo neověřené zprávy se dotaz neposílá.
+Když přepošleš běžnou žádost bez vlastního pokynu nebo se u přeposlání s předmětem Fwd nedá poznat, kde začíná původní zpráva, Terra shrne, co pisatel potřebuje. Samantha se tě jednou zeptá, co má udělat. V Poště Samanthy uvidíš **Čekám na upřesnění zadání**. Samotný dotaz je bez kopie a bez přílohy. U rizikové nebo neověřené zprávy se dotaz neposílá.
 
 Pokud už jsi poslal jeden dokument a Samantha se zeptala na zadání, použij **Odpovědět** přímo na její dotaz ze stejné vlastní adresy. Napiš úplný pokyn k úpravě. Samantha dohledá původní soubor i v případě, že telefon přílohu do odpovědi nevloží. Nová příloha má vždy přednost. Výsledek přijde pouze tobě.
 
@@ -121,7 +121,7 @@ Obě zprávy musí stále být v doručené poště, ve stejném vlákně a bez 
 | Naskenované PDF do 20 stran | Na žádost o vyčištění dostaneš obrazové PDF se zesvětleným pozadím a potlačenými stíny. |
 | TXT v UTF-8 | Upravená textová kopie. |
 
-U skenu napiš například „Vyčisti prosím stíny po přehybech a vrať mi PDF.“ Terra přečte zadání, stránky zpracuje Mac bez odeslání jejich obsahu modelu. Použij běžné PDF bez hesla, elektronického podpisu, formulářů a poznámek. Originál zůstane beze změny. Kopie nemá textovou vrstvu. Ostré přehyby mohou zůstat viditelné, proto porovnej s originálem hlavně drobné a světlé značky.
+U skenu napiš například „Vyčisti prosím stíny po přehybech a vrať mi PDF.“ Terra přečte zadání, stránky zpracuje Mac bez odeslání jejich obsahu modelu. Použij běžné PDF bez hesla, elektronického podpisu, formulářů a poznámek. Pokud skener uložil dovnitř PDF další soubor, Samantha ho při čištění neotevře ani nepřiloží. Originál zůstane beze změny. Kopie obsahuje jen obrazy viditelných stránek bez textové vrstvy. Ostré přehyby mohou zůstat viditelné, proto porovnej s originálem hlavně drobné a světlé značky.
 
 Použij nejvýše jeden dokument do 20 MB (20 000 000 bajtů před zakódováním v poště). Text e-mailu může být i za přílohou. Náhled zprávy má limit 8 000 znaků. U obsahových úprav má dokument limit 32 000 znaků a 1 500 textových položek nebo buněk. Krátká úprava může změnit až 200 položek. Vložená korespondence jako soubor EML, obrázkové podpisy navíc, makra, chráněné soubory, externí odkazy uvnitř Office dokumentů, pokročilé vzorce a některé složitější šablony mohou zpracování zastavit.
 

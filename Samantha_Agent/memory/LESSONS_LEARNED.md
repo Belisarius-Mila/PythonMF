@@ -76,6 +76,7 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - **Doplnění 16. 12. 2026.** Word může mít v témže textovém úseku více řádků oddělených ručním zalomením. Zpracovat textové uzly v pořadí XML a oddělit je podle zalomení. Otestovat více řádků uvnitř úseku i mezi úseky a zachování prázdného řádku při změně sousedního textu.
 - **Doplnění ke kontrole 16. 12. 2026.** Oddělit neúspěch při návrhu, zápisu kopie a kontrole obsahu pevnými důvody bez textu dokumentu. U ručně zalomeného záhlaví ověřit styly jednotlivých řádků i ve společném textovém úseku. Po vložení odstavce porovnat všechny původní klíče po přepočtu pozic.
 - **Doplnění k přílohám ve vlákně 16. 12. 2026.** Dvě načtení téže zprávy vrátila různé attachmentId. Vázat dokument na neměnnou zprávu, stabilní partId a ostatní metadata. Ke stažení použít právě získaný identifikátor. Zahrnout otisk obsahu a ověřit změnu části MIME i přímou vazbu odpovědi na vlastní dotaz.
+- **Doplnění ke skenům 17. 12. 2026.** Počet příloh e-mailu a počet souborů uvnitř PDF posuzovat odděleně. Při grafickém čištění vykreslit stránky do nového dokumentu bez extrakce vložených dat a znovu ověřit jediný obraz na stránku. Poppler ověřil vykreslení obou stran a nulový počet vložených souborů.
 
 ### LL-155 — WhatsApp může zobrazovat skupinu bez uloženého názvu
 

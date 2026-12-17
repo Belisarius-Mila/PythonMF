@@ -15,6 +15,12 @@ HEADER_NAMES = ("From", "Subject", "Reply-To", "Auto-Submitted", "List-Id",
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 PREVIEW_LIMIT = 8000
 UNKNOWN = "Neznámá adresa. Zobrazené jméno nepotvrzuje totožnost."
+# Match the beginning of a quoted block, including Czech Mail and Gmail dividers.
+QUOTE_START = re.compile(
+    r"(?im)^[-–—_\t \u00a0\u202f]*(?:"
+    r"(?:začátek\s+)?přepos(?:í)?lan(?:é\s+zprávy|á\s+zpráva|ý\s+e-?mail|ého\s+e-?mailu)"
+    r"|původní\s+(?:zpráva|e-?mail)|(?:begin\s+)?forwarded\s+(?:message|e-?mail)"
+    r"|original\s+message|(?:from|od|odesílatel|odesláno)[^\S\n]*:|>)")
 
 
 def clean(text, limit=400):
@@ -87,6 +93,7 @@ def metadata(message, known=()):
 
 class VisibleText(HTMLParser):
     hidden = {"script", "style", "head", "iframe", "object", "svg", "template", "noscript"}
+    quote_classes = {"gmail_quote", "gmail_quote_container", "yahoo_quoted", "moz-forward-container"}
 
     def __init__(self):
         super().__init__()
@@ -96,7 +103,12 @@ class VisibleText(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag in self.hidden:
             self.skip += 1
-        if tag == "blockquote" and not self.skip:
+        quoted = tag == "blockquote"
+        if tag == "div":
+            attrs = dict(attrs)
+            quoted = (self.quote_classes.intersection((attrs.get("class") or "").lower().split())
+                      or (attrs.get("id") or "").lower() == "divrplyfwdmsg")
+        if quoted and not self.skip:
             self.chunks.append("\n> ")
         if tag in {"p", "br", "div", "li", "tr"} and not self.skip:
             self.chunks.append("\n")
@@ -125,6 +137,30 @@ def _body_text(part, kind):
         reader.close()
         text = "".join(reader.chunks)
     return CONTROL.sub("", text.replace("\r\n", "\n").replace("\r", "\n")).strip()
+
+
+def _alternative(choices):
+    """Keep the plain version, recovering a quote boundary lost in conversion."""
+    plain = next((item for item in choices if item[0] == "text/plain"), None)
+    if not plain:
+        return choices[0] if choices else None
+    if len(choices) != 2 or len(plain[1]) > PREVIEW_LIMIT or QUOTE_START.search(plain[1]):
+        return plain
+    other = next((text for mime, text in choices if mime in ("text/html", "multipart/mixed",
+                                                           "multipart/related")), "")
+    boundary = QUOTE_START.search(other)
+    if not boundary or boundary.start() > PREVIEW_LIMIT:
+        return plain
+    intro = other[:boundary.start()].strip()
+    quote = other[boundary.start():].strip()
+    if plain[1].split() == intro.split():
+        return "text/plain", plain[1] + "\n" + quote
+    # Some clients flatten the blockquote into plain text without any marker.
+    # Restore the separation only when all visible words agree, in order.
+    if (len(other) <= PREVIEW_LIMIT and quote.startswith(">")
+            and plain[1].split() == intro.split() + quote[1:].split()):
+        return "text/plain", other
+    return plain
 
 
 def preview(payload, *, include_size=False):
@@ -167,6 +203,8 @@ def preview(payload, *, include_size=False):
             return (kind, root[1]) if root else None
         if kind != "multipart/mixed":
             choices = [item for item in children if item and item[1]]
+            if kind == "multipart/alternative":
+                return _alternative(choices)
             return next((item for item in choices if item[0] == "text/plain"), choices[0] if choices else None)
         # Some clients send adjacent plain and HTML versions without an
         # alternative container. A file always starts a new text block.
@@ -179,7 +217,16 @@ def preview(payload, *, include_size=False):
         fragments = []
         for block in blocks:
             has_plain = any(mime == "text/plain" for mime, _ in block)
-            fragments.extend(s for mime, s in block if not has_plain or mime != "text/html")
+            quoted_plain = any(mime == "text/plain" and QUOTE_START.search(s) for mime, s in block)
+            for mime, text in block:
+                if has_plain and mime == "text/html":
+                    # In a mixed block, HTML may be the forwarded message following
+                    # a plain introduction. Only keep its explicitly quoted portion.
+                    boundary = QUOTE_START.search(text)
+                    if not boundary or quoted_plain:
+                        continue
+                    text = text[boundary.start():]
+                fragments.append(text)
         return kind, "\n".join(fragments)
 
     result = visit(payload, 0)
