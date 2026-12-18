@@ -1,5 +1,27 @@
 # Samantha Personal Connector
 
+## 2026-12-18 13:02 CET — Fotografie přímo v chatu
+
+**Stav**
+Oprava ověřování archivu byla mezitím nasazena jako d7f2a191. Podle
+poslední zkoušky uživatele prošlo obrazovým indexem 7 927 příloh a model
+viděl pět vybraných fotografií. Uživatel v odpovědi viděl pouze popisy.
+
+**Vydání**
+Soukromý MCP 0.10.0, samostatný commit 8d2346d, přidává galerii z hotových
+náhledů. Přímý výběr, posouvání prstem, šipky, zvětšení a datum odeslání.
+Bez veřejných odkazů, nové indexace, změny Macu či odesílání zpráv.
+Postup a omezení jsou v [pravidlech pro WhatsApp](../technical/personal_connector_whatsapp.md).
+
+**Ověření a další krok**
+69 testů, ESLint, TypeScript, sestavení a místní Worker s 13 nástroji.
+Pět syntetických JPEG z SDK se beze změny přeneslo do jedné galerie.
+Ovládání ověřeno v simulaci. Rozhraní pro přístup k prohlížeči bylo
+nedostupné. Na pokyn Míly byl konektor vydán jako soukromá verze Sites 19.
+Živý ping vrátil 0.10.0 a Mac online. Stránka uvádí nástroj galerie.
+Stávající relace Codexu nástroj ještě nenabízí. Na iPhonu ověřit skutečné
+zobrazení, listování a přiblížení v běžném chatu.
+
 ## 2026-12-18 10:53 CET — Ověření archivu WhatsAppu po změně času metadat
 
 **Stav**

@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-161 — Náhled viditelný modelu a zobrazení fotek v chatu
+
+- **Problém.** Model načetl obrazové bloky MCP, ale uživatel v chatu dostal pouze jejich popis.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 18122026
+- **Řešení.** Pro zobrazení připojit k nástroji statickou šablonu MCP Apps. Soukromé náhledy předat rozhraní přes metadata výsledku až po kontrole vlastníka, typu a platnosti. Nezakládat veřejné odkazy.
+- **Ověření.** Lokální Worker vrátil správnou šablonu, pět JPEG z SDK prošlo do výsledku a obsluha zobrazení prošla simulací. Viditelnost u uživatele musí samostatně potvrdit cílový klient.
+
 ### LL-160 — České dotazy při místním porovnání s fotografií
 
 - **Problém.** Krátký český dotaz nemusí v SigLIP 2 vrátit očekávaný snímek první, i když jde o jasný motiv.

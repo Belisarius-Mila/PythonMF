@@ -108,6 +108,22 @@ medián tří běhů před úpravou 6,71 s a s indexem 2,51 s. Testovací Camino
 převzalo devět médií, databáze vytvořilo znovu. Podrobnosti jsou v
 `projects/samantha_external_backup.md`.
 
+## 2026-12-18 13:02 CET — Soukromá galerie WhatsAppu v ChatGPT
+
+**Stav**
+Mac s opravou archivu d7f2a191 už byl nasazen. Samostatná změna soukromého
+pluginu 8d2346d (0.10.0) byla vydána v Sites jako verze 19. Galerie používá
+jeden až pět hotových náhledů a původní oprávnění.
+
+**Důkaz**
+69 testů pluginu, sestavení, místní Worker a syntetická integrace s pěti
+náhledy z SDK. Ovládání ověřeno simulací. Sites potvrdil soukromé vydání
+pro stejného vlastníka a stejný plugin. Živý ping potvrdil verzi a Mac online.
+
+**Riziko a další krok**
+Na sestavení galerie platí původní dvě minuty pro každý náhled. Ověřit
+viditelnou galerii přímo v běžném chatu na iPhonu. Odpověď nástroje bez kontroly displeje k přejímce nestačí.
+
 ## 2026-12-18 10:53 CET — Ověření archivu WhatsAppu po změně času metadat
 
 **Stav**

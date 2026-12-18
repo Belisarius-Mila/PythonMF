@@ -1,5 +1,33 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
+## Zobrazení nalezených fotek v chatu, MCP 0.10.0
+
+1. Na žádost o zobrazení fotek vezmi vybrané shody z `search_whatsapp_media`.
+   Pro každou použij `preview_whatsapp_media` s odpovídajícím aliasem a
+   platným `media_id`. Při čekání ověř stejnou operaci přes `operation_status`.
+2. Jakmile jsou náhledy hotové, zavolej `show_whatsapp_gallery` s polem
+   `operation_ids` v pořadí vybraných fotek. Patří sem 1 až 5 různých
+   `operation_id` náhledů. Hotové náhledy použij rovnou. Platnost pro
+   sestavení je 120 sekund od zadání jednotlivého náhledu. Identifikátor
+   média pro původní žádost o náhled má vlastní desetiminutovou lhůtu.
+3. Výsledek uvádí počet, data odeslání a pozice vynechaných nebo shodných
+   náhledů, počítané od jedné. Při chybě neopakuj dotaz automaticky.
+   Úspěšné sestavení samo nepotvrzuje zobrazení u uživatele.
+
+Server ze stávající fronty čte dokončené náhledy fotografií téhož vlastníka
+s aktivním spárováním. Zachovává původní vypršení, ověřuje formát JPEG
+a mez 64 KiB na snímek. Shodné bajty zobrazí jen jednou. Galerie nepřistupuje
+k originálům a nepovoluje jiné chaty. Zdroj MCP Apps je stálá šablona
+bez fotografií. Náhledy dostává rozhraní přes `_meta.gallery`, bez veřejných
+adres, dalšího čtení Macu nebo zápisu do místního úložiště prohlížeče.
+Vypršení výsledku ve frontě neurčuje dobu uchování již vrácené odpovědi v chatu.
+
+**Přejímka po samostatném vydání pluginu**
+Soukromé vydání Sites 19 potvrdilo verzi 0.10.0 a online Mac. V chatu na
+iPhonu ověřit nabídku nástroje, pět fotek, správné pořadí, datum odeslání, výběr klepnutím,
+přejetí prstem a přiblížení. Pokud klient galerii nezobrazí, zaznamenat
+odděleně výsledek nástroje a viditelný stav bez kopírování soukromých dat.
+
 ## Kontrola archivovaných příloh po změně metadat, 18. 12. 2026
 
 Při neshodě pouze v čase změny metadat (ctime) se dostupnost obnoví až po

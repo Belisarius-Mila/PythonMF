@@ -4061,3 +4061,43 @@ Přímá zkouška nad archivem v režimu čtení potvrdila všechny dostupné or
 a tři náhledy. První dotaz napříč chaty trval 25,8 s, opakovaný 4,0 s.
 Otisk databáze se nezměnil. Negativní testy pokrývají také záměnu souboru
 při stejné velikosti a mtime, změnu při čtení a odvolání oprávnění.
+
+## 2026-12-18 13:02 CET — Galerie fotek z WhatsAppu v chatu
+
+**Hotovo**
+Místně lze sestavit galerii až pěti vybraných náhledů, procházet je prstem
+či šipkami, zvětšit je a zobrazit datum odeslání.
+
+**Rozhodnutí**
+Použít rozhraní uvnitř chatu a už schválené náhledy bez veřejných adres.
+Zachovat původní dobu platnosti a oprávnění.
+
+**Další krok**
+Připravit samostatné vydání soukromého pluginu 0.10.0.
+
+**Navrhované další kroky**
+Na iPhonu zkontrolovat, že uživatel uvidí obrázky, vybere snímek,
+zvětší jej a přejde na další.
+
+**Technický důkaz**
+69 testů pluginu a pět zkušebních náhledů přímo z SDK bez další úlohy
+pro Mac. Ovládání prošlo simulací. Skutečné vykreslení zůstává neověřené.
+
+## 2026-12-18 13:13 CET — Vydání soukromé galerie
+
+**Hotovo**
+Plugin 0.10.0 běží v Sites jako soukromá verze 19 se stejnou identitou pluginu.
+
+**Rozhodnutí**
+Míla schválil nejdřív vydání pluginu a poté push projektového zápisu na GitHub.
+
+**Další krok**
+Ověřit galerii přímo v běžném chatu na iPhonu.
+
+**Navrhované další kroky**
+Při zkoušce zkontrolovat viditelný obrázek, listování a zvětšení.
+
+**Technický důkaz**
+Sites potvrdil úspěšné vydání. Živý ping vrátil 0.10.0 a Mac online.
+Stránka konektoru již uvádí nástroj galerie. Původní relace Codexu nástroj
+ještě nenabízí. Vykreslení v chatu čeká na přejímku.
