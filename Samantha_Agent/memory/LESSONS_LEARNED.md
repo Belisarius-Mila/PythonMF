@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-160 — České dotazy při místním porovnání s fotografií
+
+- **Problém.** Krátký český dotaz nemusí v SigLIP 2 vrátit očekávaný snímek první, i když jde o jasný motiv.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 18122026
+- **Řešení.** Zachovat původní dotaz, doplnit místně anglické výrazy pro známá celá slova včetně českých tvarů. Při zjištěném záporu rozšíření vynechat. Klíčová slova pro textový filtr nezaměňovat s popisem obrazu.
+- **Ověření.** Na pěti zkušebních obrázcích se po doplnění zlepšilo první místo ze tří na čtyři správné výsledky ze čtyř. Přesnost na soukromých datech dosud neověřena.
+
 ### LL-159 — Soubor z ChatGPT má dvě odlišná ID
 
 - **Problém.** ID souboru v ChatGPT není ověřený odkaz na přílohu v SDK. Uložení odkazu ke stažení v čitelné frontě by vystavilo přístupový údaj.

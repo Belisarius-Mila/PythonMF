@@ -25,6 +25,9 @@ function fixture({native=true,nativeText=false,onlyText=false,loseSend=false,los
     if(body.action==='archive_plan')return {ok:true,json:async()=>({alias:body.alias,input:'test.zip',records:2,
       media_records:2,files:1,omitted:1,missing_files:0,bytes:1024,target:'mac',unreferenced:0,ignored:0,ambiguous_times:0,token:'one-use'})};
     if(body.action==='archive_import')return {ok:true,json:async()=>({alias:'Test',added:2,updated:0,unchanged:0})};
+    if(body.action==='archive_analyze' && body.media_type==='visual_photo')return {ok:true,json:async()=>({
+      indexed:body.after?1:body.limit,cached:1,skipped:0,unavailable:0,attempted:body.after?1:body.limit,
+      after:body.after?'':'a'.repeat(32)})};
     if(body.action==='archive_analyze')return {ok:true,json:async()=>({indexed:1,scenes:2,semantic:true,speech:false})};
     if(body.action==='history_diagnostics'){
      const x={first:'2024-09-12T10:46:00+02:00',last:'2024-09-12T10:46:00+02:00',records:1,in_period:0,searchable:1,local:1};
@@ -183,6 +186,36 @@ test('the archive plan is single use and analysis requires a separate explicit c
  assert.equal(e.analysisStart.disabled,true);
  assert.equal(e.analysisConfirm.checked,false);
  assert.equal(f.posts.filter(x=>x.body.action==='archive_analyze').length,1);
+});
+
+test('visual indexing requires confirmation, binds each batch and can stop between requests',async()=>{
+ const f=fixture({contacts:[{alias:'Test',display_name:'Synthetic',phone_hint:'…0123',contact_id:'contact_fixture'}]});
+ await f.settle();
+ const e=f.ids;
+ await e.searchContacts.children[0].children[0].handlers.click();
+ await e.searchContacts.children[0].children[1].handlers.click();
+ e.analysisChat.value='Test'; e.analysisKind.value='visual_photo'; e.analysisCount.value='all';
+ e.analysisKind.handlers.change();
+ const before=f.posts.length;
+ await e.analysisStart.handlers.click();
+ assert.equal(f.posts.length,before);
+ e.analysisConfirm.checked=true; e.analysisConfirm.handlers.change();
+ await e.analysisStart.handlers.click();
+ assert.equal(f.posts.length,before+2);
+ const first={action:'archive_analyze',alias:'Test',media_type:'visual_photo',confirmed:true,limit:20,after:''};
+ assert.deepEqual(f.posts[before].body,first);
+ assert.deepEqual(f.posts.at(-1).body,{...first,after:'a'.repeat(32)});
+ assert.match(e.analysisNotice.textContent,/Nově v indexu 21/);
+ assert.equal(e.analysisConfirm.checked,false);
+ e.analysisConfirm.checked=true; e.analysisConfirm.handlers.change();
+ const run=e.analysisStart.handlers.click();
+ e.analysisStop.handlers.click();
+ await run;
+ assert.equal(f.posts.length,before+3);
+ assert.match(e.analysisNotice.textContent,/Zastaveno/);
+ e.analysisKind.value='video';e.analysisKind.handlers.change();
+ assert.equal(e.analysisAll.disabled,true);
+ assert.equal(e.analysisCount.value,'1');
 });
 
 test('text approval independent of photo readiness, no photo read, no opening until confirmation',async()=>{

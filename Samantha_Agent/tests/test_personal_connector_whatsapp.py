@@ -2345,6 +2345,163 @@ class SearchHistoryTests(unittest.TestCase):
         for payload in ({'min_bytes':True},{'max_bytes':-1},{'min_bytes':100,'max_bytes':10},{'operator':[]},{'from_time':'25:03'}):
             with self.assertRaises(ConnectorError): self.media(all_allowed=True,**payload)
 
+    def test_visual_photo_search_without_caption_and_recheck_scope(self):
+        import struct
+        from app import personal_connector_visual as visual
+        self.export_fixture()
+        params=dict(action='archive_analyze',alias='Team',media_type='visual_photo',
+                    confirmed=True,limit=20,after='')
+        query=dict(contact_alias='Team',media_type='photo',semantic_query='oranžová')
+        v=struct.pack('<768e',1,*([0]*767))
+        with patch.object(visual,'encode',return_value=[v]) as model:
+            for changes in ({'confirmed':False},{'limit':True},{'limit':21},{'alias':'other'},
+                            {'after':'path'},{'path':'file'},{'speech':True}):
+                with self.assertRaises(ConnectorError):
+                    self.local(**dict(params,**changes))
+            with self.assertRaises(ConnectorError):
+                self.actions.execute('archive_analyze',params)
+            model.assert_not_called()
+            result=self.local(**params)
+            self.assertEqual((result['indexed'],result['after']),(1,''))
+            self.assertEqual(len(model.call_args.kwargs['images'][0]),224*224*3)
+            self.assertEqual(self.local(**params)['cached'],1)
+            self.assertEqual(model.call_count,1)
+            ordinary=self.media(contact_alias='Team',media_type='photo')
+            self.assertEqual(ordinary['analysis_coverage']['with_vector'],1)
+            self.assertNotIn('semantic_score',ordinary['matches'][0])
+            self.assertEqual(model.call_count,1)
+            current=self.media(**query)
+            model.assert_called_with(text='oranžová')
+            self.assertEqual(current['analysis_coverage'],dict(analyzed=1,with_vector=1,semantic_ranking=True))
+            hit=current['matches'][0]
+            self.assertEqual(hit['semantic_score'],1.0)
+            self.assertIn('podle obrazu',hit['coverage_limit'])
+            self.assertNotIn('private metadata',json.dumps(current))
+            self.assertNotIn('sha',hit)
+            self.assertIn('preview',self.preview(hit['media_id']))
+            self.assertEqual(self.media(**query,keywords=['nesmysl'])['total_matches'],0)
+            self.assertEqual(self.media(**query,from_date='2023-01-01')['total_matches'],0)
+            self.image.write_bytes(b'j'*self.image.stat().st_size)
+            self.assertEqual(self.media(**query)['total_matches'],0)
+            self.assertEqual(self.local(**params)['skipped'],1)
+            self.toggle(self.gid,False)
+            with self.assertRaises(ConnectorError): self.media(**query)
+            with self.assertRaises(ConnectorError): self.local(**params)
+
+    def test_visual_archive_batch_dedup_rank_paging_and_stale_cursor(self):
+        import struct
+        from app import personal_connector_visual as visual
+        self.export_fixture()
+        self.save_archive(self.check_export(self.export))
+        params=dict(action='archive_analyze',alias='Team',media_type='visual_photo',
+                    confirmed=True,limit=1,after='')
+        a=struct.pack('<768e',1,*([0]*767))
+        b=struct.pack('<768e',0,1,*([0]*766))
+        query=dict(all_allowed=True,media_type='photo',semantic_query='modrá')
+        with patch.object(visual,'encode',return_value=[a]) as model:
+            first=self.local(**params)
+            self.assertEqual(first['indexed'],1)
+            self.assertTrue(first['after'])
+            second=self.local(**dict(params,after=first['after']))
+            self.assertEqual(second['indexed'],1)
+            self.assertEqual(model.call_count,1)
+            self.assertEqual(self.local(**params)['cached'],2)
+            Image.new('RGB',(1400,800),'blue').save(self.image)
+            self.db.execute('UPDATE ZWAMEDIAITEM SET ZFILESIZE=? WHERE Z_PK=72',(self.image.stat().st_size,))
+            self.db.commit()
+            model.return_value=[b]
+            self.assertEqual(self.local(**params)['indexed'],1)
+            page=self.media(**query,limit=1)
+            self.assertEqual(page['total_matches'],2)
+            self.assertTrue(page['has_more'])
+            self.assertEqual(page['matches'][0]['source'],'whatsapp_mac')
+            self.assertEqual(self.media(**query,offset=1)['matches'][0]['source'],'iphone_zip')
+            self.toggle(self.gid,False)
+            self.toggle(self.gid)
+            with self.assertRaises(ConnectorError):
+                self.local(**dict(params,after=first['after']))
+            self.assertEqual(self.media(contact_alias='Team',media_type='photo')['analysis_coverage']['with_vector'],0)
+
+    def test_visual_revoke_or_swap_during_inference_and_bad_vector(self):
+        import struct
+        from app import personal_connector_visual as visual
+        from app.personal_connector_visual_model import unpack
+        self.export_fixture()
+        params=dict(action='archive_analyze',alias='Team',media_type='visual_photo',
+                    confirmed=True,limit=5,after='')
+        for bad in [b'',bytes(1536),struct.pack('<768e',float('nan'),*([0]*767))]:
+            self.assertIsNone(unpack(bad))
+        def altered(**kwargs):
+            self.image.write_bytes(self.image.read_bytes())
+            return [struct.pack('<768e',1,*([0]*767))]
+        with patch.object(visual,'encode',side_effect=altered):
+            self.assertEqual(self.local(**params)['skipped'],1)
+        def revoke(**kwargs):
+            self.toggle(self.gid,False)
+            return [struct.pack('<768e',1,*([0]*767))]
+        with patch.object(visual,'encode',side_effect=revoke),self.assertRaises(ConnectorError):
+            self.local(**params)
+        self.assertFalse((self.connector.private_root/'whatsapp-history.sqlite3').exists())
+
+    def test_visual_czech_prompts_and_missing_model_do_not_bypass_authorization(self):
+        import struct
+        from app import personal_connector_visual as visual
+        from app.personal_connector_visual_model import _prompt
+        self.assertIn('swan',_prompt('Labuť na vodě'))
+        self.assertIn('dog',_prompt('se psem na horach'))
+        self.assertEqual(_prompt('bez psa'), 'bez psa')
+        self.assertEqual(_prompt('pestrá louka'), 'pestrá louka')
+        self.assertEqual(_prompt('a photograph of a house'),'a photograph of a house')
+        self.export_fixture()
+        params=dict(action='archive_analyze',alias='Team',media_type='visual_photo',
+                    confirmed=True,limit=1,after='')
+        value=struct.pack('<768e',1,*([0]*767))
+        with patch.object(visual,'encode',return_value=[value]):
+            self.local(**params)
+        query=dict(contact_alias='Team',media_type='photo',semantic_query='krajina')
+        with patch('app.personal_connector_visual_model.subprocess.run') as child:
+            for bad in [' ',123,'a\nb']:
+                with self.assertRaises(ConnectorError):
+                    self.media(**dict(query,semantic_query=bad))
+            child.assert_not_called()
+        with patch.object(visual,'encode',side_effect=ConnectorError('SEARCH_INDEX_UNAVAILABLE','offline')):
+            with self.assertRaises(ConnectorError) as err:
+                self.media(**query)
+            self.assertEqual(err.exception.code,'SEARCH_INDEX_UNAVAILABLE')
+            self.assertEqual(self.media(contact_alias='Team',media_type='photo',keywords=['Archiv'])['total_matches'],1)
+        def revoke(**kwargs):
+            self.toggle(self.gid,False)
+            self.toggle(self.gid)
+            return [value]
+        with patch.object(visual,'encode',side_effect=revoke),self.assertRaises(ConnectorError):
+            self.media(**query)
+
+    def test_visual_and_legacy_ocr_keep_independent_coverage(self):
+        import base64,struct
+        from app import personal_connector_visual as visual, personal_connector_analysis as analysis
+        self.export_fixture()
+        self.save_archive(self.check_export(self.export))
+        value=struct.pack('<768e',1,*([0]*767))
+        encoded=base64.b64encode(struct.pack('<384f',1,*([0]*383))).decode('ascii')
+        sample=[dict(seconds=None,description='Krajina',ocr='Město')]
+        common=dict(action='archive_analyze',alias='Team',confirmed=True)
+        with patch.object(analysis,'_vision',return_value=sample),patch.object(analysis,'vector',return_value=encoded):
+            for _ in range(2):
+                self.local(**common,media_type='photo',speech=False)
+        query=dict(contact_alias='Team',media_type='photo',semantic_query='krajina',keywords=['mesto'])
+        with patch.object(visual,'encode',return_value=[value]),patch(
+                'app.personal_connector_semantics.vector',return_value=encoded):
+            self.local(**common,media_type='visual_photo',limit=1,after='')
+            data=self.media(**query)
+            self.assertEqual(data['analysis_coverage']['with_vector'],2)
+            self.assertEqual(len(data['matches']),2)
+            self.assertIn('podle obrazu',data['matches'][0]['coverage_limit'])
+            self.assertIn('podle popisu',data['matches'][1]['coverage_limit'])
+            with patch.object(visual,'encode',side_effect=ConnectorError('SEARCH_INDEX_UNAVAILABLE','offline')):
+                fallback=self.media(**query)
+                self.assertEqual(len(fallback['matches']),2)
+                self.assertIn('Obrazový model není dostupný',fallback['coverage_limit'])
+
     def test_analysis_is_local_explicit_scoped_and_bound_to_the_file(self):
         import base64,struct
         from app import personal_connector_analysis as analysis

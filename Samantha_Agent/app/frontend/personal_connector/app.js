@@ -581,18 +581,39 @@ const analysisFields=['analysisChat','analysisKind','analysisSpeech','analysisCo
 let stopAnalysis=false;
 function analysisControls(){
   const kind=el('analysisKind').value;
+  el('analysisAll').disabled=kind!=='visual_photo';
+  if(kind!=='visual_photo' && el('analysisCount').value==='all') el('analysisCount').value='1';
+  el('analysisStop').textContent=kind==='visual_photo'?'Zastavit po aktuální dávce':'Zastavit po aktuální příloze';
   if(kind!=='video') el('analysisSpeech').checked=kind==='audio';
   el('analysisSpeech').disabled=kind!=='video';
   el('analysisConfirm').checked=false;
   controls();
 }
 for(const id of analysisFields) el(id).addEventListener('change',analysisControls);
+analysisControls();
 el('analysisConfirm').addEventListener('change',controls);
 el('analysisStop').addEventListener('click',()=>{stopAnalysis=true; el('analysisStop').disabled=true;});
+async function indexPictures(alias,limit,notice){
+  let after='',indexed=0,cached=0,unavailable=0,skipped=0,attempted=0;
+  const summary=()=>alias+' · Nově v indexu '+indexed+' · Už zpracováno '+cached+
+    ' · Nedostupné nebo nepodporované '+unavailable+' · Přeskočeno '+skipped+'.';
+  do {
+    notice.textContent=summary()+' Porovnávám další fotky na Macu…';
+    const result=await request('control',{action:'archive_analyze',alias,media_type:'visual_photo',
+      confirmed:true,limit:Math.min(20,limit-attempted),after});
+    indexed+=result.indexed; cached+=result.cached; skipped+=result.skipped;
+    unavailable+=result.unavailable; attempted+=result.attempted;
+    if(result.after && (result.after===after || !result.attempted)) throw new Error('Dávka se neposunula. Indexování zastaveno.');
+    after=result.after;
+  } while(after && !stopAnalysis && attempted<limit);
+  notice.textContent=summary()+(stopAnalysis?' Zastaveno.':after?' Dávka hotova. Další fotky zbývají.':' Výběr dokončen.');
+}
 el('analysisStart').addEventListener('click',()=>run(async()=>{
   const alias=el('analysisChat').value,notice=el('analysisNotice');
-  const limit=Number(el('analysisCount').value);
-  if(!el('analysisConfirm').checked || !alias || ![1,5,20].includes(limit)) return;
+  const visual=el('analysisKind').value==='visual_photo';
+  const allPhotos=visual && el('analysisCount').value==='all';
+  const limit=allPhotos?Infinity:Number(el('analysisCount').value);
+  if(!el('analysisConfirm').checked || !alias || (!allPhotos && ![1,5,20].includes(limit))) return;
   const payload={action:'archive_analyze',alias,media_type:el('analysisKind').value,
     speech:el('analysisSpeech').checked,confirmed:true};
   stopAnalysis=false;
@@ -601,6 +622,7 @@ el('analysisStart').addEventListener('click',()=>run(async()=>{
   [...analysisFields,'analysisConfirm'].forEach(id=>el(id).disabled=true);
   el('analysisStop').hidden=limit===1;el('analysisStop').disabled=false;
   try {
+    if(visual) return await indexPictures(alias,limit,notice);
     while(processed<limit && !stopAnalysis) {
       notice.textContent=summary()+' Zpracovávám další přílohu…';
       const result=await request('control',payload);
@@ -610,7 +632,7 @@ el('analysisStart').addEventListener('click',()=>run(async()=>{
       if(result.speech) transcripts++;
     }
     return notice.textContent=summary()+(stopAnalysis?' Zastaveno.':'');
-  }catch(error){notice.textContent=summary()+' '+error.message;throw error;}
+  }catch(error){notice.textContent=(visual?notice.textContent:summary())+' '+error.message;throw error;}
   finally{
     el('analysisStop').hidden=true;
     [...analysisFields,'analysisConfirm'].forEach(id=>el(id).disabled=false);

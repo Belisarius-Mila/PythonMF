@@ -1,5 +1,31 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
+## Fotografie podle obrazu, místní změna 18. 12. 2026
+
+1. V Cockpitu otevři Servis → Osobní konektor → WhatsApp · obsah příloh.
+   Zvol chat s povolenými přílohami, „Fotografie podle obrazu“ a rozsah.
+   Potvrď výběr a spusť místní analýzu. Zahrne dostupné fotografie z Macu
+   i z importu daného chatu. Volba všech fotek postupuje po 20. Nech stránku
+   otevřenou. Zastavení se projeví po dávce. Při dalším spuštění se hotové
+   nezměněné fotky přeskočí. Pro nové fotografie analýzu spusť znovu.
+2. V ChatGPT uveď chat a popiš obraz, například „V povolených chatech najdi
+   podle obrazu fotografie horského jezera a ukaž mi tři nejlepší náhledy.“
+   V search_whatsapp_media použij media_type=photo, semantic_query s krátkým
+   popisem, contact_alias nebo all_allowed. Parametr keywords přidej jen
+   pro další povinný textový filtr. Náhled žádá preview_whatsapp_media.
+3. Zkontroluj analysis_coverage a náhled. Výsledek vyjadřuje podobnost.
+   Chybějící či nezpracované soubory nelze porovnat. Výsledek nepotvrzuje
+   totožnost člověka ani dobu pořízení. Odebrání oprávnění znepřístupní
+   předchozí index daného chatu. K vyhledávání textu na fotce spusť zvlášť
+   „Fotografie se štítky a textem“.
+
+Indexace i dotaz běží místně přes stávající runtime knihovny fotografií.
+SigLIP 2 vyžaduje ověřené místní soubory ONNX a tokenizér z porovnání
+siglip2_comparison_20261205. Nic se nestahuje. Jeden normalizovaný vektor
+zabere 1 536 bajtů plus režie soukromé databáze. Kopie fotek nevznikají.
+Totožný obsah v rámci téhož oprávnění stačí vyhodnotit jednou. Při méně
+než 512 MiB volného místa se nová dávka nespustí.
+
 ## Skupiny bez názvu, místní změna 16. 12. 2026
 
 Některé skupiny nemají ve WhatsAppu uložený název. Pro pokyn v chatu
@@ -161,7 +187,8 @@ Odebrání oprávnění nesmaže uložená data. Pro nový přístup je třeba n
   titulky mohou být zachyceny OCR. Krátké scény, titulky a osoby mohou uniknout.
   Identita člověka ani rok pořízení se podobností nepotvrzují.
 - semantic_query v search_whatsapp_media řadí jen dostupné, dříve analyzované
-  položky s vektorem z místního E5. analysis_coverage udává rozsah. Celý text
+  položky s vektorem z místního E5 nebo SigLIP 2. Při použití obou modelů
+  se střídají výsledky podle pořadí. analysis_coverage udává rozsah. Celý text
   OCR, vektor a přepis zůstávají na Macu. Zvenčí nelze spustit indexaci.
   Volitelný přepis prvních pěti minut vyžaduje místní whisper-cli a
   ggml-base.bin v uživatelské složce Library/Application Support/SamanthaWhatsApp.

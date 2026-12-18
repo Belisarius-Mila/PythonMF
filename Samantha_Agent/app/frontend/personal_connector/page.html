@@ -58,13 +58,14 @@
 </section>
 <section>
 <h2>WhatsApp · obsah příloh</h2>
-<details><summary>Volitelná analýza na Macu</summary>
-<p>Vyber povolený chat. Mac projde místně dostupné originály a doplní hledání v ChatGPT o štítky, rozpoznaný text a významovou podobnost. Samotné vyhledávání analýzu nespouští.</p>
+<details><summary>Hledání podle obsahu fotek a analýza na Macu</summary>
+<p>Pro hledání podle toho, co je na fotce, vyber „Fotografie podle obrazu“. Mac zpracuje dostupné fotky vybraného chatu i jeho archivu. Funguje i bez popisků. Při dalším spuštění přeskočí hotové fotky.</p>
+<p>Pak se v ChatGPT můžeš zeptat „Najdi v tomto chatu podle obrazu fotky horského jezera.“ Uveď název chatu. Výsledky jsou seřazené podle podobnosti. Pro čtení nápisů zvol zvlášť „Fotografie se štítky a textem“.</p>
 <label>Chat s povolenými přílohami<select id="analysisChat"></select></label>
-<label>Typ<select id="analysisKind"><option value="video">Video</option><option value="photo">Fotografie</option><option value="audio">Hlasové zprávy a zvuk</option></select></label>
-<label>Kolik dalších příloh<select id="analysisCount"><option value="1">Jednu</option><option value="5">Nejvýše 5</option><option value="20">Nejvýše 20</option></select></label>
+<label>Typ<select id="analysisKind"><option value="visual_photo">Fotografie podle obrazu</option><option value="photo">Fotografie se štítky a textem</option><option value="video">Video</option><option value="audio">Hlasové zprávy a zvuk</option></select></label>
+<label>Kolik dalších příloh<select id="analysisCount"><option value="1">Jednu</option><option value="5">Nejvýše 5</option><option value="20">Nejvýše 20</option><option id="analysisAll" value="all">Všechny dostupné fotky po 20</option></select></label>
 <label class="check"><input type="checkbox" id="analysisSpeech">Přepsat řeč pomocí místního Whisperu (prvních 5 minut)</label>
-<p class="history-note">Videa se kontrolují ze vzorku, nejvýše šest záběrů. Krátké scény, titulky i osoby mohou uniknout. Popisy jsou odhad, jména lidí se neurčují. Přepis i text z obrazu zůstanou v soukromé databázi, ChatGPT může obdržet shody a stručný popis. Po zavření stránky se další soubor nezpracuje.</p>
+<p class="history-note">Obrazový index zůstane na Macu. Samotný dotaz analýzu nespouští. Po zavření stránky může doběhnout aktuální dávka. Videa se kontrolují z nejvýše šesti záběrů. Popisy jsou odhad, jména lidí se neurčují. Přepis i text z obrazu zůstanou v soukromé databázi, ChatGPT může obdržet shody a stručný popis.</p>
 <label class="check"><input type="checkbox" id="analysisConfirm">Povoluji analýzu tohoto výběru a hledání ve výsledcích.</label>
 <button type="button" disabled id="analysisStart">Spustit místní analýzu</button>
 <button type="button" hidden id="analysisStop">Zastavit po aktuální příloze</button>

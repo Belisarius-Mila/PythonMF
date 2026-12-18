@@ -1,5 +1,22 @@
 # Samantha Personal Connector
 
+## 2026-12-18 10:19 CET — WhatsApp, hledání fotografií podle obrazu
+
+**Stav**
+Lokální změna v Data. Vývoj odesílacího adaptéru ukončen podle zadání.
+Ve stávajícím search_whatsapp_media lze po indexaci seřadit i fotky bez
+popisku. SigLIP 2 porovnává dotaz s obrazem, E5 zůstává pro text.
+Návod je v [místních podkladech](../technical/personal_connector_whatsapp.md).
+
+**Důkaz**
+V oddělené zkoušce model vrátil správný obrázek první pro čtyři české dotazy.
+Ověřeno přeskočení hotových fotek, kontrola oprávnění a náhled na testovacích
+datech. Rozsah zkoušky nestačí k odhadu přesnosti v rodinném archivu.
+
+**Další krok**
+Samostatné nasazení a místní souhlas s rozsahem indexace. Rodinná data
+nebyla indexována. Ověřit české hledání a náhled z iPhonu až po aktivaci.
+
 ## 2026-12-17 23:28 CET — Ověřené automatické odeslání jedné fotografie
 
 **Stav**

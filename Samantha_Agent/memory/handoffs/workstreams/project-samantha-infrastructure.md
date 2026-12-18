@@ -108,6 +108,24 @@ medián tří běhů před úpravou 6,71 s a s indexem 2,51 s. Testovací Camino
 převzalo devět médií, databáze vytvořilo znovu. Podrobnosti jsou v
 `projects/samantha_external_backup.md`.
 
+## 2026-12-18 10:19 CET — WhatsApp, hledání fotografií podle obrazu
+
+**Stav**
+Data, lokální vývoj vyhledávání. V Cockpitu volitelný místní index SigLIP 2
+pro konkrétní povolený chat a jeho archiv. Dotaz přes stávající
+search_whatsapp_media s media_type=photo a semantic_query funguje i bez popisků.
+Míla ukončil vývoj odesílacího adaptéru. Neopakovat dřívější odeslání.
+
+**Důkaz**
+Ověřeny dva zdroje, náhled, změna originálu a odvolání oprávnění.
+V malé zkoušce čtyři ze čtyř českých dotazů se správnou první shodou.
+Zátěžová simulace 8 000 řádků se sdílenými daty trvala 7,3 s včetně načtení
+modelu. Rodinná data nebyla indexována.
+
+**Další krok**
+Nasazení jen na výslovný pokyn. Získat souhlas s rozsahem indexace a pak
+ověřit hledání s náhledem v ChatGPT na iPhonu. Návod v personal_connector_whatsapp.md.
+
 ## 2026-12-17 23:28 CET — Ověřené automatické odeslání jedné fotografie
 
 **Stav**

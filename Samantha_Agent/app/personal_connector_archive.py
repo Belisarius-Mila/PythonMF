@@ -316,6 +316,9 @@ def _commit(connector,request):
 def archive_control(connector,request):
     try:
         if request.get('action')=='archive_analyze':
+            if request.get('media_type')=='visual_photo':
+                from app.personal_connector_visual import analyze_photos
+                return analyze_photos(connector,request)
             from app.personal_connector_analysis import analyze
             return analyze(connector,request)
         if request.get('action')=='archive_plan':

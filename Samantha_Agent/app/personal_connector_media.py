@@ -234,19 +234,29 @@ def search_media(connector, args):
                  if _fold(term) in ('deda','dedecek') else rx) for term, rx in patterns]
     from app.personal_connector_analysis import indexed
     from app.personal_connector_semantics import similarity, query_vector
-    query=None
-    if 'semantic_query' in args:
+    from app.personal_connector_visual import indexed as visual_index, query_models
+    from app.personal_connector_visual_model import score as visual_score
+    query = image_query = pinned = None
+    limitation = ''
+    semantic = 'semantic_query' in args
+    if semantic:
         if kind_filter=='document':
             _invalid()
         allowed,_=_permissions(connector,key)
         if not any(record[2].get('media_nonce') for record in allowed.values()):
             raise ConnectorError('MEDIA_DISABLED','Přílohy nejsou povolené.')
-        query=query_vector(args['semantic_query'])
+        pinned = {k:v for k,v in allowed.items() if v[2].get('media_nonce')}
+        if kind_filter in ('photo','all'):
+            query,image_query,limitation=query_models(connector,pinned,args['semantic_query'])
+        else:
+            query=query_vector(args['semantic_query'])
     analysed=embedded=0
     found = []
     checked = missing = unknown = imported = 0
     expires = int(connector.clock()) + REFERENCE_SECONDS
     with _scope(connector, key) as (db, chats, allowed, aliases, skipped):
+        if pinned is not None and pinned != allowed:
+            scope_error()
         for chat, (alias, group) in chats.items():
             _, phone, grant = allowed[alias.casefold()]
             folders = media_folders(phone, grant)
@@ -254,6 +264,8 @@ def search_media(connector, args):
             archive=fetch(connector,grant,True,start,end,include_undated=not ('from_date' in args or 'to_date' in args or window))
             imported+=len(archive)
             features=indexed(connector,grant)
+            visual=(visual_index(connector,grant,vectors=image_query is not None)
+                    if kind_filter in ('photo','all') else {})
             times, hits = _nearby(db, chat, group, start, end, patterns,
                                  fetch(connector,grant,False,start,end),archive) if patterns and minutes else ([], [])
             for item, kind, archived in _items(db,chat,group,start,end,archive):
@@ -272,24 +284,33 @@ def search_media(connector, args):
                     continue
                 filename,title=(archived['filename'],item.title) if archived else _metadata(item)
                 direct = {'caption':_terms(title, patterns), 'filename':_terms(filename, patterns)}
-                feature=features.get(_locator(grant,item,0,archived)) if features else None
+                locator=_locator(grant,item,0,archived) if features or visual else None
+                feature=features.get(locator)
+                picture=visual.get(locator) if kind=='photo' else None
                 stamp=None
                 score=None
-                if feature:
+                from_pixels=False
+                if feature or picture:
                     stamp=available(archived) if archived else local_stamp(item.relative,item.size,folders)
-                    if not stamp or list(stamp)!=feature['stamp']:
+                    if feature and (not stamp or list(stamp)!=feature['stamp']):
                         feature=None
-                if feature:
+                    if picture and (not stamp or stamp!=picture.stamp):
+                        picture=None
+                if feature or picture:
                     analysed+=1
+                if feature:
                     scenes=feature['scenes']
                     direct['description']=_terms(' '.join(s['description'] for s in scenes),patterns)
                     direct['ocr']=_terms(' '.join(s['ocr'] for s in scenes),patterns)
                     direct['transcript']=_terms(feature['transcript'],patterns)
-                    if feature['vector']:
-                        embedded+=1
-                        if query:
-                            score=similarity(query,feature['vector'])
-                if query and score is None:
+                if picture and image_query is not None:
+                    score=visual_score(image_query,picture.vector)
+                    from_pixels=score is not None
+                if score is None and feature and feature['vector'] and query:
+                    score=similarity(query,feature['vector'])
+                if score is not None or (not semantic and (picture or (feature and feature['vector']))):
+                    embedded+=1
+                if semantic and score is None:
                     continue
                 direct = {field:terms for field,terms in direct.items() if terms}
                 remaining={term for term,_ in patterns}-{term for terms in direct.values() for term in terms}
@@ -315,9 +336,10 @@ def search_media(connector, args):
                     # OCR and transcript text stay local. Return bounded labels and time offsets.
                     info['scene_hints']=[dict(seconds=s['seconds'],description=s['description'][:140])
                                          for s in feature['scenes']]
-                    if score is not None:
-                        info['semantic_score']=score
-                        info['coverage_limit']+=' Jde o pořadí podobnosti vzorků, bez ověření osob či roku.'
+                if score is not None:
+                    info['semantic_score']=score
+                    info['coverage_limit']+=(' Podobnost podle obrazu.' if from_pixels else ' Podobnost podle popisu a textu.')
+                    info['coverage_limit']+=' Neověřuje osobu ani rok.'
                 if archived:
                     info['captured_at']=archived.get('captured_at')
                     info['file_created_at']=datetime.fromtimestamp(archived['file_created'],PRAGUE).isoformat() if archived.get('file_created') else None
@@ -327,13 +349,19 @@ def search_media(connector, args):
                     info['media_id'] = f'wm1_{expires}_{token}_' + _tag(grant, 'file', token, stamp)
                 # The closest contextual match ranks after all direct matches.
                 rank = (bool(near), abs(near['relative_seconds']) if near else 0, -(item.stamp if item.stamp is not None else -1), -item.message)
-                sha=archived.get('sha') if archived else feature.get('sha') if feature else None
-                found.append(((-score if score is not None else 0,*rank),info,sha))
+                sha=archived.get('sha') if archived else picture.sha if picture else feature.get('sha') if feature else None
+                found.append(((int(not from_pixels),-score if score is not None else 0,*rank),info,sha))
     found=_merge_overlaps(found)
     found.sort(key=lambda hit: hit[0])
+    if image_query is not None and query is not None:
+        # SigLIP and E5 cosine scores have different distributions. Interleave
+        # within-model ranks, rather than letting one score range dominate.
+        from itertools import zip_longest
+        by_model = [[hit for hit in found if hit[0][0]==model] for model in (0,1)]
+        found = [hit for pair in zip_longest(*by_model) for hit in pair if hit is not None]
     return {'state':'done','mode':'live','coverage':'local_media_and_archive' if imported else 'local_media_metadata',
-            'coverage_limit':LIMITATION+(' Významově lze řadit jen již analyzované přílohy.' if query else ''),
-            'analysis_coverage':{'analyzed':analysed,'with_vector':embedded,'semantic_ranking':bool(query)},
+            'coverage_limit':LIMITATION+(' Významově lze řadit jen již analyzované přílohy.' if semantic else '')+limitation,
+            'analysis_coverage':{'analyzed':analysed,'with_vector':embedded,'semantic_ranking':semantic},
             'complete_history':False,'chats_checked':len(chats),
             'chats_without_media_permission':skipped,'checked':checked,'unknown_senders':unknown,
             'unavailable_matches':missing, 'total_matches':len(found), 'offset':offset,

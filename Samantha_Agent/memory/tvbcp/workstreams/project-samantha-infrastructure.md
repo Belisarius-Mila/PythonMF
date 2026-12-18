@@ -4013,3 +4013,28 @@ Ověřit vydání a aktivaci sestavení c062ce612848 z dokladů bez další zpr�
 WhatsApp 26.49.74, simulované stažení v odděleném SDK, skutečné odeslání,
 jeden nový odchozí záznam, shoda obrázku i popisku. Za 24,1 s potvrzeno
 sent s direct_history. Provoz z iPhonu k jinému příjemci neověřen.
+
+## 2026-12-18 10:19 CET — WhatsApp, hledání fotografií podle obrazu
+
+**Hotovo**
+Volitelná místní indexace obrazu v Cockpitu po jednom chatu, po dávkách
+do 20, se zastavením a opakovaným použitím hotových výsledků.
+Stávající MCP předá textový dotaz, zůstává kontrola přístupu i náhledů.
+
+**Rozhodnutí**
+Na Mílův pokyn ukončen vývoj odesílacího adaptéru. Pro hledání použít
+stávající místní SigLIP 2 a soukromý archiv. Bez dalších kopií fotografií,
+bez automatické analýzy při vyhledávání.
+
+**Další krok**
+Samostatně schválit nasazení a rozsah indexace rodinných fotografií.
+
+**Navrhované další kroky**
+Po indexaci ověřit české dotazy a náhledy přímo z iPhonu. Nulový výsledek
+není důkazem, že fotografie neexistuje.
+
+**Technický důkaz**
+Lokální model na pěti zkušebních obrázcích vybral pro všechny čtyři české
+dotazy správný první výsledek. Opakování indexace přeskočilo všech pět.
+Zkouška s 8 000 simulovanými řádky měřila rychlost, nikoli přesnost.
+Testy pokrývají také odvolání oprávnění, změnu originálu a souběh s E5.
