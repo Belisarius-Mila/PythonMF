@@ -36,6 +36,7 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - **Řešení nalezeno.** 18122026
 - **Řešení.** Pro zobrazení připojit k nástroji statickou šablonu MCP Apps. Soukromé náhledy předat rozhraní přes metadata výsledku až po kontrole vlastníka, typu a platnosti. Nezakládat veřejné odkazy.
 - **Ověření.** Lokální Worker vrátil správnou šablonu, pět JPEG z SDK prošlo do výsledku a obsluha zobrazení prošla simulací. Viditelnost u uživatele musí samostatně potvrdit cílový klient.
+- **Doplnění.** Přejímka verze 0.10.0 na iPhonu vrátila pět náhledů bez zobrazení. Testovat úplnou obálku výsledku ChatGPT a čtení binárního obsahu z obrazových bloků. Ověřit i chráněný odkaz se stejnou dobou platnosti a samostatnou kontrolou přihlášení. Obě cesty prošly syntetickou integrací ve verzi 0.10.1. Viditelnost v nativním chatu čeká na přejímku.
 
 ### LL-160 — České dotazy při místním porovnání s fotografií
 

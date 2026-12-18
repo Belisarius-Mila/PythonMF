@@ -1,5 +1,28 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
+## Přenos náhledů pro zobrazení, MCP 0.10.1, Sites 20
+
+Přejímka 0.10.0 na iPhonu vrátila `done` s pěti položkami bez viditelné
+fotografie. Původní obrázky byly jen v metadatech widgetu. Starý zavaděč
+čekal přímo `gallery` a neotevíral obálky `mcp_tool_result` ani
+`call_tool_result`. Z hlášení nelze určit, zda host widget vůbec otevřel.
+
+Nástroj vrací JPEG bloky MCP v pořadí vybraných výsledků. Widget je čte
+ze standardního oznámení i z obálky, kterou poskytuje ChatGPT. Šablona
+v2 uvádí původ Site, zobrazení v chatu a kompatibilní klíče pro ChatGPT.
+Původní URI lze dál načíst. Výsledný počet nepotvrzuje zobrazení.
+
+Když karta chybí, odpověď nabídne `fallback_url` jako odkaz na soukromou
+galerii. Fragment nese pouze identifikátory již provedených operací.
+Stránka odešle omezený požadavek na svůj původ. Před vydáním každého
+náhledu se ověří přihlášení vlastníka, aktivní spárování, typ JPEG
+a původní platnost. Obsah se znovu neukládá. Odkaz nevytváří přístup
+pro jiný účet a lze jej použít pouze během původní platnosti náhledů.
+
+Při přejímce posoudit samostatně zobrazení pěti fotek v nativním chatu
+a otevření stejné sady přes soukromý odkaz. Úspěch odkazu nepotvrzuje
+vložené zobrazení v chatu.
+
 ## Zobrazení nalezených fotek v chatu, MCP 0.10.0
 
 1. Na žádost o zobrazení fotek vezmi vybrané shody z `search_whatsapp_media`.

@@ -1,5 +1,24 @@
 # Samantha Personal Connector
 
+## 2026-12-18 13:37 CET — Oprava viditelnosti galerie
+
+**Stav**
+Vydaná verze Sites 19 s MCP 0.10.0 v uživatelově zkoušce na iPhonu vrátila
+pět hotových náhledů bez chyb. Uživatel v chatu neviděl žádný snímek.
+
+**Vydání**
+MCP 0.10.1, commit Site fd4a2c9, běží jako soukromá verze Sites 20. Náhledy se vracejí přímo jako JPEG bloky.
+Widget v2 čte standardní MCP výsledek i obálky ChatGPT. Záložní stránka
+na soukromém Site ukáže tutéž sadu po kontrole účtu a platnosti náhledů.
+Zásah omezen na prezentaci. Existující sémantické hledání a indexace běží dál.
+
+**Ověření a další krok**
+72 testů konektoru, ESLint, TypeScript, sestavení, místní Worker a přenos
+pěti syntetických fotografií z SDK oběma cestami. Živý ping po vydání
+vrátil 0.10.1 a Mac online. Soukromá stránka vrací HTML a bez identity
+odmítá načtení náhledů. Přijmout až po zobrazení pěti fotek v nativním
+chatu na iPhonu. Soukromý odkaz vyzkoušet zvlášť.
+
 ## 2026-12-18 13:02 CET — Fotografie přímo v chatu
 
 **Stav**

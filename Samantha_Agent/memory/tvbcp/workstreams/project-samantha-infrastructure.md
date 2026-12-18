@@ -4101,3 +4101,46 @@ Při zkoušce zkontrolovat viditelný obrázek, listování a zvětšení.
 Sites potvrdil úspěšné vydání. Živý ping vrátil 0.10.0 a Mac online.
 Stránka konektoru již uvádí nástroj galerie. Původní relace Codexu nástroj
 ještě nenabízí. Vykreslení v chatu čeká na přejímku.
+
+## 2026-12-18 13:37 CET — Přejímka galerie na iPhonu a oprava předávání
+
+**Hotovo**
+Uživatel potvrdil pět připravených náhledů v 0.10.0 a žádnou viditelnou
+fotografii. Místní oprava předává JPEG bloky a umí je převzít z obálky
+ChatGPT. Nabízí také dočasný odkaz na stejnou sadu v soukromé galerii.
+
+**Rozhodnutí**
+Přejímka vyžaduje všech pět skutečně viditelných fotek přímo v chatu.
+Úspěšné načtení záložní stránky se ověřuje samostatně.
+
+**Další krok**
+Vydání soukromého pluginu 0.10.1 po schválení.
+
+**Navrhované další kroky**
+Zopakovat stejný dotaz v nativním chatu a zkontrolovat všech pět fotek.
+Pokud se karta neobjeví, ověřit funkčnost soukromého odkazu.
+
+**Technický důkaz**
+72 testů pluginu, sestavení, místní Worker a pět syntetických fotografií
+z SDK v obou cestách. Fyzické zobrazení opravy na iPhonu dosud neověřeno.
+
+## 2026-12-18 13:43 CET — Vydání opravy galerie
+
+**Hotovo**
+Soukromý plugin 0.10.1 běží v Sites jako verze 20. Stejný účet může otevřít
+záložní stránku pro náhledy.
+
+**Rozhodnutí**
+Míla schválil vydání soukromého pluginu a následný push zápisu o opravě.
+
+**Další krok**
+V nové konverzaci ChatGPT na iPhonu ověřit všech pět fotek přímo v chatu.
+
+**Navrhované další kroky**
+Pokud se karta neobjeví, otevřít z téže odpovědi soukromou galerii ještě
+během platnosti výsledků a zaznamenat stav obou zobrazení.
+
+**Technický důkaz**
+Sites potvrdil publikaci pro původní soukromý plugin. Živý ping potvrdil
+0.10.1 a Mac online. Záložní stránka vrátila HTML, čtení bez identity
+skončilo odpovědí 401. Skutečné zobrazení fotek na iPhonu čeká na přejímku.

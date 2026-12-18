@@ -108,6 +108,24 @@ medián tří běhů před úpravou 6,71 s a s indexem 2,51 s. Testovací Camino
 převzalo devět médií, databáze vytvořilo znovu. Podrobnosti jsou v
 `projects/samantha_external_backup.md`.
 
+## 2026-12-18 13:37 CET — Galerie připravila data, iPhone snímky nezobrazil
+
+**Stav**
+Soukromá verze Sites 19, MCP 0.10.0, při přejímce vrátila pět náhledů
+bez chyb. Uživatel je v chatu neviděl. Oprava MCP 0.10.1 je místně
+připravená v commitu Site fd4a2c9. Po schválení byla vydána v Sites
+jako soukromá verze 20. Pracuje s již hotovými náhledy.
+
+**Důkaz**
+72 testů pluginu. Místní Worker vrátil galerii v2 a odmítl anonymní
+čtení snímků. Pět syntetických JPEG z SDK prošlo do MCP výsledku i do
+stejného výběru na soukromé stránce.
+
+**Další krok**
+Na iPhonu ověřit počet viditelných fotek v chatu. Ověřit i chráněný
+odkaz. Živý ping vrací MCP 0.10.1 a Mac online. Stránka s odkazem
+odmítá čtení snímků bez identity.
+
 ## 2026-12-18 13:02 CET — Soukromá galerie WhatsAppu v ChatGPT
 
 **Stav**
