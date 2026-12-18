@@ -1,5 +1,6 @@
 """Private content-addressed media, with an explicit target and no fallback on unplug."""
 from contextlib import contextmanager, ExitStack
+from functools import lru_cache
 from pathlib import Path
 import hashlib
 import json
@@ -100,35 +101,73 @@ def _valid(info,size):
             and not info.st_mode & 0o077 and not _dataless(info) and info.st_size==size)
 
 
-def available(row):
-    if not row.get('sha') or not re.fullmatch('[a-f0-9]{64}',row['sha']):
+def _candidate(row):
+    """Only ctime may drift. A candidate alone is not evidence of availability."""
+    if not isinstance(row.get('sha'),str) or not re.fullmatch('[a-f0-9]{64}',row['sha']):
+        return None
+    expected=row.get('signature')
+    if (not isinstance(expected,list) or len(expected)!=5 or any(type(v) is not int for v in expected)
+            or type(row.get('size')) is not int or row['size']<=0):
         return None
     try:
         with _directory(row['location']) as folder:
             info=os.stat(row['sha'],dir_fd=folder,follow_symlinks=False)
             # st_dev may change on re-mount. The volume UUID and folder inode are pinned above.
             offset=1 if row['location']['external'] else 0
-            if _valid(info,row['size']) and list(stamp(info))[offset:]==row['signature'][offset:]:
+            if _valid(info,row['size']) and list(stamp(info))[offset:4]==expected[offset:4]:
                 return stamp(info)
-    except (ValueError,OSError):
+    except (ValueError,OSError,KeyError,TypeError):
         pass
     return None
 
 
+def _matches(raw,row,signature):
+    info=os.fstat(raw.fileno())
+    return (_valid(info,row['size']) and stamp(info)==signature and _candidate(row)==signature)
+
+
 @contextmanager
-def original(row):
-    signature=available(row)
-    if not signature:
-        raise ConnectorError('MEDIA_CHANGED','Originál není dostupný na ověřeném disku.')
+def _checked_bytes(row,signature):
     with _directory(row['location']) as folder:
         fd=os.open(row['sha'],os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW,dir_fd=folder)
         with os.fdopen(fd,'rb') as raw:
-            if stamp(os.fstat(fd))!=signature or digest(raw,row['size'])!=row['sha']:
+            info=os.fstat(fd)
+            if (not _valid(info,row['size']) or stamp(info)!=signature
+                    or digest(raw,row['size'])!=row['sha'] or not _matches(raw,row,signature)):
                 raise ConnectorError('MEDIA_CHANGED','Obsah souboru se změnil.')
             raw.seek(0)
             yield raw
-            if stamp(os.fstat(fd))!=signature or available(row)!=signature:
-                raise ConnectorError('MEDIA_CHANGED','Soubor se změnil při čtení.')
+
+
+@lru_cache(maxsize=16384)
+def _verify_drift(location,sha,signature):
+    """Cache successful proofs only, never bytes. A new ctime is a new key."""
+    row=dict(location=dict(location),sha=sha,signature=list(signature),size=signature[2])
+    with _checked_bytes(row,signature):
+        pass
+
+
+def available(row):
+    signature=_candidate(row)
+    if not signature or signature[4]==row['signature'][4]:
+        return signature
+    try:
+        _verify_drift(tuple(sorted(row['location'].items())),row['sha'],signature)
+    except (ValueError,OSError,TypeError):
+        return None
+    return signature
+
+
+@contextmanager
+def original(row):
+    # Never use the availability cache to release file contents.
+    signature=_candidate(row)
+    if not signature:
+        raise ConnectorError('MEDIA_CHANGED','Originál není dostupný na ověřeném disku.')
+    with _checked_bytes(row,signature) as raw:
+        yield raw
+        if not _matches(raw,row,signature):
+            raise ConnectorError('MEDIA_CHANGED','Soubor se změnil při čtení.')
 
 
 def _probe(raw,mime):

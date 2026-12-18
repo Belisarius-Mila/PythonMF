@@ -1,5 +1,24 @@
 # Samantha Personal Connector
 
+## 2026-12-18 10:53 CET — Ověření archivu WhatsAppu po změně času metadat
+
+**Stav**
+Předchozí hledání podle obrazu bylo vydáno jako 5726ca31. GitHub a běžící
+Cockpit potvrzeny, 377 testů, smoke 5/5, obnovený worker online. Po souhlasu
+vznikl místní vzorek 60 záznamů v pěti chatech. Další indexaci nespouštět
+bez schválení rozsahu.
+
+**Oprava v Data**
+Při samotné změně ctime může archiv znovu ověřit celý soubor podle SHA-256.
+Výsledek platí pro přesnou aktuální identitu souboru v paměti procesu.
+Ověření nenahrazuje čtení originálu a nepřepisuje databázi. Kontrola příloh
+probíhá mimo časový limit SQL WhatsAppu, následně se ověřuje i přístup.
+
+**Důkaz a další krok**
+Ověřeno místním čtením nad skutečným archivem, tři náhledy a shodný otisk
+databáze před a po. Nová oprava dosud bez p+n. Pro nasazení není nutné
+měnit soukromou databázi. Ověření z iPhonu po nasazení zůstává otevřené.
+
 ## 2026-12-18 10:19 CET — WhatsApp, hledání fotografií podle obrazu
 
 **Stav**

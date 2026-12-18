@@ -1,5 +1,23 @@
 # Osobní konektor — místní podklady pro WhatsApp
 
+## Kontrola archivovaných příloh po změně metadat, 18. 12. 2026
+
+Při neshodě pouze v čase změny metadat (ctime) se dostupnost obnoví až po
+přečtení celého souboru a shodě SHA-256 s importem. Ověřuje se cílový
+adresář, svazek, vlastník, oprávnění, jediný odkaz na běžný místní soubor,
+inode, velikost a čas úpravy obsahu (mtime). Pravidlo pro opětovné připojení
+externího disku se stejným UUID zůstává. Změnu souboru během čtení odmítnout.
+
+V paměti procesu zůstane nejvýše 16 384 úspěšných kontrol. Klíčem je umístění,
+otisk a aktuální identita včetně ctime. Po restartu může první průchod trvat
+déle. Otevření originálu pro náhled nebo indexaci vždy čte a ověřuje obsah
+znovu. Po změně identity je potřeba nový odkaz na náhled. Procházení souborů
+nemění archiv ani index. Chybějící soubory nelze takto doplnit.
+
+Při hledání napříč chaty číst potřebná živá data v jedné omezené transakci.
+Dokončit ji před výpočtem otisků a před vrácením výsledků znovu ověřit
+původní chaty i oprávnění. Obsah a jména souborů nepatří do diagnostiky.
+
 ## Fotografie podle obrazu, místní změna 18. 12. 2026
 
 1. V Cockpitu otevři Servis → Osobní konektor → WhatsApp · obsah příloh.

@@ -167,9 +167,35 @@ def _timestamp(stamp):
 def _items(db,chat,group,start,end,archive):
     for item,kind in _rows(db,chat,group,start,end):
         yield item,kind,None
+    yield from _archived_items(archive)
+
+
+def _archived_items(archive):
     for row in archive:
         yield Attachment(-int(row['id'][:15],16),None,row['stamp'],row['mine'],None,None,None,
                          row['body'],row['mime'],None,row.get('size'),row.get('duration')),row['kind'],row
+
+
+@contextmanager
+def _search_snapshot(connector,key,pinned,start,end,undated,context_patterns):
+    """Finish timed WhatsApp SQL before checking potentially large files on disk."""
+    sources = {}
+    with _scope(connector,key) as (db,chats,allowed,aliases,skipped):
+        if pinned is not None and pinned != allowed:
+            scope_error()
+        for chat,(alias,group) in chats.items():
+            grant = allowed[alias.casefold()][2]
+            members = member_labels(group_members(db,chat),aliases) if group else {}
+            live = list(_items(db,chat,group,start,end,()))
+            archive = fetch(connector,grant,True,start,end,include_undated=undated)
+            nearby = _nearby(db,chat,group,start,end,context_patterns,
+                             fetch(connector,grant,False,start,end),archive) if context_patterns else ([],[])
+            sources[chat] = members,live,archive,nearby
+    yield chats,allowed,skipped,sources
+    # Include revoke/regrant, changed members and contact labels during hashing.
+    with _scope(connector,key) as (_,current,grants,labels,omitted):
+        if (current,grants,labels,omitted)!=(chats,allowed,aliases,skipped):
+            scope_error()
 
 
 def _origin(archived):
@@ -254,21 +280,18 @@ def search_media(connector, args):
     found = []
     checked = missing = unknown = imported = 0
     expires = int(connector.clock()) + REFERENCE_SECONDS
-    with _scope(connector, key) as (db, chats, allowed, aliases, skipped):
-        if pinned is not None and pinned != allowed:
-            scope_error()
+    undated = not ('from_date' in args or 'to_date' in args or window)
+    with _search_snapshot(connector,key,pinned,start,end,undated,patterns if minutes else ()) as snapshot:
+        chats,allowed,skipped,sources = snapshot
         for chat, (alias, group) in chats.items():
             _, phone, grant = allowed[alias.casefold()]
             folders = media_folders(phone, grant)
-            members = member_labels(group_members(db, chat), aliases) if group else {}
-            archive=fetch(connector,grant,True,start,end,include_undated=not ('from_date' in args or 'to_date' in args or window))
+            members,live,archive,(times,hits) = sources.pop(chat)
             imported+=len(archive)
             features=indexed(connector,grant)
             visual=(visual_index(connector,grant,vectors=image_query is not None)
                     if kind_filter in ('photo','all') else {})
-            times, hits = _nearby(db, chat, group, start, end, patterns,
-                                 fetch(connector,grant,False,start,end),archive) if patterns and minutes else ([], [])
-            for item, kind, archived in _items(db,chat,group,start,end,archive):
+            for item, kind, archived in chain(live,_archived_items(archive)):
                 if kind_filter not in ('all',kind) or not in_time(item.stamp,window):
                     continue
                 checked += 1

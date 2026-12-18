@@ -2316,6 +2316,136 @@ class SearchHistoryTests(unittest.TestCase):
         self.grant()
         self.assertEqual(self.query(contact_alias='Team',keywords=['druhy'])['total_matches'],0)
 
+    def archived_picture(self):
+        from app.personal_connector_archive import fetch,permitted
+        self.export_fixture()
+        self.save_archive(self.check_export(self.export))
+        grant=permitted(self.connector,'Team')
+        row=next(r for r in fetch(self.connector,grant,True) if r['kind']=='photo')
+        return row,self.connector.archive_root/'Samantha-WhatsApp'/row['sha']
+
+    def test_archive_ctime_rehashes_once_but_always_verifies_preview(self):
+        from app import personal_connector_archive_files as files
+        row,obj=self.archived_picture()
+        query=dict(contact_alias='Team',media_type='photo',keywords=['brana'],local_only=True)
+        old=self.media(**query)['matches'][0]['media_id']
+        db=self.connector.archive_root/'whatsapp-history.sqlite3'
+        before=db.read_bytes()
+        obj.chmod(0o400)
+        current=files.stamp(obj.stat())
+        self.assertNotEqual(row['signature'][4],current[4])
+        with patch.object(files,'digest',wraps=files.digest) as check:
+            self.assertEqual(files.available(row),current)
+            self.assertEqual(files.available(row),current)
+            self.assertEqual(check.call_count,1)
+            with self.assertRaises(ConnectorError):
+                self.preview(old)
+            hit=self.media(**query)['matches'][0]
+            self.assertNotEqual(hit['media_id'],old)
+            self.assertEqual(self.preview(hit['media_id'])['source'],'iphone_zip')
+            self.assertEqual(check.call_count,2)
+            obj.chmod(0o600)
+            self.assertEqual(files.available(row),files.stamp(obj.stat()))
+            self.assertEqual(check.call_count,3)
+        self.assertEqual(db.read_bytes(),before)
+
+    def test_archive_drift_does_not_authorize_replacement_or_modified_bytes(self):
+        import os
+        from app import personal_connector_archive_files as files
+        row,obj=self.archived_picture()
+        saved=obj.read_bytes()
+        when=obj.stat()
+        obj.chmod(0o600)
+        self.assertIsNotNone(files.available(row))
+        obj.write_bytes(b'X'*len(saved))
+        os.utime(obj,ns=(when.st_atime_ns,when.st_mtime_ns))
+        self.assertIsNone(files.available(row))
+        with self.assertRaises(ConnectorError),files.original(row):
+            self.fail('Changed bytes must not reach a decoder')
+        replaced=obj.with_name('replacement')
+        replaced.write_bytes(saved)
+        replaced.chmod(0o600)
+        os.utime(replaced,ns=(when.st_atime_ns,when.st_mtime_ns))
+        replaced.replace(obj)
+        with patch.object(files,'digest') as check:
+            self.assertIsNone(files.available(row))
+            with self.assertRaises(ConnectorError),files.original(row):
+                self.fail('A different inode is not a metadata-only change')
+            check.assert_not_called()
+
+    def test_archive_drift_rejects_bad_permissions_links_and_unstable_hash(self):
+        import os
+        from app import personal_connector_archive_files as files
+        row,obj=self.archived_picture()
+        obj.chmod(0o644)
+        self.assertIsNone(files.available(row))
+        obj.chmod(0o600)
+        original_digest=files.digest
+        def mutate(raw,size):
+            value=original_digest(raw,size)
+            obj.chmod(0o400)
+            return value
+        with patch.object(files,'digest',side_effect=mutate):
+            self.assertIsNone(files.available(row))
+        self.assertIsNotNone(files.available(row))
+        for field in range(4):
+            different=list(row['signature'])
+            different[field]+=1
+            self.assertIsNone(files.available(dict(row,signature=different)))
+        self.assertIsNone(files.available(dict(row,signature=row['signature'][:4])))
+        os.link(obj,obj.with_name('other-link'))
+        self.assertIsNone(files.available(row))
+        obj.rename(obj.with_name('real'))
+        obj.symlink_to(obj.with_name('real'))
+        self.assertIsNone(files.available(row))
+
+    def test_archive_hash_is_outside_history_deadline_and_rechecks_revocation(self):
+        from contextlib import contextmanager
+        from app import personal_connector_archive_files as files,personal_connector_media as media
+        _,obj=self.archived_picture()
+        obj.chmod(0o400)
+        active=[]
+        history=media._history
+        original_digest=files.digest
+        @contextmanager
+        def tracked():
+            with history() as view:
+                active.append(True)
+                try:
+                    yield view
+                finally:
+                    active.pop()
+        def revoke(raw,size):
+            self.assertFalse(active)
+            self.toggle(self.gid,False)
+            return original_digest(raw,size)
+        with patch.object(media,'_history',tracked),patch.object(files,'digest',side_effect=revoke) as check:
+            with self.assertRaises(ConnectorError):
+                self.media(all_allowed=True,media_type='photo',keywords=['brana'])
+            self.assertEqual(check.call_count,1)
+
+    def test_archive_revalidated_photo_can_be_indexed_and_reused(self):
+        import struct
+        from app import personal_connector_visual as visual
+        from app.personal_connector_archive_files import original
+        row,obj=self.archived_picture()
+        obj.chmod(0o400)
+        vector=struct.pack('<768e',1,*([0]*767))
+        params=dict(action='archive_analyze',alias='Team',media_type='visual_photo',
+                    confirmed=True,limit=20,after='')
+        with patch.object(visual,'encode',return_value=[vector]) as model:
+            self.assertEqual(self.local(**params)['indexed'],2)
+            self.assertEqual(self.local(**params)['cached'],2)
+            self.assertEqual(model.call_count,1)
+            found=self.media(contact_alias='Team',media_type='photo',semantic_query='brána',
+                             from_date='2023-01-01')
+            self.assertEqual(found['matches'][0]['source'],'iphone_zip')
+        with self.assertRaises(ConnectorError),original(row) as raw:
+            self.assertTrue(raw.read(1))
+            obj.chmod(0o600)
+        with self.assertRaises(ConnectorError):
+            self.preview(found['matches'][0]['media_id'])
+
     def test_archived_file_replacement_unmounted_target_and_undated_items(self):
         self.export_fixture()
         with self.assertRaises(ConnectorError): self.check_export(self.export,external=True)

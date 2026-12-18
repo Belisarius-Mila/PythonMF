@@ -4038,3 +4038,26 @@ Lokální model na pěti zkušebních obrázcích vybral pro všechny čtyři č
 dotazy správný první výsledek. Opakování indexace přeskočilo všech pět.
 Zkouška s 8 000 simulovanými řádky měřila rychlost, nikoli přesnost.
 Testy pokrývají také odvolání oprávnění, změnu originálu a souběh s E5.
+
+## 2026-12-18 10:53 CET — Ověření archivu WhatsAppu po změně času metadat
+
+**Hotovo**
+Hledání podle obrazu nasazeno v 5726ca31, vzorek zpracován. Následná
+lokální oprava ověření reaguje na odchylku ctime u souborů v importu.
+
+**Rozhodnutí**
+Při shodě ostatních údajů ověřit SHA-256 celého obsahu a držet jen omezenou
+paměť úspěšných kontrol. Původní metadata neměnit při čtení. Oddělit kontrolu
+souborů od omezené transakce WhatsAppu a před výstupem ověřit oprávnění.
+
+**Další krok**
+Oprava zatím bez vydání. Při schváleném p+n zkontrolovat i samostatný worker.
+
+**Navrhované další kroky**
+Po nasazení ověřit náhled z importu na iPhonu. Další indexace je samostatný krok.
+
+**Technický důkaz**
+Přímá zkouška nad archivem v režimu čtení potvrdila všechny dostupné originály
+a tři náhledy. První dotaz napříč chaty trval 25,8 s, opakovaný 4,0 s.
+Otisk databáze se nezměnil. Negativní testy pokrývají také záměnu souboru
+při stejné velikosti a mtime, změnu při čtení a odvolání oprávnění.

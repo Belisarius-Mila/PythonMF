@@ -108,6 +108,23 @@ medián tří běhů před úpravou 6,71 s a s indexem 2,51 s. Testovací Camino
 převzalo devět médií, databáze vytvořilo znovu. Podrobnosti jsou v
 `projects/samantha_external_backup.md`.
 
+## 2026-12-18 10:53 CET — Ověření archivu WhatsAppu po změně času metadat
+
+**Stav**
+Předchozí změna 5726ca31 běží, v obrazovém indexu je schválený vzorek 60.
+Nová místní oprava při odchylce ctime vyžaduje plnou shodu SHA-256. Čtení
+příloh už neprodlužuje časově omezenou transakci nad historií WhatsAppu.
+
+**Důkaz**
+Všechny dostupné originály importu odpovídají otiskům. Živý archiv zůstal
+při ověřování beze změny. Prošly tři náhledy z importu a opakovaný dotaz
+přes všechny povolené chaty. Ověření provedeno kódem z Data.
+
+**Další krok**
+Opravu vydat jen na samostatný pokyn. Po vydání obnovit worker a ověřit
+spojení. Neopakovat přesun archivu ani indexaci vzorku. Další indexaci
+provést jen pro schválený rozsah.
+
 ## 2026-12-18 10:19 CET — WhatsApp, hledání fotografií podle obrazu
 
 **Stav**

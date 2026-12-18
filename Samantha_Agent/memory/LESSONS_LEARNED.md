@@ -249,6 +249,12 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
   po ověření zařízení, inode, velikosti, mtime a celého obsahu přes SHA-256.
   Ověřeno živým čtením vlastností macOS a izolovanou zkouškou přesunu.
 
+- Doplnění 18122026 pro běžné čtení archivu. Při změně samotného ctime
+  ověřit celé SHA-256 ještě před přiznáním dostupnosti. Před otevřením
+  náhledu ověřit obsah znovu. Nekontrolovat soubory mezi dotazy v časově
+  omezené transakci WhatsAppu. U více chatů se jinak další dotaz přeruší
+  jako HISTORY_UNAVAILABLE. Ověřeno dvěma průchody a kontrolou oprávnění.
+
 ### LL-144 — Volitelná složka nesmí změnit původní žádost o fotografii
 
 - Problém: přidání volby složky může změnit otisk starého požadavku nebo

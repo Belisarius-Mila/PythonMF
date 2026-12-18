@@ -55,6 +55,7 @@
 
 - 2026-12-03 09:27 CET — UcitelFrancouzstiny: skutečný starý pending2.12.20:51 unknown bez modelového journalu; přesný historický důvod není uložený. Lokálně opravené meze čekání, GET recovery během busy, původní zadání i čerstvému browseru, explicitní abandon fence a preflight journal.54 Python včetně20 Node PASS; Safari synteticky až do nové lekce/historie bez replay. Main/runtime beze změny, bez nového modelu/p+n. Handoff/TVBCP project-ucitel-francouzstiny, projects/ucitel_francouzstiny.md; autorita private/french_tutor_recovery_20261203/completion.json.
 
+- 2026-12-18 10:53 CET — [Osobní konektor](projects/personal_connector.md). Hledání podle obrazu 5726ca31 nasazeno, vzorek zpracován. Místní [ověřování archivu přes SHA-256](technical/personal_connector_whatsapp.md) ověřeno bez změny databáze.
 - 2026-12-18 10:19 CET — [Osobní konektor](projects/personal_connector.md). WhatsApp, místní hledání podle obrazu přes SigLIP 2. Čeká na nasazení a souhlas s rozsahem indexace. Vývoj odesílání ukončen.
 - 2026-12-17 23:28 CET — [Osobní konektor](projects/personal_connector.md). [Jedna fotografie přes schránku](technical/personal_connector_sdk_relay.md) byla ve vlastním chatu odeslána i ověřena automaticky. Test uzavřen, neopakovat. Výsledek p+n ověřit zvlášť.
 - 2026-12-17 23:19 CET — [Osobní konektor](projects/personal_connector.md). Druhá karta ze schránky se zastavila v náhledu, bez stisku. [Oprava výřezu](technical/personal_connector_sdk_relay.md) ověřena na samostatném panelu. Ponechat upravený editor uživateli, nic neopakovat. Bez nasazení.
