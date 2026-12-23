@@ -728,3 +728,11 @@ Jednorázové vydání skončilo úspěšně. Automatika zůstala vypnutá.
 Při obnově neopakovat syntézu ani publikaci. Původní proud Cockpitu obnoven.
 Důkaz je v data/daily_3am/receipts/20261217_publication.json, Pages běh
 50010059253, nasazení 8626240445. HTML, JS i audio jsou bajtově shodné.
+
+## 2026-12-23 22:41 CET — Vánoční promluva sovy pro 24. prosince
+
+Přesné schválené znění je v jediném novém řádku pro 24. prosince.
+Jedna syntéza českým hlasem Antonín při rychlosti −10 % vytvořila
+owl_241226.mp3 (156,096 B). Obě webové kopie obsahují shodné audio, JS i HTML.
+Automatické generování zůstává vypnuté. Veřejný stav ověřit podle
+účtenky data/daily_3am/receipts/20261224_publication.json.

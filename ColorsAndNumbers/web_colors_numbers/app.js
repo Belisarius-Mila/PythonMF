@@ -135,7 +135,7 @@ const appState = {
   },
 };
 
-const owlAudio = new Audio("owl_171226.mp3?v=20261217a-8127db26b522");
+const owlAudio = new Audio("owl_241226.mp3?v=20261224a-2143a760b3a8");
 owlAudio.preload = "auto";
 
 function randomChoice(items) {
