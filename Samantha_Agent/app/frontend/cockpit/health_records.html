@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zdraví · Samantha Cockpit</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172f30; background: #f3f6f5; }
+    body { margin: 0; }
+    main { max-width: 62rem; margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 2.5rem) 4rem; }
+    a { color: #145751; }
+    h1 { font-size: 2.25rem; margin: .55rem 0 1.15rem; }
+    h2 { margin: 0 0 .85rem; font-size: 1.2rem; }
+    section { background: white; border: 1px solid #d5e0dc; border-radius: .65rem; margin-top: 1rem; padding: 1.2rem; }
+    label { display: grid; gap: .35rem; }
+    button, input, select, textarea { font: inherit; color: inherit; border: 1px solid #aebfba; border-radius: .38rem; padding: .55rem .7rem; }
+    button { cursor: pointer; background: #f1f6f3; }
+    button:disabled { opacity: .6; cursor: default; }
+    .primary { color: white; background: #145751; border-color: #145751; }
+    .row { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+    .grow { flex: 1 1 13rem; }
+    .review { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; margin: 1rem 0; }
+    textarea { min-height: 15rem; resize: vertical; }
+    img { display: block; max-width: 100%; max-height: 26rem; margin-top: .5rem; border-radius: .35rem; }
+    ul { padding: 0; list-style: none; }
+    li { border-top: 1px solid #e0e9e6; padding: .65rem 0; }
+    li button { text-align: left; width: 100%; background: white; border: 0; }
+    li button:hover { background: #f1f6f3; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+    #status { min-height: 1.2rem; margin-bottom: 0; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <a href="/">Zpět do Cockpitu</a>
+  <h1>Zdraví</h1>
+  <div class="row">
+    <label>Čí zprávy<select id="profile"><option value="mila">Míla</option><option value="jana">Jana</option></select></label>
+    <button class="primary" id="new" type="button">Nová zpráva</button>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="draft" aria-labelledby="draft-heading" hidden>
+    <h2 id="draft-heading"></h2>
+    <form id="import">
+      <label>Soubor<input id="file" type="file" accept=".pdf,.jpeg,.jpg,.png,.heic,.heif" required></label>
+      <div class="review">
+        <div>
+          <a id="preview" target="_blank" rel="noopener" hidden>Otevřít vybraný originál</a>
+          <img id="image" alt="Náhled vybrané zprávy" hidden>
+          <p id="extract-status" role="status"></p>
+        </div>
+        <label>Přepis<textarea id="transcript" maxlength="100000"></textarea></label>
+      </div>
+      <div class="row">
+        <label class="grow">Název zprávy<input id="title" type="text" maxlength="160" required></label>
+        <label>Datum vyšetření<input id="date" type="date"></label>
+        <button class="primary" id="save" type="submit" disabled>Uložit zprávu</button>
+        <button id="cancel" type="button">Zavřít</button>
+      </div>
+    </form>
+  </section>
+  <section aria-labelledby="search-heading">
+    <h2 id="search-heading">Zprávy</h2>
+    <form id="search" class="row">
+      <label class="grow">Název nebo text zprávy<input id="query" type="search" maxlength="240"></label>
+      <button type="submit">Hledat</button>
+    </form>
+    <ul id="results" aria-label="Nalezené zprávy"></ul>
+    <button id="more" type="button" hidden>Další zprávy</button>
+  </section>
+  <section id="detail" aria-labelledby="detail-title" hidden>
+    <h2 id="detail-title"></h2>
+    <p id="detail-date"></p>
+    <a id="download">Stáhnout originál</a>
+    <h3>Uložený přepis</h3>
+    <pre id="detail-text"></pre>
+  </section>
+</main>
+<script>
+  const element = id => document.getElementById(id);
+  const profile = element('profile');
+  const status = element('status');
+  const draft = element('draft');
+  const file = element('file');
+  const save = element('save');
+  const resultList = element('results');
+  const detail = element('detail');
+  const more = element('more');
+  const base = '/api/health-records/';
+  let content = '';
+  let previewUrl = '';
+  let draftVersion = 0;
+  let searchVersion = 0;
+  let detailVersion = 0;
+  let cursor = null;
+  let lastQuery = '';
+
+  const parameters = fields => '?' + new URLSearchParams({profile: profile.value, ...fields});
+  async function request(path, data) {
+    const result = await fetch(base + path, data ? {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({profile: profile.value, ...data})
+    } : {});
+    const response = await result.json();
+    if (!result.ok) throw new Error(response.message || 'Požadavek se nepodařil.');
+    return response;
+  }
+  function clearPreview() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = '';
+    for (const id of ['preview', 'image']) {
+      element(id).removeAttribute(id === 'image' ? 'src' : 'href');
+      element(id).hidden = true;
+    }
+  }
+  function closeDraft() {
+    draftVersion++;
+    clearPreview();
+    element('import').reset();
+    content = '';
+    save.disabled = true;
+    draft.hidden = true;
+    profile.disabled = false;
+    element('new').disabled = false;
+  }
+  function readContent(selected) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = () => reject(new Error('Soubor se nepodařilo načíst.'));
+      reader.readAsDataURL(selected);
+    });
+  }
+  async function openRecord(id) {
+    const version = ++detailVersion;
+    try {
+      const record = await request('detail' + parameters({id}));
+      if (version !== detailVersion) return;
+      element('detail-title').textContent = record.title;
+      element('detail-date').textContent = record.exam_date || 'Datum vyšetření neuvedeno';
+      element('detail-text').textContent = record.transcript || 'Přepis zatím chybí.';
+      element('download').href = base + 'original' + parameters({id});
+      detail.hidden = false;
+      detail.scrollIntoView({block: 'nearest'});
+    } catch (error) {
+      if (version === detailVersion) status.textContent = error.message;
+    }
+  }
+  async function search(append = false) {
+    const version = ++searchVersion;
+    more.disabled = true;
+    if (!append) {
+      lastQuery = element('query').value;
+      detailVersion++;
+      detail.hidden = true;
+      resultList.replaceChildren();
+      more.hidden = true;
+    }
+    try {
+      const data = await request('search' + parameters({q: lastQuery, before: append ? cursor : 0}));
+      if (version !== searchVersion) return;
+      for (const record of data.records) {
+        const item = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = (record.exam_date ? record.exam_date + ' · ' : '') + record.title;
+        button.addEventListener('click', () => openRecord(record.id));
+        item.append(button);
+        resultList.append(item);
+      }
+      if (!append && !data.records.length) {
+        const item = document.createElement('li');
+        item.textContent = 'Žádné odpovídající zprávy.';
+        resultList.append(item);
+      }
+      cursor = data.next_before;
+      more.hidden = cursor === null;
+    } catch (error) {
+      if (version === searchVersion) status.textContent = error.message;
+    } finally {
+      if (version === searchVersion) more.disabled = false;
+    }
+  }
+  element('new').addEventListener('click', () => {
+    draft.hidden = false;
+    profile.disabled = true;
+    element('new').disabled = true;
+    element('draft-heading').textContent = 'Nová zpráva · ' + profile.selectedOptions[0].textContent;
+    element('extract-status').textContent = '';
+    file.focus();
+  });
+  element('cancel').addEventListener('click', closeDraft);
+  file.addEventListener('change', async () => {
+    const version = ++draftVersion;
+    const selected = file.files[0];
+    const message = element('extract-status');
+    clearPreview();
+    content = '';
+    save.disabled = true;
+    element('transcript').value = '';
+    element('title').value = '';
+    element('date').value = '';
+    if (!selected) return;
+    if (selected.size > 6 * 1024 * 1024) {
+      message.textContent = 'Maximální velikost zprávy je 6 MiB.';
+      return;
+    }
+    try {
+      const encoded = await readContent(selected);
+      if (version !== draftVersion) return;
+      message.textContent = 'Čtu zprávu…';
+      const result = await request('inspect', {content: encoded});
+      if (version !== draftVersion) return;
+      content = encoded;
+      element('title').value = selected.name.replace(/\.[^.]+$/, '').slice(0, 160);
+      element('transcript').value = result.transcript;
+      previewUrl = URL.createObjectURL(selected.slice(0, selected.size, result.media_type));
+      element('preview').href = previewUrl;
+      element('preview').hidden = false;
+      if (/^image\/(png|jpeg)$/i.test(result.media_type)) {
+        element('image').src = previewUrl;
+        element('image').hidden = false;
+      }
+      message.textContent = result.warning || 'Zkontroluj přepis a doplň datum vyšetření.';
+      save.disabled = false;
+    } catch (error) {
+      if (version === draftVersion) message.textContent = error.message;
+    }
+  });
+  element('import').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!content || save.disabled) return;
+    save.disabled = true;
+    file.disabled = true;
+    element('cancel').disabled = true;
+    try {
+      const stored = await request('save', {
+        content, filename: file.files[0].name, title: element('title').value,
+        exam_date: element('date').value, transcript: element('transcript').value
+      });
+      closeDraft();
+      status.textContent = stored.created ? 'Zpráva je uložená.' : 'Tato zpráva už v profilu je.';
+      element('query').value = '';
+      const selectedProfile = profile.value;
+      await search();
+      if (profile.value === selectedProfile) await openRecord(stored.id);
+    } catch (error) {
+      status.textContent = error.message;
+      save.disabled = false;
+    } finally {
+      file.disabled = false;
+      element('cancel').disabled = false;
+    }
+  });
+  element('search').addEventListener('submit', event => { event.preventDefault(); search(); });
+  profile.addEventListener('change', () => { element('query').value = ''; status.textContent = ''; search(); });
+  more.addEventListener('click', () => search(true));
+  search();
+</script>
+</body>
+</html>

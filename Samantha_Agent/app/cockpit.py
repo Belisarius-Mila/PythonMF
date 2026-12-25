@@ -97,6 +97,7 @@ from app.camino_film_editor import film_editor_action, production_editor, film_n
 from app.camino_project_trash import project_trash_action
 from app.screen_recovery import ScreenRecovery
 from app.cockpit_document_routes import DocumentReadRoutes
+from app.cockpit_health_records import health_records_route
 from app.cockpit_email_archive_routes import EmailArchiveReadRoutes
 from app.cockpit_readonly_routes import (
     HEALTH_RECOVERY_STATUS_GET_PATHS,
@@ -9980,6 +9981,8 @@ class CockpitServer:
             def do_GET(self) -> None:  # noqa: N802
                 self.validate_request_access(require_origin=False)
                 parsed = urlparse(self.path)
+                if health_records_route(parsed, self):
+                    return
                 if parsed.path == "/samantha-mail":
                     mail_route(self)
                     return
@@ -10432,6 +10435,8 @@ class CockpitServer:
             def do_POST(self) -> None:  # noqa: N802
                 self.validate_request_access(require_origin=True)
                 parsed = urlparse(self.path)
+                if health_records_route(parsed, self, method="POST"):
+                    return
                 if parsed.path == "/api/samantha-mail":
                     mail_route(self)
                     return

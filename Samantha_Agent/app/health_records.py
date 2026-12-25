@@ -1,0 +1,199 @@
+"""Local document archive for the two household health profiles."""
+
+from __future__ import annotations
+
+from contextlib import closing
+from datetime import date
+import hashlib
+from io import BytesIO
+import os
+from pathlib import Path
+import re
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+import threading
+
+from PIL import Image, ImageOps
+
+from app.documents.vault import extract_text, safe_filename
+
+
+PROFILES = {"mila": "Míla", "jana": "Jana"}
+ARCHIVE_PATH = Path.home() / "Library" / "Application Support" / "Samantha" / "Health" / "records.sqlite3"
+MAX_DOCUMENT_BYTES = 6 * 1024 * 1024
+MAX_TEXT_CHARS = 100_000
+_IMAGE_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "HEIF": ".heic"}
+_MEDIA_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".heic": "image/heic", ".pdf": "application/pdf"}
+_OCR_SLOT = threading.BoundedSemaphore()
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS reports (
+    id INTEGER PRIMARY KEY,
+    profile TEXT NOT NULL,
+    title TEXT NOT NULL,
+    exam_date TEXT NOT NULL,
+    imported_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    transcript TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    original BLOB NOT NULL,
+    UNIQUE (profile, sha256)
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS reports_fts USING fts5(
+    title, transcript, content='reports', content_rowid='id', tokenize='unicode61 remove_diacritics 2'
+);
+CREATE TRIGGER IF NOT EXISTS reports_after_insert AFTER INSERT ON reports BEGIN
+    INSERT INTO reports_fts(rowid, title, transcript) VALUES (new.id, new.title, new.transcript);
+END;
+"""
+
+
+def require_profile(value: str) -> str:
+    if value not in PROFILES:
+        raise ValueError("Vyber Mílu nebo Janu.")
+    return value
+
+
+def _image_for_file(original: bytes) -> Image.Image:
+    formats = ["JPEG", "PNG"]
+    if original[4:8] == b"ftyp":
+        from pillow_heif import register_heif_opener
+
+        register_heif_opener()
+        formats.append("HEIF")
+    return Image.open(BytesIO(original), formats=formats)
+
+
+def _file_suffix(original: bytes) -> str:
+    if not original or len(original) > MAX_DOCUMENT_BYTES:
+        raise ValueError("Vyber soubor o velikosti nejvýše 6 MiB.")
+    if original.startswith(b"%PDF-") and b"%%EOF" in original[-2048:]:
+        return ".pdf"
+    try:
+        with _image_for_file(original) as image:
+            if image.width * image.height > 25_000_000 or getattr(image, "n_frames", 1) != 1:
+                raise ValueError("Použij jednu fotografii o velikosti nejvýše 25 megapixelů.")
+            suffix = _IMAGE_FORMATS[image.format]
+            image.verify()
+            return suffix
+    except (OSError, Image.DecompressionBombError) as exc:
+        raise ValueError("Soubor se nepodařilo načíst jako PDF, JPEG, PNG nebo HEIC.") from exc
+
+
+def inspect_file(original: bytes) -> dict:
+    suffix = _file_suffix(original)
+    if not _OCR_SLOT.acquire(blocking=False):
+        raise ValueError("Právě se čte jiná zpráva. Zkus to za chvíli.")
+    try:
+        with tempfile.TemporaryDirectory(prefix="samantha-health-") as temporary:
+            source = Path(temporary) / ("report" + suffix)
+            if suffix == ".pdf":
+                source.write_bytes(original)
+                transcript = extract_text(source).text
+            else:
+                search_path = os.pathsep.join((os.environ.get("PATH", os.defpath), "/opt/homebrew/bin", "/usr/local/bin"))
+                tesseract = shutil.which("tesseract", path=search_path)
+                if not tesseract:
+                    return {"transcript": "", "media_type": _MEDIA_TYPES[suffix],
+                            "warning": "Tesseract není dostupný. Text můžeš doplnit ručně."}
+                with _image_for_file(original) as image:
+                    source = source.with_suffix(".png")
+                    ImageOps.exif_transpose(image).convert("RGB").save(source)
+                result = subprocess.run(
+                    [tesseract, str(source), "stdout", "-l", "ces", "--psm", "6"],
+                    capture_output=True, timeout=30, check=True,
+                )
+                transcript = result.stdout.decode("utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        transcript = ""
+    finally:
+        _OCR_SLOT.release()
+    return {
+        "transcript": transcript.strip()[:MAX_TEXT_CHARS],
+        "media_type": _MEDIA_TYPES[suffix],
+        "warning": "" if transcript.strip() else "Text nešel přečíst. Můžeš ho doplnit ručně a uložit originál.",
+    }
+
+
+class HealthArchive:
+    def __init__(self, path: Path = ARCHIVE_PATH):
+        self.path = path
+
+    def _open(self, *, write: bool = False) -> sqlite3.Connection:
+        if write:
+            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        location = self.path.as_uri() + ("?mode=rwc" if write else "?mode=ro")
+        connection = sqlite3.connect(location, uri=True)
+        connection.row_factory = sqlite3.Row
+        return connection
+
+    def store(self, *, profile: str, original: bytes, filename: str,
+              title: str, exam_date: str, transcript: str) -> dict:
+        require_profile(profile)
+        suffix = _file_suffix(original)
+        title = title.strip()
+        if not title or len(title) > 160:
+            raise ValueError("Název zprávy musí mít 1 až 160 znaků.")
+        if len(transcript) > MAX_TEXT_CHARS:
+            raise ValueError("Přepis je příliš dlouhý.")
+        if exam_date and (not re.fullmatch(r"\d{4}-\d{2}-\d{2}", exam_date) or not _valid_date(exam_date)):
+            raise ValueError("Datum vyšetření musí být platné datum.")
+        name = safe_filename(Path(filename[:250]).stem + suffix)
+        sha256 = hashlib.sha256(original).hexdigest()
+        with closing(self._open(write=True)) as connection, connection:
+            connection.executescript(_SCHEMA)
+            result = connection.execute(
+                """INSERT INTO reports(profile, title, exam_date, transcript, filename, sha256, original)
+                   VALUES(?, ?, ?, ?, ?, ?, ?) ON CONFLICT(profile, sha256) DO NOTHING""",
+                (profile, title, exam_date, transcript.strip(), name, sha256, original),
+            )
+            row = connection.execute(
+                "SELECT id FROM reports WHERE profile = ? AND sha256 = ?", (profile, sha256),
+            ).fetchone()
+            return {"id": row["id"], "created": result.rowcount == 1}
+
+    def search(self, profile: str, query: str = "", *, before_id: int = 0) -> list[dict]:
+        require_profile(profile)
+        if len(query) > 240:
+            raise ValueError("Hledaný text může mít nejvýše 240 znaků.")
+        if not self.path.is_file():
+            return []
+        words = re.findall(r"[^\W_]+(?:/[^\W_]+)*", query, re.UNICODE)
+        if query.strip() and not words:
+            return []
+        match = " AND ".join(f'"{word}"' for word in words)
+        with closing(self._open()) as connection:
+            rows = connection.execute(
+                """SELECT id, title, exam_date, imported_at FROM reports
+                   WHERE profile = ? AND (? = 0 OR id < ?)
+                     AND (? = '' OR id IN (SELECT rowid FROM reports_fts WHERE reports_fts MATCH ?))
+                   ORDER BY id DESC LIMIT 51""",
+                (profile, before_id, before_id, match, match or '""'),
+            )
+            return [dict(row) for row in rows]
+
+    def detail(self, profile: str, record_id: int) -> dict | None:
+        return self._get(profile, record_id, original=False)
+
+    def original(self, profile: str, record_id: int) -> dict | None:
+        return self._get(profile, record_id, original=True)
+
+    def _get(self, profile: str, record_id: int, *, original: bool) -> dict | None:
+        require_profile(profile)
+        if not self.path.is_file():
+            return None
+        columns = "filename, original" if original else "id, title, exam_date, imported_at, transcript, filename"
+        with closing(self._open()) as connection:
+            row = connection.execute(
+                f"SELECT {columns} FROM reports WHERE profile = ? AND id = ?", (profile, record_id),
+            ).fetchone()
+            return dict(row) if row is not None else None
+
+
+def _valid_date(value: str) -> bool:
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
