@@ -1,5 +1,24 @@
 # Společný provozní rozhovor Samanthy
 <!-- SAMANTHA_CURRENT_STATUS_START -->
+
+## 2026-12-25 20:41 CET — Knihovník ve společném chatu Cockpitu
+
+Tlačítko Zeptat se Knihovníka odešle rozepsanou otázku v čtecí roli přes
+stávající relaci Samanthy. Cockpit načte knihy a anotace z domácího katalogu,
+veřejné výsledky z Knihovny.cz a při nedostupnosti nebo bez výsledků z Open
+Library. Web dostává hledané téma. Před odpovědí se veřejné tituly porovnají
+s domácí evidencí podle ISBN nebo názvu a autora. Při shodě jen názvu se stav
+zobrazí jako nejistý. Samostatné karty ukazují původní zdroje, i když čeká
+textová odpověď. Model v jednom tahu shrnuje prokazatelné podklady.
+
+Ověřen skutečný průchod v odděleném Cockpitu přes prohlížeč, domácí katalog,
+veřejný katalog a existující App Server. Dotaz z oblasti dějin vrátil šest
+domácích a osm veřejných karet za 9,9 s. Česká odpověď s doloženým odkazem
+byla potvrzena za 25,1 s. Byla to jedna zkouška, nikoli odhad běžné rychlosti.
+Vstupní hledání je nejspolehlivější s tématem, názvem nebo autorem v první větě.
+Další krok je samostatně schválené vydání do běžícího Cockpitu a stejná zkouška
+v používaném klientovi. Zdravotní poradce je navazující role.
+
 ## 2026-11-18 12:43 CET — Potvrzené ukládání z rozhovoru
 
 Hotovo — Samantha připraví uložení článku, receptu nebo místa z jednoznačného

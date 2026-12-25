@@ -4628,3 +4628,20 @@ Ověřit doručení vyčištěného PDF při novém zadání. Starou zprávu neo
 **Technický důkaz**
 Verze 0711083f prošla 299 testy a pěti kontrolami po restartu. Pošta je
 připojená, schválený limit je 20 MB. Živý test s odesláním neproběhl.
+
+## 2026-12-25 20:41 CET — Knihovník ve společném chatu Cockpitu
+
+Hotovo — Knihovník vrací domácí knihy i ověřitelné výsledky z veřejného
+katalogu v jednom společném chatu. Sklad se porovnává v Cockpitu.
+
+Rozhodnutí — Použije stávající chat, App Server a knižní katalog. Veřejný
+záznam s podobným názvem uvádí jako nejistou shodu.
+
+Další krok — Po samostatně schváleném vydání přejmout živý dotaz v běžném
+Cockpitu.
+
+Navrhované další kroky — Na stejný vstup navázat rolí Zdravotního poradce.
+
+Technický důkaz — Samostatný prohlížeč, skutečný domácí i veřejný katalog,
+jeden potvrzený modelový tah a veřejný odkaz v odpovědi. Šest domácích a
+osm veřejných karet, celý jeden dotaz za 25,1 s.

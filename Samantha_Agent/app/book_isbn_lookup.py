@@ -315,6 +315,70 @@ def _lookup_book_in_search_index(
     raise BookIsbnNotFoundError("Pro toto ISBN nebyla v katalogu nalezena kniha.")
 
 
+
+def search_public_books(query: str, *, opener=None) -> list[dict[str, Any]]:
+    """Search public bibliographic records by topic, title or author."""
+    query = query.strip()
+    if not query or len(query) > 240:
+        raise ValueError("Hledaný knižní dotaz musí mít nejvýše 240 znaků.")
+    open_request = opener or urllib.request.urlopen
+    tls_context = create_book_isbn_tls_context()
+    sources_reached = 0
+    requests = (
+        (KNIHOVNY_SEARCH_API, {"lookfor": query, "type": "AllFields", "limit": 24,
+            "field[]": ["id", "title", "authors", "formats", "publicationDates", "isbns", "summary"]},
+            "www.knihovny.cz", "records", _knihovny_topic_record, 12),
+        (OPEN_LIBRARY_SEARCH_API, {"q": query, "fields": "key,title,author_name,isbn,first_publish_year", "limit": 12},
+            "openlibrary.org", "docs", _open_library_topic_record, 6),
+    )
+    for endpoint, params, host, field, parse, timeout in requests:
+        url = f"{endpoint}?{urllib.parse.urlencode(params, doseq=True)}"
+        try:
+            payload = _request_json(url, opener=open_request, timeout=timeout, tls_context=tls_context,
+                                    catalog_host=host)
+        except BookIsbnLookupError:
+            continue
+        records = payload.get(field)
+        if not isinstance(records, list) or (field == "records" and payload.get("status") != "OK"):
+            continue
+        sources_reached += 1
+        results = [parse(row) for row in records[:24] if isinstance(row, dict)]
+        books = [row for row in results if row is not None]
+        if books:
+            return books
+    if not sources_reached:
+        raise BookIsbnLookupError("Veřejné knižní katalogy se nepodařilo načíst.")
+    return []
+
+
+def _knihovny_topic_record(record: dict[str, Any]) -> dict[str, Any] | None:
+    formats = record.get("formats")
+    if not isinstance(formats, list) or not any(isinstance(v, str) and v.startswith("0/BOOKS/") for v in formats):
+        return None
+    title = _clean_text(record.get("title"), 500)
+    record_id = _clean_text(record.get("id"), 300)
+    if not title or not record_id:
+        return None
+    isbns = record.get("isbns")
+    return {"title": title, "author": _knihovny_author(record.get("authors")),
+            "year": _extract_publication_year(_join_catalog_values(record.get("publicationDates"), 100)),
+            "description": _join_catalog_values(record.get("summary"), 950),
+            "isbns": isbns[:30] if isinstance(isbns, list) else [],
+            "source": KNIHOVNY_SOURCE_NAME,
+            "url": f"https://www.knihovny.cz/Record/{urllib.parse.quote(record_id, safe='._-')}"}
+
+
+def _open_library_topic_record(record: dict[str, Any]) -> dict[str, Any] | None:
+    key = record.get("key")
+    title = _clean_text(record.get("title"), 500)
+    if not title or not isinstance(key, str) or not re.fullmatch(r"/works/OL[0-9]+W", key):
+        return None
+    isbns = record.get("isbn")
+    return {"title": title, "author": _join_catalog_values(record.get("author_name"), 300),
+            "year": _extract_publication_year(record.get("first_publish_year")), "description": "",
+            "isbns": isbns[:100] if isinstance(isbns, list) else [],
+            "source": OPEN_LIBRARY_SOURCE_NAME, "url": f"https://openlibrary.org{key}"}
+
 def _request_json(
     url: str,
     *,

@@ -14,6 +14,8 @@ import unicodedata
 from urllib.parse import urlsplit
 
 from app.article_archive import DEFAULT_ARCHIVE_ROOT, article_item_from_raw, resolve_archive_relative_file
+from app.book_inventory import canonical_isbn
+from app.book_isbn_lookup import BookIsbnLookupError, search_public_books
 
 ITEM_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,180}')
 MAX_RESULTS = 12
@@ -37,6 +39,61 @@ def categories(text):
               ('science', r'\b(?:vedeck\w*|studii|studie)')]
     return [category for category, pattern in groups if re.search(pattern, value)]
 
+
+
+def _book_topic(question):
+    first_sentence = re.split(r"(?<=[.!?])\s+|\n", question.strip(), maxsplit=1)[0].strip(" .?!")
+    topic = re.sub(r"^(?:knihovníku[, ]+)?(?:najdi|vyhledej|doporuč|ukaž)\s+(?:mi\s+)?", "", first_sentence,
+                   flags=re.IGNORECASE)
+    topic = re.sub(r"^(?:nějaké\s+)?(?:knihy|knihu|tituly)\s+", "", topic, flags=re.IGNORECASE)
+    topic = re.sub(r"^o\s+", "", topic, flags=re.IGNORECASE).strip(" ,;:")
+    if len(topic) > 240 and " " in topic[:240]:
+        topic = topic[:240].rsplit(" ", 1)[0]
+    return topic[:240] if terms(topic) else ""
+
+
+def _title_key(value):
+    main_title = re.split(r"\s+[:/]\s*", value or "", maxsplit=1)[0]
+    return " ".join(re.findall(r"[a-z0-9]+", fold(main_title)))
+
+
+def _author_key(value):
+    return frozenset(re.findall(r"[a-z]+", fold(value or "")))
+
+
+def _isbn_keys(values):
+    valid = set()
+    for value in values:
+        try:
+            valid.add(canonical_isbn(value))
+        except ValueError:
+            continue
+    return valid
+
+
+def _group_public_books(web_books, home_books, catalog_available):
+    by_isbn, by_title = {}, {}
+    for book in home_books:
+        for isbn in _isbn_keys([book.get("book_isbn", "")]):
+            by_isbn.setdefault(isbn, book)
+        by_title.setdefault(_title_key(book["title"]), []).append(book)
+    results = {}
+    for book in web_books:
+        title_key, authors = _title_key(book["title"]), _author_key(book["author"])
+        key = (title_key, authors)
+        if not title_key:
+            continue
+        matches = by_title.get(title_key, [])
+        isbns = _isbn_keys(book["isbns"])
+        owned = next((by_isbn[isbn] for isbn in sorted(isbns) if isbn in by_isbn), None)
+        if owned is None and authors:
+            owned = next((item for item in matches if authors <= _author_key(item.get("book_author"))), None)
+        if key in results and (not owned or results[key]["local_id"]):
+            continue
+        status = "home" if owned else "check" if matches else "unmatched" if catalog_available else "unknown"
+        results[key] = {k: book[k] for k in ("title", "author", "year", "description", "source", "url")}
+        results[key].update(catalog_status=status, local_id=owned["id"] if owned else "")
+    return list(results.values())[:8]
 
 def safe_url(value):
     try:
@@ -161,7 +218,7 @@ class LibraryReader:
             if size > 64000000:
                 raise ValueError('Knihovna překračuje kapacitu tohoto čtecího pilotu.')
             summary = item.to_summary()
-            record = {k: summary.get(k, '') for k in ('id', 'title', 'category', 'category_label', 'book_author', 'book_location', 'book_publication_year')}
+            record = {k: summary.get(k, '') for k in ('id', 'title', 'category', 'category_label', 'book_author', 'book_location', 'book_publication_year', 'book_isbn')}
             record.update(source_url=safe_url(item.canonical_url or item.source_url),
                           text_available=path is not None, text_chars=len(text),
                           content_kind='Uložená anotace / poznámky ke knize' if item.category == 'books' else 'Uložený text',
@@ -177,10 +234,10 @@ class LibraryReader:
         self.signature, self.records = signature, records
         return records
 
-    def search(self, query, *, exclude_visited=False):
+    def search(self, query, *, exclude_visited=False, only_books=False):
         if not isinstance(query, str) or not query.strip() or len(query) > 2000:
             raise ValueError('Napiš hledanou knihu, článek, recept nebo místo (nejvýše 2000 znaků).')
-        wanted, needles = categories(query), terms(query)
+        wanted, needles = ['books'] if only_books else categories(query), terms(query)
         # Category words and conversational commands are not content search terms.
         needles = [n for n in needles if n not in ('clane', 'clank', 'mist', 'misto', 'cesto', 'vedec', 'studi', 'kniha')]
         with self.lock:
@@ -258,6 +315,42 @@ class LibraryReader:
             if len(matches) > 1:
                 raise ValueError('Výsledek uložení nelze jednoznačně ověřit.')
             return article_item_from_raw(matches[0]).to_summary() if matches else None
+
+    def prepare_librarian(self, question):
+        topic = _book_topic(question)
+        items, home_books = [], []
+        catalog_available = False
+        if topic and (self.root / 'registry.jsonl').is_file():
+            try:
+                with self.lock:
+                    home_books = [row[0] for row in self._records() if row[0]['category'] == 'books']
+                    items = self.search(topic, only_books=True)['items'][:6]
+                catalog_available = True
+            except (OSError, ValueError):
+                pass
+        web_status = 'need_topic'
+        web_books = []
+        if topic:
+            try:
+                web_books = search_public_books(topic)
+                web_status = 'found' if web_books else 'empty'
+            except BookIsbnLookupError:
+                web_status = 'unavailable'
+        public = _group_public_books(web_books, home_books, catalog_available)
+        known = {item['id'] for item in items}
+        owned_ids = {row['local_id'] for row in public}
+        items = [*items, *(dict(book) for book in home_books if book['id'] in owned_ids - known)][:MAX_RESULTS]
+        notice = ('Napiš téma, autora nebo název knihy.' if not topic else
+                  'Domácí katalog se nepodařilo načíst.' if not catalog_available else
+                  'Domácí katalog k tomuto dotazu nenašel žádnou knihu.' if not items else '')
+        librarian = {'topic': topic, 'web_status': web_status, 'catalog_available': catalog_available,
+                     'public_books': public}
+        sources = [{'reference': i, 'title': book['title'], 'author': book['book_author'],
+                    'year': book['book_publication_year'], 'annotation_excerpt': book['preview']}
+                   for i, book in enumerate(items, 1)]
+        return {'query': topic, 'catalog_count': len(home_books) if catalog_available else None,
+                'items': items, 'count': len(items), 'notice': notice, 'selected_id': '', 'librarian': librarian,
+                'model_context': {**librarian, 'home_books': sources, 'notice': notice}}
 
     def prepare(self, text, previous):
         value = fold(text)

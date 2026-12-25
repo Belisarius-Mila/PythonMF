@@ -33,12 +33,13 @@
     <label>Hledat v naší Knihovně<input id="libraryQuery" maxlength="2000" type="search" placeholder="Například knihy o historii nebo Rakousko"></label>
     <button id="librarySearch" type="button">Hledat v Knihovně</button>
     <p id="libraryStatus" role="status" aria-live="polite"></p><div id="libraryResults" class="library-results"></div>
+    <section id="libraryWeb" hidden aria-labelledby="libraryWebTitle"><h3 id="libraryWebTitle">Veřejné knižní katalogy</h3><p id="libraryWebStatus" role="status"></p><div id="libraryWebResults" class="library-results"></div></section>
     <article id="libraryReader" hidden aria-label="Otevřená položka Knihovny"><h2 id="libraryTitle"></h2><p id="libraryMeta"></p><a id="librarySource" target="_blank" rel="noopener noreferrer" hidden>Původní zdroj</a><div id="libraryVisit" hidden><label>Stav místa<select id="libraryVisitState"><option value="unknown">Neurčeno</option><option value="visited">Navštíveno</option><option value="want_to_visit">Chceme navštívit</option><option value="tip">Tip</option></select></label><button id="libraryVisitSave" type="button">Uložit stav místa</button></div><p id="libraryReadingStatus" role="status"></p><div id="libraryText" class="library-text"></div><button id="libraryMore" type="button" hidden>Načíst další část uloženého textu</button></article>
   </details>
   <div class="composer"><button id="claim" type="button">Převzít psaní zde</button>
     <p id="draftStatus" role="status" aria-live="polite"></p>
     <label>Otázka pro Samanthu<textarea id="input" maxlength="12000" rows="4" readonly placeholder="Piš nebo diktuj. Můžeš hledat v naší Knihovně i na internetu."></textarea></label>
-    <div class="actions"><button id="send" type="button">Odeslat</button><button id="refresh" type="button" class="secondary">Obnovit stav</button></div>
+    <div class="actions"><button id="send" type="button">Odeslat</button><button id="librarianSend" type="button" class="secondary" title="Vyhledá téma, autora nebo název v domácím katalogu i na webu">Zeptat se Knihovníka</button><button id="refresh" type="button" class="secondary">Obnovit stav</button></div>
   </div>
   <details id="recovery" hidden><summary>Text zachovaný na tomto zařízení</summary><pre id="recoveryText"></pre><button id="recover" type="button">Použít zachovaný text</button></details>
 </section>

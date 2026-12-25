@@ -72,6 +72,29 @@ class SharedChatHTTPTests(unittest.TestCase):
         self.assertEqual([r[0] for r in responses],[200,200]);self.assertEqual(len(self.tasks),1)
         self.tasks.pop()();self.assertEqual(sum(c.sent for c in ChatModel.instances),1)
 
+    def test_librarian_send_preserves_role_and_reuses_authenticated_chat_turn(self):
+        host = self.create()
+        token, editor = host['client_token'], 'http-editor-001'
+        self.assertIn('Zeptat se Knihovníka', self.request('/samantha/')[1])
+        state = self.service.execute({'action': 'claim', 'client_token': token, 'editor_id': editor,
+                                      'expected_revision': 0, 'takeover': True})
+        state = self.service.execute({'action': 'draft', 'client_token': token, 'editor_id': editor,
+                                      'expected_revision': state['draft']['revision'], 'text': 'Knihy o Rakousku'})
+        payload = {'action': 'send', 'client_token': token, 'editor_id': editor, 'role': 'librarian',
+                   'expected_revision': state['draft']['revision'], 'client_message_id': state['draft']['client_message_id']}
+        self.assertEqual(self.request(body={**payload, 'role': 'admin'})[0], 400)
+        with patch('app.shared_chat_library.search_public_books', return_value=[]):
+            self.assertEqual(self.request(body=payload)[0], 200)
+            self.assertEqual(self.request(body=payload)[0], 200)
+            self.assertEqual(len(self.tasks), 1)
+            self.tasks.pop()()
+        completed = self.service.status(token, editor)
+        self.assertEqual(completed['submission']['role'], 'librarian')
+        self.assertEqual(completed['submission']['status'], 'completed')
+        self.assertEqual(completed['library']['librarian']['web_status'], 'empty')
+        self.assertEqual(len(completed['library']['items']), 1)
+        self.assertEqual(sum(client.sent for client in ChatModel.instances), 1)
+
     def test_native_browser_timer_receivers_and_debounce(self):
         result=subprocess.run([node_binary(),str(Path(__file__).with_name('shared_chat_browser_timers.test.cjs'))],
             capture_output=True,text=True,timeout=15,check=False)

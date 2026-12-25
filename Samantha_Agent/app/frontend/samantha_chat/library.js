@@ -20,6 +20,31 @@
     }
     el('libraryMore').onclick=()=>{if(!pending&&lastRequest){const r=loaded?{id:loaded.item.id,offset:loaded.next_offset,digest:loaded.sha256}:lastRequest;void read(r.id,r.offset,r.digest);}};
     el('libraryVisitSave').onclick=()=>{if(loaded)act(()=>client.libraryVisitState(loaded.item.id,el('libraryVisitState').value,loaded.item.visit_state));};
+    function renderPublicBooks(view){
+      const panel=el('libraryWeb');
+      if(!panel)return;
+      panel.hidden=!view;
+      const results=el('libraryWebResults');
+      results.replaceChildren();
+      if(!view)return;
+      const messages={need_topic:'Napiš téma, autora nebo název knihy.',unavailable:'Veřejné katalogy se nepodařilo načíst.',empty:'Veřejné katalogy nenašly použitelný výsledek.'};
+      const catalogLabels={home:'V domácím katalogu',check:'Shoda názvu k ověření',unmatched:'V domácím katalogu bez shody',unknown:'Domácí dostupnost neověřena'};
+      el('libraryWebStatus').textContent=messages[view.web_status]||'';
+      for(const book of view.public_books||[]){
+        const url=safeSource(book.url);
+        if(!url)continue;
+        const card=doc.createElement('article');card.className='library-card';
+        const title=doc.createElement('h3');title.textContent=book.title;card.appendChild(title);
+        const meta=doc.createElement('p');meta.textContent=[book.author,book.year,catalogLabels[book.catalog_status]].filter(Boolean).join(' · ');card.appendChild(meta);
+        const link=doc.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+        link.textContent=book.source;card.appendChild(link);
+        if(book.local_id){
+          const button=doc.createElement('button');button.type='button';button.textContent='Otevřít domácí záznam';
+          button.onclick=()=>act(()=>client.libraryOpen(book.local_id));card.appendChild(button);
+        }
+        results.appendChild(card);
+      }
+    }
     function render(c){
       const view=c.state?.library||{},next=JSON.stringify([c.token,c.state?.room_id,view]);
       el('librarySearch').disabled=!c.online||c.busy||Boolean(c.state?.busy);
@@ -27,6 +52,7 @@
       fingerprint=next;epoch++;loaded=null;lastRequest=null;pending=false;el('libraryResults').replaceChildren();
       el('libraryText').textContent='';el('libraryReadingStatus').textContent='';el('libraryReader').hidden=true;el('librarySource').hidden=true;el('libraryMore').hidden=true;el('libraryVisit').hidden=true;
       el('libraryStatus').textContent=view.notice||(view.items?`${view.count} výsledků z ${view.catalog_count} položek; zobrazeno ${view.items.length}.`:'Zeptej se Samanthy na vlastní Knihovnu nebo napiš hledaný výraz.');
+      renderPublicBooks(view.librarian);
       if(!c.state)return;
       if(view.revision)el('libraryPanel').open=true;
       (view.items||[]).forEach((item,index)=>{

@@ -6,6 +6,7 @@ from unittest.mock import patch
 from concurrent.futures import ThreadPoolExecutor
 
 from app.article_archive import archive_book_entry, archive_text_entry, update_article
+from app.book_isbn_lookup import BookIsbnLookupError
 from app.shared_chat import SharedChat, ChatError
 from app.shared_chat_library import LibraryReader, PAGE_CHARS, save_reference
 from tests.test_shared_chat import fixture_hub, ChatModel
@@ -44,6 +45,30 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual({r['id'] for r in all_types['items']}, {self.book['id'], self.place['id']})
         self.assertEqual(self.reader.search('recepty v knihovně')['count'], 1)
         self.assertEqual(self.reader.search('knihy o neexistujicimtematu')['count'], 0)
+
+    def test_librarian_matches_catalog_by_isbn_or_title_author_and_preserves_known_sources(self):
+        book = archive_book_entry(title='Jiné domácí vydání', author='Příklad Autor',
+            summary='Domácí podklady o Rakousku.', isbn='8071064912', location='Syntetická police',
+            archive_root=self.root)['item']
+        base = {'description': '', 'year': '', 'source': 'Knihovny.cz', 'url': 'https://www.knihovny.cz/Record/example', 'isbns': []}
+        public = [{**base, 'title': 'Dějiny Evropy', 'author': 'Autorka, Syntetická'},
+                  {**base, 'title': 'Stejné vydání', 'author': 'Příklad Autor', 'isbns': ['9788071064916']},
+                  {**base, 'title': 'Dějiny Evropy', 'author': 'Jiná osoba'},
+                  {**base, 'title': 'Nová kniha', 'author': 'Jiná osoba'}]
+        with patch('app.shared_chat_library.search_public_books', return_value=public) as search:
+            packet = self.reader.prepare_librarian('Najdi mi knihy o Rakousku. Co máme doma?')
+        search.assert_called_once_with('Rakousku')
+        self.assertEqual({row['id'] for row in packet['items']}, {self.book['id'], book['id']})
+        results = packet['librarian']['public_books']
+        self.assertEqual([row['catalog_status'] for row in results], ['home', 'home', 'check', 'unmatched'])
+        self.assertEqual(results[1]['local_id'], book['id'])
+        self.assertNotIn('Police B', json.dumps(packet['model_context']))
+
+    def test_librarian_can_search_home_catalog_when_the_web_is_unavailable(self):
+        with patch('app.shared_chat_library.search_public_books', side_effect=BookIsbnLookupError('offline')):
+            packet = self.reader.prepare_librarian('Knihy o Rakousku')
+        self.assertEqual(packet['librarian']['web_status'], 'unavailable')
+        self.assertEqual([item['id'] for item in packet['items']], [self.book['id']])
 
     def test_place_state_defaults_to_unknown_and_refuses_stale_or_non_place_updates(self):
         item_id = self.place['id']

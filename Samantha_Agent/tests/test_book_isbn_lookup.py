@@ -21,6 +21,7 @@ from app.book_isbn_lookup import (
     create_book_isbn_tls_context,
     isbn10_to_isbn13,
     lookup_book_by_isbn,
+    search_public_books,
 )
 
 
@@ -39,6 +40,33 @@ class FakeResponse:
 
 
 class BookIsbnLookupTests(unittest.TestCase):
+    def test_public_topic_search_filters_media_and_returns_original_sources(self):
+        def opener(request, **_kwargs):
+            self.assertIn('lookfor=historie', request.full_url)
+            payload = {"status": "OK", "records": [
+                {"id": "example.audio", "title": "Zvukový záznam", "formats": ["0/AUDIO/"]},
+                {"id": "example.book", "title": "Historie", "formats": ["0/BOOKS/"],
+                 "isbns": ["978-80-7422-105-7"], "summary": ["Obsah z katalogu"],
+                 "authors": {"primary": {"Příklad Autor, 1931-2016": []}}},
+            ]}
+            return FakeResponse(json.dumps(payload).encode())
+        results = search_public_books('historie', opener=opener)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]['author'], 'Příklad Autor')
+        self.assertEqual(results[0]['description'], 'Obsah z katalogu')
+        self.assertEqual(results[0]['url'], 'https://www.knihovny.cz/Record/example.book')
+
+    def test_public_topic_search_uses_fallback_when_first_catalog_is_offline(self):
+        calls = []
+        def opener(request, **_kwargs):
+            calls.append(urllib.parse.urlsplit(request.full_url).hostname)
+            if len(calls) == 1:
+                raise TimeoutError('synthetic timeout')
+            return FakeResponse(b'{"docs":[{"title":"A Book","key":"/works/OL12W","author_name":["Writer"]}]}')
+        results = search_public_books('history', opener=opener)
+        self.assertEqual(calls, ['www.knihovny.cz', 'openlibrary.org'])
+        self.assertEqual(results[0]['url'], 'https://openlibrary.org/works/OL12W')
+
     def test_conspectus_groups_stay_bound_to_their_marc_field(self):
         from app.book_taxonomy import record_classification
         def field(code, name, number="", scheme="Konspekt"):

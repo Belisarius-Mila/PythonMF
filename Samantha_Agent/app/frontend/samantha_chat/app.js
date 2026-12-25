@@ -123,12 +123,16 @@
       this.flushPromise=request;
       return request.then(result=>{this.flushPromise=null;this.scheduleDraft();return result;},error=>{this.flushPromise=null;throw error;});
     }
-    async send(){
+    async send(role=''){
       if(!this.pending)await this.flush();
       return this.enqueue(async()=>{
         if(this.dirty&&!this.pending)throw new Error('Nejprve dokonči přenos rozepsaného textu.');
         let request=this.pending;
-        if(!request){request={action:'send',room_id:this.state.room_id,expected_revision:this.state.draft.revision,client_message_id:this.state.draft.client_message_id};this.tabStorage.setItem('samantha-chat-pending',JSON.stringify(request));this.pending=request;}
+        if(!request){
+          request={action:'send',room_id:this.state.room_id,expected_revision:this.state.draft.revision,client_message_id:this.state.draft.client_message_id};
+          if(role)request.role=role;
+          this.tabStorage.setItem('samantha-chat-pending',JSON.stringify(request));this.pending=request;
+        }
         if(request.room_id!==this.state.room_id)throw new Error('Předchozí zpráva patří jinému rozhovoru.');
         const {room_id,...payload}=request;void room_id;
         this.apply(await this.api(payload));this.error='';this.scheduleDraft();
@@ -166,8 +170,9 @@
       if(el('input').value!==c.text)el('input').value=c.text;
       el('claim').textContent=draft.can_edit?'Klávesnice / diktování':'Převzít psaní zde';el('claim').disabled=c.busy||!c.online;el('send').disabled=c.busy||!c.online||(!c.pending&&(c.state.busy||(!c.text.trim()&&!c.dirty)));
       el('send').textContent=c.pending?'Ověřit odeslání':'Odeslat';
+      if(el('librarianSend'))el('librarianSend').disabled=el('send').disabled||Boolean(c.pending);
       const status=c.state.submission?.status;
-      el('work').textContent=status==='pending'?'Samantha odpovídá…':status==='delivery_unknown'?'Dokončení předchozí zprávy není ověřené. Obnov stav; novou kopii neodesílej.':status==='not_sent'?'Zpráva nebyla odeslaná. Text je zachovaný; můžeš ji odeslat znovu.':'';
+      el('work').textContent=status==='pending'?(c.state.submission.role==='librarian'?'Knihovník hledá a připravuje odpověď…':'Samantha odpovídá…'):status==='delivery_unknown'?'Dokončení předchozí zprávy není ověřené. Obnov stav; novou kopii neodesílej.':status==='not_sent'?'Zpráva nebyla odeslaná. Text je zachovaný; můžeš ji odeslat znovu.':'';
       el('recovery').hidden=!c.recovery||c.recovery.room_id!==c.state.room_id||c.recovery.text===draft.text;
       el('recoveryText').textContent=c.recovery?.text||'';
       const next=JSON.stringify(c.state.messages);
@@ -213,6 +218,7 @@
     el('input').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'&&!event.isComposing&&!el('send').disabled){event.preventDefault();act(()=>client.send());}});
     el('send').addEventListener('pointerdown',event=>{if(doc.activeElement===el('input'))event.preventDefault();});
     el('send').onclick=()=>act(()=>client.send());el('refresh').onclick=()=>act(()=>client.refresh());
+    if(el('librarianSend'))el('librarianSend').onclick=()=>act(()=>client.send('librarian'));
     el('recover').onclick=()=>act(()=>client.restore());el('disconnect').onclick=()=>client.disconnect();
     client.stopPolling=startPolling(client,doc,root);return client;
   }

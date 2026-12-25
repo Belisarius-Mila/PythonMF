@@ -1,5 +1,13 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-25 20:41 CET — Knihovník ve společném chatu Cockpitu
+
+Přidaná čtecí role ve stávajícím chatu. Živý místní dotaz přes prohlížeč
+ověřil domácí i veřejné zdroje, porovnání titulů a dokončenou odpověď modelu.
+Podrobnosti v `technical/shared_chat.md`. Provozní vydání vyžaduje potvrdit
+čekající balíček. Zdravotní poradce následuje po přejímce Knihovníka.
+
+
 ## 2026-12-17 09:29 CET — Pošta Samanthy, nasazená oprava přeposílání a čištění skenů
 
 Míla schválil nasazení celého čekajícího balíčku. Oprava 3c16bf9a běží
