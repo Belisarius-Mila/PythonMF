@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-27 — Trvalý profil Zdraví
+
+Přidáno oddělené ukládání profilů a načtení věku z rodinného kalendáře.
+Lékárník posuzuje celý aktivní inventář a může vrátit konkrétní přípravek
+s podmínkou ověření domácího balení. Podrobnosti jsou v `projects/samantha_health.md`.
+
 ## 2026-12-27 — Oprava Knihovníka
 
 Dotazy na detektivky reprodukovaly příměs odborných článků v živém

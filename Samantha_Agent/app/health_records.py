@@ -19,6 +19,7 @@ import unicodedata
 from PIL import Image, ImageOps
 
 from app.documents.vault import extract_text, safe_filename
+from app.family_calendar import age_on_date, load_family_people
 
 
 PROFILES = {"mila": "Míla", "jana": "Jana"}
@@ -28,6 +29,12 @@ MAX_TEXT_CHARS = 100_000
 _IMAGE_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "HEIF": ".heic"}
 _MEDIA_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".heic": "image/heic", ".pdf": "application/pdf"}
 _OCR_SLOT = threading.BoundedSemaphore()
+_ADVICE_PROFILE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS advice_profiles (
+    profile TEXT PRIMARY KEY, birth_date TEXT NOT NULL, person_id TEXT NOT NULL,
+    medication TEXT NOT NULL, risks TEXT NOT NULL
+)
+"""
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS reports (
     id INTEGER PRIMARY KEY,
@@ -199,6 +206,46 @@ class HealthArchive:
         connection = sqlite3.connect(location, uri=True)
         connection.row_factory = sqlite3.Row
         return connection
+
+    def advisor_profile(self, profile: str, *, changes: dict | None = None) -> dict:
+        require_profile(profile)
+        today = date.today()
+        names = {"míla", "miloslav"} if profile == "mila" else {"jana"}
+        people = {item.person_id: item for item in load_family_people()
+                  if item.active and item.birth_date and item.display_name.casefold() in names}
+        data = dict.fromkeys(("birth_date", "person_id", "medication", "risks"), "")
+        if changes is not None:
+            for key, value in changes.items():
+                if key not in data or not isinstance(value, str) or len(value) > 1000 or "\0" in value:
+                    raise ValueError("Neplatný údaj zdravotního profilu.")
+                data[key] = value.strip()
+            if data["birth_date"] and (not re.fullmatch(r"\d{4}-\d{2}-\d{2}", data["birth_date"])
+                                       or not _valid_date(data["birth_date"])
+                                       or not 0 <= age_on_date(date.fromisoformat(data["birth_date"]), today) <= 125):
+                raise ValueError("Zadej platné datum narození.")
+            if data["person_id"] and data["person_id"] not in people:
+                raise ValueError("Vybranou osobu v kalendáři nelze ověřit.")
+            with closing(self._open(write=True)) as connection, connection:
+                connection.executescript(_SCHEMA)
+                connection.execute(_ADVICE_PROFILE_SCHEMA)
+                connection.execute(
+                    """INSERT INTO advice_profiles VALUES(?,?,?,?,?) ON CONFLICT(profile) DO UPDATE SET
+                       birth_date=excluded.birth_date, person_id=excluded.person_id,
+                       medication=excluded.medication, risks=excluded.risks""", (profile, *data.values()))
+        elif self.path.is_file():
+            with closing(self._open()) as connection:
+                if connection.execute("SELECT 1 FROM sqlite_master WHERE name='advice_profiles'").fetchone():
+                    row = connection.execute("SELECT * FROM advice_profiles WHERE profile=?", (profile,)).fetchone()
+                    if row:
+                        data.update({key: row[key] for key in data})
+        person = people.get(data["person_id"])
+        if not data["person_id"] and len(people) == 1:
+            person = next(iter(people.values()))
+        birth = date.fromisoformat(data["birth_date"]) if data["birth_date"] else person.birth_date if person else None
+        return {**data, "age": age_on_date(birth, today) if birth else None,
+                "age_source": "profile" if data["birth_date"] else "calendar" if person else "",
+                "calendar_choices": [{"id": item.person_id, "label": " · ".join(filter(None, (item.display_name, item.relation)))}
+                                     for item in people.values()]}
 
     def store(self, *, profile: str, original: bytes, filename: str,
               title: str, exam_date: str, transcript: str) -> dict:

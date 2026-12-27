@@ -214,8 +214,34 @@ class HealthRecordsHttpTests(unittest.TestCase):
         self.assertFalse(self.archive_path.exists())
 
 
+    def test_advice_profile_reuses_calendar_age_and_persists_each_person(self):
+        from datetime import date
+        people = [
+            SimpleNamespace(person_id="m", display_name="Miloslav", relation="", active=True, birth_date=date(1965, 1, 1)),
+            SimpleNamespace(person_id="j1", display_name="Jana", relation="Cvičná první", active=True, birth_date=date(1964, 1, 1)),
+            SimpleNamespace(person_id="j2", display_name="Jana", relation="Cvičná druhá", active=True, birth_date=date(1944, 1, 1)),
+        ]
+        with patch("app.health_records.load_family_people", return_value=people):
+            mila = json.loads(self.call("advice/profile?profile=mila")[2])
+            self.assertEqual(mila["age_source"], "calendar")
+            jana = json.loads(self.call("advice/profile?profile=jana")[2])
+            self.assertIsNone(jana["age"])
+            self.assertEqual(len(jana["calendar_choices"]), 2)
+            self.assertEqual(self.call("advice/profile", {"profile": "jana", "person_id": "m"})[0], 400)
+            self.assertEqual(self.call("advice/profile", {"profile": "jana", "person_id": "j1",
+                             "medication": "Cvičné údaje", "risks": "Žádné"})[0], 200)
+            jana = json.loads(self.call("advice/profile?profile=jana")[2])
+            self.assertEqual(jana["age_source"], "calendar")
+            self.assertEqual(jana["medication"], "Cvičné údaje")
+            self.assertEqual(json.loads(self.call("advice/profile?profile=mila")[2])["medication"], "")
+            self.assertEqual(json.loads(self.call("search?profile=jana")[2])["records"], [])
+
+
 class HealthAdvisorMedicineTests(unittest.TestCase):
     class Archive:
+        def advisor_profile(self, profile):
+            return {"age": None, "medication": "", "risks": ""}
+
         def advice_sources(self, profile, question, record_id):
             return [{"id": 8, "title": "Nepřiložená zpráva", "exam_date": "", "excerpt": "Neodeslat."}]
 
@@ -223,15 +249,15 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         baseline = {"nazev": "Cvičné balení", "ucinna_latka": "Cvičná látka", "forma": "tablety",
                     "sila": "500 mg", "pro_koho": "", "nevhodne_pro_koho": "", "umisteni": "",
                     "expirace": "", "nutno_overit": "ano", "stav_obalu": "KRABICKA_FOTO", "zdroj": "",
-                    "PIL_Source": "SÚKL · kód 0012345", "PIL_Match_Status": "overeno_sukl_dlp_pil"}
+                    "PIL_Source": "SÚKL · kód 0012345", "PIL_Match_Status": "overeno_sukl_dlp_pil", "pouziti": ""}
         cases = ({}, {"expirace": "2000-01-31"}, {"stav_obalu": "ZBYTKY_BEZ_KRABICKY"},
                  {"pro_koho": "Jana"}, {"PIL_Match_Status": "nejista_varianta_sukl"})
-        rows = [SimpleNamespace(lek=SimpleNamespace(**(baseline | change))) for change in cases]
-        with patch("app.health_advisor.search_domaci_leky_records", return_value=rows):
+        rows = [SimpleNamespace(**(baseline | change)) for change in cases]
+        with patch("app.health_advisor.load_active_domaci_leky", return_value=rows * 3):
             items, ready = _stock("Cvičný dotaz", "mila")
         self.assertTrue(ready)
         self.assertEqual(items[0]["expiry_state"], "unknown")
-        self.assertEqual([item["can_confirm_package"] for item in items], [True, False, False, False, False])
+        self.assertEqual([item["can_confirm_package"] for item in items], [True, False, False, False, False] * 3)
 
     def test_medicine_requires_package_details_and_keeps_recommendations_bounded(self):
         for urgency, kind, expected in (("self_care", "home", "home"), ("self_care", "pharmacy", "pharmacy"),
@@ -240,7 +266,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
             with self.subTest(urgency=urgency, kind=kind):
                 requests = []
                 candidate = {"kind": kind, "stock_ref": "L1", "name": "Zkušební", "strength": "500 mg", "code": "0012345"}
-                stock = {"ref": "L1", "location": "Zásuvka", "can_confirm_package": True}
+                stock = {"ref": "L1", "location": "Zásuvka", "can_confirm_package": True, "sukl_code": "0012345"}
 
                 def model(prompt, schema, evidence):
                     requests.append(evidence)
@@ -274,11 +300,40 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                     self.assertNotIn("leaflet", result["medicines"][0])
                     self.assertNotIn("location", requests[1]["possible_products"][0])
                 for missing in ({"medication": "Nevím"}, {"age": 16}, {}):
-                    if not missing and kind != "home":
+                    if not missing and expected != "home":
                         continue
                     preview = advisor.prepare(self.Archive(), "mila", {**inputs, **missing})
                     result = advisor.start("mila", preview["review_id"], [], [], confirmed=True)
-                    self.assertEqual(result["medicines"], [])
+                    if missing:
+                        self.assertEqual(result["medicines"], [])
+                    else:
+                        self.assertTrue(result["medicines"][0]["verify_package"])
+
+    def test_explicit_medicine_question_can_be_referred_to_pharmacist_for_candidates(self):
+        from app.health_advisor import SELECTION, VERIFICATION
+        roles = []
+
+        def model(prompt, schema, evidence):
+            roles.append(schema)
+            if schema is ASSESSMENT:
+                return assessment("self_care", [])
+            if schema is SELECTION:
+                self.assertEqual(evidence["allowed_candidate_kinds"], ["home", "pharmacy"])
+                return {"candidates": [{"kind": "pharmacy", "stock_ref": "", "name": "Cvičný",
+                                        "strength": "500 mg", "form": "tablety", "code": ""}]}
+            return {"options": [{"kind": "pharmacy", "code": "0012345", "suitable_to_discuss": True,
+                                "reason": "Důvod z letáku.", "caution": "Ověř vhodnost s lékárníkem."}]}
+
+        def product(proposal, home_item):
+            return {**proposal, "code": "0012345", "leaflet": "Cvičná příbalová informace."}
+
+        advisor = HealthAdvisor(model=model, inventory=lambda *args: ([], True), product=product,
+                                launcher=lambda work: work())
+        prepared = advisor.prepare(self.Archive(), "mila", {
+            "question": "Je na mírné potíže vhodný nějaký lék?", "age": 46, "medication": "Žádné", "risks": "Žádná"})
+        result = advisor.start("mila", prepared["review_id"], [], [], confirmed=True)
+        self.assertEqual(roles, [ASSESSMENT, SELECTION, VERIFICATION])
+        self.assertEqual([item["kind"] for item in result["medicines"]], ["pharmacy"])
 
     def test_sukl_registration_strength_and_leaflet_all_gate_option(self):
         class Response(BytesIO):

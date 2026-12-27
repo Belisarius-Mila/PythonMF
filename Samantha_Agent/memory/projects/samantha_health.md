@@ -30,3 +30,18 @@ názvu a vyhledáním po přejmenování. Originál se po přejmenování shoduj
 - Konkrétní léčivo vyžaduje údaje o věku, současných lécích, alergiích a omezeních. Domácí balení musí mít existující vazbu na kód SÚKL a uživatel ověřuje obal, identitu a expiraci. Registrace, způsob výdeje a příbalová informace se načítají ze SÚKL v okamžiku dotazu. Samostatný modelový krok Lékárníka posoudí indikaci, omezení a možné interakce. Předpisová možnost se zobrazuje k posouzení lékařem. Odpověď neobsahuje doporučené dávkování.
 - Stavy dotazu jsou dočasné. Po přerušení čekání lze ověřit původní výsledek bez dalšího volání modelu. Produkční přejímka na Macu a pravidelná záloha archivu zůstávají otevřené.
 - Místní Edge se skutečným App Serverem ověřil odpověď z potvrzené cvičné zprávy, oddělení profilů a okamžitou odezvu bez modelu na naléhavý dotaz. Živé kontroly SÚKL potvrdily načtení registrovaných variant pro domácí, volně prodejný i předpisový režim. Ověření vhodnosti jednotlivých typů a odmítnutí nesprávné lékové formy pokrývají cílené testy. Do živé modelové zkoušky vstoupila jen cvičná zpráva.
+
+## Trvalý profil a domácí lékárna
+
+Zdraví ukládá současné léky a alergie zvlášť pro každý profil do místní
+databáze. Věk počítá z jednoznačné vazby na rodinný kalendář nebo
+z data uloženého v profilu. Při shodě více osob vyžaduje jednorázový
+výběr. Profil lze otevřít a upravit přímo v poradci.
+
+Oba modelové kroky dostávají úplný aktivní inventář bez umístění balení.
+Lékárník ověřuje konkrétní kandidáty podle registrace, způsobu výdeje
+a příbalové informace SÚKL. U domácího balení lze zobrazit podmíněnou
+možnost s požadavkem na kontrolu obalu, síly a expirace. U vhodné samoléčby
+může poradce navrhnout i volně prodejnou možnost z lékárny.
+Pokud zdravotní poradce při výslovném dotazu na lék nepředá použitelný
+návrh, může vhodné možnosti přímo vyhledat Lékárník a následně je ověřit.

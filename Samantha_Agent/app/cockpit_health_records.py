@@ -43,8 +43,8 @@ def _original(payload):
 
 def health_records_route(parsed, handler, *, method="GET"):
     get_routes = {"/health-records/", "/health-records/advisor.js", _BASE + "search",
-                  _BASE + "detail", _BASE + "original", _BASE + "advice/status"}
-    post_routes = {_BASE + suffix for suffix in ("inspect", "save", "rename", "advice/prepare", "advice/start")}
+                  _BASE + "detail", _BASE + "original", _BASE + "advice/status", _BASE + "advice/profile"}
+    post_routes = {_BASE + suffix for suffix in ("inspect", "save", "rename", "advice/prepare", "advice/start", "advice/profile")}
     if parsed.path not in (get_routes if method == "GET" else post_routes):
         return False
     if not _local_client(handler):
@@ -68,6 +68,10 @@ def health_records_route(parsed, handler, *, method="GET"):
         if method == "POST":
             payload = handler.read_json()
             profile = require_profile(_text(payload, "profile"))
+            if parsed.path == _BASE + "advice/profile":
+                handler.respond_json(archive.advisor_profile(profile, changes={
+                    key: _text(payload, key) for key in ("birth_date", "person_id", "medication", "risks")}))
+                return True
             if parsed.path == _BASE + "advice/prepare":
                 handler.respond_json(ADVISOR.prepare(archive, profile, payload))
                 return True
@@ -97,6 +101,9 @@ def health_records_route(parsed, handler, *, method="GET"):
             return True
         params = {key: values[0] for key, values in parse_qs(parsed.query).items()}
         profile = require_profile(params.get("profile", ""))
+        if parsed.path == _BASE + "advice/profile":
+            handler.respond_json(archive.advisor_profile(profile))
+            return True
         if parsed.path == _BASE + "advice/status":
             handler.respond_json(ADVISOR.status(profile, params.get("review_id", "")))
             return True

@@ -80,10 +80,8 @@ def verified_product(candidate, home_item=None, *, opener=None):
     form = candidate.get("form", "")
     if kind == "home":
         codes = [home_item["sukl_code"]] if home_item else []
-    elif re.fullmatch(r"[0-9]{7}", candidate["code"]):
-        codes = [candidate["code"]]
     else:
-        codes = exact_product_codes(candidate["name"], candidate["strength"], form, dispensing=dispensing)
+        codes = _catalog_codes(candidate, form, dispensing)
     for code in codes:
         if not re.fullmatch(r"[0-9]{7}", code):
             continue
@@ -113,3 +111,12 @@ def verified_product(candidate, home_item=None, *, opener=None):
                 "location": home_item.get("location", "") if home_item else "",
                 "restriction": home_item.get("restriction", "") if home_item else ""}
     return None
+
+
+def _catalog_codes(candidate, form, dispensing):
+    proposed = candidate["code"]
+    if re.fullmatch(r"[0-9]{7}", proposed):
+        yield proposed
+    for code in exact_product_codes(candidate["name"], candidate["strength"], form, dispensing=dispensing):
+        if code != proposed:
+            yield code

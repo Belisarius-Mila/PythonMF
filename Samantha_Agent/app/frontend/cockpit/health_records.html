@@ -52,27 +52,31 @@
   <section id="health-advisor" aria-labelledby="advisor-heading">
     <h2 id="advisor-heading">Zdravotní poradce</h2>
     <p>Popiš potíže nebo se zeptej na výsledky a prevenci. Při akutním ohrožení v ČR volej <a href="tel:155">155</a>.</p>
+    <details id="advice-medical-details">
+      <summary>Upravit zdravotní profil</summary>
+      <form id="advice-profile-form" class="advice-detail">
+        <p id="advice-profile-age"></p>
+        <label id="advice-calendar-row" hidden>Osoba z rodinného kalendáře<select id="advice-person"></select></label>
+        <label>Datum narození, pokud chybí v kalendáři<input id="advice-birth" type="date"></label>
+        <label>Co aktuálně užíváš, včetně volně prodejných léků a doplňků<textarea id="advice-medication" maxlength="1000"></textarea></label>
+        <label>Alergie, důležitá onemocnění a další omezení<textarea id="advice-risks" maxlength="1000"></textarea></label>
+        <p>Pokud žádné nemáš, napiš „žádné“. Profil můžeš kdykoli upravit.</p>
+        <button id="advice-profile-save" type="submit" disabled>Uložit zdravotní profil</button>
+        <p id="advice-profile-status" role="status"></p>
+      </form>
+    </details>
     <div id="advice-answers" aria-live="polite"></div>
     <form id="advice-form">
       <fieldset id="advice-fields">
         <label>Dotaz pro vybraný profil<textarea id="advice-question" maxlength="1600" required></textarea></label>
         <p id="advice-selected" hidden></p>
-        <details id="advice-medical-details">
-          <summary>Věk, aktuální léky a alergie pro návrh léku</summary>
-          <div class="advice-detail">
-            <label>Věk v letech<input id="advice-age" type="number" min="1" max="125"></label>
-            <label>Co aktuálně užíváš, včetně volně prodejných léků a doplňků<textarea id="advice-medication" maxlength="1000"></textarea></label>
-            <label>Alergie, důležitá onemocnění a další omezení<textarea id="advice-risks" maxlength="1000"></textarea></label>
-            <p>Pokud žádné nemáš, napiš „žádné“. Pokud si nejsi jistý, uveď to.</p>
-          </div>
-        </details>
         <button id="advice-prepare" type="submit" class="primary">Připravit dotaz</button>
       </fieldset>
     </form>
     <p id="advice-status" role="status"></p>
     <div id="advice-review" hidden>
       <h3>Podklady k dotazu</h3>
-      <p>Poradce OpenAI obdrží dotaz, poslední otázky a stručné odpovědi z tohoto rozhovoru, doplněné údaje, shody z lékárny a jen úryvky zpráv, které vybereš.</p>
+      <p>Poradce OpenAI obdrží dotaz, stručný kontext, údaje vybraného profilu, inventář lékárny a jen úryvky zpráv, které vybereš.</p>
       <div id="advice-reports"></div>
       <div id="advice-stock"></div>
       <div class="row">

@@ -61,6 +61,7 @@
       add(message, 'h4', medicineTitles[medicine.kind]);
       add(message, 'p', [medicine.name, medicine.strength, medicine.package].filter(Boolean).join(' · '));
       if (medicine.location) add(message, 'p', 'Umístění v lékárně — ' + medicine.location);
+      if (medicine.verify_package) add(message, 'p', 'Před použitím ověř původní obal, název, sílu a expiraci.');
       add(message, 'p', medicine.reason);
       add(message, 'p', medicine.caution);
       linkedSource(message, 'Příbalová informace · SÚKL', medicine.source);
@@ -88,6 +89,60 @@
     const question = element('question');
     const form = element('form');
     const review = element('review');
+    const profileEditor = element('medical-details');
+    const profileSave = element('profile-save');
+    let profileVersion = 0;
+    function showProfile(data) {
+      element('birth').value = data.birth_date;
+      element('medication').value = data.medication;
+      element('risks').value = data.risks;
+      element('profile-age').textContent = data.age === null ? 'Věk zatím není známý.'
+        : 'Věk ' + data.age + ' let' + (data.age_source === 'calendar' ? ' podle rodinného kalendáře.' : '.');
+      const select = element('person');
+      select.replaceChildren();
+      add(select, 'option', 'Automatické přiřazení nebo vlastní datum').value = '';
+      for (const person of data.calendar_choices) add(select, 'option', person.label).value = person.id;
+      select.value = data.person_id;
+      element('calendar-row').hidden = data.calendar_choices.length < 2 && !data.person_id;
+      profileSave.disabled = false;
+    }
+
+    profileEditor.addEventListener('toggle', async () => {
+      if (!profileEditor.open) return;
+      const version = ++profileVersion;
+      profileSave.disabled = true;
+      element('profile-form').reset();
+      element('profile-age').textContent = '';
+      element('profile-status').textContent = 'Načítám profil.';
+      try {
+        const data = await request('advice/profile?' + new URLSearchParams({profile: profile.value}));
+        if (version !== profileVersion) return;
+        showProfile(data);
+        element('profile-status').textContent = '';
+      } catch (error) {
+        if (version === profileVersion) element('profile-status').textContent = error.message;
+      }
+    });
+
+    element('profile-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (profileSave.disabled) return;
+      profileSave.disabled = true;
+      const version = profileVersion;
+      try {
+        const data = await request('advice/profile', {
+          birth_date: element('birth').value, person_id: element('person').value,
+          medication: element('medication').value, risks: element('risks').value,
+        });
+        if (version !== profileVersion) return;
+        showProfile(data);
+        element('profile-status').textContent = 'Profil je uložený.';
+      } catch (error) {
+        if (version !== profileVersion) return;
+        profileSave.disabled = false;
+        element('profile-status').textContent = error.message;
+      }
+    });
     const state = () => {
       if (!chats.has(profile.value)) chats.set(profile.value, {turns: [], stage: '', status: ''});
       return chats.get(profile.value);
@@ -105,17 +160,18 @@
         checkbox(reports, report.id, label, chat.record?.id === report.id);
         add(reports, 'blockquote', report.excerpt);
       }
-      add(stock, 'p', !chat.snapshot.pharmacy_ready ? 'Domácí lékárna není dostupná.'
-        : chat.snapshot.stock.length ? 'Možné shody z domácí lékárny' : 'V domácí lékárně nejsou odpovídající položky.');
+      const inventory = add(stock, 'details');
+      add(inventory, 'summary', !chat.snapshot.pharmacy_ready ? 'Domácí lékárna není dostupná.'
+        : 'Domácí lékárna · ' + chat.snapshot.stock.length + ' položek');
       for (const item of chat.snapshot.stock) {
         const expiry = item.expiry_state === 'expired' ? 'prošlé' : item.expiry_state === 'valid' ? item.expiry : 'chybí ověřená expirace';
-        add(stock, 'p', [item.name, item.strength, item.form, expiry].filter(Boolean).join(' · '));
+        add(inventory, 'p', [item.name, item.strength, item.form, expiry].filter(Boolean).join(' · '));
         if (item.can_confirm_package) {
-          checkbox(stock, item.ref, 'Mám původní balení a ověřil jsem název, sílu, expiraci a kód SÚKL ' + item.sukl_code + '.');
+          checkbox(inventory, item.ref, 'Mám původní balení a ověřil jsem název, sílu, expiraci a kód SÚKL ' + item.sukl_code + '.');
         }
       }
       if (!chat.snapshot.medication_context_complete) {
-        add(stock, 'p', 'Pro konkrétní návrh léku doplň věk, aktuální léky a důležitá omezení.');
+        add(stock, 'p', 'Pokud chceš návrh léku, doplň chybějící údaje v části Upravit zdravotní profil.');
       }
     }
 
@@ -160,8 +216,6 @@
         const response = await request('advice/prepare', {
           question: chat.question, record_id: chat.record?.id ?? null,
           history: chat.turns.slice(-3).map(turn => [turn.question.slice(0, 800), turn.answer.summary].join('\n')),
-          age: element('age').value ? Number(element('age').value) : null,
-          medication: element('medication').value, risks: element('risks').value,
         });
         if (response.state === 'done') {
           result(chat, response);
@@ -239,6 +293,10 @@
       question.focus();
     });
     profile.addEventListener('change', () => {
+      profileVersion++;
+      profileEditor.open = false;
+      profileSave.disabled = true;
+      element('profile-form').reset();
       form.reset();
       question.value = state().stage ? state().question : '';
       draw(state(), true);

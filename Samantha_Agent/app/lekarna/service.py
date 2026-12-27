@@ -52,6 +52,10 @@ def load_domaci_leky(csv_path: Path = DEFAULT_DOMACI_LEKY_CSV) -> list[DomaciLek
         ]
 
 
+def load_active_domaci_leky() -> list[DomaciLek]:
+    return [lek for lek in load_domaci_leky() if not _is_retired(lek)]
+
+
 def search_domaci_leky_records(
     query: str,
     csv_path: Path = DEFAULT_DOMACI_LEKY_CSV,

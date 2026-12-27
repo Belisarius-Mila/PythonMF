@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Zdraví 2026-12-27 — profily a inventář
+
+Zdravotní profil je trvalý pro vybranou osobu. Přejímka po vydání ověří
+načtení věku, jednorázové přiřazení při více shodách, oddělené uložení
+léků a alergií a ověření domácích i volně prodejných přípravků v SÚKL.
+
 ## Knihovna 2026-12-27 — žánrové hledání a čtečka
 
 Místní oprava omezuje detektivky na knižní shody a dává fokus otevřené
