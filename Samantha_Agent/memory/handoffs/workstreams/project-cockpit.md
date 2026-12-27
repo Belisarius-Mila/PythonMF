@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-27 — Oprava Knihovníka
+
+Dotazy na detektivky reprodukovaly příměs odborných článků v živém
+katalogu. Místní oprava omezuje žánrový dotaz na knihy a po Otevřít
+posune zobrazení na čtečku. Podrobnosti jsou v `technical/shared_chat.md`.
+
 ## 2026-12-27 — Zdravotní poradce přímo ve Zdraví
 
 Místní průchod připraví vybrané úryvky a shody z domácí lékárny, po

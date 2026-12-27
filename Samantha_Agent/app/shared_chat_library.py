@@ -22,6 +22,8 @@ MAX_RESULTS = 12
 PAGE_CHARS = 20000
 CONTEXT_CHARS = 120000
 ARTICLE_CATEGORIES = frozenset(CATEGORY_LABELS) - {"books", "recipes", "travel_places"}
+CRIME_FICTION = re.compile(r'\b(?:detektiv(?:k\w*|n\w*)|krimi)\b', re.IGNORECASE)
+CRIME_FICTION_MATCH = re.compile(r'\b(?:detektiv\w*|krimi)\b')
 STOP = set('a aby aj ale ano asi az bez bych bys co do doporuc doporucit hledam hledej i jak jaka jake jakou je jen jeste jeho ji jim kde ke knihu knihy knih knihovne knihovny knihovna ktera ktere ktery ma mam mame me mi moje mu na nase nasi nas neco nebo nejake o od otevri prosim pro recept receptu recepty se si s ten tento toho tu ty u ulozene ulozeno ulozeneho ulozenych v ve vlastni vse vsech z za ze zobraz ukaz prvni druhy druha treti ctvrty paty posledni tom teto'.split())
 
 
@@ -44,7 +46,7 @@ def categories(text):
 
 def _book_topic(question):
     first_sentence = re.split(r"(?<=[.!?])\s+|\n", question.strip(), maxsplit=1)[0].strip(" .?!")
-    topic = re.sub(r"^(?:knihovníku[, ]+)?(?:najdi|vyhledej|doporuč|ukaž)\s+(?:mi\s+)?", "", first_sentence,
+    topic = re.sub(r"^(?:knihovníku[, ]+)?(?:najdi|vyhledej|doporuč|ukaž|chci|chtěl bych|chtěla bych)\s+(?:mi\s+)?", "", first_sentence,
                    flags=re.IGNORECASE)
     items = r"(?:knihy|knihu|tituly|články|článek|studie|studii)"
     topic = re.sub(rf"^(?:(?:nějaké|veřejné|odborné|vědecké|uložené)\s+)*{items}(?:\s+(?:a|i)\s+{items})?\s+",
@@ -237,13 +239,15 @@ class LibraryReader:
         self.signature, self.records = signature, records
         return records
 
-    def search(self, query, *, exclude_visited=False, only_books=False, allowed_categories=None):
+    def search(self, query, *, exclude_visited=False, only_books=False, allowed_categories=None, crime_fiction=False):
         if not isinstance(query, str) or not query.strip() or len(query) > 2000:
             raise ValueError('Napiš hledanou knihu, článek, recept nebo místo (nejvýše 2000 znaků).')
         wanted = allowed_categories if allowed_categories is not None else ['books'] if only_books else categories(query)
         needles = terms(query)
         # Category words and conversational commands are not content search terms.
         needles = [n for n in needles if n not in ('clane', 'clank', 'mist', 'misto', 'cesto', 'vedec', 'studi', 'kniha')]
+        if crime_fiction:
+            needles = [n for n in needles if n not in ('detek', 'krimi')] + ['detektiv', 'krimi']
         with self.lock:
             records = self._records()
             ranked = []
@@ -251,6 +255,8 @@ class LibraryReader:
                 if exclude_visited and record.get('visit_state') == 'visited':
                     continue
                 if wanted and record['category'] not in wanted:
+                    continue
+                if crime_fiction and not CRIME_FICTION_MATCH.search(metadata + ' ' + body):
                     continue
                 score = sum(5 * metadata.count(n) + min(20, body.count(n)) for n in needles)
                 if needles and not score:
@@ -323,7 +329,10 @@ class LibraryReader:
     def prepare_librarian(self, question):
         topic = _book_topic(question)
         wanted_articles = bool(re.search(r"\b(?:clank\w*|clanek|studi(?:e|i|ich))\b", fold(question)))
-        wanted_books = 'books' in categories(question)
+        crime_fiction = bool(CRIME_FICTION.search(fold(topic)))
+        wanted_books = 'books' in categories(question) or (crime_fiction and not wanted_articles)
+        if crime_fiction and not wanted_articles:
+            topic = CRIME_FICTION.sub('detektivky', topic)
         include_books = wanted_books or not wanted_articles
         include_articles = wanted_articles or not wanted_books
         scopes = ([frozenset({'books'})] if include_books else []) + ([ARTICLE_CATEGORIES] if include_articles else [])
@@ -336,7 +345,8 @@ class LibraryReader:
                     records = [row for row in self._records() if row[0]['category'] in catalog_categories]
                     home_books = [row[0] for row in records if row[0]['category'] == 'books']
                     for allowed in scopes:
-                        items.extend(self.search(topic, allowed_categories=allowed)['items'][:6])
+                        items.extend(self.search(topic, allowed_categories=allowed,
+                                                 crime_fiction=crime_fiction)['items'][:6])
                 catalog_available = True
             except (OSError, ValueError):
                 pass

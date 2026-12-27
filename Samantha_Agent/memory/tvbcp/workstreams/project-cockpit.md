@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Knihovna 2026-12-27 — žánrové hledání a čtečka
+
+Místní oprava omezuje detektivky na knižní shody a dává fokus otevřené
+čtečce. Přejímka po vydání ověří dotaz na detektivku a otevření domácí
+anotace přímo z výsledků.
+
 ## Zdraví 2026-12-27 — poradce
 
 Připraven místní chat ve Zdraví nad vybraným profilem a lékárnou. Před

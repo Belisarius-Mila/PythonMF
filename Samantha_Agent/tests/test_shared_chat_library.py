@@ -83,6 +83,20 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(packet['librarian']['web_status'], 'unavailable')
         self.assertEqual([item['id'] for item in packet['items']], [self.book['id']])
 
+    def test_detective_fiction_request_excludes_articles_and_detection_matches(self):
+        mystery = archive_book_entry(title='Záhada na nádraží', author='Cvičný autor',
+                                     summary='Napínavé krimi.', location='Police', archive_root=self.root)['item']
+        archive_book_entry(title='Příručka detekce', author='Jiný autor',
+                           summary='Metody detekce kovů.', location='Police', archive_root=self.root)
+        archive_text_entry(title='Detekce rakoviny', text='Detekce v syntetické studii.',
+                           category='science', archive_root=self.root)
+        for question in ('Chci detektivnu', 'Najdi detektivku', 'Doporuč mi krimi'):
+            with self.subTest(question=question), patch('app.shared_chat_library.search_public_books', return_value=[]) as public:
+                packet = self.reader.prepare_librarian(question)
+                self.assertEqual([item['id'] for item in packet['items']], [mystery['id']])
+                self.assertEqual(packet['model_context']['public_article_topic'], '')
+                public.assert_called_once_with('detektivky')
+
     def test_place_state_defaults_to_unknown_and_refuses_stale_or_non_place_updates(self):
         item_id = self.place['id']
         self.assertEqual(self.reader.detail(item_id)['item']['visit_state'], 'unknown')

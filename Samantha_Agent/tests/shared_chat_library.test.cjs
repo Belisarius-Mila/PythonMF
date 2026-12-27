@@ -22,6 +22,20 @@ test('late previous item read and disconnect cannot expose the wrong text',async
  assert.equal(f.el('libraryResults').children[0].children[2].textContent,'<img src=x onerror=alert(1)>');
  f.client.token='';f.client.state=null;f.ui.render(f.client);assert.equal(f.el('libraryText').textContent,'');assert.equal(f.el('libraryReader').hidden,true);
 });
+test('opening a result brings its reader into view without another chat turn',async()=>{
+ const f=fixture(async id=>page(id,'ANOTACE'));
+ const reader=f.el('libraryReader');
+ let focused=false,scrolled=false;
+ reader.focus=()=>{focused=true;};
+ reader.scrollIntoView=()=>{scrolled=true;};
+ f.client.state.library={revision:1,items:[item('book')]};
+ f.ui.render(f.client);
+ f.client.libraryOpen=async id=>show(f,id,2);
+ f.el('libraryResults').children[0].children.at(-1).onclick();
+ await settle();
+ assert.equal(reader.hidden,false);assert.equal(focused,true);assert.equal(scrolled,true);
+ assert.equal(f.el('libraryText').textContent,'ANOTACE');
+});
 test('whole stored text is paged with original digest, including explicit retry after failure',async()=>{
  const requests=[];let fail=true;const f=fixture(async(id,offset,digest)=>{
   requests.push({id,offset,digest});if(fail){fail=false;throw Error('Synthetic offline');}

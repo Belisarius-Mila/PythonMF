@@ -1,6 +1,14 @@
 # Společný provozní rozhovor Samanthy
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-27 — Detektivky a čtečka
+
+Hledání detektivek a krimi bez požadavku na články vybírá knihy.
+Domácí kandidát musí obsahovat žánrovou shodu, aby společný začátek
+slov detekce a detektivka nepřimíchal jiné výsledky. Po kliknutí
+na Otevřít se zobrazí čtečka vybraného záznamu. Klávesová zkratka
+odešle dotaz ve stejné roli jako tlačítko Knihovníka.
+
 ## 2026-12-27 07:32 CET — Knihovník přímo v Knihovně
 
 Knihovník má vlastní panel v hlavní nabídce Knihovna nad katalogem. Panel

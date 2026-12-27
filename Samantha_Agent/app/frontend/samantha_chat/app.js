@@ -230,7 +230,7 @@
     el('input').addEventListener('focus',beginWriting);
     el('input').addEventListener('blur',()=>{client.focused=false;});
     el('input').addEventListener('input',event=>{try{client.setText(event.target.value);}catch(_){client.error='Text se nepodařilo místně zachovat. Nezavírej okno; text můžeš zkopírovat.';client.notify();}});
-    el('input').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'&&!event.isComposing&&!el('send').disabled){event.preventDefault();act(()=>client.send());}});
+    el('input').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'&&!event.isComposing&&!el('send').disabled){event.preventDefault();act(()=>client.send(librarian?'librarian':''));}});
     el('send').addEventListener('pointerdown',event=>{if(doc.activeElement===el('input'))event.preventDefault();});
     el('send').onclick=()=>act(()=>client.send(librarian?'librarian':''));el('refresh').onclick=()=>act(()=>client.refresh());
     el('recover').onclick=()=>act(()=>client.restore());el('disconnect').onclick=()=>client.disconnect();
