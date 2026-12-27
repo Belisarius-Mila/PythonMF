@@ -1,5 +1,13 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-27 — Zdravotní poradce přímo ve Zdraví
+
+Místní průchod připraví vybrané úryvky a shody z domácí lékárny, po
+potvrzení odpoví přes existující App Server. Lék zobrazí po ověření SÚKL
+a posouzení podkladů. Naléhavé formulace vyvolají místní pokyn k volání 155.
+Postup a hranice pilotu jsou v `projects/samantha_health.md`.
+Produkční vydání čeká na samostatný pokyn.
+
 ## 2026-12-27 07:32 CET — Knihovník v Knihovně a názvy zpráv ve Zdraví
 
 Živá místní přejímka ověřila přesunutý panel, domácí knihy i články,

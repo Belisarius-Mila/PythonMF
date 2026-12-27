@@ -23,6 +23,10 @@ Návrh byl ověřen na existujícím přepisu pouze čtením. Prohlížečový t
 použil cvičnou fotografii a prošel skutečným OCR, uložením, návrhem nového
 názvu a vyhledáním po přejmenování. Originál se po přejmenování shoduje.
 
-## Navazující práce
+## 27. 12. 2026 — Zdravotní poradce
 
-Společné vyvolání asistenta nad existujícím chatem Cockpitu. Knihovník používá místní katalog a veřejné zdroje, Zdravotní poradce vybraný profil, domácí lékárnu a ověřené veřejné zdroje. Přístup k dokumentům a nástrojům se řídí konkrétní rolí. Vstupy do externího vyhledávání jsou obecné. Soukromé podklady předané cloudovému poradci se vybírají zvlášť. Pro medicínský pilot použít příbalové informace SÚKL a doporučení NZIP. Před nasazením ověřit obnovu archivu a celý průchod na cílovém zařízení.
+- Vlastní chat ve Zdraví pro vybraný profil. Uloženou zprávu lze otevřít tlačítkem Probrat s poradcem. Místní fulltext připraví až čtyři úryvky a lékárna ukáže možné shody. Uživatel před zpracováním vybere úryvky. Model dostane jen potvrzené podklady, bez originálů a bez umístění domácích balení. Předchozí krátké odpovědi a otázky zůstávají v otevřené stránce zvlášť pro každý profil.
+- App Server používá existující model a dočasné vlákno bez webového hledání, MCP nebo nástrojů k práci se soubory. Časté naléhavé formulace vyvolají pokyn k volání 155 už v místním rozhraní. Odpověď rozlišuje naléhavost, nejistotu, možné příčiny, další kroky, vyšetření k probrání, varovné příznaky a doplňující otázky.
+- Konkrétní léčivo vyžaduje údaje o věku, současných lécích, alergiích a omezeních. Domácí balení musí mít existující vazbu na kód SÚKL a uživatel ověřuje obal, identitu a expiraci. Registrace, způsob výdeje a příbalová informace se načítají ze SÚKL v okamžiku dotazu. Samostatný modelový krok Lékárníka posoudí indikaci, omezení a možné interakce. Předpisová možnost se zobrazuje k posouzení lékařem. Odpověď neobsahuje doporučené dávkování.
+- Stavy dotazu jsou dočasné. Po přerušení čekání lze ověřit původní výsledek bez dalšího volání modelu. Produkční přejímka na Macu a pravidelná záloha archivu zůstávají otevřené.
+- Místní Edge se skutečným App Serverem ověřil odpověď z potvrzené cvičné zprávy, oddělení profilů a okamžitou odezvu bez modelu na naléhavý dotaz. Živé kontroly SÚKL potvrdily načtení registrovaných variant pro domácí, volně prodejný i předpisový režim. Ověření vhodnosti jednotlivých typů a odmítnutí nesprávné lékové formy pokrývají cílené testy. Do živé modelové zkoušky vstoupila jen cvičná zpráva.

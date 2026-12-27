@@ -1,0 +1,258 @@
+(() => {
+  const sectionTitles = {
+    possibilities: 'Možná vysvětlení',
+    next_steps: 'Co udělat teď',
+    examinations: 'Vyšetření k probrání s lékařem',
+    warning_signs: 'Kdy vyhledat pomoc dřív',
+    questions: 'Co ještě upřesnit',
+  };
+  const medicineTitles = {
+    home: 'Z domácí lékárny k ověření',
+    pharmacy: 'Volně prodejná možnost k ověření v lékárně',
+    doctor: 'Možnost na předpis k probrání s lékařem',
+  };
+  const sourceHosts = new Set(['www.nzip.cz', 'sukl.gov.cz', 'prehledy.sukl.cz']);
+  const element = id => document.getElementById('advice-' + id);
+
+  function add(container, tag, text) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    container.append(node);
+    return node;
+  }
+
+  function linkedSource(container, label, address) {
+    const url = new URL(address);
+    if (url.protocol !== 'https:' || !sourceHosts.has(url.hostname)) return;
+    const link = add(container, 'a', label);
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+  }
+
+  function checkbox(container, value, label, checked = false) {
+    const row = add(container, 'label');
+    const input = add(row, 'input');
+    input.type = 'checkbox';
+    input.value = value;
+    input.checked = checked;
+    add(row, 'span', label);
+    return input;
+  }
+
+  function showAnswer(container, turn, openRecord) {
+    const answer = turn.answer;
+    const message = add(container, 'article');
+    message.dataset.urgency = answer.urgency;
+    add(message, 'p', turn.question);
+    add(message, 'h3', answer.action);
+    if (answer.urgency === 'emergency') {
+      add(message, 'a', 'Zavolat 155').href = 'tel:155';
+    }
+    if (answer.summary) add(message, 'p', answer.summary);
+    for (const [field, title] of Object.entries(sectionTitles)) {
+      if (!answer[field].length) continue;
+      add(message, 'h4', title);
+      const list = add(message, 'ul');
+      for (const line of answer[field]) add(list, 'li', line);
+    }
+    if (answer.medicines.length) add(message, 'h4', 'Posouzení Lékárníka');
+    for (const medicine of answer.medicines) {
+      add(message, 'h4', medicineTitles[medicine.kind]);
+      add(message, 'p', [medicine.name, medicine.strength, medicine.package].filter(Boolean).join(' · '));
+      if (medicine.location) add(message, 'p', 'Umístění v lékárně — ' + medicine.location);
+      add(message, 'p', medicine.reason);
+      add(message, 'p', medicine.caution);
+      linkedSource(message, 'Příbalová informace · SÚKL', medicine.source);
+    }
+    if (answer.medicine_notice) add(message, 'p', answer.medicine_notice);
+    if (answer.reports.length) {
+      const reports = add(message, 'details');
+      add(reports, 'summary', 'Použité zprávy');
+      const list = add(reports, 'ul');
+      for (const report of answer.reports) {
+        const button = add(add(list, 'li'), 'button',
+          ['[' + report.reference + ']', report.exam_date, report.title].filter(Boolean).join(' '));
+        button.type = 'button';
+        button.addEventListener('click', () => openRecord(report.id));
+      }
+    }
+    const sources = add(message, 'details');
+    add(sources, 'summary', 'Veřejné zdroje');
+    const list = add(sources, 'ul');
+    for (const source of answer.sources) linkedSource(add(list, 'li'), source.title, source.url);
+  }
+
+  function create({profile, request, openRecord}) {
+    const chats = new Map();
+    const question = element('question');
+    const form = element('form');
+    const review = element('review');
+    const state = () => {
+      if (!chats.has(profile.value)) chats.set(profile.value, {turns: [], stage: '', status: ''});
+      return chats.get(profile.value);
+    };
+
+    function showReview(chat) {
+      const reports = element('reports');
+      const stock = element('stock');
+      reports.replaceChildren();
+      stock.replaceChildren();
+      if (!chat.snapshot) return;
+      add(reports, 'p', chat.snapshot.reports.length ? 'Vyber úryvky ze zpráv' : 'V tomto profilu nejsou úryvky k výběru.');
+      for (const report of chat.snapshot.reports) {
+        const label = [report.exam_date, report.title].filter(Boolean).join(' · ');
+        checkbox(reports, report.id, label, chat.record?.id === report.id);
+        add(reports, 'blockquote', report.excerpt);
+      }
+      add(stock, 'p', !chat.snapshot.pharmacy_ready ? 'Domácí lékárna není dostupná.'
+        : chat.snapshot.stock.length ? 'Možné shody z domácí lékárny' : 'V domácí lékárně nejsou odpovídající položky.');
+      for (const item of chat.snapshot.stock) {
+        const expiry = item.expiry_state === 'expired' ? 'prošlé' : item.expiry_state === 'valid' ? item.expiry : 'chybí ověřená expirace';
+        add(stock, 'p', [item.name, item.strength, item.form, expiry].filter(Boolean).join(' · '));
+        if (item.can_confirm_package) {
+          checkbox(stock, item.ref, 'Mám původní balení a ověřil jsem název, sílu, expiraci a kód SÚKL ' + item.sukl_code + '.');
+        }
+      }
+      if (!chat.snapshot.medication_context_complete) {
+        add(stock, 'p', 'Pro konkrétní návrh léku doplň věk, aktuální léky a důležitá omezení.');
+      }
+    }
+
+    function draw(chat, refresh = false) {
+      if (chat !== state()) return;
+      element('status').textContent = chat.status;
+      element('fields').disabled = !!chat.stage;
+      element('review').hidden = chat.stage !== 'review';
+      element('check').hidden = chat.stage !== 'verify';
+      element('selected').hidden = !chat.record;
+      element('selected').textContent = chat.record ? chat.record.title : '';
+      if (refresh) {
+        const answers = element('answers');
+        answers.replaceChildren();
+        for (const turn of chat.turns) showAnswer(answers, turn, openRecord);
+        showReview(chat);
+      }
+    }
+
+    function result(chat, response) {
+      chat.stage = '';
+      chat.status = response.message || '';
+      chat.snapshot = null;
+      if (response.state === 'done') {
+        chat.turns.push({question: chat.question, answer: response});
+        chat.turns = chat.turns.slice(-8);
+        chat.record = null;
+        if (chat === state()) question.value = '';
+      }
+      draw(chat, true);
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const chat = state();
+      if (chat.stage) return;
+      chat.stage = 'prepare';
+      chat.status = 'Hledám podklady ve vybraném profilu.';
+      chat.question = question.value.trim();
+      draw(chat);
+      try {
+        const response = await request('advice/prepare', {
+          question: chat.question, record_id: chat.record?.id ?? null,
+          history: chat.turns.slice(-3).map(turn => [turn.question.slice(0, 800), turn.answer.summary].join('\n')),
+          age: element('age').value ? Number(element('age').value) : null,
+          medication: element('medication').value, risks: element('risks').value,
+        });
+        if (response.state === 'done') {
+          result(chat, response);
+          return;
+        }
+        chat.snapshot = response;
+        chat.stage = 'review';
+        chat.status = '';
+      } catch (error) {
+        chat.stage = '';
+        chat.status = error.message;
+      }
+      draw(chat, true);
+    });
+
+    function selected(container) {
+      return Array.from(element(container).querySelectorAll('input:checked'), row => row.value);
+    }
+
+    async function check(chat, key, initial) {
+      try {
+        const payload = initial ? {
+          review_id: chat.snapshot.review_id, confirmed: true,
+          report_ids: selected('reports').map(Number), packages: selected('stock'),
+        } : null;
+        const params = new URLSearchParams({profile: key, review_id: chat.snapshot.review_id});
+        const read = () => request('advice/status?' + params);
+        chat.stage = 'processing';
+        chat.status = 'Poradce posuzuje dotaz.';
+        draw(chat);
+        let response = payload ? await request('advice/start', payload) : await read();
+        for (let attempt = 0; response.state === 'running' && attempt < 75; attempt++) {
+          if (response.stage === 'pharmacist') {
+            chat.status = 'Lékárník posuzuje ověřené přípravky.';
+            draw(chat);
+          }
+          await new Promise(resolve => setTimeout(resolve, 1200));
+          response = await read();
+        }
+        if (response.state === 'prepared') {
+          chat.stage = 'review';
+          chat.status = 'Dotaz je připravený k odeslání.';
+          draw(chat, true);
+          return;
+        }
+        if (response.state !== 'running') {
+          result(chat, response);
+          return;
+        }
+      } catch (error) {
+        if (error.status === 400) {
+          result(chat, {state: 'failed', message: error.message});
+          return;
+        }
+      }
+      chat.stage = 'verify';
+      chat.status = 'Výsledek zatím není k dispozici. Zkontroluj stav původního dotazu.';
+      draw(chat);
+    }
+
+    element('send').addEventListener('click', () => {
+      const chat = state();
+      if (chat.stage === 'review') check(chat, profile.value, true);
+    });
+    element('check').addEventListener('click', () => {
+      const chat = state();
+      if (chat.stage === 'verify') check(chat, profile.value, false);
+    });
+    element('edit').addEventListener('click', () => {
+      const chat = state();
+      chat.stage = '';
+      chat.snapshot = null;
+      question.value = chat.question;
+      draw(chat, true);
+      question.focus();
+    });
+    profile.addEventListener('change', () => {
+      form.reset();
+      question.value = state().stage ? state().question : '';
+      draw(state(), true);
+    });
+    return {forRecord(record) {
+      document.getElementById('health-advisor').scrollIntoView();
+      const chat = state();
+      if (chat.stage) return;
+      chat.record = record;
+      if (!question.value) question.value = 'Vysvětli tuto zprávu a co mám probrat s lékařem.';
+      draw(chat);
+      question.focus();
+    }};
+  }
+
+  window.SamanthaHealthAdvisor = {create};
+})();

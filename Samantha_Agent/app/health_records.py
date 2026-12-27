@@ -243,6 +243,37 @@ class HealthArchive:
             )
             return [dict(row) for row in rows]
 
+    def advice_sources(self, profile: str, question: str, record_id: int | None = None) -> list[dict]:
+        """Find and bound local excerpts for review before a model request."""
+        require_profile(profile)
+        if not self.path.is_file():
+            return []
+        stop = {"prosim", "proč", "jestli", "napiš", "navrhni", "prosím", "poradit", "poradce",
+                "vysvětli", "zprávě", "zpráva", "poslední", "lékařské", "jaké", "jaký", "zdravotní"}
+        words = [word[:6] for word in re.findall(r"[^\W_]+", question.casefold())
+                 if len(word) >= 4 and word not in stop]
+        match = " OR ".join(f'"{prefix}"*' for prefix in list(dict.fromkeys(words))[:14])
+        with closing(self._open()) as connection:
+            pinned = connection.execute(
+                "SELECT id, title, exam_date, substr(transcript,1,1600) excerpt FROM reports WHERE profile=? AND id=?",
+                (profile, record_id),
+            ).fetchone() if record_id is not None else None
+            rows = connection.execute(
+                """SELECT reports.id,reports.title,reports.exam_date,snippet(reports_fts,1,'','',' … ',52) excerpt
+                   FROM reports_fts JOIN reports ON reports.id=reports_fts.rowid
+                   WHERE profile=? AND reports_fts MATCH ? ORDER BY bm25(reports_fts) LIMIT 4""",
+                (profile, match),
+            ).fetchall() if match else []
+            recent = connection.execute(
+                """SELECT id,title,exam_date,substr(transcript,1,1100) excerpt FROM reports
+                   WHERE profile=? ORDER BY exam_date DESC,id DESC LIMIT 3""", (profile,)
+            ).fetchall() if not rows else []
+        result = {}
+        for row in [pinned, *rows, *recent]:
+            if row is not None and row['id'] not in result:
+                result[row['id']] = {**dict(row), 'excerpt': row['excerpt'][:1600]}
+        return list(result.values())[:4]
+
     def rename(self, profile: str, record_id: int, title: str, expected_title: str) -> bool:
         require_profile(profile)
         title = _clean_title(title)

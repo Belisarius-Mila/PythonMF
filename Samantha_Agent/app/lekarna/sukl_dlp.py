@@ -173,6 +173,35 @@ def match_sukl_dlp(
     )
 
 
+
+def exact_product_codes(name: str, strength: str, form: str, *, dispensing: set[str],
+                        dlp_zip_path: Path | None = None) -> list[str]:
+    """Use the local DLP only to resolve codes. The advisor verifies each code live."""
+    source = dlp_zip_path or find_latest_dlp_zip()
+    name_key = normalize_for_match(name)
+    strength_key = re.sub(r"\s+", "", normalize_for_match(strength))
+    if not source or not name_key or not strength_key:
+        return []
+    candidates = [row for row in _read_csv_from_zip(source, "dlp_lecivepripravky.csv")
+                  if row.get("REG") == "R" and row.get("VYDEJ") in dispensing
+                  and matches_product_form(form, row.get("FORMA", ""), row.get("DOPLNEK", ""))
+                  and normalize_for_match(row.get("NAZEV", "")) == name_key
+                  and re.sub(r"\s+", "", normalize_for_match(row.get("SILA", ""))) == strength_key]
+    if len({(row.get("FORMA"), row.get("CESTA")) for row in candidates}) != 1:
+        return []
+    return [row['KOD_SUKL'] for row in sorted(candidates, key=lambda row: (_supply_sort_key(row), row.get('KOD_SUKL', '')))
+            if re.fullmatch(r"[0-9]{7}", row.get('KOD_SUKL', ''))][:3]
+
+
+def matches_product_form(form: str, form_code: str, package: str) -> bool:
+    if not form:
+        return True
+    hint = _form_hint(form)
+    if hint:
+        return _dlp_form_matches(hint, form_code, package)
+    return normalize_for_match(form) == normalize_for_match(form_code)
+
+
 def format_sukl_dlp_source(match: SuklDlpMatch) -> str:
     date = _date_from_dlp_filename(match.source_zip)
     pieces = [

@@ -1,3 +1,4 @@
+- 27. 12. 2026 — Zdravotní poradce ve Zdraví pro dva profily. Kontrola vybraných výňatků, domácí lékárna, příbalové informace SÚKL a místní nasměrování při akutních potížích. `projects/samantha_health.md`.
 - 27. 12. 2026 — Knihovník přímo v Knihovně nad knihami i články, Zdraví navrhuje a upravuje názvy z přepisu. Živé místní ověření. `technical/shared_chat.md`, `projects/samantha_health.md`, `handoffs/workstreams/project-cockpit.md`.
 - 25. 12. 2026 — Knihovník ve společném chatu Cockpitu. Místní živé ověření domácího katalogu, veřejných katalogů a App Serveru. `technical/shared_chat.md`, `handoffs/workstreams/project-cockpit.md`, `tvbcp/workstreams/project-cockpit.md`.
 - 25. 12. 2026 — Samantha Health. Místní pilot importu a fulltextu pro dva profily. Knihovník a Zdravotní poradce navrženi jako role Cockpitu. `projects/samantha_health.md`.

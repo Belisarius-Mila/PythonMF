@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode
@@ -14,7 +15,17 @@ from PIL import Image
 
 from app import cockpit
 from app.documents.vault import TextExtractionResult
+from app.health_advisor import ASSESSMENT, HealthAdvisor, _stock
 from app.health_records import suggest_report_title
+from app.lekarna.sukl_advice import verified_product
+from app.lekarna.sukl_dlp import exact_product_codes
+
+
+def assessment(urgency="information", candidates=None):
+    return {"urgency": urgency, "summary": "Vysvětlení zkušebního nálezu.",
+            "possibilities": ["Příčinu nelze určit na dálku."], "next_steps": [],
+            "examinations": ["Prober s lékařem, zda má smysl kontrolní vyšetření."],
+            "warning_signs": [], "questions": [], "candidates": candidates or []}
 
 
 class HealthRecordsHttpTests(unittest.TestCase):
@@ -146,3 +157,166 @@ class HealthRecordsHttpTests(unittest.TestCase):
         self.assertEqual(self.call("inspect", {**document, "content": b64encode(b"plain html").decode()})[0], 400)
         self.assertEqual(self.call("save", {**document, "title": "Test", "exam_date": "2026-02-31"})[0], 400)
         self.assertFalse(self.archive_path.exists())
+
+    def test_advisor_only_sends_reviewed_excerpts_and_preserves_profile(self):
+        requests = []
+
+        def model(prompt, schema, evidence):
+            requests.append(evidence)
+            return assessment()
+
+        advisor = HealthAdvisor(model=model, inventory=lambda question, profile: ([], True),
+                                launcher=lambda work: work())
+        with patch("app.cockpit_health_records.ADVISOR", advisor):
+            photo = b64encode(self.jpeg_document()).decode()
+            report = {"content": photo, "filename": "synthetic.jpg",
+                      "title": "Cvičné MR krční páteře", "transcript": "Uložený cvičný nález páteře."}
+            record_id = json.loads(self.call("save", {**report, "profile": "mila"})[2])["id"]
+            options = {"profile": "mila", "question": "Vysvětli krční páteř."}
+            page = self.call("/health-records/")[2]
+            self.assertIn(b"/health-records/advisor.js", page)
+            self.assertEqual(self.call("/health-records/advisor.js")[1]["Content-Type"],
+                             "application/javascript; charset=utf-8")
+            self.assertEqual(self.call("advice/prepare", options, {"Origin": "https://unrelated.example"})[0], 403)
+            self.assertEqual(self.call("advice/prepare", options, {"X-Forwarded-For": "100.64.0.15"})[0], 403)
+            preview = json.loads(self.call("advice/prepare", options)[2])
+            self.assertEqual([row["id"] for row in preview["reports"]], [record_id])
+            other = json.loads(self.call("advice/prepare", {**options, "profile": "jana", "record_id": record_id})[2])
+            self.assertEqual(other["reports"], [])
+            start = {"profile": "mila", "review_id": preview["review_id"], "report_ids": [record_id]}
+            self.assertEqual(self.call("advice/start", start)[0], 400)
+            self.assertEqual(self.call("advice/start", {**start, "profile": "jana", "confirmed": True})[0], 400)
+            self.assertEqual(self.call("advice/start", {**start, "report_ids": [999], "confirmed": True})[0], 400)
+            self.assertEqual(requests, [])
+            sent = {**start, "confirmed": True}
+            result = json.loads(self.call("advice/start", sent)[2])
+            self.assertEqual(result["state"], "done")
+            self.assertEqual(result["reports"][0]["reference"], "Z1")
+            self.assertEqual(json.loads(self.call("advice/start", sent)[2]), result)
+            status = "advice/status?" + urlencode({"profile": "mila", "review_id": preview["review_id"]})
+            self.assertEqual(json.loads(self.call(status)[2]), result)
+            self.assertEqual(self.call(status.replace("mila", "jana"))[0], 400)
+            self.assertEqual(len(requests), 1)
+            self.assertIn("cvičný nález", requests[0]["reports"][0]["excerpt"])
+            self.assertNotIn("original", requests[0]["reports"][0])
+
+    def test_emergency_uses_local_result_without_opening_archive(self):
+        advisor = HealthAdvisor(
+            model=lambda *args: self.fail("Volání modelu při naléhavých příznacích"),
+            inventory=lambda *args: self.fail("Otevírání lékárny při naléhavých příznacích"),
+        )
+        with patch("app.cockpit_health_records.ADVISOR", advisor):
+            for question in ("Nemůžu se nadechnout.", "Cítím náhlý tlak na hrudi.", "Nedaří se ho probudit."):
+                result = json.loads(self.call("advice/prepare", {"profile": "jana", "question": question})[2])
+                self.assertEqual(result["urgency"], "emergency")
+                self.assertIn("155", result["action"])
+                self.assertNotIn("review_id", result)
+        self.assertFalse(self.archive_path.exists())
+
+
+class HealthAdvisorMedicineTests(unittest.TestCase):
+    class Archive:
+        def advice_sources(self, profile, question, record_id):
+            return [{"id": 8, "title": "Nepřiložená zpráva", "exam_date": "", "excerpt": "Neodeslat."}]
+
+    def test_inventory_allows_review_of_verified_original_package_only(self):
+        baseline = {"nazev": "Cvičné balení", "ucinna_latka": "Cvičná látka", "forma": "tablety",
+                    "sila": "500 mg", "pro_koho": "", "nevhodne_pro_koho": "", "umisteni": "",
+                    "expirace": "", "nutno_overit": "ano", "stav_obalu": "KRABICKA_FOTO", "zdroj": "",
+                    "PIL_Source": "SÚKL · kód 0012345", "PIL_Match_Status": "overeno_sukl_dlp_pil"}
+        cases = ({}, {"expirace": "2000-01-31"}, {"stav_obalu": "ZBYTKY_BEZ_KRABICKY"},
+                 {"pro_koho": "Jana"}, {"PIL_Match_Status": "nejista_varianta_sukl"})
+        rows = [SimpleNamespace(lek=SimpleNamespace(**(baseline | change))) for change in cases]
+        with patch("app.health_advisor.search_domaci_leky_records", return_value=rows):
+            items, ready = _stock("Cvičný dotaz", "mila")
+        self.assertTrue(ready)
+        self.assertEqual(items[0]["expiry_state"], "unknown")
+        self.assertEqual([item["can_confirm_package"] for item in items], [True, False, False, False, False])
+
+    def test_medicine_requires_package_details_and_keeps_recommendations_bounded(self):
+        for urgency, kind, expected in (("self_care", "home", "home"), ("self_care", "pharmacy", "pharmacy"),
+                                        ("doctor", "doctor", "doctor"), ("today", "home", None),
+                                        ("self_care", "doctor", None)):
+            with self.subTest(urgency=urgency, kind=kind):
+                requests = []
+                candidate = {"kind": kind, "stock_ref": "L1", "name": "Zkušební", "strength": "500 mg", "code": "0012345"}
+                stock = {"ref": "L1", "location": "Zásuvka", "can_confirm_package": True}
+
+                def model(prompt, schema, evidence):
+                    requests.append(evidence)
+                    if schema is ASSESSMENT:
+                        return {**assessment(urgency, [candidate]),
+                                "next_steps": ["Vezmi 2 tablety denně.", "Přeruš léčbu.", "Sleduj vývoj."]}
+                    self.assertIn("Jsi Lékárník", prompt)
+                    self.assertEqual(advisor.status("mila", preview["review_id"]),
+                                     {"state": "running", "stage": "pharmacist"})
+                    return {"options": [{"kind": kind, "code": "0099999", "suitable_to_discuss": True,
+                                         "reason": "Neznámý kód.", "caution": "Ověř."},
+                                        {"kind": kind, "code": "0012345", "suitable_to_discuss": True,
+                                         "reason": "Důvod z letáku.", "caution": "Ověř vhodnost s odborníkem."}]}
+
+                def product(proposal, home_item):
+                    return {**proposal, "leaflet": "Cvičná příbalová informace.",
+                            "location": home_item["location"] if home_item else ""}
+
+                advisor = HealthAdvisor(model=model, inventory=lambda *args: ([stock], True), product=product,
+                                        launcher=lambda work: work())
+                inputs = {"question": "Mám mírnou bolest hlavy od včerejška.", "age": 46,
+                          "medication": "Žádné", "risks": "Žádná"}
+                preview = advisor.prepare(self.Archive(), "mila", inputs)
+                result = advisor.start("mila", preview["review_id"], [], ["L1"], confirmed=True)
+                self.assertEqual([row["kind"] for row in result["medicines"]], [expected] if expected else [])
+                self.assertEqual(result["next_steps"], ["Sleduj vývoj."])
+                self.assertEqual(requests[0]["reports"], [])
+                self.assertNotIn("location", requests[0]["stock"][0])
+                self.assertEqual(len(requests), 2 if expected else 1)
+                if expected:
+                    self.assertNotIn("leaflet", result["medicines"][0])
+                    self.assertNotIn("location", requests[1]["possible_products"][0])
+                for missing in ({"medication": "Nevím"}, {"age": 16}, {}):
+                    if not missing and kind != "home":
+                        continue
+                    preview = advisor.prepare(self.Archive(), "mila", {**inputs, **missing})
+                    result = advisor.start("mila", preview["review_id"], [], [], confirmed=True)
+                    self.assertEqual(result["medicines"], [])
+
+    def test_sukl_registration_strength_and_leaflet_all_gate_option(self):
+        class Response(BytesIO):
+            def __init__(self, value, url):
+                super().__init__(value)
+                self.url = url
+
+            def geturl(self):
+                return self.url
+
+        candidate = {"kind": "pharmacy", "name": "ZKUŠEBNÍ", "strength": "500 mg", "code": "0012345"}
+        official = {"kodSUKL": "0012345", "nazev": "ZKUŠEBNÍ", "sila": "500MG",
+                    "stavRegistraceKod": "R", "zpusobVydejeKod": "V"}
+
+        def opener(url, *, timeout):
+            content = b"%PDF-1.6" if url.endswith("/pil") else json.dumps(official).encode()
+            return Response(content, url)
+
+        with patch("app.lekarna.sukl_advice._leaflet_text", return_value="Cvičný leták.") as extract:
+            self.assertEqual(verified_product(candidate, opener=opener)["code"], "0012345")
+            self.assertIsNone(verified_product({**candidate, "strength": "125 mg"}, opener=opener))
+            self.assertIsNone(verified_product({**candidate, "kind": "doctor"}, opener=opener))
+            official["zpusobVydejeKod"] = "R"
+            self.assertEqual(verified_product({**candidate, "kind": "doctor"}, opener=opener)["kind"], "doctor")
+            official["stavRegistraceKod"] = "Z"
+            self.assertIsNone(verified_product({**candidate, "kind": "doctor"}, opener=opener))
+            self.assertEqual(extract.call_count, 2)
+
+    def test_sukl_code_lookup_disambiguates_form_and_dispensing(self):
+        baseline = {"NAZEV": "ZKUŠEBNÍ", "SILA": "500MG", "REG": "R", "VYDEJ": "F",
+                    "FORMA": "TBL NOB", "CESTA": "POR", "KOD_SUKL": "0012345"}
+        items = [baseline, {**baseline, "FORMA": "SUP", "CESTA": "RCT", "KOD_SUKL": "0012346"},
+                 {**baseline, "VYDEJ": "R", "KOD_SUKL": "0012347"}]
+        with patch("app.lekarna.sukl_dlp._read_csv_from_zip", return_value=items):
+            def codes(form, dispensing):
+                return exact_product_codes("Zkušební", "500 mg", form, dispensing=dispensing,
+                                           dlp_zip_path=Path("synthetic.zip"))
+
+            self.assertEqual(codes("", {"F", "V"}), [])
+            self.assertEqual(codes("tablety", {"F", "V"}), ["0012345"])
+            self.assertEqual(codes("tablety", {"R"}), ["0012347"])

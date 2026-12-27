@@ -45,6 +45,14 @@ Změnu stavu může uživatel uložit u otevřeného místa. Nepředstírej, že
 stav sám změnil. Neprováděj další modelové volání.'''
 
 
+def restricted_chat_config(config, *, web_search):
+    return {'project_doc_max_bytes': 0, 'web_search': web_search,
+        'features': {name: False for name in ('code_mode', 'code_mode_host', 'shell_tool',
+            'unified_exec', 'computer_use', 'browser_use', 'browser_use_external', 'apps',
+            'multi_agent', 'multi_agent_v2', 'image_generation', 'view_image', 'skill_search', 'memories')},
+        'mcp_servers': {name: {'enabled': False} for name in (config.get('mcp_servers') or {})}}
+
+
 def make_hub(root):
     from app.communication.human_adam_profiles import HUMAN_ADAM
     base = HUMAN_ADAM.profiles[HUMAN_ADAM.default_profile_id]['service']
@@ -53,11 +61,7 @@ def make_hub(root):
         codex_binary=base.codex_binary, client_factory=base._new_client)
     with base._new_client() as client:
         config = client.read_effective_config(cwd=base.workspace.project_root)
-    overrides = {'project_doc_max_bytes': 0, 'web_search': 'live',
-        'features': {name: False for name in ('code_mode', 'code_mode_host', 'shell_tool',
-            'unified_exec', 'computer_use', 'browser_use', 'browser_use_external', 'apps',
-            'multi_agent', 'multi_agent_v2', 'image_generation', 'view_image', 'skill_search', 'memories')},
-        'mcp_servers': {name: {'enabled': False} for name in (config.get('mcp_servers') or {})}}
+    overrides = restricted_chat_config(config, web_search="live")
     workspace = root / 'workspace'
     workspace.mkdir(parents=True, exist_ok=True, mode=0o700)
     return CanonicalSessionHub(state_path=root/'session.json', workspace=workspace,

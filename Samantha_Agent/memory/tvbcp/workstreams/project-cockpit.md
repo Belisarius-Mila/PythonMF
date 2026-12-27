@@ -1,5 +1,14 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Zdraví 2026-12-27 — poradce
+
+Připraven místní chat ve Zdraví nad vybraným profilem a lékárnou. Před
+zpracováním vyžaduje potvrzení vybraných úryvků. Výsledek orientačně
+posoudí naléhavost a kroky pro další péči. Konkrétní léčiva procházejí
+živou kontrolou registrace, způsobu výdeje a dostupnosti letáku. Při
+přejímce použít cvičné podklady a ověřit oba profily. Podrobnosti jsou
+v `projects/samantha_health.md`. Provozní vydání a záloha archivu otevřené.
+
 Fotografie byly30.11. na výslovný pokyn Míly vyčleněné do samostatného
 projektu project-photo-library (Knihovna fotografií). Jejich aktuální stav je
 v memory/projects/photo_library.md a vlastním handoffu/TVBCP. Historie níže

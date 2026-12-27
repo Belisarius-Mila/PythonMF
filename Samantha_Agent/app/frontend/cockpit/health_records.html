@@ -27,6 +27,15 @@
     li button { text-align: left; width: 100%; background: white; border: 0; }
     li button:hover { background: #f1f6f3; }
     pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+    #health-advisor textarea { width: 100%; min-height: 4.5rem; box-sizing: border-box; }
+    #health-advisor fieldset { margin: 0 0 .85rem; border: 0; padding: 0; }
+    #health-advisor form details, #advice-review label { margin: .75rem 0; }
+    #advice-review label { display: flex; align-items: baseline; gap: .55rem; }
+    #advice-review blockquote { margin: .5rem 0 1rem 1.65rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #advice-answers article { border-left: .25rem solid #aebfba; margin: .9rem 0; padding: .5rem .85rem; }
+    #advice-answers article[data-urgency="emergency"] { border-color: #b52e25; background: #fff3f1; }
+    #advice-answers a + a { margin-left: .65rem; }
+    .advice-detail { margin-top: .75rem; }
     #status { min-height: 1.2rem; margin-bottom: 0; }
     [hidden] { display: none !important; }
   </style>
@@ -40,6 +49,39 @@
     <button class="primary" id="new" type="button">Nová zpráva</button>
   </div>
   <p id="status" role="status" aria-live="polite"></p>
+  <section id="health-advisor" aria-labelledby="advisor-heading">
+    <h2 id="advisor-heading">Zdravotní poradce</h2>
+    <p>Popiš potíže nebo se zeptej na výsledky a prevenci. Při akutním ohrožení v ČR volej <a href="tel:155">155</a>.</p>
+    <div id="advice-answers" aria-live="polite"></div>
+    <form id="advice-form">
+      <fieldset id="advice-fields">
+        <label>Dotaz pro vybraný profil<textarea id="advice-question" maxlength="1600" required></textarea></label>
+        <p id="advice-selected" hidden></p>
+        <details id="advice-medical-details">
+          <summary>Věk, aktuální léky a alergie pro návrh léku</summary>
+          <div class="advice-detail">
+            <label>Věk v letech<input id="advice-age" type="number" min="1" max="125"></label>
+            <label>Co aktuálně užíváš, včetně volně prodejných léků a doplňků<textarea id="advice-medication" maxlength="1000"></textarea></label>
+            <label>Alergie, důležitá onemocnění a další omezení<textarea id="advice-risks" maxlength="1000"></textarea></label>
+            <p>Pokud žádné nemáš, napiš „žádné“. Pokud si nejsi jistý, uveď to.</p>
+          </div>
+        </details>
+        <button id="advice-prepare" type="submit" class="primary">Připravit dotaz</button>
+      </fieldset>
+    </form>
+    <p id="advice-status" role="status"></p>
+    <div id="advice-review" hidden>
+      <h3>Podklady k dotazu</h3>
+      <p>Poradce OpenAI obdrží dotaz, poslední otázky a stručné odpovědi z tohoto rozhovoru, doplněné údaje, shody z lékárny a jen úryvky zpráv, které vybereš.</p>
+      <div id="advice-reports"></div>
+      <div id="advice-stock"></div>
+      <div class="row">
+        <button id="advice-send" type="button" class="primary">Odeslat poradci</button>
+        <button id="advice-edit" type="button">Upravit dotaz</button>
+      </div>
+    </div>
+    <button id="advice-check" type="button" hidden>Ověřit stav dotazu</button>
+  </section>
   <section id="draft" aria-labelledby="draft-heading" hidden>
     <h2 id="draft-heading"></h2>
     <form id="import">
@@ -73,7 +115,10 @@
     <h2 id="detail-title"></h2>
     <p id="detail-date"></p>
     <a id="download">Stáhnout originál</a>
-    <p><button id="open-rename" type="button">Upravit název</button></p>
+    <div class="row advice-detail">
+      <button id="open-rename" type="button">Upravit název</button>
+      <button id="open-advice" type="button">Probrat s poradcem</button>
+    </div>
     <form id="rename-form" hidden>
       <label>Název zprávy<input id="rename-title" type="text" maxlength="160" required></label>
       <p id="rename-suggestion"></p>
@@ -87,6 +132,7 @@
     <pre id="detail-text"></pre>
   </section>
 </main>
+<script src="/health-records/advisor.js"></script>
 <script>
   const element = id => document.getElementById(id);
   const profile = element('profile');
@@ -114,7 +160,11 @@
       body: JSON.stringify({profile: profile.value, ...data})
     } : {});
     const response = await result.json();
-    if (!result.ok) throw new Error(response.message || 'Požadavek se nepodařil.');
+    if (!result.ok) {
+      const error = new Error(response.message || 'Požadavek se nepodařil.');
+      error.status = result.status;
+      throw error;
+    }
     return response;
   }
   function clearPreview() {
@@ -300,6 +350,10 @@
   });
   element('search').addEventListener('submit', event => { event.preventDefault(); search(); });
   profile.addEventListener('change', () => { element('query').value = ''; status.textContent = ''; search(); });
+  const advisor = window.SamanthaHealthAdvisor?.create({profile, request, openRecord});
+  element('open-advice').addEventListener('click', () => {
+    if (currentRecord?.profile === profile.value) advisor?.forRecord(currentRecord);
+  });
   more.addEventListener('click', () => search(true));
   search();
 </script>

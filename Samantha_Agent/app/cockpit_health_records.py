@@ -8,11 +8,14 @@ import sqlite3
 from urllib.parse import parse_qs, quote
 
 from app.cockpit_personal_connector import _local_client
+from app.health_advisor import HealthAdvisor
 from app.health_records import ARCHIVE_PATH, HealthArchive, MAX_DOCUMENT_BYTES, inspect_file, require_profile
 
 
 _PAGE = Path(__file__).parent / "frontend" / "cockpit" / "health_records.html"
+_ADVISOR_SCRIPT = _PAGE.with_name("health_advisor.js")
 _BASE = "/api/health-records/"
+ADVISOR = HealthAdvisor()
 
 
 def _text(payload, key, default=""):
@@ -39,8 +42,9 @@ def _original(payload):
 
 
 def health_records_route(parsed, handler, *, method="GET"):
-    get_routes = {"/health-records/", _BASE + "search", _BASE + "detail", _BASE + "original"}
-    post_routes = {_BASE + "inspect", _BASE + "save", _BASE + "rename"}
+    get_routes = {"/health-records/", "/health-records/advisor.js", _BASE + "search",
+                  _BASE + "detail", _BASE + "original", _BASE + "advice/status"}
+    post_routes = {_BASE + suffix for suffix in ("inspect", "save", "rename", "advice/prepare", "advice/start")}
     if parsed.path not in (get_routes if method == "GET" else post_routes):
         return False
     if not _local_client(handler):
@@ -50,11 +54,29 @@ def health_records_route(parsed, handler, *, method="GET"):
     if parsed.path == "/health-records/":
         handler.respond_html(_PAGE.read_text(encoding="utf-8"))
         return True
+    if parsed.path == "/health-records/advisor.js":
+        script = _ADVISOR_SCRIPT.read_bytes()
+        handler.send_response(HTTPStatus.OK)
+        handler.send_header("Content-Type", "application/javascript; charset=utf-8")
+        handler.send_header("Cache-Control", "no-store")
+        handler.send_header("Content-Length", str(len(script)))
+        handler.end_headers()
+        handler.wfile.write(script)
+        return True
     archive = HealthArchive(ARCHIVE_PATH)
     try:
         if method == "POST":
             payload = handler.read_json()
             profile = require_profile(_text(payload, "profile"))
+            if parsed.path == _BASE + "advice/prepare":
+                handler.respond_json(ADVISOR.prepare(archive, profile, payload))
+                return True
+            if parsed.path == _BASE + "advice/start":
+                handler.respond_json(ADVISOR.start(
+                    profile, _text(payload, "review_id"), payload.get("report_ids", []),
+                    payload.get("packages", []), confirmed=payload.get("confirmed"),
+                ))
+                return True
             if parsed.path == _BASE + "rename":
                 renamed = archive.rename(profile, _record_id(_text(payload, "id")), _text(payload, "title"),
                                          _text(payload, "expected_title"))
@@ -75,6 +97,9 @@ def health_records_route(parsed, handler, *, method="GET"):
             return True
         params = {key: values[0] for key, values in parse_qs(parsed.query).items()}
         profile = require_profile(params.get("profile", ""))
+        if parsed.path == _BASE + "advice/status":
+            handler.respond_json(ADVISOR.status(profile, params.get("review_id", "")))
+            return True
         if parsed.path == _BASE + "search":
             before_id = _record_id(params.get("before", "0"))
             records = archive.search(profile, params.get("q", ""), before_id=before_id)
