@@ -50,23 +50,24 @@
       add(message, 'a', 'Zavolat 155').href = 'tel:155';
     }
     if (answer.summary) add(message, 'p', answer.summary);
+    if (answer.medicines.length) add(message, 'h4', 'Posouzení Lékárníka');
+    for (const medicine of answer.medicines) {
+      add(message, 'h4', medicine.inventory_only ? 'Evidováno doma · vhodnost nepotvrzena' : medicineTitles[medicine.kind]);
+      add(message, 'p', [medicine.name, medicine.strength, medicine.package].filter(Boolean).join(' · '));
+      if (medicine.location) add(message, 'p', 'Umístění v lékárně — ' + medicine.location);
+      if (medicine.also_pharmacy) add(message, 'p', 'Stejný přípravek je vedený jako volně prodejný.');
+      if (medicine.verify_package && !medicine.inventory_only) add(message, 'p', 'Před použitím ověř původní obal, název, sílu a expiraci.');
+      add(message, 'p', medicine.reason);
+      add(message, 'p', medicine.caution);
+      linkedSource(message, 'Příbalová informace · SÚKL', medicine.source);
+    }
+    if (answer.medicine_notice) add(message, 'p', answer.medicine_notice);
     for (const [field, title] of Object.entries(sectionTitles)) {
       if (!answer[field].length) continue;
       add(message, 'h4', title);
       const list = add(message, 'ul');
       for (const line of answer[field]) add(list, 'li', line);
     }
-    if (answer.medicines.length) add(message, 'h4', 'Posouzení Lékárníka');
-    for (const medicine of answer.medicines) {
-      add(message, 'h4', medicineTitles[medicine.kind]);
-      add(message, 'p', [medicine.name, medicine.strength, medicine.package].filter(Boolean).join(' · '));
-      if (medicine.location) add(message, 'p', 'Umístění v lékárně — ' + medicine.location);
-      if (medicine.verify_package) add(message, 'p', 'Před použitím ověř původní obal, název, sílu a expiraci.');
-      add(message, 'p', medicine.reason);
-      add(message, 'p', medicine.caution);
-      linkedSource(message, 'Příbalová informace · SÚKL', medicine.source);
-    }
-    if (answer.medicine_notice) add(message, 'p', answer.medicine_notice);
     if (answer.reports.length) {
       const reports = add(message, 'details');
       add(reports, 'summary', 'Použité zprávy');

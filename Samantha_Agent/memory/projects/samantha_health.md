@@ -45,3 +45,9 @@ možnost s požadavkem na kontrolu obalu, síly a expirace. U vhodné samoléčb
 může poradce navrhnout i volně prodejnou možnost z lékárny.
 Pokud zdravotní poradce při výslovném dotazu na lék nepředá použitelný
 návrh, může vhodné možnosti přímo vyhledat Lékárník a následně je ověřit.
+
+Přímý dotaz na lék nebo krátké upřesnění staví výsledek Lékárníka před
+obecný výklad. Ověření odděluje indikaci, klinickou vhodnost a kontrolu
+krabičky. Evidované domácí balení se může zobrazit s výslovnou informací,
+že vhodnost nebyla potvrzena. Cvičný případ reprodukoval vyřazení
+registrovaného domácího balení jen kvůli nepotvrzenému obalu.

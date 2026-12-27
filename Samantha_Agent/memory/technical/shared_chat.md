@@ -3,6 +3,10 @@
 
 ## Karty knih a dočasná historie Knihovníka
 
+Karty berou nejprve uloženou obálku. U záznamů s ISBN využívají
+stejné katalogové zdroje jako hlavní Knihovna. Na vzorku detektivek
+Open Library pro tři ISBN vrátila 404 a Obálkyknih.cz dodaly obrázky.
+
 Vlastní panel Knihovníka používá dočasnou relaci. Výsledky i rozepsaný
 dotaz patří k aktuálnímu běhu Cockpitu. Po restartu se otevře čistá
 relace Knihovníka. Běžný rozhovor Samanthy používá dosavadní trvalé úložiště.

@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Knihovna a Zdraví — obálky a přímý dotaz na lék
+
+Knihovník zkouší dostupné katalogové zdroje obálky. Zdraví odděluje
+nález v domácí evidenci, klinickou vhodnost a kontrolu balení. U přímého
+dotazu jsou konkrétní možnosti nebo vysvětlení hned nahoře.
+
 ## Knihovník — dočasný rozhovor a čitelné výsledky
 
 Místní oprava odděluje dočasnou historii Knihovníka, omezuje články na

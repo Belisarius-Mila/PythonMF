@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Knihovna a Zdraví — doplnění přejímky
+
+Po vydání ověřit skutečnou obálku knihy s ISBN a krátký navazující
+dotaz na lék. Výstup má uvést přípravek z domácí evidence a jeho
+stav ověření, případně konkrétní důvod chybějícího výsledku.
+
 ## Knihovna — výsledky a životnost hledání
 
 Oprava drží nové výsledky nahoře a knižní anotaci přímo v kartě.

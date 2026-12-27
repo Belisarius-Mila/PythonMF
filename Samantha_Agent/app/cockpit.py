@@ -647,7 +647,8 @@ def cockpit_response_security_headers(path: str) -> tuple[tuple[str, str], ...]:
     """Only the main private page needs camera, local WASM and catalog images."""
     clean_path = urlparse(path).path
     if clean_path == "/samantha/librarian/":
-        return tuple((name, value.replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https://covers.openlibrary.org")
+        return tuple((name, value.replace("img-src 'self' data: blob:",
+                                         "img-src 'self' data: blob: https://covers.openlibrary.org https://cache3.obalkyknih.cz")
                       if name == "Content-Security-Policy" else value) for name, value in COCKPIT_SECURITY_HEADERS)
     if clean_path in {"/ucitel-francouzstiny", "/ucitel-francouzstiny/"} or clean_path.startswith("/api/french-tutor/"):
         return tuple((name, "camera=(), geolocation=(), microphone=(self)" if name == "Permissions-Policy" else value)

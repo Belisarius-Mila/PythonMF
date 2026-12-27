@@ -1,5 +1,6 @@
 (function(root){
   'use strict';
+  const bookCovers=typeof module!=='undefined'&&module.exports?require('../cockpit/book_quick_add.js'):root.SamanthaBookQuick;
   function safeSource(value){try{if(typeof value!=='string'||/[\x00-\x1f]/.test(value))return '';const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u.href:'';}catch(_){return '';}}
   function create(doc,client,act,{librarian=false}={}){
     const el=id=>doc.getElementById(id);let fingerprint='',epoch=0,loaded=null,pending=false,lastRequest=null,requested='',previousQuery;
@@ -34,14 +35,28 @@
     function bookCard(item,{title,meta,summary,link}){
       const card=doc.createElement('article');card.className='library-card library-book';
       const details=doc.createElement('details'),head=doc.createElement('summary');
-      const external=/^https:\/\/covers\.openlibrary\.org\/b\/isbn\/\d{13}-S\.jpg\?default=false$/.test(item.cover_url||'')?item.cover_url:'';
       const localId=item.local_id||item.id;
       const cover=doc.createElement('span');cover.className='library-cover';
-      if(item.image&&localId||external){
-        const img=doc.createElement('img');img.alt='Obálka';img.loading='lazy';img.width=80;img.height=120;
-        img.src=item.image&&localId?'/api/library/attachment?'+new URLSearchParams({id:localId,attachment_id:item.image.attachment_id,variant:item.image.variant}):external;
-        img.onerror=()=>{if(external&&img.src!==external){img.src=external;}else{img.hidden=true;cover.textContent='Obálka není dostupná';}};
+      const local=item.image&&localId?{url:'/api/library/attachment?'+new URLSearchParams({
+        id:localId,attachment_id:item.image.attachment_id,variant:item.image.variant}),referrerPolicy:'no-referrer'}:null;
+      const sources=[...(local?[local]:[]),...(bookCovers?.coverSources(item.cover_url)||[])];
+      const credit=doc.createElement('a');credit.hidden=true;credit.target='_blank';credit.rel='noopener noreferrer';
+      if(sources.length){
+        const img=doc.createElement('img');img.alt='Obálka';img.width=80;img.height=120;
+        function tryCover(){
+          const source=sources.shift();
+          if(!source){img.hidden=true;cover.textContent='Obálka není dostupná';return;}
+          img.onerror=tryCover;
+          img.onload=()=>{
+            if(img.naturalWidth<=1||img.naturalHeight<=1){tryCover();return;}
+            img.onerror=null;img.onload=null;
+            if(source.backlink){credit.href=source.backlink;credit.textContent=source.label;credit.hidden=false;}
+          };
+          img.referrerPolicy=source.referrerPolicy;
+          img.src=source.url;
+        }
         cover.appendChild(img);
+        tryCover();
       }else cover.textContent='Obálka není dostupná';
       const name=doc.createElement('span');name.className='library-book-name';name.textContent=title;
       const info=doc.createElement('span');info.className='library-book-meta';info.textContent=meta.filter(Boolean).join(' · ');
@@ -52,6 +67,7 @@
       description.textContent=summary||'Anotace není v tomto záznamu k dispozici.';
       details.appendChild(description);card.appendChild(details);
       if(link)card.appendChild(link);
+      card.appendChild(credit);
       return card;
     }
     function renderPublicBooks(view){

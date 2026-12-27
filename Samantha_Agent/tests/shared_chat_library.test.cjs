@@ -42,7 +42,12 @@ test('librarian book card exposes its image, shelf and annotation without a read
    cover_url:'https://covers.openlibrary.org/b/isbn/9788071064916-S.jpg?default=false'}]};
  f.ui.render(f.client);
  const details=f.el('libraryResults').children[0].children[0],head=details.children[0];
- assert.match(head.children[0].children[0].src,/covers\.openlibrary\.org/);
+ const cover=head.children[0].children[0];
+ assert.match(cover.src,/cache3\.obalkyknih\.cz/);
+ cover.naturalWidth=1;cover.naturalHeight=1;cover.onload();
+ assert.match(cover.src,/covers\.openlibrary\.org/);
+ cover.naturalWidth=80;cover.naturalHeight=120;cover.onload();
+ assert.match(f.el('libraryResults').children[0].children.at(-1).href,/openlibrary\.org\/isbn/);
  assert.match(head.children[1].children[0].textContent,/Police B/);
  assert.equal(details.children[1].textContent,'<img src=x onerror=alert(1)>');
  assert.equal(f.el('libraryReader').hidden,true);

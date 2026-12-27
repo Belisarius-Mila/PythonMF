@@ -335,6 +335,56 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         self.assertEqual(roles, [ASSESSMENT, SELECTION, VERIFICATION])
         self.assertEqual([item["kind"] for item in result["medicines"]], ["pharmacy"])
 
+    def test_follow_up_displays_inventory_even_when_clinical_suitability_is_unconfirmed(self):
+        candidate = {"kind": "home", "stock_ref": "L1", "name": "", "strength": "", "form": "", "code": ""}
+        stock = {"ref": "L1", "location": "Zásuvka", "can_confirm_package": True, "sukl_code": "0012345"}
+
+        def model(prompt, schema, evidence):
+            self.assertTrue(evidence["medicine_question"])
+            if schema is ASSESSMENT:
+                return {**assessment("self_care", [candidate]), "summary": "Máte vhodný lék.",
+                        "next_steps": ["Použijte uvedenou možnost."]}
+            return {"options": [{"kind": "home", "code": "0012345", "suitable_to_discuss": False,
+                                "matches_symptom": True, "reason": "Vhodnost nelze ověřit kvůli možné interakci.",
+                                "caution": "Prober kombinaci s lékárníkem."}]}
+
+        def product(proposal, home_item):
+            return {"kind": "home", "code": home_item["sukl_code"], "name": "Cvičné balení",
+                    "leaflet": "Cvičná příbalová informace.", "location": home_item["location"]}
+
+        advisor = HealthAdvisor(model=model, inventory=lambda *args: ([stock], True), product=product,
+                                launcher=lambda work: work())
+        prepared = advisor.prepare(self.Archive(), "mila", {
+            "question": "Který?", "history": ["Máme doma nějaký lék na bolest?"],
+            "age": 46, "medication": "Cvičný lék", "risks": "Žádné"})
+        result = advisor.start("mila", prepared["review_id"], [], [], confirmed=True)
+        self.assertEqual(result["summary"], "")
+        self.assertEqual(result["next_steps"], [])
+        self.assertEqual(result["possibilities"], [])
+        row, = result["medicines"]
+        self.assertEqual(row["name"], "Cvičné balení")
+        self.assertTrue(row["inventory_only"])
+
+    def test_same_verified_product_is_shown_once_when_home_and_pharmacy_match(self):
+        candidates = [{"kind": kind, "stock_ref": "L1" if kind == "home" else "", "code": "0012345"}
+                      for kind in ("home", "pharmacy")]
+        stock = {"ref": "L1", "location": "Zásuvka", "can_confirm_package": True, "sukl_code": "0012345"}
+        def model(prompt, schema, evidence):
+            if schema is ASSESSMENT:
+                return assessment("self_care", candidates)
+            return {"options": [{"kind": item["kind"], "code": item["code"], "suitable_to_discuss": True,
+                                "matches_symptom": True, "reason": "Indikace v letáku.", "caution": "Ověř obal."}
+                                for item in candidates]}
+        advisor = HealthAdvisor(model=model, inventory=lambda *args: ([stock], True),
+                                product=lambda candidate, home: {**candidate, "leaflet": "Cvičný leták"},
+                                launcher=lambda work: work())
+        prepared = advisor.prepare(self.Archive(), "mila", {
+            "question": "Jaký lék?", "age": 46, "medication": "Žádné", "risks": "Žádná"})
+        result = advisor.start("mila", prepared["review_id"], [], [], confirmed=True)
+        row, = result["medicines"]
+        self.assertEqual(row["kind"], "home")
+        self.assertTrue(row["also_pharmacy"])
+
     def test_sukl_registration_strength_and_leaflet_all_gate_option(self):
         class Response(BytesIO):
             def __init__(self, value, url):
