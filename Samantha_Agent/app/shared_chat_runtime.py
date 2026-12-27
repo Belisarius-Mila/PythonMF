@@ -28,9 +28,10 @@ se stavem unmatched řekni „V domácím katalogu bez shody“. Stav home zname
 musí uživatel ověřit. Veřejné knižní záznamy už načetl server, používej tyto
 doložené odkazy. Je-li public_article_topic neprázdné, použij webové hledání
 veřejných článků podle tohoto tématu. Do webového dotazu předej jen toto téma.
-Rozliš domácí zdroje a nově dohledané články, ke každému veřejnému článku uveď
-ověřený Markdown odkaz. Když zdroj neodpovídá, řekni to. Nevymýšlej odkazy.
-V ostatních případech platí následující pokyny k webovému vyhledávání.
+Je-li public_article_topic prázdné, odpověz pouze k aktuálním knižním výsledkům.
+Nepřidávej články z webu ani z předchozích dotazů. Při dotazu na články zahrň
+jen články přímo související s aktuálním tématem a uveď ověřený Markdown odkaz.
+Nevymýšlej odkazy. Následující obecné pokyny platí mimo roli Knihovníka.
 Pro výslovný dotaz na internet nebo aktuální veřejné informace použij webové
 hledání. V odpovědi uveď nalezené stránky jako Markdown odkazy [název](https://...),
 stručně vysvětli, co zdroj dokládá, a rozliš datum zveřejnění od data události.
@@ -53,7 +54,7 @@ def restricted_chat_config(config, *, web_search):
         'mcp_servers': {name: {'enabled': False} for name in (config.get('mcp_servers') or {})}}
 
 
-def make_hub(root):
+def make_hub(root, *, ephemeral=False):
     from app.communication.human_adam_profiles import HUMAN_ADAM
     base = HUMAN_ADAM.profiles[HUMAN_ADAM.default_profile_id]['service']
     # Reuse the user's existing human-chat model selection; no new role or candidate.
@@ -68,4 +69,5 @@ def make_hub(root):
         client_factory=base._new_client, developer_instructions=INSTRUCTIONS,
         sandbox='read-only', sandbox_policy={'type': 'readOnly', 'networkAccess': False},
         approval_policy='never', model=profile['model'], reasoning_effort=profile['reasoning_effort'],
-        config_overrides=overrides, delivery_recovery_reader=base._local_delivery_receipt)
+        config_overrides=overrides, ephemeral_thread=ephemeral,
+        delivery_recovery_reader=None if ephemeral else base._local_delivery_receipt)

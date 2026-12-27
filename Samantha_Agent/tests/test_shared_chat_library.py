@@ -90,12 +90,27 @@ class LibraryTests(unittest.TestCase):
                            summary='Metody detekce kovů.', location='Police', archive_root=self.root)
         archive_text_entry(title='Detekce rakoviny', text='Detekce v syntetické studii.',
                            category='science', archive_root=self.root)
-        for question in ('Chci detektivnu', 'Najdi detektivku', 'Doporuč mi krimi'):
+        for question in ('Chci detektivnu', 'Najdi detektivku. Články mě nezajímají.', 'Doporuč mi krimi'):
             with self.subTest(question=question), patch('app.shared_chat_library.search_public_books', return_value=[]) as public:
                 packet = self.reader.prepare_librarian(question)
                 self.assertEqual([item['id'] for item in packet['items']], [mystery['id']])
                 self.assertEqual(packet['model_context']['public_article_topic'], '')
                 public.assert_called_once_with('detektivky')
+
+    def test_generic_librarian_query_excludes_articles_and_exposes_book_card_metadata(self):
+        archive_text_entry(title='Článek o Rakousku', text='Syntetická studie o Rakousku.',
+                           category='science', archive_root=self.root)
+        public = {'title': 'Dějiny Evropy', 'author': 'Syntetická autorka', 'description': 'Veřejná anotace',
+                  'year': '', 'source': 'Knihovny.cz', 'url': 'https://www.knihovny.cz/Record/example',
+                  'isbns': ['9788071064916']}
+        with patch('app.shared_chat_library.search_public_books', return_value=[public]):
+            packet = self.reader.prepare_librarian('Najdi mi Rakousko.')
+        self.assertEqual([item['category'] for item in packet['items']], ['books'])
+        row = packet['librarian']['public_books'][0]
+        self.assertEqual(row['book_location'], 'Police B')
+        self.assertIn('Pouze anotace', row['description'])
+        self.assertIn('9788071064916', row['cover_url'])
+        self.assertEqual(packet['model_context']['public_article_topic'], '')
 
     def test_place_state_defaults_to_unknown_and_refuses_stale_or_non_place_updates(self):
         item_id = self.place['id']

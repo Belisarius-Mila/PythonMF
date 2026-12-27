@@ -1,6 +1,7 @@
 """One durable operating conversation shared by explicitly paired browsers."""
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -10,7 +11,7 @@ import threading
 import time
 from uuid import uuid4
 
-from app.work_repository import JsonWorkRepository, RepositoryMutation
+from app.work_repository import JsonWorkRepository, RepositoryMutation, RepositoryResult
 
 ROOT = Path(__file__).resolve().parents[1] / 'data/private/shared_chat'
 ID = re.compile(r'[A-Za-z0-9_-]{8,80}')
@@ -42,11 +43,37 @@ def token_hash(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
+class _MemoryChatRooms:
+    def __init__(self, initial):
+        self.document = initial
+        self.operations = {}
+        self.lock = threading.Lock()
+
+    def read(self):
+        with self.lock:
+            return copy.deepcopy(self.document)
+
+    def transact(self, updater, *, operation_id=''):
+        with self.lock:
+            if operation_id in self.operations:
+                return RepositoryResult(copy.deepcopy(self.operations[operation_id]), False, True)
+            mutation = updater(copy.deepcopy(self.document))
+            if mutation.outbox:
+                raise ChatError('Dočasný rozhovor nepodporuje odložené operace.')
+            if mutation.changed:
+                self.document = copy.deepcopy(mutation.document)
+                if operation_id:
+                    self.operations[operation_id] = copy.deepcopy(mutation.result)
+                    if len(self.operations) > 1024:
+                        self.operations.pop(next(iter(self.operations)))
+            return RepositoryResult(copy.deepcopy(mutation.result), mutation.changed, False)
+
+
 class SharedChat:
-    def __init__(self, root=ROOT, *, hub_factory=None, launcher=None, clock=time.time, library_reader=None):
+    def __init__(self, root=ROOT, *, hub_factory=None, launcher=None, clock=time.time, library_reader=None, ephemeral=False):
         self.root, self.clock = Path(root), clock
-        self.repo = JsonWorkRepository(self.root / 'rooms.json', default={
-            'version': 1, 'rooms': {}, 'clients': {}, 'join_failures': []})
+        initial = {'version': 1, 'rooms': {}, 'clients': {}, 'join_failures': []}
+        self.repo = _MemoryChatRooms(initial) if ephemeral else JsonWorkRepository(self.root / 'rooms.json', default=initial)
         self.hub_factory = hub_factory
         self.launcher = launcher or (lambda fn: threading.Thread(target=fn, daemon=True, name='samantha-chat').start())
         self.hubs, self.workers = {}, set()

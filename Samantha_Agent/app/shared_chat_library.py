@@ -14,7 +14,7 @@ import unicodedata
 from urllib.parse import urlsplit
 
 from app.article_archive import CATEGORY_LABELS, DEFAULT_ARCHIVE_ROOT, article_item_from_raw, resolve_archive_relative_file
-from app.book_inventory import canonical_isbn
+from app.book_inventory import canonical_isbn, cover_url
 from app.book_isbn_lookup import BookIsbnLookupError, search_public_books
 
 ITEM_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,180}')
@@ -24,6 +24,10 @@ CONTEXT_CHARS = 120000
 ARTICLE_CATEGORIES = frozenset(CATEGORY_LABELS) - {"books", "recipes", "travel_places"}
 CRIME_FICTION = re.compile(r'\b(?:detektiv(?:k\w*|n\w*)|krimi)\b', re.IGNORECASE)
 CRIME_FICTION_MATCH = re.compile(r'\b(?:detektiv\w*|krimi)\b')
+ARTICLE_REQUEST = re.compile(r'\b(?:clank\w*|clanek|studi(?:e|i|ich))\b')
+NO_ARTICLES = re.compile(
+    r'\b(?:bez|zadn\w*|nechci|vynech\w*|nezobraz\w*)\s+(?:(?:odborn\w*|vedeck\w*|dalsi)\s+)?'
+    r'(?:clan\w*|studi\w*)\b|\b(?:clan\w*|studi\w*)\s+(?:me\s+)?nezajim\w*')
 STOP = set('a aby aj ale ano asi az bez bych bys co do doporuc doporucit hledam hledej i jak jaka jake jakou je jen jeste jeho ji jim kde ke knihu knihy knih knihovne knihovny knihovna ktera ktere ktery ma mam mame me mi moje mu na nase nasi nas neco nebo nejake o od otevri prosim pro recept receptu recepty se si s ten tento toho tu ty u ulozene ulozeno ulozeneho ulozenych v ve vlastni vse vsech z za ze zobraz ukaz prvni druhy druha treti ctvrty paty posledni tom teto'.split())
 
 
@@ -46,10 +50,10 @@ def categories(text):
 
 def _book_topic(question):
     first_sentence = re.split(r"(?<=[.!?])\s+|\n", question.strip(), maxsplit=1)[0].strip(" .?!")
-    topic = re.sub(r"^(?:knihovníku[, ]+)?(?:najdi|vyhledej|doporuč|ukaž|chci|chtěl bych|chtěla bych)\s+(?:mi\s+)?", "", first_sentence,
+    topic = re.sub(r"^(?:knihovníku[, ]+)?(?:najdi|vyhledej|hledej|hledám|doporuč|ukaž|chci|chtěl bych|chtěla bych)\s+(?:mi\s+)?", "", first_sentence,
                    flags=re.IGNORECASE)
     items = r"(?:knihy|knihu|tituly|články|článek|studie|studii)"
-    topic = re.sub(rf"^(?:(?:nějaké|veřejné|odborné|vědecké|uložené)\s+)*{items}(?:\s+(?:a|i)\s+{items})?\s+",
+    topic = re.sub(rf"^(?:(?:nějaké|veřejné|odborné|vědecké|uložené|jen|pouze)\s+)*{items}(?:\s+(?:a|i)\s+{items})?\s+",
                    "", topic, flags=re.IGNORECASE)
     topic = re.sub(r"^o\s+", "", topic, flags=re.IGNORECASE).strip(" ,;:")
     if len(topic) > 240 and " " in topic[:240]:
@@ -97,7 +101,13 @@ def _group_public_books(web_books, home_books, catalog_available):
             continue
         status = "home" if owned else "check" if matches else "unmatched" if catalog_available else "unknown"
         results[key] = {k: book[k] for k in ("title", "author", "year", "description", "source", "url")}
-        results[key].update(catalog_status=status, local_id=owned["id"] if owned else "")
+        isbn = next(iter(sorted(isbns)), "")
+        results[key].update(catalog_status=status, local_id=owned["id"] if owned else "",
+                            book_location=owned.get("book_location", "") if owned else "",
+                            cover_url=cover_url(isbn) if isbn else "")
+        if owned:
+            results[key]["description"] = owned.get("preview") or results[key]["description"]
+            results[key]["image"] = owned.get("image")
     return list(results.values())[:8]
 
 def safe_url(value):
@@ -227,10 +237,15 @@ class LibraryReader:
             record.update(source_url=safe_url(item.canonical_url or item.source_url),
                           text_available=path is not None, text_chars=len(text),
                           content_kind='Uložená anotace / poznámky ke knize' if item.category == 'books' else 'Uložený text',
-                          preview=text[:300], image=None)
+                          preview=text[:700 if item.category == 'books' else 300], image=None)
+            if item.category == 'books':
+                isbns = _isbn_keys([item.book_isbn])
+                record['cover_url'] = item.book_cover_url or (cover_url(next(iter(isbns))) if isbns else '')
             if item.category == 'travel_places':
                 record.update(visit_state=item.visit_state, visit_state_label=summary['visit_state_label'])
-            image = next((a for a in item.attachments if a.mime_type.startswith('image/') and (a.thumb_file or a.readable_file or a.original_file)), None)
+            image = next((a for a in item.attachments
+                          if (item.category != 'books' or a.id == summary.get('book_cover_attachment_id'))
+                          and a.mime_type.startswith('image/') and (a.thumb_file or a.readable_file or a.original_file)), None)
             if image:
                 record['image'] = {'attachment_id': image.id, 'variant': 'thumb' if image.thumb_file else 'readable' if image.readable_file else 'original'}
             group_labels = [' '.join(str(g.get(k, '')) for k in ('code', 'label', 'subject')) for g in summary.get('book_groups', [])]
@@ -239,7 +254,8 @@ class LibraryReader:
         self.signature, self.records = signature, records
         return records
 
-    def search(self, query, *, exclude_visited=False, only_books=False, allowed_categories=None, crime_fiction=False):
+    def search(self, query, *, exclude_visited=False, only_books=False, allowed_categories=None,
+               crime_fiction=False, match_all=False):
         if not isinstance(query, str) or not query.strip() or len(query) > 2000:
             raise ValueError('Napiš hledanou knihu, článek, recept nebo místo (nejvýše 2000 znaků).')
         wanted = allowed_categories if allowed_categories is not None else ['books'] if only_books else categories(query)
@@ -257,6 +273,9 @@ class LibraryReader:
                 if wanted and record['category'] not in wanted:
                     continue
                 if crime_fiction and not CRIME_FICTION_MATCH.search(metadata + ' ' + body):
+                    continue
+                if match_all and not all(re.search(r'\b' + term, metadata + ' ' + body)
+                                         for term in needles if term not in ('detektiv', 'krimi')):
                     continue
                 score = sum(5 * metadata.count(n) + min(20, body.count(n)) for n in needles)
                 if needles and not score:
@@ -328,13 +347,16 @@ class LibraryReader:
 
     def prepare_librarian(self, question):
         topic = _book_topic(question)
-        wanted_articles = bool(re.search(r"\b(?:clank\w*|clanek|studi(?:e|i|ich))\b", fold(question)))
+        request = fold(question)
+        wanted_articles = bool(ARTICLE_REQUEST.search(request) and not NO_ARTICLES.search(request))
+        if not wanted_articles:
+            topic = re.sub(r"[, ]+bez\s+(?:(?:odborných|vědeckých)\s+)?(?:článků|studií)$", "", topic, flags=re.IGNORECASE)
         crime_fiction = bool(CRIME_FICTION.search(fold(topic)))
         wanted_books = 'books' in categories(question) or (crime_fiction and not wanted_articles)
         if crime_fiction and not wanted_articles:
             topic = CRIME_FICTION.sub('detektivky', topic)
         include_books = wanted_books or not wanted_articles
-        include_articles = wanted_articles or not wanted_books
+        include_articles = wanted_articles
         scopes = ([frozenset({'books'})] if include_books else []) + ([ARTICLE_CATEGORIES] if include_articles else [])
         catalog_categories = set().union(*scopes)
         records, home_books, items = [], [], []
@@ -346,7 +368,8 @@ class LibraryReader:
                     home_books = [row[0] for row in records if row[0]['category'] == 'books']
                     for allowed in scopes:
                         items.extend(self.search(topic, allowed_categories=allowed,
-                                                 crime_fiction=crime_fiction)['items'][:6])
+                                                 crime_fiction=crime_fiction,
+                                                 match_all=allowed == ARTICLE_CATEGORIES)['items'][:6])
                 catalog_available = True
             except (OSError, ValueError):
                 pass
@@ -357,6 +380,9 @@ class LibraryReader:
         elif topic:
             try:
                 web_books = search_public_books(topic)
+                if crime_fiction:
+                    web_books = [book for book in web_books if CRIME_FICTION_MATCH.search(fold(
+                        ' '.join((book['title'], book['description'], book.get('subjects', '')))))]
                 web_status = 'found' if web_books else 'empty'
             except BookIsbnLookupError:
                 web_status = 'unavailable'
@@ -380,7 +406,9 @@ class LibraryReader:
                    for i, item in enumerate(items, 1)]
         return {'query': topic, 'catalog_count': len(records) if catalog_available else None,
                 'items': items, 'count': len(items), 'notice': notice, 'selected_id': '', 'librarian': librarian,
-                'model_context': {**librarian, 'home_sources': sources, 'notice': notice,
+                'model_context': {**librarian, 'public_books': [
+                    {key: value for key, value in book.items() if key not in ('book_location', 'cover_url', 'image')}
+                    for book in public], 'home_sources': sources, 'notice': notice,
                                   'public_article_topic': topic if wanted_articles else ''}}
 
     def prepare(self, text, previous):

@@ -4,6 +4,18 @@
   const DRAFT_INTERVAL=150,ACTIVE_POLL=400,BACKGROUND_POLL=5000;
   function uuid(crypto){const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('');}
   function cached(storage,key){try{const value=JSON.parse(storage.getItem(key)||'null');return value&&typeof value==='object'&&!Array.isArray(value)?value:null;}catch(_){return null;}}
+  function librarianStorage(storage,epoch){
+    const prefix='librarian:', key=prefix+'epoch';
+    if(storage.getItem(key)!==epoch){
+      for(let i=storage.length-1;i>=0;i--){
+        const name=storage.key(i);
+        if(name?.startsWith(prefix))storage.removeItem(name);
+      }
+      storage.setItem(key,epoch);
+    }
+    return {getItem:name=>storage.getItem(prefix+name),setItem:(name,value)=>storage.setItem(prefix+name,value),
+      removeItem:name=>storage.removeItem(prefix+name)};
+  }
   function appendAnswer(doc,node,text,safeSource=root.SamanthaLibrary.safeSource,onSource=null){
     const pattern=/\[([^\]\n]+)\]\((https?:\/\/(?:[^\s<>()[\]]|\([^\s()]*\))+)\)/g;
     let offset=0;
@@ -22,8 +34,8 @@
     node.appendChild(doc.createTextNode(text.slice(offset)));
   }
   class Client {
-    constructor({fetch,storage,tabStorage,crypto,render=()=>{},setTimer=(fn,delay)=>root.setTimeout(fn,delay),clearTimer=id=>root.clearTimeout(id)}){
-      Object.assign(this,{fetch,storage,tabStorage,crypto,render,setTimer,clearTimer});
+    constructor({fetch,storage,tabStorage,crypto,librarianEpoch='',onRestart=()=>{},render=()=>{},setTimer=(fn,delay)=>root.setTimeout(fn,delay),clearTimer=id=>root.clearTimeout(id)}){
+      Object.assign(this,{fetch,storage,tabStorage,crypto,librarianEpoch,onRestart,render,setTimer,clearTimer});
       this.editor=tabStorage.getItem('samantha-chat-editor')||uuid(crypto);tabStorage.setItem('samantha-chat-editor',this.editor);
       this.token=storage.getItem(KEY)||'';this.state=null;this.online=false;this.text='';this.dirty=false;this.editVersion=0;this.epoch=0;this.busy=false;this.claiming=false;this.error='';this.chain=Promise.resolve();this.timer=null;this.flushPromise=null;this.claimPromise=null;this.refreshPromise=null;this.focused=false;
       this.pending=cached(tabStorage,'samantha-chat-pending');
@@ -32,13 +44,19 @@
     notify(){this.render(this);}
     async api(payload,path='/api/samantha-chat/state'){
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+      const surface=this.librarianEpoch?{'X-Samantha-Surface':'librarian'}:{};
       try{
         let response;
         try{response=await this.fetch(payload?'/api/samantha-chat/action':path,payload?{
-          method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,editor_id:this.editor,...(this.token?{client_token:this.token}:{})})
-        }:{signal:controller.signal,headers:{'X-Samantha-Client':this.token,'X-Samantha-Editor':this.editor}});}
+          method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json',...surface},body:JSON.stringify({...payload,editor_id:this.editor,...(this.token?{client_token:this.token}:{})})
+        }:{signal:controller.signal,headers:{'X-Samantha-Client':this.token,'X-Samantha-Editor':this.editor,...surface}});}
         catch(_){const error=new Error('Spojení s Cockpitem není ověřené. Zachovej text a obnov stav původní zprávy.');error.connectionUnknown=true;throw error;}
-        const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.message||'Stav rozhovoru není ověřený.');return data;
+        const data=await response.json();
+        if(this.librarianEpoch&&data.librarian_epoch&&data.librarian_epoch!==this.librarianEpoch){
+          this.disconnect();this.onRestart();
+          throw new Error('Cockpit byl restartován.');
+        }
+        if(!response.ok||!data.ok)throw new Error(data.message||'Stav rozhovoru není ověřený.');return data;
       }finally{clearTimeout(timer);}
     }
     apply(data){
@@ -143,12 +161,9 @@
   }
   function attach(doc){
     const el=id=>doc.getElementById(id);let fingerprint='',libraryUI=null,lastSaveId='';
-    const librarian=root.location?.pathname==='/samantha/librarian/';
-    const scoped=storage=>librarian?{
-      getItem:key=>storage.getItem('librarian:'+key),
-      setItem:(key,value)=>storage.setItem('librarian:'+key,value),
-      removeItem:key=>storage.removeItem('librarian:'+key),
-    }:storage;
+    const librarianEpoch=doc.body?.dataset?.librarianEpoch||'';
+    const librarian=Boolean(librarianEpoch);
+    const scoped=storage=>librarian?librarianStorage(storage,librarianEpoch):storage;
     if(librarian){
       doc.body.classList.add('librarian-view');
       doc.title='Knihovník · Cockpit';
@@ -159,7 +174,8 @@
       el('create').textContent='Otevřít Knihovníka';
       el('name').value='Knihovník';
     }
-    const client=new Client({fetch:root.fetch.bind(root),storage:scoped(root.localStorage),tabStorage:scoped(root.sessionStorage),crypto:root.crypto,render(c){
+    const client=new Client({fetch:root.fetch.bind(root),storage:scoped(root.localStorage),tabStorage:scoped(root.sessionStorage),crypto:root.crypto,
+      librarianEpoch,onRestart:()=>root.location.reload(),render(c){
       el('setup').hidden=Boolean(c.token);el('chat').hidden=!c.state;
       el('connection').textContent=c.state?`${c.online?'Připojeno':'Spojení není ověřené'}: ${c.state.name} · ${c.state.client_label}`:c.token?'Obnovuji připojení…':librarian?'Otevři Knihovníka.':'Vyber rozhovor nebo připoj telefon.';
       el('status').textContent=c.error;
@@ -193,21 +209,33 @@
       const next=JSON.stringify(c.state.messages);
       if(next!==fingerprint){
         const log=el('messages'),bottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
+        const historyWasOpen=librarian&&log.querySelector('details')?.open;
         log.replaceChildren();
-        for(const message of c.state.messages){
+        const messages=c.state.messages;
+        let history=null;
+        for(const [index,message] of messages.entries()){
+          let output=log;
+          if(librarian&&index<messages.length-1){
+            if(!history){
+              history=doc.createElement('details');history.open=Boolean(historyWasOpen);
+              const label=doc.createElement('summary');label.textContent='Předchozí dotazy';history.appendChild(label);
+            }
+            output=history;
+          }
           for(const [kind,title,text] of [['user','Ty',message.user_text],['assistant',librarian?'Knihovník':'Samantha',message.answer]]){
             if(!text)continue;const node=doc.createElement('div');node.className='message '+kind;
             const who=doc.createElement('strong');who.textContent=title;node.appendChild(who);
             if(kind==='assistant')appendAnswer(doc,node,text,root.SamanthaLibrary.safeSource,librarian?null:url=>{el('savePanel').open=true;el('saveUrl').value=url;el('saveTitle').value='';el('saveText').value='';client.notify();el('saveUrl').focus();});
             else node.appendChild(doc.createTextNode(text));
-            log.appendChild(node);
+            output.appendChild(node);
           }
         }
-        fingerprint=next;if(bottom)log.scrollTop=log.scrollHeight;
+        if(history)log.appendChild(history);
+        fingerprint=next;if(bottom&&!librarian)log.scrollTop=log.scrollHeight;
       }
     }});
     function act(fn){void Promise.resolve().then(fn).catch(error=>{client.error=error.message;client.notify();});}
-    if(root.SamanthaLibrary)libraryUI=root.SamanthaLibrary.create(doc,client,act);
+    if(root.SamanthaLibrary)libraryUI=root.SamanthaLibrary.create(doc,client,act,{librarian});
     el('create').onclick=()=>act(()=>client.setup('create',el('name').value));
     el('join').onclick=()=>act(()=>client.setup('join','iPhone',el('code').value.trim()));
     el('pair').onclick=()=>act(()=>client.pair());
@@ -257,6 +285,6 @@
     browser.addEventListener('pageshow',()=>{stopped=false;kick();});
     kick();return ()=>{stopped=true;browser.clearTimeout(timer);};
   }
-  if(typeof module!=='undefined'&&module.exports)module.exports={Client,startPolling,attach,appendAnswer};
+  if(typeof module!=='undefined'&&module.exports)module.exports={Client,startPolling,attach,appendAnswer,librarianStorage};
   if(root.document)attach(root.document);
 })(typeof window==='undefined'?globalThis:window);

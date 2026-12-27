@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Knihovník — dočasný rozhovor a čitelné výsledky
+
+Místní oprava odděluje dočasnou historii Knihovníka, omezuje články na
+výslovný dotaz a přidává obálky, umístění a rozbalitelné anotace knih.
+Postup je v `technical/shared_chat.md`. Provozní vydání čeká na p+n.
+
 ## 2026-12-27 — Trvalý profil Zdraví
 
 Přidáno oddělené ukládání profilů a načtení věku z rodinného kalendáře.

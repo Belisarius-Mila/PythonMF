@@ -326,9 +326,9 @@ def search_public_books(query: str, *, opener=None) -> list[dict[str, Any]]:
     sources_reached = 0
     requests = (
         (KNIHOVNY_SEARCH_API, {"lookfor": query, "type": "AllFields", "limit": 24,
-            "field[]": ["id", "title", "authors", "formats", "publicationDates", "isbns", "summary"]},
+            "field[]": ["id", "title", "authors", "formats", "publicationDates", "isbns", "summary", "subjectsExtended"]},
             "www.knihovny.cz", "records", _knihovny_topic_record, 12),
-        (OPEN_LIBRARY_SEARCH_API, {"q": query, "fields": "key,title,author_name,isbn,first_publish_year", "limit": 12},
+        (OPEN_LIBRARY_SEARCH_API, {"q": query, "fields": "key,title,author_name,isbn,first_publish_year,subject", "limit": 12},
             "openlibrary.org", "docs", _open_library_topic_record, 6),
     )
     for endpoint, params, host, field, parse, timeout in requests:
@@ -363,6 +363,7 @@ def _knihovny_topic_record(record: dict[str, Any]) -> dict[str, Any] | None:
     return {"title": title, "author": _knihovny_author(record.get("authors")),
             "year": _extract_publication_year(_join_catalog_values(record.get("publicationDates"), 100)),
             "description": _join_catalog_values(record.get("summary"), 950),
+            "subjects": _join_catalog_values(record.get("subjectsExtended"), 950),
             "isbns": isbns[:30] if isinstance(isbns, list) else [],
             "source": KNIHOVNY_SOURCE_NAME,
             "url": f"https://www.knihovny.cz/Record/{urllib.parse.quote(record_id, safe='._-')}"}
@@ -376,6 +377,7 @@ def _open_library_topic_record(record: dict[str, Any]) -> dict[str, Any] | None:
     isbns = record.get("isbn")
     return {"title": title, "author": _join_catalog_values(record.get("author_name"), 300),
             "year": _extract_publication_year(record.get("first_publish_year")), "description": "",
+            "subjects": _join_catalog_values(record.get("subject"), 950),
             "isbns": isbns[:100] if isinstance(isbns, list) else [],
             "source": OPEN_LIBRARY_SOURCE_NAME, "url": f"https://openlibrary.org{key}"}
 

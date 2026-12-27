@@ -35,9 +35,10 @@ class SharedChatHTTPTests(unittest.TestCase):
     def stop(self):
         self.server.shutdown();self.server.server_close();self.thread.join(timeout=3)
 
-    def request(self,path='/api/samantha-chat/action',body=None,token='',editor='http-editor-001',origin=None):
+    def request(self,path='/api/samantha-chat/action',body=None,token='',editor='http-editor-001',origin=None,surface=''):
         conn=HTTPConnection('127.0.0.1',self.server.server_port,timeout=5)
         headers={'X-Samantha-Client':token,'X-Samantha-Editor':editor}
+        if surface:headers['X-Samantha-Surface']=surface
         if body is not None:headers.update({'Content-Type':'application/json','Origin':origin or self.url})
         conn.request('POST' if body is not None else 'GET',path,body=json.dumps(body) if body is not None else None,headers=headers)
         response=conn.getresponse();data=response.read().decode();status=response.status;conn.close();return status,data
@@ -62,6 +63,33 @@ class SharedChatHTTPTests(unittest.TestCase):
         status,body=self.request('/api/samantha-chat/state',token='0'*64)
         self.assertEqual(status,400);self.assertNotIn(host['client_token'],body)
         self.assertNotIn('thread_id',body)
+
+    def test_librarian_restart_has_new_epoch_and_cannot_reopen_old_room(self):
+        host=self.create()
+        rooms=[SharedChat(self.root.parent/name,hub_factory=fixture_hub,ephemeral=True) for name in ('librarian-one','librarian-two')]
+        payload={'action':'create','name':'Knihovník','request_id':'librarian-room-new','editor_id':'http-editor-001'}
+        with patch('app.cockpit_shared_chat.LIBRARIAN_CHAT',rooms[0]), patch('app.cockpit_shared_chat._LIBRARIAN_EPOCH','first'):
+            status,body=self.request(body=payload,surface='librarian')
+            self.assertEqual(status,200)
+            old=json.loads(body)
+            self.assertIn('data-librarian-epoch="first"',self.request('/samantha/librarian/')[1])
+            self.assertFalse((rooms[0].root/'rooms.json').exists())
+            rooms[0].library_reader = self.service.library_reader
+            status, body = self.request(body={'action':'library_search','query':'Rakousko',
+                'client_token':old['client_token'],'editor_id':'http-editor-001','expected_library_revision':0},surface='librarian')
+            self.assertEqual(status,200)
+            self.assertTrue(json.loads(body)['library']['items'])
+        with patch('app.cockpit_shared_chat.LIBRARIAN_CHAT',rooms[1]), patch('app.cockpit_shared_chat._LIBRARIAN_EPOCH','second'):
+            status,body=self.request('/api/samantha-chat/state',token=old['client_token'],surface='librarian')
+            self.assertEqual(status,400)
+            self.assertEqual(json.loads(body)['librarian_epoch'],'second')
+            status,body=self.request(body=payload,surface='librarian')
+            self.assertEqual(status,200)
+            new=json.loads(body)
+            self.assertNotEqual(new['room_id'],old['room_id'])
+            self.assertEqual(new['messages'],[])
+            self.assertEqual(new['library'],{})
+            self.assertEqual(self.request('/api/samantha-chat/state',token=host['client_token'])[0],200)
 
     def test_concurrent_duplicate_send_submits_only_one_model_job(self):
         host=self.create();token=host['client_token'];editor='http-editor-001'

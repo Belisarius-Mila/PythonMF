@@ -62,6 +62,7 @@ class CanonicalSessionHub:
         model: str | None = None,
         config_overrides: dict[str, Any] | None = None,
         delivery_recovery_reader: Callable[[str, str], TurnReceipt | None] | None = None,
+        ephemeral_thread: bool = False,
     ):
         self.state_path = Path(state_path)
         self.workspace = Path(workspace).resolve()
@@ -74,10 +75,11 @@ class CanonicalSessionHub:
         self.model = str(model).strip() if model else None
         self.config_overrides = copy.deepcopy(config_overrides)
         self.delivery_recovery_reader = delivery_recovery_reader
+        self.ephemeral_thread = ephemeral_thread
         self._state_lock = threading.RLock()
         self._turn_lock = threading.Lock()
         self._client: CodexAppServerClient | None = None
-        self._state = self._load_state()
+        self._state = empty_session_state() if ephemeral_thread else self._load_state()
 
     def _load_state(self) -> dict[str, Any]:
         if not self.state_path.exists():
@@ -112,7 +114,8 @@ class CanonicalSessionHub:
 
     def _save_locked(self) -> None:
         self._state["updated_at"] = utc_now()
-        atomic_write_json(self.state_path, self._state, ensure_ascii=False, indent=2)
+        if not self.ephemeral_thread:
+            atomic_write_json(self.state_path, self._state, ensure_ascii=False, indent=2)
 
     def snapshot(self) -> dict[str, Any]:
         with self._state_lock:
@@ -187,7 +190,7 @@ class CanonicalSessionHub:
             if not thread_id:
                 thread_id = client.start_thread(
                     cwd=self.workspace,
-                    ephemeral=False,
+                    ephemeral=self.ephemeral_thread,
                     developer_instructions=self.developer_instructions,
                     sandbox=self.sandbox,
                     approval_policy=self.approval_policy,
@@ -274,7 +277,7 @@ class CanonicalSessionHub:
                 new_client = self.client_factory()
                 new_thread_id = new_client.start_thread(
                     cwd=self.workspace,
-                    ephemeral=False,
+                    ephemeral=self.ephemeral_thread,
                     developer_instructions=self.developer_instructions,
                     sandbox=self.sandbox,
                     approval_policy=self.approval_policy,

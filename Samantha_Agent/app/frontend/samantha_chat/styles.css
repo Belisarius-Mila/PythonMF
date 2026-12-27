@@ -18,3 +18,15 @@ details{margin:12px 0}summary{cursor:pointer}#pairCode{font-size:2rem;letter-spa
 
 .librarian-view .samantha-only { display: none !important; }
 .librarian-view main { margin: 0 auto; }
+.librarian-view #chat { display: flex; flex-direction: column; }
+.librarian-view .composer { order: -3; border-top: 0; padding-top: 0; }
+.librarian-view #work { order: -2; min-height: 1.5em; margin: .5em 0; }
+.librarian-view #libraryPanel { order: -1; overflow-anchor: none; }
+.librarian-view #messages { min-height: 0; }
+.library-book details { margin: 0; }
+.library-book summary { display: grid; grid-template-columns: 80px minmax(0,1fr); gap: 12px; }
+.library-cover { width: 80px; height: 120px; background: #e7edf5; border-radius: 6px; display: grid; place-items: center; padding: 4px; font-size: .75rem; text-align: center; }
+.library-book .library-cover img { float: none; width: 100%; height: 112px; margin: 0; object-fit: contain; }
+.library-book-name { font-weight: 650; }
+.library-book-meta,.library-book-label { display: block; font-size: .9rem; font-weight: 400; margin-top: .5rem; }
+.library-book-label { color: #245ca4; text-decoration: underline; }

@@ -1,6 +1,17 @@
 # Společný provozní rozhovor Samanthy
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Karty knih a dočasná historie Knihovníka
+
+Vlastní panel Knihovníka používá dočasnou relaci. Výsledky i rozepsaný
+dotaz patří k aktuálnímu běhu Cockpitu. Po restartu se otevře čistá
+relace Knihovníka. Běžný rozhovor Samanthy používá dosavadní trvalé úložiště.
+
+Články jsou součástí aktuální odpovědi při výslovném dotazu na ně.
+Nejnovější výsledky jsou nad dřívějšími dotazy. Karta knihy zobrazuje
+dostupnou obálku a umístění a rozbaluje anotaci přímo v kartě. Umístění
+se používá pouze při vykreslení v Cockpitu.
+
 ## 2026-12-27 — Detektivky a čtečka
 
 Hledání detektivek a krimi bez požadavku na články vybírá knihy.

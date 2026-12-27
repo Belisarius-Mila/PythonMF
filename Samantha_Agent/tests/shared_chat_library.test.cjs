@@ -7,10 +7,10 @@ class Element{
  addEventListener(){} appendChild(v){this.children.push(v);} replaceChildren(){this.children=[];}
  set innerHTML(_){throw Error('HTML injection forbidden');}
 }
-function fixture(read){
+function fixture(read,options){
  const elements=new Map(),doc={getElementById:id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);},createElement:()=>new Element()};
  const client={token:'synthetic-token',online:true,busy:false,state:{room_id:'room',library:{}},libraryDetail:read,librarySearch:async()=>{},libraryOpen:async()=>{}};
- const ui=create(doc,client,fn=>void fn());return {client,ui,el:doc.getElementById};
+ const ui=create(doc,client,fn=>void fn(),options);return {client,ui,el:doc.getElementById};
 }
 function item(id){return {id,title:'Synthetic '+id,category_label:'Recepty',preview:'<img src=x onerror=alert(1)>',content_kind:'Uložený text',text_available:true,source_url:'https://example.test/source'};}
 function page(id,text,offset=0,more=false){return {ok:true,item:item(id),text,offset,next_offset:offset+text.length,total_chars:more?8:offset+text.length,more,sha256:'synthetic-hash'};}
@@ -35,6 +35,17 @@ test('opening a result brings its reader into view without another chat turn',as
  await settle();
  assert.equal(reader.hidden,false);assert.equal(focused,true);assert.equal(scrolled,true);
  assert.equal(f.el('libraryText').textContent,'ANOTACE');
+});
+test('librarian book card exposes its image, shelf and annotation without a reader request',()=>{
+ const f=fixture(()=>assert.fail('an inline annotation needs no reader request'),{librarian:true});
+ f.client.state.library={revision:1,items:[{...item('book'),category:'books',book_location:'Police B',
+   cover_url:'https://covers.openlibrary.org/b/isbn/9788071064916-S.jpg?default=false'}]};
+ f.ui.render(f.client);
+ const details=f.el('libraryResults').children[0].children[0],head=details.children[0];
+ assert.match(head.children[0].children[0].src,/covers\.openlibrary\.org/);
+ assert.match(head.children[1].children[0].textContent,/Police B/);
+ assert.equal(details.children[1].textContent,'<img src=x onerror=alert(1)>');
+ assert.equal(f.el('libraryReader').hidden,true);
 });
 test('whole stored text is paged with original digest, including explicit retry after failure',async()=>{
  const requests=[];let fail=true;const f=fixture(async(id,offset,digest)=>{

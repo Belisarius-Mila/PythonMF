@@ -3,7 +3,7 @@ from __future__ import annotations
 from app.interior_mask_store import interior_mask_action
 from app.cockpit_interior import INTERIOR_HTML, InteriorRoutes, interior_atelier_action
 from app.cockpit_calendar import CalendarOverviewRoutes, calendar_overview_action
-from app.cockpit_shared_chat import shared_chat_get, shared_chat_action
+from app.cockpit_shared_chat import shared_chat_get, shared_chat_action, shared_chat_service
 from app.cockpit_calendar_agenda import calendar_agenda_status, calendar_agenda_action
 from app.cockpit_calendar_delete import calendar_delete_action
 from app.cockpit_calendar_edit import calendar_edit_action
@@ -646,6 +646,9 @@ COCKPIT_SECURITY_HEADERS: tuple[tuple[str, str], ...] = (
 def cockpit_response_security_headers(path: str) -> tuple[tuple[str, str], ...]:
     """Only the main private page needs camera, local WASM and catalog images."""
     clean_path = urlparse(path).path
+    if clean_path == "/samantha/librarian/":
+        return tuple((name, value.replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https://covers.openlibrary.org")
+                      if name == "Content-Security-Policy" else value) for name, value in COCKPIT_SECURITY_HEADERS)
     if clean_path in {"/ucitel-francouzstiny", "/ucitel-francouzstiny/"} or clean_path.startswith("/api/french-tutor/"):
         return tuple((name, "camera=(), geolocation=(), microphone=(self)" if name == "Permissions-Policy" else value)
                      for name, value in COCKPIT_SECURITY_HEADERS)
@@ -10546,7 +10549,8 @@ class CockpitServer:
                     photo_post_route(parsed, self)
                     return
                 if parsed.path == "/api/samantha-chat/action":
-                    result = shared_chat_action(self.read_json(), peer=self.client_address[0]) if not parsed.query else {"ok": False, "message": "Neplatný požadavek."}
+                    result = shared_chat_action(self.read_json(), peer=self.client_address[0],
+                                                service=shared_chat_service(self.headers)) if not parsed.query else {"ok": False, "message": "Neplatný požadavek."}
                     self.respond_json(result, status=HTTPStatus.OK if result['ok'] else HTTPStatus.BAD_REQUEST)
                     return
                 canonical_release_server = int(self.server.server_address[1]) == COCKPIT_PORT

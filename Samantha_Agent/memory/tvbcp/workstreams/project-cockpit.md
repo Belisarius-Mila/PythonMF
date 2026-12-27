@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Knihovna — výsledky a životnost hledání
+
+Oprava drží nové výsledky nahoře a knižní anotaci přímo v kartě.
+Po restartu se resetuje rozhovor Knihovníka. Ověřit v panelu po vydání
+včetně detektivky bez článků a otevření domácího záznamu s umístěním.
+
 ## Zdraví 2026-12-27 — profily a inventář
 
 Zdravotní profil je trvalý pro vybranou osobu. Přejímka po vydání ověří
