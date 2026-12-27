@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Zdraví — domácí zásoba a registrace pastilek či spreje
+
+Přejímka ověří dotaz na pálení v krku, výpis pouze relevantní domácí
+kategorie a samostatné posouzení léčivého přípravku. Kontrola lékové
+formy musí rozlišit nosní a oromukózní sprej.
+
 ## Knihovna a Zdraví — doplnění přejímky
 
 Po vydání ověřit skutečnou obálku knihy s ISBN a krátký navazující

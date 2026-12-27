@@ -61,6 +61,14 @@
       add(message, 'p', medicine.caution);
       linkedSource(message, 'Příbalová informace · SÚKL', medicine.source);
     }
+    if (answer.inventory_matches?.length) {
+      add(message, 'h4', 'Z domácí evidence');
+      add(message, 'p', 'Záznamy v domácí lékárně. Vhodnost ke konkrétním potížím nebyla potvrzena.');
+      const list = add(message, 'ul');
+      for (const item of answer.inventory_matches) {
+        add(list, 'li', [item.name, item.form, item.location].filter(Boolean).join(' · '));
+      }
+    }
     if (answer.medicine_notice) add(message, 'p', answer.medicine_notice);
     for (const [field, title] of Object.entries(sectionTitles)) {
       if (!answer[field].length) continue;

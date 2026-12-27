@@ -51,3 +51,9 @@ obecný výklad. Ověření odděluje indikaci, klinickou vhodnost a kontrolu
 krabičky. Evidované domácí balení se může zobrazit s výslovnou informací,
 že vhodnost nebyla potvrzena. Cvičný případ reprodukoval vyřazení
 registrovaného domácího balení jen kvůli nepotvrzenému obalu.
+
+U dotazu na pálení v krku neprocházely při načtení registrovaného přípravku
+běžné názvy forem jako pastilky a sprej. Resolver nyní rozpozná pastilky
+a rozlišuje sprej do úst nebo krku od nosního. Výsledek při dotazu na krk
+ukáže položky evidované v domácí kategorii bolest v krku i bez vazby
+na SÚKL. Záznam zásoby má vlastní stav a nezakládá posouzení použití.

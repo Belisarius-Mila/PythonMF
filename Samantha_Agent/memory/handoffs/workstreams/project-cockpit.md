@@ -1,5 +1,12 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Zdraví — dotaz na pálení v krku
+
+Živá kontrola reprodukovala odmítnutí správného registrovaného přípravku
+kvůli českému názvu lékové formy. Místní oprava rozpoznává pastilky
+a spreje a vrací zásoby z příslušné domácí kategorie i při chybějícím
+ověření vhodnosti. Podrobnosti jsou v `projects/samantha_health.md`.
+
 ## Knihovna a Zdraví — obálky a přímý dotaz na lék
 
 Knihovník zkouší dostupné katalogové zdroje obálky. Zdraví odděluje

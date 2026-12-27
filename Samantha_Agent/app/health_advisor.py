@@ -21,6 +21,7 @@ from app.lekarna.sukl_advice import verified_product
 
 EMERGENCY = {"title": "Zdravotnická záchranná služba – kdy volat 155", "url": "https://www.nzip.cz/clanek/205-zdravotnicka-zachranna-sluzba"}
 PIL = {"title": "SÚKL – příbalová informace", "url": "https://sukl.gov.cz/faq/co-je-pribalova-informace/"}
+THROAT = r"\b(?:krku|hrdl\w*)\b|\b(?:bolestiv\w*|boli)\b.{0,18}\bpolyk\w*\b"
 PREVENTION = {"title": "NZIP – prevence dospělých", "url": "https://www.nzip.cz/clanek/441-vseobecne-preventivni-prohlidky-dospelych"}
 TOPIC_SOURCES = (
     (r"nachlaz|ryma|rymu|kasl|kasel|bolest.{0,6}krku|teplot", "NZIP – nachlazení", "https://www.nzip.cz/clanek/1109-onemocneni-podobne-chripce-prevence-diagnoza-a-lecba"),
@@ -161,7 +162,7 @@ def _stock(_question, profile):
         items.append({"ref": f"L{i}", "sukl_code": code, "name": item.nazev[:180],
                       "strength": item.sila[:100], "substance": item.ucinna_latka[:160],
                       "form": item.forma[:100], "expiry": item.expirace[:50], "expiry_state": expiry,
-                      "inventory_description": item.pouziti[:160],
+                      "inventory_description": item.pouziti[:160], "inventory_category": item.kategorie[:100],
                       "location": item.umisteni[:140], "restriction": item.nevhodne_pro_koho[:220],
                       "can_confirm_package": bool(eligible)})
     return items, True
@@ -190,6 +191,14 @@ def _source_list(question):
     sources.extend({"title": title, "url": url} for pattern, title, url in TOPIC_SOURCES
                    if re.search(pattern, _fold(question)))
     return sources
+
+
+def _inventory_matches(question, history, stock):
+    symptom = question if len(question) > 35 or not history else question + "\n" + history[-1].split("\n", 1)[0]
+    if not re.search(THROAT, _fold(symptom)):
+        return []
+    return [{key: row.get(key, "") for key in ("name", "form", "location")}
+            for row in stock if _fold(row.get("inventory_category", "")) == "bolest_krku"]
 
 
 def _emergency_result():
@@ -282,10 +291,12 @@ class HealthAdvisor:
                 row["package_confirmed"] = row["ref"] in packages
             stock = {row["ref"]: {**row, "package_confirmed": row["ref"] in packages}
                      for row in job["stock"] if row["can_confirm_package"]}
+            inventory_matches = (_inventory_matches(context["question"], context["user_context"], job["stock"])
+                                 if context["medicine_question"] else [])
             job.clear()
             job.update(profile=profile, state="running", stage="assessment", expires=self.clock() + PENDING_SECONDS)
         try:
-            self.launcher(lambda: self._run(review_id, context, stock))
+            self.launcher(lambda: self._run(review_id, context, stock, inventory_matches))
         except Exception:
             self._finish(review_id, {"state": "failed", "message": "Poradce se nepodařilo spustit."})
         return self.status(profile, review_id)
@@ -301,7 +312,7 @@ class HealthAdvisor:
         with self.lock:
             self.jobs[review_id].update(state=result["state"], result=result, expires=self.clock() + PENDING_SECONDS)
 
-    def _run(self, review_id, context, stock):
+    def _run(self, review_id, context, stock, inventory_matches):
         try:
             assessment = self.model(ASSESS_PROMPT, ASSESSMENT, context)
             urgency = assessment.get("urgency")
@@ -320,6 +331,9 @@ class HealthAdvisor:
             if context["medicine_question"] and urgency == "self_care":
                 summary = ""
                 result.update(possibilities=[], next_steps=[], examinations=[], questions=result["questions"][:1] if not medicines else [])
+            home_names = {_fold(item["name"]) for item in medicines if item.get("kind") == "home" and item.get("name")}
+            if inventory_matches and urgency in {"self_care", "clarify", "information"}:
+                result["inventory_matches"] = [row for row in inventory_matches if _fold(row["name"]) not in home_names]
             result.update(state="done", urgency=urgency, action=_URGENCY[urgency], medicines=medicines,
                           medicine_notice=medicine_notice, summary=summary,
                           reports=[{key: row[key] for key in ("id", "title", "reference", "exam_date")}

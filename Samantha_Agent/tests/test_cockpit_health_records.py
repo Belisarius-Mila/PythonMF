@@ -249,7 +249,8 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         baseline = {"nazev": "Cvičné balení", "ucinna_latka": "Cvičná látka", "forma": "tablety",
                     "sila": "500 mg", "pro_koho": "", "nevhodne_pro_koho": "", "umisteni": "",
                     "expirace": "", "nutno_overit": "ano", "stav_obalu": "KRABICKA_FOTO", "zdroj": "",
-                    "PIL_Source": "SÚKL · kód 0012345", "PIL_Match_Status": "overeno_sukl_dlp_pil", "pouziti": ""}
+                    "PIL_Source": "SÚKL · kód 0012345", "PIL_Match_Status": "overeno_sukl_dlp_pil",
+                    "pouziti": "", "kategorie": ""}
         cases = ({}, {"expirace": "2000-01-31"}, {"stav_obalu": "ZBYTKY_BEZ_KRABICKY"},
                  {"pro_koho": "Jana"}, {"PIL_Match_Status": "nejista_varianta_sukl"})
         rows = [SimpleNamespace(**(baseline | change)) for change in cases]
@@ -425,3 +426,27 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
             self.assertEqual(codes("", {"F", "V"}), [])
             self.assertEqual(codes("tablety", {"F", "V"}), ["0012345"])
             self.assertEqual(codes("tablety", {"R"}), ["0012347"])
+
+    def test_sore_throat_returns_stock_facts_even_if_no_product_verifies(self):
+        rows = [{"ref": "L1", "name": "Cvičné pastilky", "form": "pastilky", "location": "Police A",
+                 "inventory_category": "bolest_krku", "can_confirm_package": False},
+                {"ref": "L2", "name": "Cvičné kapky", "form": "kapky", "location": "Police B",
+                 "inventory_category": "oci", "can_confirm_package": False}]
+        advisor = HealthAdvisor(model=lambda prompt, schema, evidence: assessment("self_care", []),
+                                inventory=lambda *args: (rows, True), launcher=lambda go: go())
+        prepared = advisor.prepare(self.Archive(), "mila", {
+            "question": "Pálí mě v krku. Máme něco v lékárně?",
+            "age": 46, "medication": "Žádné", "risks": "Žádná"})
+        result = advisor.start("mila", prepared["review_id"], [], [], confirmed=True)
+        self.assertEqual(result["medicines"], [])
+        self.assertEqual(result["inventory_matches"],
+                         [{"name": "Cvičné pastilky", "form": "pastilky", "location": "Police A"}])
+
+    def test_sukl_lookup_resolves_lozenges_and_keeps_spray_routes_distinct(self):
+        from app.lekarna.sukl_dlp import matches_product_form
+        self.assertTrue(matches_product_form("tvrdé pastilky", "PAS", ""))
+        self.assertFalse(matches_product_form("pastilky", "TBL NOB", ""))
+        self.assertTrue(matches_product_form("sprej do krku", "ORM SPR SOL", ""))
+        self.assertFalse(matches_product_form("sprej do krku", "NAS SPR SOL", ""))
+        self.assertFalse(matches_product_form("ORM SPR SOL", "NAS SPR SOL", ""))
+        self.assertTrue(matches_product_form("nosní sprej", "NAS SPR SOL", ""))

@@ -196,10 +196,13 @@ def exact_product_codes(name: str, strength: str, form: str, *, dispensing: set[
 def matches_product_form(form: str, form_code: str, package: str) -> bool:
     if not form:
         return True
+    requested = normalize_for_match(form)
+    if re.fullmatch(r"(?:orm|nas|cut|inh) spr [a-z]{3}", requested):
+        return requested == normalize_for_match(form_code)
     hint = _form_hint(form)
     if hint:
         return _dlp_form_matches(hint, form_code, package)
-    return normalize_for_match(form) == normalize_for_match(form_code)
+    return requested == normalize_for_match(form_code)
 
 
 def format_sukl_dlp_source(match: SuklDlpMatch) -> str:
@@ -342,6 +345,14 @@ def _same_quantity(quantity: str, dlp_value: str) -> bool:
 
 def _form_hint(text: str) -> str:
     normalized = normalize_for_match(text)
+    if re.search(r"\b(?:pastilk\w*|pastilc\w*|pas)\b", normalized):
+        return "pastilky"
+    if re.search(r"\b(?:sprej\w*|spray\w*|spr)\b", normalized):
+        if re.search(r"\b(?:oromukoz\w*|ustni|do krku|do ust)\b", normalized):
+            return "sprej do úst"
+        if re.search(r"\b(?:nasal\w*|nazal\w*|nosni|do nosu)\b", normalized):
+            return "nosní sprej"
+        return "sprej"
     if any(token in normalized.split() for token in ("tablety", "tablet", "tbl")):
         return "tablety"
     if any(token in normalized.split() for token in ("tobolky", "kapsle", "kapsli")):
@@ -359,6 +370,15 @@ def _form_hint(text: str) -> str:
 
 def _dlp_form_matches(form_hint: str, forma: str, doplnek: str) -> bool:
     haystack = normalize_for_match(" ".join([forma, doplnek]))
+    codes = set(normalize_for_match(forma).split())
+    if form_hint == "pastilky":
+        return "pas" in codes
+    if form_hint == "sprej":
+        return "spr" in codes
+    if form_hint == "sprej do úst":
+        return {"orm", "spr"} <= codes
+    if form_hint == "nosní sprej":
+        return {"nas", "spr"} <= codes
     if form_hint == "tablety":
         return "tbl" in haystack
     if form_hint == "tobolky":
