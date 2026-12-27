@@ -1,5 +1,13 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-27 07:32 CET — Knihovník v Knihovně a názvy zpráv ve Zdraví
+
+Živá místní přejímka ověřila přesunutý panel, domácí knihy i články,
+veřejné odkazy a čtení i přejmenování zkušební zprávy. Podrobnosti jsou
+v `technical/shared_chat.md` a `projects/samantha_health.md`. Provozní
+vydání čeká na potvrzený balíček.
+
+
 ## 2026-12-25 20:41 CET — Knihovník ve společném chatu Cockpitu
 
 Přidaná čtecí role ve stávajícím chatu. Živý místní dotaz přes prohlížeč

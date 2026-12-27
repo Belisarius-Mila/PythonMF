@@ -28,7 +28,8 @@ def shared_chat_action(payload, *, peer='local', service=None):
 
 
 def shared_chat_get(parsed, responder):
-    if parsed.path not in ('/samantha/', '/api/samantha-chat/state', '/api/samantha-chat/library/item'):
+    chat_pages = ('/samantha/', '/samantha/librarian/')
+    if parsed.path not in (*chat_pages, '/api/samantha-chat/state', '/api/samantha-chat/library/item'):
         return False
     if parsed.path == '/api/samantha-chat/library/item':
         from urllib.parse import parse_qs
@@ -45,7 +46,7 @@ def shared_chat_get(parsed, responder):
         return True
     if parsed.query:
         responder.respond_json({'ok': False, 'message': 'Neplatný požadavek.'}, status=HTTPStatus.BAD_REQUEST)
-    elif parsed.path == '/samantha/':
+    elif parsed.path in chat_pages:
         responder.respond_html(SHARED_CHAT_HTML)
     else:
         result = shared_chat_status(responder.headers.get('X-Samantha-Client', ''),

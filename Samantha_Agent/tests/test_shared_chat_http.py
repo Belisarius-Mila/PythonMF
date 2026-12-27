@@ -75,7 +75,9 @@ class SharedChatHTTPTests(unittest.TestCase):
     def test_librarian_send_preserves_role_and_reuses_authenticated_chat_turn(self):
         host = self.create()
         token, editor = host['client_token'], 'http-editor-001'
-        self.assertIn('Zeptat se Knihovníka', self.request('/samantha/')[1])
+        self.assertIn('id="libraryLibrarianPanel"', self.request('/')[1])
+        self.assertEqual(self.request('/samantha/librarian/')[0], 200)
+        self.assertNotIn('id="librarianSend"', self.request('/samantha/')[1])
         state = self.service.execute({'action': 'claim', 'client_token': token, 'editor_id': editor,
                                       'expected_revision': 0, 'takeover': True})
         state = self.service.execute({'action': 'draft', 'client_token': token, 'editor_id': editor,

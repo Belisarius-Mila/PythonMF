@@ -4645,3 +4645,17 @@ Navrhované další kroky — Na stejný vstup navázat rolí Zdravotního porad
 Technický důkaz — Samostatný prohlížeč, skutečný domácí i veřejný katalog,
 jeden potvrzený modelový tah a veřejný odkaz v odpovědi. Šest domácích a
 osm veřejných karet, celý jeden dotaz za 25,1 s.
+
+## 2026-12-27 07:32 CET — Knihovník v Knihovně a názvy zpráv ve Zdraví
+
+Hotovo — Knihovník je v Knihovně a hledá v knihách i článcích. Název nové
+zdravotní zprávy se navrhne z přepisu a v existujícím záznamu jde upravit.
+
+Rozhodnutí — Vlastní rozhovor Knihovníka používá společný App Server.
+Návrhy názvů zdravotních zpráv vznikají lokálně z rozpoznaných nadpisů.
+
+Další krok — Po potvrzeném p+n ověřit obě opravy v běžícím Cockpitu.
+
+Technický důkaz — Prohlížeč a živý webový tah Knihovníka, šest domácích knih
+a šest domácích článků. U zprávy prošlo skutečné OCR, návrh názvu, změna
+uloženého záznamu a jeho vyhledání pod novým názvem.

@@ -232,6 +232,10 @@
     .library-book-basic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: start; }
     .library-attachment-grid { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(160px, 220px) minmax(180px, 1fr) auto; gap: 8px; align-items: center; }
     .library-text-area { min-height: 130px; resize: vertical; }
+    .library-librarian { margin: 12px 0; border: 1px solid var(--border, #b9c9d4); border-radius: 10px; }
+    .library-librarian summary { padding: 10px 14px; cursor: pointer; font-weight: 650; }
+    .library-librarian iframe { display: block; width: 100%; height: clamp(360px, 65dvh, 760px); border: 0; border-radius: 0 0 10px 10px; }
+    #libraryModal.travel-mode.travel-detail .library-librarian { display: none; }
     .library-controls { display: grid; grid-template-columns: minmax(220px, 1fr) auto; gap: 10px; align-items: center; }
     .library-search-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 14px; min-width: 0; }
     .library-search-fields > .library-field { flex: 1 1 230px; min-width: 0; }

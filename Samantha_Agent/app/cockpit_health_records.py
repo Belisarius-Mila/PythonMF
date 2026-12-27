@@ -40,7 +40,7 @@ def _original(payload):
 
 def health_records_route(parsed, handler, *, method="GET"):
     get_routes = {"/health-records/", _BASE + "search", _BASE + "detail", _BASE + "original"}
-    post_routes = {_BASE + "inspect", _BASE + "save"}
+    post_routes = {_BASE + "inspect", _BASE + "save", _BASE + "rename"}
     if parsed.path not in (get_routes if method == "GET" else post_routes):
         return False
     if not _local_client(handler):
@@ -55,6 +55,14 @@ def health_records_route(parsed, handler, *, method="GET"):
         if method == "POST":
             payload = handler.read_json()
             profile = require_profile(_text(payload, "profile"))
+            if parsed.path == _BASE + "rename":
+                renamed = archive.rename(profile, _record_id(_text(payload, "id")), _text(payload, "title"),
+                                         _text(payload, "expected_title"))
+                if renamed:
+                    handler.respond_json({"ok": True})
+                else:
+                    handler.respond_json({"message": "Zpráva v tomto profilu není dostupná."}, status=HTTPStatus.NOT_FOUND)
+                return True
             original = _original(payload)
             if parsed.path == _BASE + "inspect":
                 handler.respond_json(inspect_file(original))

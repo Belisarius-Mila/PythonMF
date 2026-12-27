@@ -1,6 +1,21 @@
 # Společný provozní rozhovor Samanthy
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-27 07:32 CET — Knihovník přímo v Knihovně
+
+Knihovník má vlastní panel v hlavní nabídce Knihovna nad katalogem. Panel
+načítá stejný chat a App Server a drží vlastní rozepsaný dotaz i rozhovor.
+Domácí hledání pokrývá knihy a článkové kategorie. Výslovný dotaz na články
+může po načtení domácích podkladů použít živé webové hledání. Odkazy u
+veřejných knih dál pocházejí z bibliografických katalogů.
+
+V prohlížeči byl ověřen vstup z hlavní nabídky, šest domácích knih, šest
+domácích článků, veřejný knižní katalog, skutečný webový tah App Serveru
+s odkazy a zavření panelu. Karty se zobrazily za 16,9 s, jeden zkušební dotaz
+skončil za 57,2 s. Knihovník používá původní infrastrukturu a samostatný
+rozhovor v rámci stejné služby. Nasazení podléhá samostatnému p+n.
+
+
 ## 2026-12-25 20:41 CET — Knihovník ve společném chatu Cockpitu
 
 Tlačítko Zeptat se Knihovníka odešle rozepsanou otázku v čtecí roli přes

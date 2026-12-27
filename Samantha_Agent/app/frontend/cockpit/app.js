@@ -3828,6 +3828,16 @@ Soubor nebude trvale smazán.`);
       }
     }
 
+    const librarianPanel = document.getElementById("libraryLibrarianPanel");
+    const librarianFrame = document.getElementById("libraryLibrarianFrame");
+    librarianPanel?.addEventListener("toggle", () => {
+      if (librarianPanel.open && !libraryModal.classList.contains("hidden")) {
+        if (!librarianFrame.hasAttribute("src")) librarianFrame.src = "/samantha/librarian/";
+      } else {
+        librarianFrame.removeAttribute("src");
+      }
+    });
+
     let libraryOpened = false;
     async function openLibraryModal() {
       libraryModal.classList.remove("hidden");
@@ -3841,6 +3851,8 @@ Soubor nebude trvale smazán.`);
     function closeLibraryModal() {
       closeLibraryAttachmentViewer();
       libraryModal.classList.add("hidden");
+      if (librarianPanel) librarianPanel.open = false;
+      librarianFrame?.removeAttribute("src");
       return true;
     }
 

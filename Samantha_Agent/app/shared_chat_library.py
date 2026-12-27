@@ -13,7 +13,7 @@ import threading
 import unicodedata
 from urllib.parse import urlsplit
 
-from app.article_archive import DEFAULT_ARCHIVE_ROOT, article_item_from_raw, resolve_archive_relative_file
+from app.article_archive import CATEGORY_LABELS, DEFAULT_ARCHIVE_ROOT, article_item_from_raw, resolve_archive_relative_file
 from app.book_inventory import canonical_isbn
 from app.book_isbn_lookup import BookIsbnLookupError, search_public_books
 
@@ -21,6 +21,7 @@ ITEM_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,180}')
 MAX_RESULTS = 12
 PAGE_CHARS = 20000
 CONTEXT_CHARS = 120000
+ARTICLE_CATEGORIES = frozenset(CATEGORY_LABELS) - {"books", "recipes", "travel_places"}
 STOP = set('a aby aj ale ano asi az bez bych bys co do doporuc doporucit hledam hledej i jak jaka jake jakou je jen jeste jeho ji jim kde ke knihu knihy knih knihovne knihovny knihovna ktera ktere ktery ma mam mame me mi moje mu na nase nasi nas neco nebo nejake o od otevri prosim pro recept receptu recepty se si s ten tento toho tu ty u ulozene ulozeno ulozeneho ulozenych v ve vlastni vse vsech z za ze zobraz ukaz prvni druhy druha treti ctvrty paty posledni tom teto'.split())
 
 
@@ -45,7 +46,9 @@ def _book_topic(question):
     first_sentence = re.split(r"(?<=[.!?])\s+|\n", question.strip(), maxsplit=1)[0].strip(" .?!")
     topic = re.sub(r"^(?:knihovníku[, ]+)?(?:najdi|vyhledej|doporuč|ukaž)\s+(?:mi\s+)?", "", first_sentence,
                    flags=re.IGNORECASE)
-    topic = re.sub(r"^(?:nějaké\s+)?(?:knihy|knihu|tituly)\s+", "", topic, flags=re.IGNORECASE)
+    items = r"(?:knihy|knihu|tituly|články|článek|studie|studii)"
+    topic = re.sub(rf"^(?:(?:nějaké|veřejné|odborné|vědecké|uložené)\s+)*{items}(?:\s+(?:a|i)\s+{items})?\s+",
+                   "", topic, flags=re.IGNORECASE)
     topic = re.sub(r"^o\s+", "", topic, flags=re.IGNORECASE).strip(" ,;:")
     if len(topic) > 240 and " " in topic[:240]:
         topic = topic[:240].rsplit(" ", 1)[0]
@@ -234,10 +237,11 @@ class LibraryReader:
         self.signature, self.records = signature, records
         return records
 
-    def search(self, query, *, exclude_visited=False, only_books=False):
+    def search(self, query, *, exclude_visited=False, only_books=False, allowed_categories=None):
         if not isinstance(query, str) or not query.strip() or len(query) > 2000:
             raise ValueError('Napiš hledanou knihu, článek, recept nebo místo (nejvýše 2000 znaků).')
-        wanted, needles = ['books'] if only_books else categories(query), terms(query)
+        wanted = allowed_categories if allowed_categories is not None else ['books'] if only_books else categories(query)
+        needles = terms(query)
         # Category words and conversational commands are not content search terms.
         needles = [n for n in needles if n not in ('clane', 'clank', 'mist', 'misto', 'cesto', 'vedec', 'studi', 'kniha')]
         with self.lock:
@@ -318,19 +322,29 @@ class LibraryReader:
 
     def prepare_librarian(self, question):
         topic = _book_topic(question)
-        items, home_books = [], []
+        wanted_articles = bool(re.search(r"\b(?:clank\w*|clanek|studi(?:e|i|ich))\b", fold(question)))
+        wanted_books = 'books' in categories(question)
+        include_books = wanted_books or not wanted_articles
+        include_articles = wanted_articles or not wanted_books
+        scopes = ([frozenset({'books'})] if include_books else []) + ([ARTICLE_CATEGORIES] if include_articles else [])
+        catalog_categories = set().union(*scopes)
+        records, home_books, items = [], [], []
         catalog_available = False
         if topic and (self.root / 'registry.jsonl').is_file():
             try:
                 with self.lock:
-                    home_books = [row[0] for row in self._records() if row[0]['category'] == 'books']
-                    items = self.search(topic, only_books=True)['items'][:6]
+                    records = [row for row in self._records() if row[0]['category'] in catalog_categories]
+                    home_books = [row[0] for row in records if row[0]['category'] == 'books']
+                    for allowed in scopes:
+                        items.extend(self.search(topic, allowed_categories=allowed)['items'][:6])
                 catalog_available = True
             except (OSError, ValueError):
                 pass
         web_status = 'need_topic'
         web_books = []
-        if topic:
+        if topic and not include_books:
+            web_status = 'articles'
+        elif topic:
             try:
                 web_books = search_public_books(topic)
                 web_status = 'found' if web_books else 'empty'
@@ -340,17 +354,24 @@ class LibraryReader:
         known = {item['id'] for item in items}
         owned_ids = {row['local_id'] for row in public}
         items = [*items, *(dict(book) for book in home_books if book['id'] in owned_ids - known)][:MAX_RESULTS]
-        notice = ('Napiš téma, autora nebo název knihy.' if not topic else
+        visible = {item['id'] for item in items}
+        for row in public:
+            if row['local_id'] not in visible:
+                row['local_id'] = ''
+        notice = ('Napiš téma, autora nebo název.' if not topic else
                   'Domácí katalog se nepodařilo načíst.' if not catalog_available else
-                  'Domácí katalog k tomuto dotazu nenašel žádnou knihu.' if not items else '')
+                  'Domácí katalog k tomuto dotazu nenašel žádnou položku.' if not items else '')
         librarian = {'topic': topic, 'web_status': web_status, 'catalog_available': catalog_available,
                      'public_books': public}
-        sources = [{'reference': i, 'title': book['title'], 'author': book['book_author'],
-                    'year': book['book_publication_year'], 'annotation_excerpt': book['preview']}
-                   for i, book in enumerate(items, 1)]
-        return {'query': topic, 'catalog_count': len(home_books) if catalog_available else None,
+        excerpts = {row[0]['id']: row[1][:1600] for row in records if row[0]['id'] in visible}
+        sources = [{'reference': i, 'title': item['title'], 'kind': item['category_label'],
+                    'author': item['book_author'], 'year': item['book_publication_year'],
+                    'source_url': item['source_url'], 'stored_excerpt': excerpts.get(item['id'], '')}
+                   for i, item in enumerate(items, 1)]
+        return {'query': topic, 'catalog_count': len(records) if catalog_available else None,
                 'items': items, 'count': len(items), 'notice': notice, 'selected_id': '', 'librarian': librarian,
-                'model_context': {**librarian, 'home_books': sources, 'notice': notice}}
+                'model_context': {**librarian, 'home_sources': sources, 'notice': notice,
+                                  'public_article_topic': topic if wanted_articles else ''}}
 
     def prepare(self, text, previous):
         value = fold(text)

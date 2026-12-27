@@ -23,7 +23,7 @@
     function renderPublicBooks(view){
       const panel=el('libraryWeb');
       if(!panel)return;
-      panel.hidden=!view;
+      panel.hidden=!view||view.web_status==='articles';
       const results=el('libraryWebResults');
       results.replaceChildren();
       if(!view)return;

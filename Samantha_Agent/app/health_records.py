@@ -14,6 +14,7 @@ import sqlite3
 import subprocess
 import tempfile
 import threading
+import unicodedata
 
 from PIL import Image, ImageOps
 
@@ -44,6 +45,11 @@ CREATE VIRTUAL TABLE IF NOT EXISTS reports_fts USING fts5(
     title, transcript, content='reports', content_rowid='id', tokenize='unicode61 remove_diacritics 2'
 );
 CREATE TRIGGER IF NOT EXISTS reports_after_insert AFTER INSERT ON reports BEGIN
+    INSERT INTO reports_fts(rowid, title, transcript) VALUES (new.id, new.title, new.transcript);
+END;
+CREATE TRIGGER IF NOT EXISTS reports_after_title_update AFTER UPDATE OF title ON reports BEGIN
+    INSERT INTO reports_fts(reports_fts, rowid, title, transcript)
+        VALUES ('delete', old.id, old.title, old.transcript);
     INSERT INTO reports_fts(rowid, title, transcript) VALUES (new.id, new.title, new.transcript);
 END;
 """
@@ -81,6 +87,71 @@ def _file_suffix(original: bytes) -> str:
         raise ValueError("Soubor se nepodařilo načíst jako PDF, JPEG, PNG nebo HEIC.") from exc
 
 
+
+_REPORT_HEADINGS = (
+    (r"propousteci zprava", "Propouštěcí zpráva"),
+    (r"laboratorni (?:zprava|vysledky|vysetreni|nalezy)", "Laboratorní výsledky"),
+    (r"neurologick[ae] (?:zprava|vysetreni|nalez)", "Neurologické vyšetření"),
+    (r"kardiologick[ae] (?:zprava|vysetreni|nalez)", "Kardiologické vyšetření"),
+    (r"ortopedick[ae] (?:zprava|vysetreni|nalez)", "Ortopedické vyšetření"),
+    (r"ambulantni (?:zprava|nalez)", "Ambulantní zpráva"),
+)
+_IMAGING = {"mr": "MRI", "mri": "MRI", "ct": "CT", "rtg": "RTG", "uz": "Ultrazvuk",
+            "ultrazvuk": "Ultrazvuk", "sonografie": "Ultrazvuk", "ekg": "EKG"}
+_IMAGING_REGIONS = (
+    (r"\bmozk\w*\b", "mozku"),
+    (r"\bhlav\w*\b", "hlavy"),
+    (r"\b(?:kolen\w*|kolenn\w*)\b", "kolene"),
+    (r"\b(?:ramen\w*|ramenn\w*)\b", "ramene"),
+    (r"\b(?:brisn\w*|brich\w*)\b", "břicha"),
+    (r"\bhrudn(?:ik\w*)\b", "hrudníku"),
+)
+
+
+def _exam_region(heading: str) -> str:
+    parts = []
+    if re.search(r"\b(?:pater\w*|krcn\w*|hrudni\s+pater\w*|bedern\w*)\b", heading):
+        for pattern, label in ((r"\b(?:c|krcn\w*)\b", "krční"),
+                               (r"\b(?:th|hrudn\w*)\b", "hrudní"),
+                               (r"\b(?:ls|l/s|l|bedern\w*)\b", "bederní")):
+            if re.search(pattern, heading):
+                parts.append(label)
+        if parts:
+            joined = ", ".join(parts[:-1]) + " a " + parts[-1] if len(parts) > 1 else parts[0]
+            return f"{joined} páteře"
+        if re.search(r"\bpater\w*\b", heading):
+            return "páteře"
+    return next((label for pattern, label in _IMAGING_REGIONS if re.search(pattern, heading)), "")
+
+
+def suggest_report_title(transcript: str) -> str:
+    """Use exam headings and recognized document types as editable title suggestions."""
+    generic_exam = ""
+    for raw in transcript[:4200].splitlines()[:36]:
+        # Fold accents for matching imperfect OCR, then use controlled Czech labels.
+        text = unicodedata.normalize("NFKD", raw.strip().casefold())
+        text = "".join(char for char in text if not unicodedata.combining(char))
+        text = re.sub(r"^(?:(?:nalez|vysetreni|nazev|typ|popis)\s*:\s*)+", "", text)
+        for pattern, label in _REPORT_HEADINGS:
+            if re.match(pattern + r"\b", text):
+                return label
+        exam = re.match(r"(mri|mr|ct|rtg|uz|ultrazvuk|sonografie|ekg)\b\s*[:–-]?\s*(.*)", text)
+        if exam:
+            title = _IMAGING[exam[1]]
+            region = _exam_region(exam[2])
+            if region:
+                return f"{title} {region}"
+            if not generic_exam:
+                generic_exam = f"{title} – vyšetření"
+    return generic_exam or ("Lékařská zpráva" if transcript.strip() else "Zdravotní dokument")
+
+
+def _clean_title(title: str) -> str:
+    title = title.strip()
+    if not title or len(title) > 160:
+        raise ValueError("Název zprávy musí mít 1 až 160 znaků.")
+    return title
+
 def inspect_file(original: bytes) -> dict:
     suffix = _file_suffix(original)
     if not _OCR_SLOT.acquire(blocking=False):
@@ -95,7 +166,7 @@ def inspect_file(original: bytes) -> dict:
                 search_path = os.pathsep.join((os.environ.get("PATH", os.defpath), "/opt/homebrew/bin", "/usr/local/bin"))
                 tesseract = shutil.which("tesseract", path=search_path)
                 if not tesseract:
-                    return {"transcript": "", "media_type": _MEDIA_TYPES[suffix],
+                    return {"transcript": "", "media_type": _MEDIA_TYPES[suffix], "suggested_title": suggest_report_title(""),
                             "warning": "Tesseract není dostupný. Text můžeš doplnit ručně."}
                 with _image_for_file(original) as image:
                     source = source.with_suffix(".png")
@@ -112,6 +183,7 @@ def inspect_file(original: bytes) -> dict:
     return {
         "transcript": transcript.strip()[:MAX_TEXT_CHARS],
         "media_type": _MEDIA_TYPES[suffix],
+        "suggested_title": suggest_report_title(transcript),
         "warning": "" if transcript.strip() else "Text nešel přečíst. Můžeš ho doplnit ručně a uložit originál.",
     }
 
@@ -132,9 +204,7 @@ class HealthArchive:
               title: str, exam_date: str, transcript: str) -> dict:
         require_profile(profile)
         suffix = _file_suffix(original)
-        title = title.strip()
-        if not title or len(title) > 160:
-            raise ValueError("Název zprávy musí mít 1 až 160 znaků.")
+        title = _clean_title(title)
         if len(transcript) > MAX_TEXT_CHARS:
             raise ValueError("Přepis je příliš dlouhý.")
         if exam_date and (not re.fullmatch(r"\d{4}-\d{2}-\d{2}", exam_date) or not _valid_date(exam_date)):
@@ -173,8 +243,28 @@ class HealthArchive:
             )
             return [dict(row) for row in rows]
 
+    def rename(self, profile: str, record_id: int, title: str, expected_title: str) -> bool:
+        require_profile(profile)
+        title = _clean_title(title)
+        if not self.path.is_file():
+            return False
+        with closing(self._open(write=True)) as connection, connection:
+            connection.executescript(_SCHEMA)
+            result = connection.execute(
+                "UPDATE reports SET title = ? WHERE profile = ? AND id = ? AND title = ?",
+                (title, profile, record_id, expected_title),
+            )
+            if result.rowcount == 1:
+                return True
+            if connection.execute("SELECT 1 FROM reports WHERE profile = ? AND id = ?", (profile, record_id)).fetchone():
+                raise ValueError("Název se mezitím změnil. Otevři zprávu znovu.")
+            return False
+
     def detail(self, profile: str, record_id: int) -> dict | None:
-        return self._get(profile, record_id, original=False)
+        report = self._get(profile, record_id, original=False)
+        if report is not None:
+            report["suggested_title"] = suggest_report_title(report["transcript"])
+        return report
 
     def original(self, profile: str, record_id: int) -> dict | None:
         return self._get(profile, record_id, original=True)

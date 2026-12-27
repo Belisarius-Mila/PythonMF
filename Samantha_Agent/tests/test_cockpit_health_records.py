@@ -14,6 +14,7 @@ from PIL import Image
 
 from app import cockpit
 from app.documents.vault import TextExtractionResult
+from app.health_records import suggest_report_title
 
 
 class HealthRecordsHttpTests(unittest.TestCase):
@@ -90,6 +91,43 @@ class HealthRecordsHttpTests(unittest.TestCase):
         self.assertNotEqual(jana["id"], stored["id"])
         records = json.loads(self.call("search?profile=jana")[2])["records"]
         self.assertEqual([row["id"] for row in records], [jana["id"]])
+
+    def test_report_title_suggestion_uses_exam_heading_and_avoids_patient_details(self):
+        cases = {
+            "Jan Test\nNález:\nMR:\nMRI C a Th patere\nText pacienta": "MRI krční a hrudní páteře",
+            "Vyšetření: CT břicha": "CT břicha",
+            "Propouštěcí zpráva\nCT hlavy": "Propouštěcí zpráva",
+            "Laboratorní výsledky\nSyntetická tabulka": "Laboratorní výsledky",
+            "Jméno a číslo 9999999999": "Lékařská zpráva",
+            "": "Zdravotní dokument",
+        }
+        for transcript, title in cases.items():
+            with self.subTest(title=title):
+                self.assertEqual(suggest_report_title(transcript), title)
+        content = b64encode(b"%PDF-1.7\nSynthetic fixture\n%%EOF\n").decode()
+        with patch('app.health_records.extract_text', return_value=TextExtractionResult('MRI C a Th páteře', 'pdf', False)):
+            status, _, data = self.call('inspect', {'profile': 'mila', 'content': content})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data)['suggested_title'], 'MRI krční a hrudní páteře')
+
+    def test_rename_existing_report_checks_profile_revision_and_updates_fulltext(self):
+        original = self.jpeg_document()
+        initial = {'profile': 'mila', 'content': b64encode(original).decode(), 'filename': 'IMG_1234.jpg',
+                   'title': 'IMG_1234', 'transcript': 'MRI C a Th páteře'}
+        status, _, data = self.call('save', initial)
+        self.assertEqual(status, 200)
+        record_id = str(json.loads(data)['id'])
+        detail = f'detail?profile=mila&id={record_id}'
+        suggestion = json.loads(self.call(detail)[2])['suggested_title']
+        self.assertEqual(suggestion, 'MRI krční a hrudní páteře')
+        rename = {'profile': 'mila', 'id': record_id, 'expected_title': 'IMG_1234', 'title': suggestion}
+        self.assertEqual(self.call('rename', {**rename, 'profile': 'jana'})[0], 404)
+        self.assertEqual(self.call('rename', rename)[0], 200)
+        self.assertEqual(self.call('rename', {**rename, 'title': 'Přepsaný název'})[0], 400)
+        self.assertEqual(json.loads(self.call(detail)[2])['title'], suggestion)
+        self.assertEqual(json.loads(self.call('search?profile=mila&q=IMG_1234')[2])['records'], [])
+        self.assertEqual(len(json.loads(self.call('search?profile=mila&q=krcni')[2])['records']), 1)
+        self.assertEqual(self.call(f'original?profile=mila&id={record_id}')[2], original)
 
     def test_pdf_preview_and_route_access(self):
         pdf = b"%PDF-1.7\nSynthetic fixture\n%%EOF\n"

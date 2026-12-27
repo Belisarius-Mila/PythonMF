@@ -73,6 +73,16 @@
     <h2 id="detail-title"></h2>
     <p id="detail-date"></p>
     <a id="download">Stáhnout originál</a>
+    <p><button id="open-rename" type="button">Upravit název</button></p>
+    <form id="rename-form" hidden>
+      <label>Název zprávy<input id="rename-title" type="text" maxlength="160" required></label>
+      <p id="rename-suggestion"></p>
+      <div class="row">
+        <button id="rename-use-suggestion" type="button">Použít návrh</button>
+        <button class="primary" id="rename-save" type="submit">Uložit název</button>
+        <button id="rename-cancel" type="button">Zavřít úpravu</button>
+      </div>
+    </form>
     <h3>Uložený přepis</h3>
     <pre id="detail-text"></pre>
   </section>
@@ -93,6 +103,7 @@
   let draftVersion = 0;
   let searchVersion = 0;
   let detailVersion = 0;
+  let currentRecord = null;
   let cursor = null;
   let lastQuery = '';
 
@@ -137,6 +148,8 @@
     try {
       const record = await request('detail' + parameters({id}));
       if (version !== detailVersion) return;
+      currentRecord = {...record, profile: profile.value};
+      element('rename-form').hidden = true;
       element('detail-title').textContent = record.title;
       element('detail-date').textContent = record.exam_date || 'Datum vyšetření neuvedeno';
       element('detail-text').textContent = record.transcript || 'Přepis zatím chybí.';
@@ -154,6 +167,7 @@
       lastQuery = element('query').value;
       detailVersion++;
       detail.hidden = true;
+      currentRecord = null;
       resultList.replaceChildren();
       more.hidden = true;
     }
@@ -213,7 +227,7 @@
       const result = await request('inspect', {content: encoded});
       if (version !== draftVersion) return;
       content = encoded;
-      element('title').value = selected.name.replace(/\.[^.]+$/, '').slice(0, 160);
+      if (!element('title').value.trim()) element('title').value = result.suggested_title || 'Zdravotní dokument';
       element('transcript').value = result.transcript;
       previewUrl = URL.createObjectURL(selected.slice(0, selected.size, result.media_type));
       element('preview').href = previewUrl;
@@ -251,6 +265,37 @@
     } finally {
       file.disabled = false;
       element('cancel').disabled = false;
+    }
+  });
+  element('open-rename').addEventListener('click', () => {
+    if (!currentRecord) return;
+    const suggestion = currentRecord.suggested_title;
+    element('rename-title').value = currentRecord.title;
+    element('rename-suggestion').textContent = suggestion ? 'Návrh z přepisu — ' + suggestion : '';
+    element('rename-use-suggestion').hidden = !suggestion || suggestion === currentRecord.title;
+    element('rename-form').hidden = false;
+    element('rename-title').focus();
+  });
+  element('rename-use-suggestion').addEventListener('click', () => {
+    if (currentRecord?.suggested_title) element('rename-title').value = currentRecord.suggested_title;
+  });
+  element('rename-cancel').addEventListener('click', () => { element('rename-form').hidden = true; });
+  element('rename-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const record = currentRecord;
+    const button = element('rename-save');
+    if (!record || record.profile !== profile.value || button.disabled) return;
+    button.disabled = true;
+    try {
+      await request('rename', {id: String(record.id), expected_title: record.title, title: element('rename-title').value});
+      if (currentRecord !== record) return;
+      status.textContent = 'Název zprávy je uložený.';
+      await search();
+      if (record.profile === profile.value && !currentRecord) await openRecord(record.id);
+    } catch (error) {
+      if (currentRecord === record) status.textContent = error.message;
+    } finally {
+      button.disabled = false;
     }
   });
   element('search').addEventListener('submit', event => { event.preventDefault(); search(); });

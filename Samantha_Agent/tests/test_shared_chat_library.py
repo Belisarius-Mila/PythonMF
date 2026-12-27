@@ -64,6 +64,19 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(results[1]['local_id'], book['id'])
         self.assertNotIn('Police B', json.dumps(packet['model_context']))
 
+    def test_librarian_includes_articles_and_limits_an_explicit_article_request(self):
+        article = archive_text_entry(title='Článek o Rakousku', text='Syntetický článek o historii Rakouska.',
+                                     category='science', archive_root=self.root)['item']
+        with patch('app.shared_chat_library.search_public_books', return_value=[]) as public_books:
+            both = self.reader.prepare_librarian('Najdi mi knihy a články o Rakousku.')
+            just_articles = self.reader.prepare_librarian('Najdi články o Rakousku.')
+        public_books.assert_called_once_with('Rakousku')
+        self.assertEqual({row['id'] for row in both['items']}, {self.book['id'], article['id']})
+        self.assertEqual([row['id'] for row in just_articles['items']], [article['id']])
+        self.assertEqual(just_articles['model_context']['public_article_topic'], 'Rakousku')
+        self.assertNotIn(self.place['id'], [row['id'] for row in both['items']])
+        self.assertIn('Syntetický článek', just_articles['model_context']['home_sources'][0]['stored_excerpt'])
+
     def test_librarian_can_search_home_catalog_when_the_web_is_unavailable(self):
         with patch('app.shared_chat_library.search_public_books', side_effect=BookIsbnLookupError('offline')):
             packet = self.reader.prepare_librarian('Knihy o Rakousku')
