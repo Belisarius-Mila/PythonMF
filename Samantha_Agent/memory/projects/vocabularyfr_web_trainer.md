@@ -1473,3 +1473,15 @@ kontrola zahrnula všech6 IT/FR klientských souborů. Katalogy/MP3/A–D, psan�
 pexeso, Éclair a živé místnosti beze změny. Důkaz sdílí
  data/private/vocabulary_en_memory_bilingual_20261205/public-verification.json
 a late-pages-verification.json. CI47505392207 při auditu stále in_progress.
+
+## 2026-12-28 — Pexeso, dohrání slova a zvuk otočení
+
+Ve Vocabulary EN, Francouzštině Jana a Italštině zůstává velká karta
+viditelná nejméně dvě sekundy a po celé dvojjazyčné výslovnosti.
+Otočení má krátké ťuknutí, druhá karta vybírá jednu ze šesti českých
+hlášek pro správnou nebo chybnou dvojici. Efekty neřídí průběh tahu.
+Francouzská hra na dálku má stejnou úpravu klienta a zachovává potvrzení
+poslechu oběma hráči. Oprávnění k samostatným soukromým službám se řídí
+jejich postupem. Důkaz o vydání a veřejných souborech hledat v účtence
+`vocabulary_memory_sounds_20261228`. Fyzický poslech na cílovém zařízení
+zůstává samostatná přejímka.

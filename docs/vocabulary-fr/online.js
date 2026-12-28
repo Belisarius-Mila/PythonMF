@@ -10,7 +10,8 @@
     const ids=['onlineView','onlineBack','onlineStatus','onlineStorage','onlineSetup','onlineName','onlineSelection','onlineEnter','onlineRoom','onlineInvitePanel','onlineInvite','onlineCopy','onlineProgress','onlineStart','onlineResume','onlineRetry','onlineSkip','onlineBoard','onlineScores','onlineEnd','onlineResult','onlineAgain','onlineNewWords','onlineChangeFilter','onlinePicker','onlinePickerTitle','onlinePickerHelp','onlinePart','onlineLevel','onlineType','onlineRecent','onlineQuery','onlineTopic','onlineCandidatesInfo','onlineCandidates','onlineShuffle','onlineNextStart','onlineNextCancel','onlineCollections','onlineReward','onlineRewardImage','onlineRewardWord'];
     const ui=Object.fromEntries(ids.map(id=>[id,doc.getElementById(id)]));
     const audio=new AudioClass();let data=null,manifest=null,quiz=null,revision='',selection=[],snapshot=null,session=null,active=false,network=false,sending=false,pollTimer=null,stage=null,epoch=0,available=false;
-    let cancelAudio=null,picking=false,filtering=false,candidates=[];
+    let cancelAudio=null,picking=false,filtering=false,candidates=[],lastFeedback=null;
+    const sounds=root.VocabularyMemorySounds?.create(win);
     const route=new URLSearchParams(new URL(win.location.href).hash.slice(1));
     const status=text=>{ui.onlineStatus.textContent=text;};
     function save(){try{win.sessionStorage.setItem(KEY,JSON.stringify(session));}catch(_){ui.onlineStorage.textContent='Obnovení po zavření tohoto panelu není dostupné. Pozvánka dál funguje pro spoluhráče.';}}
@@ -49,7 +50,7 @@
       if(value.protocol!==1||value.catalog!==revision||value.room!==session.room||!Array.isArray(value.cards)||value.cards.length!==24||![0,1].includes(value.you))throw Error('Partie neodpovídá této verzi slovníku.');
       if(snapshot&&value.revision<snapshot.revision)return;
       const changed=!snapshot||value.revision!==snapshot.revision||!network||JSON.stringify(value.players)!==JSON.stringify(snapshot.players);
-      if(snapshot&&snapshot.round!==value.round){cancelStage();picking=false;candidates=[];}
+      if(snapshot&&snapshot.round!==value.round){sounds?.stop();cancelStage();picking=false;candidates=[];}
       snapshot=value;network=true;
       if(changed)render();
       syncStage();
@@ -92,20 +93,34 @@
     function syncStage(){
       if(!active||!network||snapshot.paused){cancelStage();return;}
       if(!['reveal','reward'].includes(snapshot.phase)){if(stage)cancelStage();return;}
-      const key=snapshot.round+':'+snapshot.stage;
+      const key=snapshot.room+':'+snapshot.round+':'+snapshot.stage;
       if(stage?.key===key)return;
       cancelStage();
       if(snapshot.acks.includes(snapshot.you))return;
       const item=data.items.find(i=>i.uid===currentUid());if(!item)return;
       primeReward(item);
       const ticket=epoch,local={key,cancelled:false,failed:false,hint:true,timer:null,visualResolve:null};stage=local;
-      local.visual=new Promise(resolve=>{local.visualResolve=resolve;local.timer=win.setTimeout(()=>{local.hint=false;hideReward();if(stage===local)render();resolve();},2000);});
+      local.visual=new Promise(resolve=>{local.visualResolve=resolve;local.timer=win.setTimeout(()=>{local.hint=false;if(stage===local)render();resolve();},2000);});
       if(snapshot.phase==='reward'){
         ui.onlineRewardWord.textContent=item.fr;
         ui.onlineReward.hidden=false;ui.onlineReward.showModal();ui.onlineRewardWord.focus({preventScroll:true});
       }
       render();
-      void (async()=>{const heard=await play(M.audioRecord(item,manifest).fr);await local.visual;if(local.cancelled||ticket!==epoch||stage!==local)return;if(!heard){local.failed=true;render();status('Zvuk se nepodařilo přehrát. Zopakuj ho nebo výslovně pokračuj bez zvuku.');return;}await command('heard',{stage:snapshot.stage});})();
+      const reward=snapshot.phase==='reward',open=snapshot.cards.filter(card=>card.state==='open');
+      if(!reward&&open.length===2&&key!==lastFeedback){
+        lastFeedback=key;
+        sounds?.feedback(open[0].uid===open[1].uid);
+      }
+      void (async()=>{
+        const record=M.audioRecord(item,manifest);
+        let heard=!reward||!record.cz||await play(record.cz);
+        if(heard&&!local.cancelled)heard=await play(record.fr);
+        await local.visual;
+        if(local.cancelled||ticket!==epoch||stage!==local)return;
+        if(reward)hideReward();
+        if(!heard){local.failed=true;render();status('Zvuk se nepodařilo přehrát. Zopakuj ho nebo výslovně pokračuj bez zvuku.');return;}
+        await command('heard',{stage:snapshot.stage});
+      })();
     }
     function render(){
       ui.onlineSetup.hidden=Boolean(snapshot);ui.onlineRoom.hidden=!snapshot;
@@ -138,7 +153,7 @@
           const word=doc.createElement('span');word.lang='fr';word.className='memory-word';word.textContent=item.fr;button.append(image,word);
           if(stage?.hint&&snapshot.phase==='reveal'&&card.index===snapshot.focus){const cz=doc.createElement('span');cz.lang='cs';cz.className='memory-translation';cz.textContent=item.cz;button.append(cz);}
         }
-        button.addEventListener('click',()=>{void command('flip',{index:card.index});});slot.append(button);ui.onlineBoard.append(slot);
+        button.addEventListener('click',()=>{if(!button.disabled){sounds?.tap();void command('flip',{index:card.index});}});slot.append(button);ui.onlineBoard.append(slot);
       });
       ui.onlineScores.replaceChildren();
       snapshot.players.forEach((player,index)=>{
@@ -187,7 +202,7 @@
       }
     }
     function leave(){
-      const prior=active;active=false;network=false;epoch++;sending=false;win.clearTimeout(pollTimer);cancelStage();
+      const prior=active;active=false;network=false;epoch++;sounds?.stop();sending=false;win.clearTimeout(pollTimer);cancelStage();
       if(prior&&session?.room)void fetcher(API+'/'+session.room+'/leave',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.token},body:'{}',credentials:'omit',keepalive:true}).catch(()=>{});
       render();
     }

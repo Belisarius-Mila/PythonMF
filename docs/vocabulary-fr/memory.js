@@ -81,6 +81,7 @@
     let filters=sanitizeContext(getContext()), gameFilters=null, game=null, source='', selected=[], opened=false, busy=false, error=false, success=false, openCards=[], hint=-1, epoch=0, draftNames=['Hráč 1','Hráč 2'], saved=null;
     const waits=new Map();
     let rewarding=false;
+    const sounds=root.VocabularyMemorySounds?.create(win);
     function status(s){ui.memoryStatus.textContent=s;}
     function finished(){return game&&Object.keys(game.owners).length===PAIRS;}
     function sanitize(value={}){return sanitizeContext(value);}
@@ -103,12 +104,13 @@
       primeReward(item);ui.memoryRewardWord.textContent=item.fr;
       ui.memoryReward.hidden=false;ui.memoryReward.showModal();ui.memoryRewardWord.focus({preventScroll:true});
       let heard=true;
-      await Promise.all([delay(2000,ticket).then(()=>{if(ticket===epoch)hideReward();}),
-        (async()=>{try{heard=await play(item);}catch(_){heard=false;}})()]);
+      await Promise.all([delay(2000,ticket),
+        (async()=>{try{heard=await play(item,true);}catch(_){heard=false;}})()]);
+      if(ticket===epoch&&opened)hideReward();
       return heard;
     }
     function cancel(){
-      epoch++;stop();for(const [id,resolve] of waits){win.clearTimeout(id);resolve(false);}waits.clear();busy=false;error=false;success=false;openCards=[];hint=-1;
+      epoch++;stop();sounds?.stop();for(const [id,resolve] of waits){win.clearTimeout(id);resolve(false);}waits.clear();busy=false;error=false;success=false;openCards=[];hint=-1;
       rewarding=false;hideReward();
       ui.memoryRetry.hidden=ui.memorySkip.hidden=true;
     }
@@ -204,8 +206,9 @@
         else if(matched)ui.memoryBoard.querySelector('button')?.focus({preventScroll:true});
       }else{busy=false;draw();status(`Vyber druhou kartičku · ${game.players[game.active]}.`);}
     }
-    async function reveal(index){
+    async function reveal(index,newFlip=false){
       busy=true;error=false;hint=index;const ticket=epoch;ui.memoryRetry.hidden=ui.memorySkip.hidden=true;draw();status('Posloucháme…');
+      if(newFlip&&openCards.length===2)sounds?.feedback(game.deck[openCards[0]]===game.deck[index]);
       const item=getData().items.find(i=>M.key(i)===game.deck[index]);
       primeReward(item);
       let failed=false;
@@ -216,7 +219,7 @@
     }
     function flip(index){
       if(!opened||!game||busy||finished()||openCards.includes(index)||Object.hasOwn(game.owners,game.deck[index]))return;
-      openCards.push(index);void reveal(index);
+      sounds?.tap();openCards.push(index);void reveal(index,true);
     }
     function approveLeave(){return !game||finished()||win.confirm('Opustit rozehranou partii? Ve stejném panelu v ní můžeš později pokračovat.');}
     function setup(){cancel();ui.memorySetup.hidden=false;ui.memoryRound.hidden=ui.memoryEnd.hidden=true;ui.memoryView.classList.remove('memory-playing');ui.memoryView.classList.remove('memory-projector');ui.memoryProjector.setAttribute('aria-pressed','false');doc.querySelector('[data-json-url]')?.classList.remove('memory-projector-shell');refresh();}

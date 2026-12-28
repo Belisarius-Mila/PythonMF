@@ -2146,3 +2146,15 @@ přerušila změna Safari okna uživatelem. Původní hlášený případ A zat�
 nereprodukovaný. Autorita data/private/vocabulary_en_memory_bilingual_20261205/
 release-result.json, late-pages-verification.json, public-verification.json,
 ci-final.json a completion.json. Původní publikace se neopakuje.
+
+## 2026-12-28 — Pexeso, dohrání slova a zvuk otočení
+
+Ve Vocabulary EN, Francouzštině Jana a Italštině zůstává velká karta
+viditelná nejméně dvě sekundy a po celé dvojjazyčné výslovnosti.
+Otočení má krátké ťuknutí, druhá karta vybírá jednu ze šesti českých
+hlášek pro správnou nebo chybnou dvojici. Efekty neřídí průběh tahu.
+Francouzská hra na dálku má stejnou úpravu klienta a zachovává potvrzení
+poslechu oběma hráči. Oprávnění k samostatným soukromým službám se řídí
+jejich postupem. Důkaz o vydání a veřejných souborech hledat v účtence
+`vocabulary_memory_sounds_20261228`. Fyzický poslech na cílovém zařízení
+zůstává samostatná přejímka.

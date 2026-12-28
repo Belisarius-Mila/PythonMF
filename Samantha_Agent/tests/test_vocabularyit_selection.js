@@ -481,7 +481,7 @@ async function memoryView(count=2,options={}){
  v.element('memoryStart').click();await flush();return v;
 }
 async function memoryHear(v,n){memoryButton(v,n).click();await until(()=>active(v));assert.match(active(v).url,/-it\.mp3$/);ended(v);await flush();v.advance(2000);await flush();}
-async function memoryFinishReward(v){await until(()=>active(v));ended(v);await flush();v.advance(2000);await flush();}
+async function memoryFinishReward(v){await until(()=>active(v));ended(v);await flush();ended(v);await flush();v.advance(2000);await flush();}
 async function memoryPair(v,a,b){await memoryHear(v,a);await memoryHear(v,b);v.advance(1000);await flush();if(v.element('memoryReward').open)await memoryFinishReward(v);}
 function memoryPositions(g,uid){return g.deck.flatMap((x,i)=>x===uid?[i]:[]);}
 
@@ -577,21 +577,21 @@ test('IT memory works with blocked storage and never starts or resumes audio fro
 });
 
 async function memoryAward(v){const g=memorySaved(v).game,[a,b]=memoryPositions(g,g.deck[0]);await memoryHear(v,a);await memoryHear(v,b);v.advance(1000);await flush();return vocabulary.items.find(i=>i.uid===g.deck[0]);}
-test('IT memory reward shows a large source image and Italian word only for exactly two seconds after a match',async()=>{
+test('IT memory reward shows a large source image and Italian label with Czech and Italian audio after a match',async()=>{
  const v=await memoryView(),item=await memoryAward(v),dialog=v.element('memoryReward');
  assert.equal(dialog.open,true);assert.equal(dialog.hidden,false);assert.equal(v.element('memoryRewardWord').textContent,item.it);
  let prevented=false,stopped=false;dialog.emit('cancel',{preventDefault:()=>{prevented=true;}});dialog.emit('keydown',{key:'Escape',stopPropagation:()=>{stopped=true;}});assert.equal(prevented&&stopped,true);assert.equal(dialog.open,true);
  assert.equal(v.element('memoryRewardImage').src,new URL('../'+item.image,v.win.location.href).toString());
- assert.equal(v.element('memoryRewardWord').textContent.includes(item.cz),false);assert.match(active(v).url,/-it\.mp3$/);
+ assert.equal(v.element('memoryRewardWord').textContent.includes(item.cz),false);assert.match(active(v).url,/-cz\.mp3$/);
  assert.equal(v.players.filter(p=>p.playCount).length,3);assert.equal(Object.keys(memorySaved(v).game.owners).length,1);
- ended(v);await flush();v.advance(1999);await flush();assert.equal(dialog.open,true);assert.equal(v.element('memoryBoard').querySelector('button').disabled,true);
+ ended(v);await flush();assert.match(active(v).url,/-it\.mp3$/);ended(v);await flush();v.advance(1999);await flush();assert.equal(dialog.open,true);assert.equal(v.element('memoryBoard').querySelector('button').disabled,true);
  v.advance(1);await flush();assert.equal(dialog.open,false);assert.equal(dialog.hidden,true);assert.equal(memorySaved(v).game.active,0);
  const next=v.element('memoryBoard').querySelector('button');assert.equal(next.disabled,false);assert.equal(v.doc.activeElement,next);
 });
-test('IT memory reward closes after two seconds but a longer Italian recording keeps the next turn locked until ended',async()=>{
- const v=await memoryView();await memoryAward(v);const p=active(v);v.advance(2000);await flush();
- assert.equal(v.element('memoryReward').open,false);assert.equal(v.element('memoryBoard').querySelector('button').disabled,true);
- v.element('memoryBoard').querySelector('button').click();assert.equal(v.players.filter(p=>p.playCount).length,3);
+test('IT memory reward stays visible through the longer Italian recording',async()=>{
+ const v=await memoryView();await memoryAward(v);ended(v);await flush();const p=active(v);v.advance(2000);await flush();
+ assert.equal(v.element('memoryReward').open,true);assert.equal(v.element('memoryBoard').querySelector('button').disabled,true);
+ v.element('memoryBoard').querySelector('button').click();assert.equal(v.players.filter(p=>p.playCount).length,4);
  ended(v);await flush();assert.equal(p.paused,true);assert.equal(v.element('memoryBoard').querySelector('button').disabled,false);assert.equal(memorySaved(v).game.turns,1);
 });
 test('IT memory reward never appears or adds a third playback for a mismatch',async()=>{
@@ -604,11 +604,11 @@ test('IT memory interrupted reward is cancelled and the awarded pair survives re
  assert.equal(active(reloaded),undefined);reloaded.element('memoryResume').click();assert.notEqual(reloaded.element('memoryReward').open,true);
  assert.equal(reloaded.element('memoryBoard').querySelectorAll('.memory-empty').length,2);assert.equal(reloaded.session.getItem(memory.KEY),raw);assert.equal(memorySaved(reloaded).game.turns,1);
 });
-test('IT memory failed reward audio preserves the earned pair, unlocks play and never substitutes Czech',async()=>{
+test('IT memory failed Czech reward audio preserves the earned pair and unlocks play',async()=>{
  const v=await memoryView(),g=memorySaved(v).game,[a,b]=memoryPositions(g,g.deck[0]);await memoryHear(v,a);await memoryHear(v,b);v.setAudioReject(true);v.advance(1000);await flush();
  assert.equal(v.element('memoryReward').open,true);v.advance(2000);await flush();assert.equal(v.element('memoryReward').hidden,true);
  assert.equal(Object.keys(memorySaved(v).game.owners).length,1);assert.equal(memorySaved(v).game.active,0);assert.equal(v.element('memoryBoard').querySelector('button').disabled,false);
- assert.match(v.element('memoryStatus').textContent,/Dodatečný zvuk/);assert.ok(v.players.filter(p=>p.playCount).every(p=>/-it\.mp3$/.test(p.url)));
+ assert.match(v.element('memoryStatus').textContent,/Dodatečný zvuk/);assert.equal(v.players.filter(p=>p.playCount&&/-it\.mp3$/.test(p.url)).length,2);
 });
 test('IT memory shows the last reward before the final result, then completes the game',async()=>{
  const g=memory.newGame(memoryPool,['Jana']),uids=[...new Set(g.deck)];g.owners=Object.fromEntries(uids.slice(0,11).map(uid=>[uid,0]));g.turns=11;

@@ -109,11 +109,12 @@ test('a revealed card primes the full reward image and matching does not downloa
  assert.equal(assignments,1);image.emit('error');await finish(a);await finish(b);server.reward(uid);await a.api.poll();
  assert.equal(a.element('onlineReward').open,true);assert.equal(assignments,1);assert.equal(image.hidden,true);
 });
-test('reward has only French, closes after two seconds and waits for the longer audio on both clients',async()=>{
+test('reward stays visible through Czech then French on both clients',async()=>{
  const {server,a,b}=await pairClients(),uid=uids[0];server.reward(uid);await a.api.poll();await b.api.poll();
  assert.equal(a.element('onlineReward').open,true);assert.equal(b.element('onlineReward').open,true);assert.equal(a.element('onlineRewardWord').textContent,base.data.items.find(i=>i.uid===uid).fr);
  assert.equal(a.element('onlineReward').querySelectorAll('.memory-translation').length,0);assert.equal(a.element('onlineBoard').querySelectorAll('.memory-empty').length,2);
- a.advance(1999);await flush();assert.equal(a.element('onlineReward').open,true);a.advance(1);b.advance(2000);await flush();assert.equal(a.element('onlineReward').open,false);assert.equal(a.element('onlineBoard').querySelector('button').disabled,true);
+ assert.match(a.players[0].src,/-cz\.mp3$/);a.ended();b.ended();await flush();assert.match(a.players[0].src,/-fr\.mp3$/);
+ a.advance(2000);b.advance(2000);await flush();assert.equal(a.element('onlineReward').open,true);assert.equal(a.element('onlineBoard').querySelector('button').disabled,true);
  a.ended();await flush();assert.equal(server.state.phase,'reward');b.ended();await flush();await a.api.poll();assert.equal(server.state.phase,'choose');assert.equal(a.api.getState().active,0);
 });
 test('audio rejection requires explicit retry or skip and never borrows Czech',async()=>{

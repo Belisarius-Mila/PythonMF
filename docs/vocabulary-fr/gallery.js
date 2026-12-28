@@ -740,7 +740,12 @@ async function init(){
     getContext:context,sanitizeContext,getOnlineOrigin:()=>onlineHostingOrigin,
     getSelection:filters=>M.select(personalUI?personalUI.filter(state.items,filters.personalHard):filters.personalHard?[]:state.items,filters,state.items),
     onOpen:()=>{stopAudioPlayback();switchView("memory");document.title="Pexeso · Francouzština Jana";window.scrollTo({top:0});},onClose:returnFromMemory,
-    play:item=>{stopAudioPlayback();return playOneAudio(M.audioRecord(item,state.audioManifest)?.fr,playbackToken,{fresh:true,timeoutMs:20000});},stop:stopAudioPlayback});
+    play:async (item,reward=false)=>{
+      stopAudioPlayback();
+      const token=playbackToken,record=M.audioRecord(item,state.audioManifest);
+      if(reward&&record?.cz&&!await playOneAudio(record.cz,token,{fresh:true,timeoutMs:20000}))return false;
+      return playOneAudio(record?.fr,token,{fresh:true,timeoutMs:20000});
+    },stop:stopAudioPlayback});
   document.getElementById("memoryTab").disabled=!memoryUI;
 
   buildFilterControls();renderGallery();applyRoute({initial:true});

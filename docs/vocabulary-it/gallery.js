@@ -715,7 +715,12 @@ async function init(){
       return M.select(items,filters,state.items);
     },
     onOpen:()=>{stopAudioPlayback();switchView("memory");document.title="Pexeso · Vocabulary IT";window.scrollTo({top:0});},onClose:returnFromMemory,
-    play:item=>{stopAudioPlayback();return playOneAudio(M.audioRecord(item,state.audioManifest)?.it,playbackToken,{fresh:true,timeoutMs:20000});},stop:stopAudioPlayback});
+    play:async (item,reward=false)=>{
+      stopAudioPlayback();
+      const token=playbackToken,record=M.audioRecord(item,state.audioManifest);
+      if(reward&&record?.cz&&!await playOneAudio(record.cz,token,{fresh:true,timeoutMs:20000}))return false;
+      return playOneAudio(record?.it,token,{fresh:true,timeoutMs:20000});
+    },stop:stopAudioPlayback});
   document.getElementById("memoryTab").disabled=!memoryUI;
   buildFilterControls();renderGallery();applyRoute({initial:true});
 }
