@@ -107,14 +107,14 @@
       }
       render();
       const reward=snapshot.phase==='reward',open=snapshot.cards.filter(card=>card.state==='open');
-      if(!reward&&open.length===2&&key!==lastFeedback){
-        lastFeedback=key;
-        sounds?.feedback(open[0].uid===open[1].uid);
-      }
       void (async()=>{
         const record=M.audioRecord(item,manifest);
         let heard=!reward||!record.cz||await play(record.cz);
         if(heard&&!local.cancelled)heard=await play(record.fr);
+        if(heard&&!local.cancelled&&ticket===epoch&&stage===local&&!reward&&open.length===2&&key!==lastFeedback){
+          lastFeedback=key;
+          sounds?.feedback(open[0].uid===open[1].uid);
+        }
         await local.visual;
         if(local.cancelled||ticket!==epoch||stage!==local)return;
         if(reward)hideReward();
@@ -233,7 +233,7 @@
       }catch(error){available=false;status(error.message||'Společná hra je momentálně nedostupná.');}
       render();
     }
-    ui.onlineEnter.addEventListener('click',()=>{void enter();});ui.onlineResume.addEventListener('click',()=>{void enter();});
+    ui.onlineEnter.addEventListener('click',()=>{sounds?.unlock();void enter();});ui.onlineResume.addEventListener('click',()=>{sounds?.unlock();void enter();});
     ui.onlineStart.addEventListener('click',()=>{void command('start');});ui.onlineAgain.addEventListener('click',()=>{void command('rematch');});
     function openPicker(changeFilter){
       if(!snapshot||snapshot.you!==0||snapshot.phase==='waiting')return;

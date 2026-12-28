@@ -1745,3 +1745,11 @@ poslechu oběma hráči. Oprávnění k samostatným soukromým službám se ř�
 jejich postupem. Důkaz o vydání a veřejných souborech hledat v účtence
 `vocabulary_memory_sounds_20261228`. Fyzický poslech na cílovém zařízení
 zůstává samostatná přejímka.
+
+## 2026-12-28 — Pexeso, slyšitelnost efektů
+
+Po uživatelském hlášení se ťuknutí spouští přímo z gesta přes Web Audio.
+Zesílené české robotické hlášky z místního eSpeak NG zazní až po dočtení
+druhé karty, bez čekání v herní logice. Při odchodu se čekající zvuk ruší.
+Důkaz vydání je v soukromé účtence `vocabulary_memory_robot_20261228`.
+Samostatný poslech na uživatelově zařízení zůstává k ověření.

@@ -960,19 +960,52 @@ test('memory mismatch never opens the large card or adds an extra playback',asyn
  const v=await memoryView(),g=checkpoint(v).game;await memoryPair(v,0,g.deck.findIndex(x=>x!==g.deck[0]));
  assert.notEqual(v.element('memoryReward').open,true);assert.equal(v.players.filter(p=>p.played).length,2);assert.equal(checkpoint(v).game.active,1);
 });
-test('card taps and both outcomes play without waiting for a feedback clip to end',async()=>{
+test('card taps play on click and both outcomes wait for the second card without holding the turn',async()=>{
  for(const matched of [false,true]){
   const v=await memoryView(2,{memoryEffects:true}),g=checkpoint(v).game;
   await memoryHear(v,0);
-  assert.equal(v.players.find(p=>p.url?.endsWith('/tap.mp3')).playCount,1);
-  assert.equal(v.players.some(p=>/memory-sounds\/(match|miss)-/.test(p.url)),false);
-  await memoryHear(v,g.deck.findIndex((uid,i)=>i!==0&&(uid===g.deck[0])===matched));
-  const effect=v.players.find(p=>new RegExp(`memory-sounds/${matched?'match':'miss'}-[1-6]\\.mp3$`).test(p.url));
-  assert.equal(effect?.playCount,1);
+  const tap=v.players.find(p=>p.url?.includes('/tap.mp3?'));
+  assert.equal(tap?.playCount,1);
+  const feedback=()=>v.players.find(p=>new RegExp(`memory-sounds/${matched?'match':'miss'}-[1-6]\\.mp3\\?`).test(p.url));
+  assert.equal(feedback(),undefined);
+  memoryButton(v,g.deck.findIndex((uid,i)=>i!==0&&(uid===g.deck[0])===matched)).click();
+  assert.equal(tap.playCount,2);
+  const player=activePlayer(v);
+  v.advance(2000);await sleep(0);
+  assert.equal(feedback(),undefined);
+  player.ended=true;player.handlers.ended();await sleep(0);
+  assert.equal(feedback(),undefined);
+  player.ended=true;player.handlers.ended();await sleep(0);
+  assert.equal(feedback()?.playCount,1);
   v.advance(1000);await sleep(0);
   assert.equal(checkpoint(v).game.turns,1);
   assert.equal(Boolean(v.element('memoryReward').open),matched);
  }
+});
+test('Web Audio tap starts at the gesture and robot speech uses the unlocked context',async()=>{
+ const events=[],param={setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}};
+ class Context {
+  state='suspended';
+  currentTime=1;
+  resume(){events.push('unlock');this.state='running';return Promise.resolve();}
+  createGain(){return {gain:param,connect(){}};}
+  createOscillator(){return {frequency:param,connect(){},start(){events.push('tap');},stop(){}};}
+  decodeAudioData(bytes){return Promise.resolve(bytes);}
+  createBufferSource(){return {connect(){},start(){events.push('voice');},stop(){events.push('stop');}};}
+ }
+ const sandbox=vm.createContext({URL});
+ vm.runInContext(fs.readFileSync(path.join(root,'vocabulary-en/memory-sounds.js'),'utf8'),sandbox);
+ const win={AudioContext:Context,location:{href:'https://example.test/vocabulary-en/'},
+   fetch:async url=>({ok:true,arrayBuffer:async()=>url})};
+ const effects=sandbox.VocabularyMemorySounds.create(win,()=>.99);
+ effects.tap();
+ assert.deepEqual(events,['unlock','tap']);
+ effects.feedback(false);
+ await sleep(0);
+ assert.deepEqual(events,['unlock','tap','voice']);
+ effects.feedback(true);effects.stop();
+ await sleep(0);
+ assert.deepEqual(events,['unlock','tap','voice','stop']);
 });
 test('memory interrupted reward closes and preserves the earned pair on reload without replay or double scoring',async()=>{
  const v=await memoryView();await memoryAward(v);const p=activePlayer(v);v.emit('pagehide');assert.equal(p.paused,true);assert.equal(v.element('memoryReward').hidden,true);

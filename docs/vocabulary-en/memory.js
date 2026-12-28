@@ -219,20 +219,24 @@
         else if(matched)ui.memoryBoard.querySelector('button')?.focus({preventScroll:true});
       }else{busy=false;draw();status(`Vyber druhou kartičku · ${game.players[game.active]}.`);}
     }
-    async function reveal(index,newFlip=false){
+    async function reveal(index){
       busy=true;error=false;hint=index;const ticket=epoch;ui.memoryRetry.hidden=ui.memorySkip.hidden=true;draw();status('Posloucháme…');
-      if(newFlip&&openCards.length===2)sounds?.feedback(game.deck[openCards[0]]===game.deck[index]);
       const item=getData().items.find(i=>M.key(i)===game.deck[index]);
       primeReward(item);
       let failed=false;
-      await Promise.all([delay(2000,ticket).then(()=>{if(ticket===epoch&&opened){hint=-1;draw();}}),(async()=>{try{if(!await play(item))failed=true;}catch(_){failed=true;}})()]);
+      await Promise.all([delay(2000,ticket).then(()=>{if(ticket===epoch&&opened){hint=-1;draw();}}),(async()=>{
+        try{failed=!await play(item);}catch(_){failed=true;}
+        if(!failed&&ticket===epoch&&opened&&openCards.length===2){
+          sounds?.feedback(game.deck[openCards[0]]===game.deck[index]);
+        }
+      })()]);
       if(ticket!==epoch||!opened)return;
       if(failed){error=true;ui.memoryRetry.hidden=ui.memorySkip.hidden=false;status('Zvuk se nepodařilo přehrát. Zkus ho zopakovat nebo pokračuj bez zvuku.');return;}
       await resolveTurn();
     }
     function flip(index){
       if(!opened||!game||busy||finished()||openCards.includes(index)||Object.hasOwn(game.owners,game.deck[index]))return;
-      sounds?.tap();openCards.push(index);void reveal(index,true);
+      sounds?.tap();openCards.push(index);void reveal(index);
     }
     function approveLeave(){return !game||finished()||win.confirm('Opustit rozehranou partii? Ve stejném panelu v ní můžeš později pokračovat.');}
     function setup(){cancel();ui.memorySetup.hidden=false;ui.memoryRound.hidden=ui.memoryEnd.hidden=true;ui.memoryView.classList.remove('memory-playing');ui.memoryView.classList.remove('memory-projector');ui.memoryProjector.setAttribute('aria-pressed','false');doc.querySelector('[data-json-url]')?.classList.remove('memory-projector-shell');refresh();}
