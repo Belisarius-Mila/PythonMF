@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Zdraví — hovorové dotazy na domácí lék
+
+Oprava rozpoznává dotaz na „prášek z naší domácí lékárny“. Na cvičné
+zásobě se název zobrazí i při neúspěšném ověření v SÚKL. Živý retest
+čeká na samostatné vydání.
+
 ## Zdraví — stručnější navazující odpovědi
 
 Nový výsledek se zobrazí nahoře. Navazující odpověď v běžném rozhovoru

@@ -97,3 +97,12 @@ předchozí zobrazené body a opakované řádky se při běžné naléhavosti f
 Nové klinické informace se zobrazují bez opakovaných nadpisů. Při akutním
 stavu má pokyn k péči přednost. Nová karta se zobrazí před staršími
 a zobrazení se posune k výsledku.
+
+## 28. 12. 2026 — Hovorový dotaz na domácí lék
+
+Formulace „prášek z naší domácí lékárny“ dříve neprošla rozpoznáním záměru.
+Poradce tak přeskočil výpis domácích shod i doplňující výběr Lékárníka.
+Rozpoznání nyní pokrývá hovorové tvary a bere v úvahu explicitní záměr
+rozpoznaný modelem. Když ověření léčiva nevyjde, stále se ukáže odpovídající
+domácí evidence s údaji k ověření. Samotné pojmenování zásoby nevypovídá
+o klinické vhodnosti.

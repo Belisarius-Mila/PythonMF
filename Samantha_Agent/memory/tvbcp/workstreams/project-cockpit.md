@@ -4759,3 +4759,24 @@ Po samostatném vydání ověřit navazující rozhovor v běžícím Cockpitu.
 **Technický důkaz**
 Cvičný rozhovor ověřuje pořadí karet, absenci opakovaných nadpisů a viditelné
 nové varování.
+
+## 2026-12-28 23:51 CET — Hovorové dotazy na domácí lék
+
+**Hotovo**
+Přímá hovorová otázka na zásobu zobrazí příslušný evidovaný název,
+i když se vhodnost přípravku nepodaří doložit.
+
+**Rozhodnutí**
+Použije se místní rozpoznání formulace i explicitní záměr od modelu.
+Vhodnost přípravku zůstává samostatný výsledek.
+
+**Další krok**
+Po samostatném vydání ověřit cvičný dotaz na běžícím Cockpitu.
+
+**Navrhované další kroky**
+Žádné nové.
+
+**Technický důkaz**
+Původní stav reprodukoval prázdnou domácí evidenci. Cvičná regrese
+ověřuje přesný původní dotaz, další formulaci a zachování názvu při
+neúspěchu ověření léčiva.

@@ -487,6 +487,40 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                 self.assertEqual([row["name"] for row in result["inventory_matches"]], ["Cvičné domácí balení"])
                 self.assertIn("alergie", result["medicine_notice"])
 
+    def test_colloquial_home_medicine_request_lists_stock_when_sukl_lookup_fails(self):
+        from app.health_advisor import SELECTION, _asks_for_medicine
+
+        question = ("Bolí mě zub, zřejmě zánět. Mám si vzít nějaký prášek z naší domácí lékárny? "
+                    "Co bys doporučil?")
+        self.assertTrue(_asks_for_medicine("Který?", [question]))
+        self.assertFalse(_asks_for_medicine("Něco mi prasklo v zubu.", []))
+        rows = [{"ref": "L1", "name": "Cvičné domácí balení", "inventory_category": "bolest",
+                 "location": "Zásuvka", "form": "tablety", "can_confirm_package": False}]
+        for query, detected, recognized_by_model in (
+            (question, True, False), ("Bolí mě zub. Co máme po ruce?", False, True)
+        ):
+            with self.subTest(question=query):
+                roles = []
+
+                def model(prompt, schema, evidence):
+                    roles.append(schema)
+                    if schema is ASSESSMENT:
+                        self.assertEqual(evidence["medicine_question"], detected)
+                        return {**assessment("doctor", [{"kind": "pharmacy", "name": "Cvičná alternativa"}]),
+                                "medicine_requested": recognized_by_model}
+                    self.assertTrue(evidence["medicine_question"])
+                    return {"candidates": []}
+
+                advisor = HealthAdvisor(model=model, inventory=lambda *args: (rows, True),
+                                        product=lambda *args: None, launcher=lambda work: work())
+                preview = advisor.prepare(self.Archive(), "mila", {
+                    "question": query, "age": 46, "medication": "Žádné", "risks": "Žádná"})
+                result = advisor.start("mila", preview["review_id"], [], confirmed=True)
+                self.assertEqual(roles, [ASSESSMENT, SELECTION])
+                self.assertFalse(result["medicines"])
+                self.assertEqual(result["inventory_matches"][0]["name"], "Cvičné domácí balení")
+                self.assertIn("příbalovou informaci", result["inventory_matches"][0]["checks"])
+
     def test_sukl_registration_strength_and_leaflet_all_gate_option(self):
         class Response(BytesIO):
             def __init__(self, value, url):
