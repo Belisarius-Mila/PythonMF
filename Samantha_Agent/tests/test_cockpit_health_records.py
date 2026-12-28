@@ -61,9 +61,9 @@ class HealthRecordsHttpTests(unittest.TestCase):
             connection.close()
 
     @staticmethod
-    def jpeg_document():
+    def jpeg_document(color="white"):
         with BytesIO() as data:
-            Image.new("RGB", (40, 20), "white").save(data, "JPEG")
+            Image.new("RGB", (40, 20), color).save(data, "JPEG")
             return data.getvalue()
 
     def test_import_find_download_and_retry_in_selected_profile(self):
@@ -158,47 +158,69 @@ class HealthRecordsHttpTests(unittest.TestCase):
         self.assertEqual(self.call("save", {**document, "title": "Test", "exam_date": "2026-02-31"})[0], 400)
         self.assertFalse(self.archive_path.exists())
 
-    def test_advisor_only_sends_reviewed_excerpts_and_preserves_profile(self):
+    def test_advisor_reads_full_markdown_for_selected_profile_and_refreshes_after_import(self):
         requests = []
 
         def model(prompt, schema, evidence):
             requests.append(evidence)
-            return assessment()
+            return {**assessment(), "summary": f"Cvičné vysvětlení podle [Z{record_id}]."}
 
         advisor = HealthAdvisor(model=model, inventory=lambda question, profile: ([], True),
                                 launcher=lambda work: work())
         with patch("app.cockpit_health_records.ADVISOR", advisor):
             photo = b64encode(self.jpeg_document()).decode()
             report = {"content": photo, "filename": "synthetic.jpg",
-                      "title": "Cvičné MR krční páteře", "transcript": "Uložený cvičný nález páteře."}
+                      "title": "Cvičné MR krční páteře", "transcript": "Uložený cvičný nález páteře. " + "x" * 2500}
             record_id = json.loads(self.call("save", {**report, "profile": "mila"})[2])["id"]
+            self.assertEqual(self.call("save", {**report, "profile": "jana",
+                                               "transcript": "Jiný cvičný profil."})[0], 200)
+            mila_md = self.archive_path.with_name("records-mila.md")
+            jana_md = self.archive_path.with_name("records-jana.md")
+            self.assertIn(report["transcript"], mila_md.read_text())
+            self.assertNotIn("Jiný cvičný profil.", mila_md.read_text())
+            self.assertIn("Jiný cvičný profil.", jana_md.read_text())
             options = {"profile": "mila", "question": "Vysvětli krční páteř."}
             page = self.call("/health-records/")[2]
             self.assertIn(b"/health-records/advisor.js", page)
+            self.assertNotIn(b'id="advice-reports"', page)
             self.assertEqual(self.call("/health-records/advisor.js")[1]["Content-Type"],
                              "application/javascript; charset=utf-8")
             self.assertEqual(self.call("advice/prepare", options, {"Origin": "https://unrelated.example"})[0], 403)
             self.assertEqual(self.call("advice/prepare", options, {"X-Forwarded-For": "100.64.0.15"})[0], 403)
             preview = json.loads(self.call("advice/prepare", options)[2])
-            self.assertEqual([row["id"] for row in preview["reports"]], [record_id])
-            other = json.loads(self.call("advice/prepare", {**options, "profile": "jana", "record_id": record_id})[2])
-            self.assertEqual(other["reports"], [])
-            start = {"profile": "mila", "review_id": preview["review_id"], "report_ids": [record_id]}
+            self.assertNotIn("reports", preview)
+            added_report = "Cvičná zpráva přidaná po přípravě dotazu."
+            self.assertEqual(self.call("save", {**report, "profile": "mila",
+                                               "content": b64encode(self.jpeg_document("gray")).decode(),
+                                               "transcript": added_report})[0], 200)
+            self.assertIn(added_report, mila_md.read_text())
+            self.assertEqual(self.call("rename", {"profile": "mila", "id": str(record_id),
+                                                 "title": "Jiný název", "expected_title": report["title"]})[0], 200)
+            self.assertIn("Jiný název", mila_md.read_text())
+            start = {"profile": "mila", "review_id": preview["review_id"]}
+            self.assertEqual(self.call("advice/start", {**start, "report_ids": [record_id], "confirmed": True})[0], 400)
+            start["report_scope"] = "profile"
             self.assertEqual(self.call("advice/start", start)[0], 400)
             self.assertEqual(self.call("advice/start", {**start, "profile": "jana", "confirmed": True})[0], 400)
-            self.assertEqual(self.call("advice/start", {**start, "report_ids": [999], "confirmed": True})[0], 400)
             self.assertEqual(requests, [])
             sent = {**start, "confirmed": True}
             result = json.loads(self.call("advice/start", sent)[2])
             self.assertEqual(result["state"], "done")
-            self.assertEqual(result["reports"][0]["reference"], "Z1")
+            self.assertEqual(result["reports"][0]["reference"], f"Z{record_id}")
             self.assertEqual(json.loads(self.call("advice/start", sent)[2]), result)
             status = "advice/status?" + urlencode({"profile": "mila", "review_id": preview["review_id"]})
             self.assertEqual(json.loads(self.call(status)[2]), result)
             self.assertEqual(self.call(status.replace("mila", "jana"))[0], 400)
             self.assertEqual(len(requests), 1)
-            self.assertIn("cvičný nález", requests[0]["reports"][0]["excerpt"])
-            self.assertNotIn("original", requests[0]["reports"][0])
+            self.assertEqual(requests[0]["reports_markdown"], mila_md.read_text())
+            self.assertNotIn("original", requests[0])
+
+            other = json.loads(self.call("advice/prepare", {**options, "profile": "jana", "record_id": record_id})[2])
+            other_result = json.loads(self.call("advice/start", {
+                **sent, "profile": "jana", "review_id": other["review_id"]})[2])
+            self.assertEqual(other_result["reports"], [])
+            self.assertEqual(requests[-1]["reports_markdown"], jana_md.read_text())
+            self.assertEqual(requests[-1]["focus_reference"], "")
 
     def test_emergency_uses_local_result_without_opening_archive(self):
         advisor = HealthAdvisor(
@@ -242,8 +264,8 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         def advisor_profile(self, profile):
             return {"age": None, "medication": "", "risks": ""}
 
-        def advice_sources(self, profile, question, record_id):
-            return [{"id": 8, "title": "Nepřiložená zpráva", "exam_date": "", "excerpt": "Neodeslat."}]
+        def advisor_snapshot(self, profile):
+            return "# Cvičné zprávy", []
 
     def test_inventory_allows_review_of_verified_original_package_only(self):
         baseline = {"nazev": "Cvičné balení", "ucinna_latka": "Cvičná látka", "forma": "tablety",
@@ -292,20 +314,21 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                 inputs = {"question": "Mám mírnou bolest hlavy od včerejška.", "age": 46,
                           "medication": "Žádné", "risks": "Žádná"}
                 preview = advisor.prepare(self.Archive(), "mila", inputs)
-                result = advisor.start("mila", preview["review_id"], [], ["L1"], confirmed=True)
+                result = advisor.start("mila", preview["review_id"], ["L1"], confirmed=True)
                 self.assertEqual([row["kind"] for row in result["medicines"]], [expected] if expected else [])
                 self.assertEqual(result["next_steps"], ["Sleduj vývoj."])
-                self.assertEqual(requests[0]["reports"], [])
+                self.assertEqual(requests[0]["reports_markdown"], "# Cvičné zprávy")
                 self.assertNotIn("location", requests[0]["stock"][0])
                 self.assertEqual(len(requests), 2 if expected else 1)
                 if expected:
                     self.assertNotIn("leaflet", result["medicines"][0])
                     self.assertNotIn("location", requests[1]["possible_products"][0])
+                    self.assertEqual(requests[1]["reports_markdown"], requests[0]["reports_markdown"])
                 for missing in ({"medication": "Nevím"}, {"age": 16}, {}):
                     if not missing and expected != "home":
                         continue
                     preview = advisor.prepare(self.Archive(), "mila", {**inputs, **missing})
-                    result = advisor.start("mila", preview["review_id"], [], [], confirmed=True)
+                    result = advisor.start("mila", preview["review_id"], [], confirmed=True)
                     if missing:
                         self.assertEqual(result["medicines"], [])
                     else:
@@ -333,7 +356,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                                 launcher=lambda work: work())
         prepared = advisor.prepare(self.Archive(), "mila", {
             "question": "Je na mírné potíže vhodný nějaký lék?", "age": 46, "medication": "Žádné", "risks": "Žádná"})
-        result = advisor.start("mila", prepared["review_id"], [], [], confirmed=True)
+        result = advisor.start("mila", prepared["review_id"], [], confirmed=True)
         self.assertEqual(roles, [ASSESSMENT, SELECTION, VERIFICATION])
         self.assertEqual([item["kind"] for item in result["medicines"]], ["pharmacy"])
 
@@ -359,7 +382,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         prepared = advisor.prepare(self.Archive(), "mila", {
             "question": "Který?", "history": ["Máme doma nějaký lék na bolest?"],
             "age": 46, "medication": "Cvičný lék", "risks": "Žádné"})
-        result = advisor.start("mila", prepared["review_id"], [], [], confirmed=True)
+        result = advisor.start("mila", prepared["review_id"], [], confirmed=True)
         self.assertEqual(result["summary"], "")
         self.assertEqual(result["next_steps"], [])
         self.assertEqual(result["possibilities"], [])
@@ -382,7 +405,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                                 launcher=lambda work: work())
         prepared = advisor.prepare(self.Archive(), "mila", {
             "question": "Jaký lék?", "age": 46, "medication": "Žádné", "risks": "Žádná"})
-        result = advisor.start("mila", prepared["review_id"], [], [], confirmed=True)
+        result = advisor.start("mila", prepared["review_id"], [], confirmed=True)
         row, = result["medicines"]
         self.assertEqual(row["kind"], "home")
         self.assertTrue(row["also_pharmacy"])
@@ -426,7 +449,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                 prepared = advisor.prepare(self.Archive(), "mila", {
                     "question": "Bolí mě zub. Máme na to něco v lékárně?",
                     "age": 46, "medication": "Žádné", "risks": "Žádná"})
-                result = advisor.start("mila", prepared["review_id"], [], [], confirmed=True)
+                result = advisor.start("mila", prepared["review_id"], [], confirmed=True)
                 self.assertEqual(result["action"], "Domluv se s lékařem")
                 self.assertEqual(result["next_steps"], ["Domluv se se zubařem."])
                 self.assertEqual(result["summary"], "")
@@ -437,7 +460,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                 # The inventory stays informative even when medication details are missing.
                 incomplete = advisor.prepare(self.Archive(), "mila", {
                     "question": "Bolí mě zub. Máme na to něco v lékárně?", "age": 46})
-                result = advisor.start("mila", incomplete["review_id"], [], [], confirmed=True)
+                result = advisor.start("mila", incomplete["review_id"], [], confirmed=True)
                 self.assertFalse(result["medicines"])
                 self.assertEqual([row["name"] for row in result["inventory_matches"]], ["Cvičné domácí balení"])
                 self.assertIn("alergie", result["medicine_notice"])
@@ -493,10 +516,34 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         prepared = advisor.prepare(self.Archive(), "mila", {
             "question": "Pálí mě v krku. Máme něco v lékárně?",
             "age": 46, "medication": "Žádné", "risks": "Žádná"})
-        result = advisor.start("mila", prepared["review_id"], [], [], confirmed=True)
+        result = advisor.start("mila", prepared["review_id"], [], confirmed=True)
         self.assertEqual(result["medicines"], [])
-        self.assertEqual(result["inventory_matches"],
-                         [{"name": "Cvičné pastilky", "form": "pastilky", "location": "Police A"}])
+        self.assertEqual([row["name"] for row in result["inventory_matches"]], ["Cvičné pastilky"])
+
+    def test_model_can_name_relevant_home_stock_with_missing_details(self):
+        rows = [
+            {"ref": "L1", "name": "Cvičné neúplné balení", "location": "Zásuvka",
+             "can_confirm_package": False, "expiry_state": "unknown"},
+            {"ref": "L2", "name": "Prošlé cvičné balení", "location": "Zásuvka",
+             "can_confirm_package": False, "expiry_state": "expired"},
+        ]
+
+        def model(prompt, schema, evidence):
+            self.assertEqual(evidence["reports_markdown"], "# Cvičné zprávy")
+            return {**assessment("doctor"), "inventory_refs": ["L1", "L2", "L3"]}
+
+        advisor = HealthAdvisor(model=model, inventory=lambda *args: (rows, True),
+                                product=lambda *args: self.fail("Neověřená položka má zůstat jen v evidenci."),
+                                launcher=lambda work: work())
+        preview = advisor.prepare(self.Archive(), "mila", {"question": "Máme v lékárně lék na potíže?"})
+        result = advisor.start("mila", preview["review_id"], [], confirmed=True)
+        self.assertFalse(result["medicines"])
+        row, = result["inventory_matches"]
+        self.assertEqual(row["name"], "Cvičné neúplné balení")
+        self.assertEqual(row["location"], "Zásuvka")
+        self.assertIn("sílu na původním balení", row["checks"])
+        self.assertIn("expiraci", row["checks"])
+        self.assertIn("příbalovou informaci", row["checks"])
 
     def test_sukl_lookup_resolves_lozenges_and_keeps_spray_routes_distinct(self):
         from app.lekarna.sukl_dlp import matches_product_form

@@ -1,5 +1,12 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Zdraví — celý přehled zpráv bez výběru úryvků
+
+Místní oprava obnovuje Markdown vybrané osoby po uložení nebo
+přejmenování zprávy a před modelovým posouzením. Lékárník používá celý
+přehled. Související neúplná domácí položka má název a kontrolní body.
+Přejímka proběhla na cvičných datech, živý Cockpit čeká na vydání.
+
 ## Zdraví — lék a návštěva lékaře v jedné odpovědi
 
 Místní oprava odděluje posouzení přípravku od běžné návštěvy lékaře.

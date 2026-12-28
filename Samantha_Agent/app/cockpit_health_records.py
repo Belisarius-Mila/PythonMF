@@ -76,9 +76,11 @@ def health_records_route(parsed, handler, *, method="GET"):
                 handler.respond_json(ADVISOR.prepare(archive, profile, payload))
                 return True
             if parsed.path == _BASE + "advice/start":
+                if payload.get("report_scope") != "profile":
+                    raise ValueError("Načti stránku Zdraví znovu a potvrď použití celého přehledu vybraného profilu.")
                 handler.respond_json(ADVISOR.start(
-                    profile, _text(payload, "review_id"), payload.get("report_ids", []),
-                    payload.get("packages", []), confirmed=payload.get("confirmed"),
+                    profile, _text(payload, "review_id"), payload.get("packages", []),
+                    confirmed=payload.get("confirmed"),
                 ))
                 return True
             if parsed.path == _BASE + "rename":

@@ -20,6 +20,7 @@ from PIL import Image, ImageOps
 
 from app.documents.vault import extract_text, safe_filename
 from app.family_calendar import age_on_date, load_family_people
+from app.file_persistence import atomic_replace_text_under_external_lock
 
 
 PROFILES = {"mila": "Míla", "jana": "Jana"}
@@ -268,7 +269,9 @@ class HealthArchive:
             row = connection.execute(
                 "SELECT id FROM reports WHERE profile = ? AND sha256 = ?", (profile, sha256),
             ).fetchone()
-            return {"id": row["id"], "created": result.rowcount == 1}
+            saved = {"id": row["id"], "created": result.rowcount == 1}
+        self.advisor_snapshot(profile)
+        return saved
 
     def search(self, profile: str, query: str = "", *, before_id: int = 0) -> list[dict]:
         require_profile(profile)
@@ -290,36 +293,34 @@ class HealthArchive:
             )
             return [dict(row) for row in rows]
 
-    def advice_sources(self, profile: str, question: str, record_id: int | None = None) -> list[dict]:
-        """Find and bound local excerpts for review before a model request."""
+    def advisor_snapshot(self, profile: str) -> tuple[str, list[dict]]:
+        """Materialize one profile's complete transcripts from the authoritative archive."""
         require_profile(profile)
+        heading = "# Zdravotní zprávy\n"
         if not self.path.is_file():
-            return []
-        stop = {"prosim", "proč", "jestli", "napiš", "navrhni", "prosím", "poradit", "poradce",
-                "vysvětli", "zprávě", "zpráva", "poslední", "lékařské", "jaké", "jaký", "zdravotní"}
-        words = [word[:6] for word in re.findall(r"[^\W_]+", question.casefold())
-                 if len(word) >= 4 and word not in stop]
-        match = " OR ".join(f'"{prefix}"*' for prefix in list(dict.fromkeys(words))[:14])
-        with closing(self._open()) as connection:
-            pinned = connection.execute(
-                "SELECT id, title, exam_date, substr(transcript,1,1600) excerpt FROM reports WHERE profile=? AND id=?",
-                (profile, record_id),
-            ).fetchone() if record_id is not None else None
+            return heading, []
+        target = self.path.with_name(f"{self.path.stem}-{profile}.md")
+        with closing(self._open(write=True)) as connection, connection:
+            # Serialize file replacement with archive writes from other requests.
+            connection.execute("BEGIN IMMEDIATE")
             rows = connection.execute(
-                """SELECT reports.id,reports.title,reports.exam_date,snippet(reports_fts,1,'','',' … ',52) excerpt
-                   FROM reports_fts JOIN reports ON reports.id=reports_fts.rowid
-                   WHERE profile=? AND reports_fts MATCH ? ORDER BY bm25(reports_fts) LIMIT 4""",
-                (profile, match),
-            ).fetchall() if match else []
-            recent = connection.execute(
-                """SELECT id,title,exam_date,substr(transcript,1,1100) excerpt FROM reports
-                   WHERE profile=? ORDER BY exam_date DESC,id DESC LIMIT 3""", (profile,)
-            ).fetchall() if not rows else []
-        result = {}
-        for row in [pinned, *rows, *recent]:
-            if row is not None and row['id'] not in result:
-                result[row['id']] = {**dict(row), 'excerpt': row['excerpt'][:1600]}
-        return list(result.values())[:4]
+                """SELECT id, title, exam_date, imported_at, transcript FROM reports
+                   WHERE profile=? ORDER BY exam_date DESC, id DESC""", (profile,)
+            )
+            sections = [heading]
+            references = []
+            for row in rows:
+                reference = f"Z{row['id']}"
+                references.append({key: row[key] for key in ("id", "title", "exam_date")} | {"reference": reference})
+                title = " ".join(row["title"].splitlines())
+                text = "\n".join("> " + line for line in row["transcript"].split("\n"))
+                sections.append(f"## [{reference}] {title}\n"
+                                f"Datum vyšetření: {row['exam_date'] or 'neuvedeno'}\n"
+                                f"Datum uložení: {row['imported_at']}\n\n{text}\n")
+            markdown = "\n".join(sections)
+            if not target.is_file() or target.read_bytes() != markdown.encode("utf-8"):
+                atomic_replace_text_under_external_lock(target, markdown)
+            return markdown, references
 
     def rename(self, profile: str, record_id: int, title: str, expected_title: str) -> bool:
         require_profile(profile)
@@ -332,11 +333,16 @@ class HealthArchive:
                 "UPDATE reports SET title = ? WHERE profile = ? AND id = ? AND title = ?",
                 (title, profile, record_id, expected_title),
             )
-            if result.rowcount == 1:
-                return True
-            if connection.execute("SELECT 1 FROM reports WHERE profile = ? AND id = ?", (profile, record_id)).fetchone():
-                raise ValueError("Název se mezitím změnil. Otevři zprávu znovu.")
-            return False
+            if result.rowcount != 1:
+                current = connection.execute(
+                    "SELECT title FROM reports WHERE profile = ? AND id = ?", (profile, record_id)
+                ).fetchone()
+                if current is None:
+                    return False
+                if current["title"] != title:
+                    raise ValueError("Název se mezitím změnil. Otevři zprávu znovu.")
+        self.advisor_snapshot(profile)
+        return True
 
     def detail(self, profile: str, record_id: int) -> dict | None:
         report = self._get(profile, record_id, original=False)

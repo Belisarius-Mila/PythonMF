@@ -31,7 +31,6 @@
     #health-advisor fieldset { margin: 0 0 .85rem; border: 0; padding: 0; }
     #health-advisor form details, #advice-review label { margin: .75rem 0; }
     #advice-review label { display: flex; align-items: baseline; gap: .55rem; }
-    #advice-review blockquote { margin: .5rem 0 1rem 1.65rem; white-space: pre-wrap; overflow-wrap: anywhere; }
     #advice-answers article { border-left: .25rem solid #aebfba; margin: .9rem 0; padding: .5rem .85rem; }
     #advice-answers article[data-urgency="emergency"] { border-color: #b52e25; background: #fff3f1; }
     #advice-answers a + a { margin-left: .65rem; }
@@ -76,8 +75,7 @@
     <p id="advice-status" role="status"></p>
     <div id="advice-review" hidden>
       <h3>Podklady k dotazu</h3>
-      <p>Poradce OpenAI obdrží dotaz, stručný kontext, údaje vybraného profilu, inventář lékárny a jen úryvky zpráv, které vybereš.</p>
-      <div id="advice-reports"></div>
+      <p>Poradce OpenAI obdrží dotaz, zdravotní profil, domácí inventář a všechny uložené přepisy zpráv vybrané osoby.</p>
       <div id="advice-stock"></div>
       <div class="row">
         <button id="advice-send" type="button" class="primary">Odeslat poradci</button>

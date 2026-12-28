@@ -74,3 +74,18 @@ Regresní případ používá cvičný inventář a simulované ověření. Rozl
 dočasné úlevy a následného zubního ošetření odpovídá účelu
 [doporučení ADA](https://www.ada.org/resources/research/science/evidence-based-dental-research/living-guideline-program/adult-adolescent-pain-management-toothache).
 Živé ověření v běžícím Cockpitu následuje po samostatném vydání.
+
+## 28. 12. 2026 — Úplný přehled pro Lékárníka
+
+Míla zvolil předávání celých uložených přepisů z vybraného profilu
+stávajícímu modelu. Po uložení nebo přejmenování zprávy se v adresáři
+archivu obnoví soubor Markdown daného profilu. Před posouzením se přehled
+znovu sestaví z aktuálního stavu SQLite, včetně starších importů.
+Lékárník předává celý Markdown ve všech krocích posouzení. Rozhraní
+ukazuje rozsah před odesláním. Výběr jednotlivých úryvků byl odstraněn.
+
+Při vhodné shodě může model vybrat identifikátor skutečné domácí položky
+bez potvrzené síly, expirace či příbalové informace. Výsledkem je název
+z evidence s konkrétním seznamem k ověření. Posouzená doporučení si
+zachovávají kontrolu příbalové informace, indikace a zdravotního kontextu.
+Místní průchod ověřen na cvičných datech a bez přenosu skutečných zpráv.

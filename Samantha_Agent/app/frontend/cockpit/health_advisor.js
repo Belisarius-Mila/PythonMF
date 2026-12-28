@@ -66,7 +66,8 @@
       add(message, 'p', 'Evidované přípravky ze související kategorie. Před použitím ověř vhodnost u lékárníka a zkontroluj balení a expiraci.');
       const list = add(message, 'ul');
       for (const item of answer.inventory_matches) {
-        add(list, 'li', [item.name, item.form, item.location].filter(Boolean).join(' · '));
+        const row = add(list, 'li', [item.name, item.strength, item.form, item.location].filter(Boolean).join(' · '));
+        if (item.checks?.length) add(row, 'span', ' — Ověř ' + item.checks.join(', ') + '.');
       }
     }
     if (answer.medicine_notice) add(message, 'p', answer.medicine_notice);
@@ -162,17 +163,9 @@
     };
 
     function showReview(chat) {
-      const reports = element('reports');
       const stock = element('stock');
-      reports.replaceChildren();
       stock.replaceChildren();
       if (!chat.snapshot) return;
-      add(reports, 'p', chat.snapshot.reports.length ? 'Vyber úryvky ze zpráv' : 'V tomto profilu nejsou úryvky k výběru.');
-      for (const report of chat.snapshot.reports) {
-        const label = [report.exam_date, report.title].filter(Boolean).join(' · ');
-        checkbox(reports, report.id, label, chat.record?.id === report.id);
-        add(reports, 'blockquote', report.excerpt);
-      }
       const inventory = add(stock, 'details');
       add(inventory, 'summary', !chat.snapshot.pharmacy_ready ? 'Domácí lékárna není dostupná.'
         : 'Domácí lékárna · ' + chat.snapshot.stock.length + ' položek');
@@ -222,7 +215,7 @@
       const chat = state();
       if (chat.stage) return;
       chat.stage = 'prepare';
-      chat.status = 'Hledám podklady ve vybraném profilu.';
+      chat.status = 'Načítám profil a domácí lékárnu.';
       chat.question = question.value.trim();
       draw(chat);
       try {
@@ -252,7 +245,7 @@
       try {
         const payload = initial ? {
           review_id: chat.snapshot.review_id, confirmed: true,
-          report_ids: selected('reports').map(Number), packages: selected('stock'),
+          report_scope: 'profile', packages: selected('stock'),
         } : null;
         const params = new URLSearchParams({profile: key, review_id: chat.snapshot.review_id});
         const read = () => request('advice/status?' + params);

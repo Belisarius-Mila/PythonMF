@@ -4718,3 +4718,24 @@ Po samostatném vydání ověřit vykreslený výsledek na cvičném dotazu na z
 **Technický důkaz**
 17 cílených testů prošlo. Cvičné scénáře pokrývají domácí a volně
 prodejné možnosti, výdej na předpis i neúplné údaje.
+
+## 2026-12-28 18:23 CET — Úplné zprávy pro Lékárníka
+
+**Hotovo**
+Lékárník pracuje s úplnými uloženými přepisy vybrané osoby. Markdown
+se automaticky obnovuje. Okno neposkytuje volbu jednotlivých zpráv.
+Chybějící údaje o balení se zobrazí jako položky k ověření.
+
+**Rozhodnutí**
+Míla schválil využití celého Markdown přehledu vybrané osoby ve
+stávajícím modelu. Přehledy obou osob jsou oddělené.
+
+**Další krok**
+Po samostatném vydání ověřit vykreslený výsledek na cvičných zprávách.
+
+**Navrhované další kroky**
+Žádné nové.
+
+**Technický důkaz**
+18 cílených testů prošlo. Cvičná zpráva uložená po přípravě dotazu
+byla součástí úplného vstupu. Test ověřil oddělení obou profilů.
