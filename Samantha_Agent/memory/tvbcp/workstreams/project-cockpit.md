@@ -4739,3 +4739,23 @@ Po samostatném vydání ověřit vykreslený výsledek na cvičných zprávách
 **Technický důkaz**
 18 cílených testů prošlo. Cvičná zpráva uložená po přípravě dotazu
 byla součástí úplného vstupu. Test ověřil oddělení obou profilů.
+
+## 2026-12-28 20:03 CET — Navazující odpovědi v poradci
+
+**Hotovo**
+Nová odpověď je nahoře. Při navazujícím dotazu poradce zobrazí nové
+informace bez opakovaných bloků.
+
+**Rozhodnutí**
+První rozbor zůstává členěný. Nové důležité varování se zobrazí také
+v krátké odpovědi.
+
+**Další krok**
+Po samostatném vydání ověřit navazující rozhovor v běžícím Cockpitu.
+
+**Navrhované další kroky**
+Žádné nové.
+
+**Technický důkaz**
+Cvičný rozhovor ověřuje pořadí karet, absenci opakovaných nadpisů a viditelné
+nové varování.

@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Zdraví — stručnější navazující odpovědi
+
+Nový výsledek se zobrazí nahoře. Navazující odpověď v běžném rozhovoru
+vynechává opakované bloky a schéma zůstává u prvního rozboru.
+Nové varování a naléhavá změna jsou nadále viditelné.
+
 ## Zdraví — celý přehled zpráv bez výběru úryvků
 
 Místní oprava obnovuje Markdown vybrané osoby po uložení nebo

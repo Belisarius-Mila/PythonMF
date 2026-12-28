@@ -267,6 +267,28 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         def advisor_snapshot(self, profile):
             return "# Cvičné zprávy", []
 
+    def test_follow_up_only_shows_new_advice_and_keeps_urgent_instructions(self):
+        for urgency in ("doctor", "today"):
+            with self.subTest(urgency=urgency):
+                def model(prompt, schema, evidence):
+                    self.assertIn("Navazující odpověď", prompt)
+                    self.assertIn("Původní cvičný krok.", evidence["user_context"][0])
+                    return {**assessment(urgency), "summary": "Nová přímá odpověď.",
+                            "next_steps": ["Původní cvičný krok."],
+                            "warning_signs": ["Nové cvičné varování."]}
+
+                advisor = HealthAdvisor(model=model, inventory=lambda *args: ([], True),
+                                        launcher=lambda work: work())
+                preview = advisor.prepare(self.Archive(), "mila", {
+                    "question": "A co když se to změnilo?",
+                    "history": ["Cvičná otázka.\nPůvodní cvičný krok.\nPříčinu nelze určit na dálku."]})
+                result = advisor.start("mila", preview["review_id"], [], confirmed=True)
+                self.assertTrue(result["compact"])
+                self.assertEqual(result["summary"], "Nová přímá odpověď.")
+                self.assertEqual(result["warning_signs"], ["Nové cvičné varování."])
+                self.assertEqual(result["next_steps"], ["Původní cvičný krok."] if urgency == "today" else [])
+                self.assertEqual(result["possibilities"], ["Příčinu nelze určit na dálku."] if urgency == "today" else [])
+
     def test_inventory_allows_review_of_verified_original_package_only(self):
         baseline = {"nazev": "Cvičné balení", "ucinna_latka": "Cvičná látka", "forma": "tablety",
                     "sila": "500 mg", "pro_koho": "", "nevhodne_pro_koho": "", "umisteni": "",

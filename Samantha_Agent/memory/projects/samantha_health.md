@@ -89,3 +89,11 @@ bez potvrzené síly, expirace či příbalové informace. Výsledkem je název
 z evidence s konkrétním seznamem k ověření. Posouzená doporučení si
 zachovávají kontrolu příbalové informace, indikace a zdravotního kontextu.
 Místní průchod ověřen na cvičných datech a bez přenosu skutečných zpráv.
+
+## 28. 12. 2026 — Navazující odpovědi v poradci
+
+Navazující dotazy používají krátkou přímou odpověď. Model dostává
+předchozí zobrazené body a opakované řádky se při běžné naléhavosti filtrují.
+Nové klinické informace se zobrazují bez opakovaných nadpisů. Při akutním
+stavu má pokyn k péči přednost. Nová karta se zobrazí před staršími
+a zobrazení se posune k výsledku.

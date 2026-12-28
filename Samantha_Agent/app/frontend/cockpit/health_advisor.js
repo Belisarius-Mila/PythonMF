@@ -40,12 +40,14 @@
     return input;
   }
 
-  function showAnswer(container, turn, openRecord) {
+  function showAnswer(container, turn, openRecord, previous) {
     const answer = turn.answer;
     const message = add(container, 'article');
     message.dataset.urgency = answer.urgency;
     add(message, 'p', turn.question);
-    if (answer.urgency !== 'doctor') add(message, 'h3', answer.action);
+    const showAction = !answer.compact || answer.urgency !== previous?.urgency
+      || answer.urgency === 'today' || answer.urgency === 'emergency';
+    if (showAction && answer.urgency !== 'doctor') add(message, 'h3', answer.action);
     if (answer.urgency === 'emergency') {
       add(message, 'a', 'Zavolat 155').href = 'tel:155';
     }
@@ -72,14 +74,19 @@
     }
     if (answer.medicine_notice) add(message, 'p', answer.medicine_notice);
     if (answer.urgency === 'doctor') {
-      add(message, 'h3', answer.action);
+      if (showAction) add(message, 'h3', answer.action);
       if (answer.summary) add(message, 'p', answer.summary);
     }
-    for (const [field, title] of Object.entries(sectionTitles)) {
-      if (!answer[field].length) continue;
-      add(message, 'h4', title);
-      const list = add(message, 'ul');
-      for (const line of answer[field]) add(list, 'li', line);
+    if (answer.compact) {
+      const lines = new Set(Object.keys(sectionTitles).flatMap(field => answer[field]));
+      for (const line of lines) if (line !== answer.summary) add(message, 'p', line);
+    } else {
+      for (const [field, title] of Object.entries(sectionTitles)) {
+        if (!answer[field].length) continue;
+        add(message, 'h4', title);
+        const list = add(message, 'ul');
+        for (const line of answer[field]) add(list, 'li', line);
+      }
     }
     if (answer.reports.length) {
       const reports = add(message, 'details');
@@ -192,7 +199,9 @@
       if (refresh) {
         const answers = element('answers');
         answers.replaceChildren();
-        for (const turn of chat.turns) showAnswer(answers, turn, openRecord);
+        for (let index = chat.turns.length - 1; index >= 0; index--) {
+          showAnswer(answers, chat.turns[index], openRecord, chat.turns[index - 1]?.answer);
+        }
         showReview(chat);
       }
     }
@@ -208,6 +217,9 @@
         if (chat === state()) question.value = '';
       }
       draw(chat, true);
+      if (response.state === 'done' && chat === state()) {
+        element('answers').scrollIntoView({block: 'start'});
+      }
     }
 
     form.addEventListener('submit', async event => {
@@ -221,7 +233,10 @@
       try {
         const response = await request('advice/prepare', {
           question: chat.question, record_id: chat.record?.id ?? null,
-          history: chat.turns.slice(-3).map(turn => [turn.question.slice(0, 800), turn.answer.summary].join('\n')),
+          history: chat.turns.slice(-3).map(({question, answer}) => [
+            question.replace(/\s+/g, ' ').slice(0, 600), answer.summary,
+            ...Object.keys(sectionTitles).flatMap(field => answer[field]),
+          ].filter(Boolean).join('\n').slice(0, 1600)),
         });
         if (response.state === 'done') {
           result(chat, response);
