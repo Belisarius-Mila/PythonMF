@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Zdraví — záměr dotazu určuje model
+
+Místní oprava odstranila slovní podmínku pro rozpoznání dotazu na lék.
+Výpis domácí evidence a doplňující výběr se řídí strukturovaným
+rozhodnutím modelu. Cílené testy pokrývají hovorovou otázku i krátké navázání.
+
 ## Zdraví — hovorové dotazy na domácí lék
 
 Oprava rozpoznává dotaz na „prášek z naší domácí lékárny“. Na cvičné

@@ -4780,3 +4780,22 @@ Po samostatném vydání ověřit cvičný dotaz na běžícím Cockpitu.
 Původní stav reprodukoval prázdnou domácí evidenci. Cvičná regrese
 ověřuje přesný původní dotaz, další formulaci a zachování názvu při
 neúspěchu ověření léčiva.
+
+## 2026-12-29 00:03 CET — Záměr dotazu určuje model
+
+**Hotovo**
+Lékárník poznává dotaz na léky z otázky a návaznosti rozhovoru.
+
+**Rozhodnutí**
+Záměr určuje pouze model. Kontrola registrace, balení a vhodnosti běží
+po jeho rozhodnutí.
+
+**Další krok**
+Vydat oba navazující commity Zdraví schváleným p+n a ověřit běžící Cockpit.
+
+**Navrhované další kroky**
+Žádné nové.
+
+**Technický důkaz**
+20 cílených testů prošlo. Cvičné průchody ověřují hovorové znění,
+návaznost na předchozí dotaz a respektování rozhodnutí modelu.

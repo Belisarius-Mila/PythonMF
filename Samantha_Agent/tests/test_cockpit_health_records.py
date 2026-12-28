@@ -21,11 +21,12 @@ from app.lekarna.sukl_advice import verified_product
 from app.lekarna.sukl_dlp import exact_product_codes
 
 
-def assessment(urgency="information", candidates=None):
+def assessment(urgency="information", candidates=None, *, medicine_requested=False):
     return {"urgency": urgency, "summary": "Vysvětlení zkušebního nálezu.",
             "possibilities": ["Příčinu nelze určit na dálku."], "next_steps": [],
             "examinations": ["Prober s lékařem, zda má smysl kontrolní vyšetření."],
-            "warning_signs": [], "questions": [], "candidates": candidates or []}
+            "warning_signs": [], "questions": [], "candidates": candidates or [],
+            "medicine_requested": medicine_requested, "inventory_refs": []}
 
 
 class HealthRecordsHttpTests(unittest.TestCase):
@@ -363,7 +364,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         def model(prompt, schema, evidence):
             roles.append(schema)
             if schema is ASSESSMENT:
-                return assessment("self_care", [])
+                return assessment("self_care", [], medicine_requested=True)
             if schema is SELECTION:
                 self.assertEqual(evidence["allowed_candidate_kinds"], ["home", "pharmacy"])
                 return {"candidates": [{"kind": "pharmacy", "stock_ref": "", "name": "Cvičný",
@@ -387,9 +388,9 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         stock = {"ref": "L1", "location": "Zásuvka", "can_confirm_package": True, "sukl_code": "0012345"}
 
         def model(prompt, schema, evidence):
-            self.assertTrue(evidence["medicine_question"])
             if schema is ASSESSMENT:
-                return {**assessment("self_care", [candidate]), "summary": "Máte vhodný lék.",
+                self.assertEqual(evidence["user_context"], ["Máme doma nějaký lék na bolest?"])
+                return {**assessment("self_care", [candidate], medicine_requested=True), "summary": "Máte vhodný lék.",
                         "next_steps": ["Použijte uvedenou možnost."]}
             return {"options": [{"kind": "home", "code": "0012345", "suitable_to_discuss": False,
                                 "matches_symptom": True, "reason": "Vhodnost nelze ověřit kvůli možné interakci.",
@@ -418,7 +419,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         stock = {"ref": "L1", "location": "Zásuvka", "can_confirm_package": True, "sukl_code": "0012345"}
         def model(prompt, schema, evidence):
             if schema is ASSESSMENT:
-                return assessment("self_care", candidates)
+                return assessment("self_care", candidates, medicine_requested=True)
             return {"options": [{"kind": item["kind"], "code": item["code"], "suitable_to_discuss": True, "matches_symptom": True,
                                 "matches_symptom": True, "reason": "Indikace v letáku.", "caution": "Ověř obal."}
                                 for item in candidates]}
@@ -449,7 +450,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
             with self.subTest(fallback_option=fallback_option):
                 def model(prompt, schema, evidence):
                     if schema is ASSESSMENT:
-                        return {**assessment("doctor", [{"kind": "home", "stock_ref": "L1"}]),
+                        return {**assessment("doctor", [{"kind": "home", "stock_ref": "L1"}], medicine_requested=True),
                                 "summary": "Máte vhodný lék.",
                                 "next_steps": ["Domluv se se zubařem."]}
                     if schema is SELECTION:
@@ -488,16 +489,14 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                 self.assertIn("alergie", result["medicine_notice"])
 
     def test_colloquial_home_medicine_request_lists_stock_when_sukl_lookup_fails(self):
-        from app.health_advisor import SELECTION, _asks_for_medicine
+        from app.health_advisor import SELECTION
 
         question = ("Bolí mě zub, zřejmě zánět. Mám si vzít nějaký prášek z naší domácí lékárny? "
                     "Co bys doporučil?")
-        self.assertTrue(_asks_for_medicine("Který?", [question]))
-        self.assertFalse(_asks_for_medicine("Něco mi prasklo v zubu.", []))
         rows = [{"ref": "L1", "name": "Cvičné domácí balení", "inventory_category": "bolest",
                  "location": "Zásuvka", "form": "tablety", "can_confirm_package": False}]
-        for query, detected, recognized_by_model in (
-            (question, True, False), ("Bolí mě zub. Co máme po ruce?", False, True)
+        for query, recognized_by_model in (
+            (question, True), ("Bolí mě zub. Co máme po ruce?", True), (question, False)
         ):
             with self.subTest(question=query):
                 roles = []
@@ -505,10 +504,9 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                 def model(prompt, schema, evidence):
                     roles.append(schema)
                     if schema is ASSESSMENT:
-                        self.assertEqual(evidence["medicine_question"], detected)
-                        return {**assessment("doctor", [{"kind": "pharmacy", "name": "Cvičná alternativa"}]),
-                                "medicine_requested": recognized_by_model}
-                    self.assertTrue(evidence["medicine_question"])
+                        self.assertNotIn("medicine_question", evidence)
+                        return assessment("doctor", medicine_requested=recognized_by_model)
+                    self.assertTrue(evidence["assessment"]["medicine_requested"])
                     return {"candidates": []}
 
                 advisor = HealthAdvisor(model=model, inventory=lambda *args: (rows, True),
@@ -516,10 +514,14 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                 preview = advisor.prepare(self.Archive(), "mila", {
                     "question": query, "age": 46, "medication": "Žádné", "risks": "Žádná"})
                 result = advisor.start("mila", preview["review_id"], [], confirmed=True)
-                self.assertEqual(roles, [ASSESSMENT, SELECTION])
+                self.assertEqual(roles, [ASSESSMENT, SELECTION] if recognized_by_model else [ASSESSMENT])
                 self.assertFalse(result["medicines"])
-                self.assertEqual(result["inventory_matches"][0]["name"], "Cvičné domácí balení")
-                self.assertIn("příbalovou informaci", result["inventory_matches"][0]["checks"])
+                if recognized_by_model:
+                    self.assertEqual(result["inventory_matches"][0]["name"], "Cvičné domácí balení")
+                    self.assertIn("příbalovou informaci", result["inventory_matches"][0]["checks"])
+                else:
+                    self.assertNotIn("inventory_matches", result)
+                    self.assertEqual(result["medicine_notice"], "")
 
     def test_sukl_registration_strength_and_leaflet_all_gate_option(self):
         class Response(BytesIO):
@@ -567,7 +569,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                  "inventory_category": "bolest_krku", "can_confirm_package": False},
                 {"ref": "L2", "name": "Cvičné kapky", "form": "kapky", "location": "Police B",
                  "inventory_category": "oci", "can_confirm_package": False}]
-        advisor = HealthAdvisor(model=lambda prompt, schema, evidence: assessment("self_care", []),
+        advisor = HealthAdvisor(model=lambda prompt, schema, evidence: assessment("self_care", [], medicine_requested=True),
                                 inventory=lambda *args: (rows, True), launcher=lambda go: go())
         prepared = advisor.prepare(self.Archive(), "mila", {
             "question": "Pálí mě v krku. Máme něco v lékárně?",
@@ -586,7 +588,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
 
         def model(prompt, schema, evidence):
             self.assertEqual(evidence["reports_markdown"], "# Cvičné zprávy")
-            return {**assessment("doctor"), "inventory_refs": ["L1", "L2", "L3"]}
+            return {**assessment("doctor", medicine_requested=True), "inventory_refs": ["L1", "L2", "L3"]}
 
         advisor = HealthAdvisor(model=model, inventory=lambda *args: (rows, True),
                                 product=lambda *args: self.fail("Neověřená položka má zůstat jen v evidenci."),

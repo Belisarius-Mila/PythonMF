@@ -106,3 +106,10 @@ Rozpoznání nyní pokrývá hovorové tvary a bere v úvahu explicitní záměr
 rozpoznaný modelem. Když ověření léčiva nevyjde, stále se ukáže odpovídající
 domácí evidence s údaji k ověření. Samotné pojmenování zásoby nevypovídá
 o klinické vhodnosti.
+
+## 29. 12. 2026 — Záměr dotazu určuje model
+
+O výslovném dotazu na lék nebo domácí zásobu rozhoduje pouze model podle
+významu otázky a předchozího dialogu. Bývalý slovní filtr byl odstraněn.
+Strukturované rozhodnutí spouští výpis evidence a doplňující výběr
+kandidátů. Kontrola přípravku a vhodnosti používá stávající postup.
