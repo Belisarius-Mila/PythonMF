@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Zdraví — lék a návštěva lékaře v jedné odpovědi
+
+Místní oprava odděluje posouzení přípravku od běžné návštěvy lékaře.
+Regrese s cvičným dotazem na zub ověřuje domácí lék, volně prodejnou
+alternativu i možnost na předpis. Živý retest v Cockpitu až po vydání.
+
 ## Zdraví — dotaz na pálení v krku
 
 Živá kontrola reprodukovala odmítnutí správného registrovaného přípravku

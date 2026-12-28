@@ -262,7 +262,8 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
 
     def test_medicine_requires_package_details_and_keeps_recommendations_bounded(self):
         for urgency, kind, expected in (("self_care", "home", "home"), ("self_care", "pharmacy", "pharmacy"),
-                                        ("doctor", "doctor", "doctor"), ("today", "home", None),
+                                        ("doctor", "doctor", "doctor"), ("doctor", "home", "home"),
+                                        ("doctor", "pharmacy", "pharmacy"), ("today", "home", None),
                                         ("self_care", "doctor", None)):
             with self.subTest(urgency=urgency, kind=kind):
                 requests = []
@@ -277,9 +278,9 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                     self.assertIn("Jsi Lékárník", prompt)
                     self.assertEqual(advisor.status("mila", preview["review_id"]),
                                      {"state": "running", "stage": "pharmacist"})
-                    return {"options": [{"kind": kind, "code": "0099999", "suitable_to_discuss": True,
+                    return {"options": [{"kind": kind, "code": "0099999", "suitable_to_discuss": True, "matches_symptom": True,
                                          "reason": "Neznámý kód.", "caution": "Ověř."},
-                                        {"kind": kind, "code": "0012345", "suitable_to_discuss": True,
+                                        {"kind": kind, "code": "0012345", "suitable_to_discuss": True, "matches_symptom": True,
                                          "reason": "Důvod z letáku.", "caution": "Ověř vhodnost s odborníkem."}]}
 
                 def product(proposal, home_item):
@@ -322,7 +323,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                 self.assertEqual(evidence["allowed_candidate_kinds"], ["home", "pharmacy"])
                 return {"candidates": [{"kind": "pharmacy", "stock_ref": "", "name": "Cvičný",
                                         "strength": "500 mg", "form": "tablety", "code": ""}]}
-            return {"options": [{"kind": "pharmacy", "code": "0012345", "suitable_to_discuss": True,
+            return {"options": [{"kind": "pharmacy", "code": "0012345", "suitable_to_discuss": True, "matches_symptom": True,
                                 "reason": "Důvod z letáku.", "caution": "Ověř vhodnost s lékárníkem."}]}
 
         def product(proposal, home_item):
@@ -373,7 +374,7 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         def model(prompt, schema, evidence):
             if schema is ASSESSMENT:
                 return assessment("self_care", candidates)
-            return {"options": [{"kind": item["kind"], "code": item["code"], "suitable_to_discuss": True,
+            return {"options": [{"kind": item["kind"], "code": item["code"], "suitable_to_discuss": True, "matches_symptom": True,
                                 "matches_symptom": True, "reason": "Indikace v letáku.", "caution": "Ověř obal."}
                                 for item in candidates]}
         advisor = HealthAdvisor(model=model, inventory=lambda *args: ([stock], True),
@@ -385,6 +386,61 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         row, = result["medicines"]
         self.assertEqual(row["kind"], "home")
         self.assertTrue(row["also_pharmacy"])
+
+    def test_toothache_keeps_dentist_advice_and_checks_local_and_pharmacy_options(self):
+        from app.health_advisor import SELECTION
+        rows = [
+            {"ref": "L1", "name": "Cvičné domácí balení", "form": "potahované tablety",
+             "location": "Zásuvka", "inventory_category": "bolest", "can_confirm_package": True,
+             "sukl_code": "0012345"},
+            {"ref": "L2", "name": "Cvičný gel", "form": "gel", "location": "",
+             "inventory_category": "bolest", "can_confirm_package": False},
+            {"ref": "L3", "name": "Prošlé cvičné balení", "form": "tablety", "location": "",
+             "inventory_category": "bolest", "can_confirm_package": False, "expiry_state": "expired"},
+        ]
+        for fallback_option, expected in (("pharmacy", ["pharmacy", "home"]),
+                                          ("doctor", ["doctor", "home"]),
+                                          (None, ["home"])):
+            with self.subTest(fallback_option=fallback_option):
+                def model(prompt, schema, evidence):
+                    if schema is ASSESSMENT:
+                        return {**assessment("doctor", [{"kind": "home", "stock_ref": "L1"}]),
+                                "summary": "Máte vhodný lék.",
+                                "next_steps": ["Domluv se se zubařem."]}
+                    if schema is SELECTION:
+                        self.assertEqual(evidence["allowed_candidate_kinds"], ["doctor", "home", "pharmacy"])
+                        return {"candidates": [{"kind": fallback_option, "code": "0012346"}] if fallback_option else []}
+                    return {"options": [
+                        {"kind": product["kind"], "code": product["code"], "matches_symptom": True,
+                         "suitable_to_discuss": product["kind"] != "home",
+                         "reason": "Cvičné posouzení.", "caution": "Prober s odborníkem."}
+                        for product in evidence["possible_products"]]}
+
+                def product(candidate, home):
+                    return {**candidate, "code": home["sukl_code"] if home else candidate["code"],
+                            "name": home["name"] if home else "Cvičná alternativa",
+                            "leaflet": "Cvičná příbalová informace."}
+
+                advisor = HealthAdvisor(model=model, inventory=lambda *args: (rows, True), product=product,
+                                        launcher=lambda work: work())
+                prepared = advisor.prepare(self.Archive(), "mila", {
+                    "question": "Bolí mě zub. Máme na to něco v lékárně?",
+                    "age": 46, "medication": "Žádné", "risks": "Žádná"})
+                result = advisor.start("mila", prepared["review_id"], [], [], confirmed=True)
+                self.assertEqual(result["action"], "Domluv se s lékařem")
+                self.assertEqual(result["next_steps"], ["Domluv se se zubařem."])
+                self.assertEqual(result["summary"], "")
+                self.assertEqual([item["kind"] for item in result["medicines"]], expected)
+                self.assertTrue(result["medicines"][-1]["inventory_only"])
+                self.assertEqual(result["inventory_matches"], [])
+
+                # The inventory stays informative even when medication details are missing.
+                incomplete = advisor.prepare(self.Archive(), "mila", {
+                    "question": "Bolí mě zub. Máme na to něco v lékárně?", "age": 46})
+                result = advisor.start("mila", incomplete["review_id"], [], [], confirmed=True)
+                self.assertFalse(result["medicines"])
+                self.assertEqual([row["name"] for row in result["inventory_matches"]], ["Cvičné domácí balení"])
+                self.assertIn("alergie", result["medicine_notice"])
 
     def test_sukl_registration_strength_and_leaflet_all_gate_option(self):
         class Response(BytesIO):

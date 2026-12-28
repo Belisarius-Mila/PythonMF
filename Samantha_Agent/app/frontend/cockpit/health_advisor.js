@@ -45,11 +45,11 @@
     const message = add(container, 'article');
     message.dataset.urgency = answer.urgency;
     add(message, 'p', turn.question);
-    add(message, 'h3', answer.action);
+    if (answer.urgency !== 'doctor') add(message, 'h3', answer.action);
     if (answer.urgency === 'emergency') {
       add(message, 'a', 'Zavolat 155').href = 'tel:155';
     }
-    if (answer.summary) add(message, 'p', answer.summary);
+    if (answer.urgency !== 'doctor' && answer.summary) add(message, 'p', answer.summary);
     if (answer.medicines.length) add(message, 'h4', 'Posouzení Lékárníka');
     for (const medicine of answer.medicines) {
       add(message, 'h4', medicine.inventory_only ? 'Evidováno doma · vhodnost nepotvrzena' : medicineTitles[medicine.kind]);
@@ -63,13 +63,17 @@
     }
     if (answer.inventory_matches?.length) {
       add(message, 'h4', 'Z domácí evidence');
-      add(message, 'p', 'Záznamy v domácí lékárně. Vhodnost ke konkrétním potížím nebyla potvrzena.');
+      add(message, 'p', 'Evidované přípravky ze související kategorie. Před použitím ověř vhodnost u lékárníka a zkontroluj balení a expiraci.');
       const list = add(message, 'ul');
       for (const item of answer.inventory_matches) {
         add(list, 'li', [item.name, item.form, item.location].filter(Boolean).join(' · '));
       }
     }
     if (answer.medicine_notice) add(message, 'p', answer.medicine_notice);
+    if (answer.urgency === 'doctor') {
+      add(message, 'h3', answer.action);
+      if (answer.summary) add(message, 'p', answer.summary);
+    }
     for (const [field, title] of Object.entries(sectionTitles)) {
       if (!answer[field].length) continue;
       add(message, 'h4', title);

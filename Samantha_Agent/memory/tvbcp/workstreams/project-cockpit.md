@@ -4698,3 +4698,23 @@ Další krok — Po potvrzeném p+n ověřit obě opravy v běžícím Cockpitu.
 Technický důkaz — Prohlížeč a živý webový tah Knihovníka, šest domácích knih
 a šest domácích článků. U zprávy prošlo skutečné OCR, návrh názvu, změna
 uloženého záznamu a jeho vyhledání pod novým názvem.
+
+## 2026-12-28 18:09 CET — Lékárník a doporučená návštěva lékaře
+
+**Hotovo**
+Lékárník může posoudit a pojmenovat domácí či volně prodejnou možnost i
+při běžném doporučení vyhledat lékaře. Návštěva má vlastní část odpovědi.
+
+**Rozhodnutí**
+Domácí evidence, ověření vhodnosti a doporučení péče mají vlastní stav.
+Klinicky odůvodněná možnost na předpis je výslovně označená.
+
+**Další krok**
+Po samostatném vydání ověřit vykreslený výsledek na cvičném dotazu na zub.
+
+**Navrhované další kroky**
+Žádné nové.
+
+**Technický důkaz**
+17 cílených testů prošlo. Cvičné scénáře pokrývají domácí a volně
+prodejné možnosti, výdej na předpis i neúplné údaje.

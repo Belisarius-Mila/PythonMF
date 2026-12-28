@@ -57,3 +57,20 @@ běžné názvy forem jako pastilky a sprej. Resolver nyní rozpozná pastilky
 a rozlišuje sprej do úst nebo krku od nosního. Výsledek při dotazu na krk
 ukáže položky evidované v domácí kategorii bolest v krku i bez vazby
 na SÚKL. Záznam zásoby má vlastní stav a nezakládá posouzení použití.
+
+## 28. 12. 2026 — Posouzení léků při doporučené návštěvě lékaře
+
+Běžná návštěva lékaře nebo zubaře má samostatnou část a nevyřazuje
+domácí ani volně prodejnou možnost. Při dotazu na lék Lékárník znovu
+hledá alternativu, pokud první posouzení nabídlo jen neověřenou domácí
+možnost nebo možnost na předpis. Na předpis označuje jen ověřený
+přípravek k probrání s lékařem při absenci posouzené domácí či volně
+prodejné možnosti. U bolavého zubu se mohou zobrazit evidované položky
+ze související kategorie včetně umístění a upozornění na ověření
+vhodnosti. Při neúplném kontextu nebo nevhodnosti se vysvětlí omezení.
+Naléhavá péče má přednost.
+
+Regresní případ používá cvičný inventář a simulované ověření. Rozlišení
+dočasné úlevy a následného zubního ošetření odpovídá účelu
+[doporučení ADA](https://www.ada.org/resources/research/science/evidence-based-dental-research/living-guideline-program/adult-adolescent-pain-management-toothache).
+Živé ověření v běžícím Cockpitu následuje po samostatném vydání.
