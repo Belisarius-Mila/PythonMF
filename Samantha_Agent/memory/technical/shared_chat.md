@@ -1,6 +1,41 @@
 # Společný provozní rozhovor Samanthy
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 29. 12. 2026 — Knihovník K1 až K4
+
+Panel v Knihovně používá dočasnou relaci App Serveru s vypnutými nástroji a
+strukturovanou odpovědí. V režimu Doma agent při každé otázce dostává stručný
+katalog všech knih včetně lokací, ISBN, jazyka, žánrů a témat, dostupné výňatky
+a pořadí minulých karet. U domácích článků se přikládají výňatky při dotazu
+na články či návaznosti. Anotace v podkladech mají limit 2 400 znaků na knihu
+a společný limit 65 000 znaků. Úplný uložený text lze rozbalit v kartě.
+Doma vypíná veřejné dotazy, nadále používá existující model. Odpověď odkazuje
+na pořadí položek jednoho snímku. Server odmítá neplatné odkazy a duplicity.
+Běžný trvalý chat nadále používá dosavadní způsob přípravy podkladů.
+
+Volby Na internetu a Obojí přidávají samostatný dočasný modelový krok pro
+formulaci dotazu. Vstupem je otázka a názvy a autoři předchozího výběru,
+bez umístění a úplného katalogu. Hledání používá Knihovny.cz a záložní
+Open Library. Dotaz na díla autora používá pole autora. Webové hledání
+článků je dostupné pouze při výslovném dotazu. ISBN nebo shodný název
+s autorem odlišují zaevidovanou knihu od veřejného tipu.
+
+Doplňky jsou mimo původní záznamy ve složce .librarian uvnitř soukromého
+archivu. Váže je otisk ID, názvu, autora a ISBN. U prvních tří doporučení
+může model doplnit zřetelně označené shrnutí, žánr, pseudonymy, sérii
+a poznámku o autorovi. Doplňky modelu nejsou ověřené katalogové údaje.
+Obojí spustí doplnění až osmi vybraných domácích knih podle ISBN na pozadí.
+Doplnit podle ISBN zpracuje knihovnu po jednotlivých vydáních. Zdrojovou
+anotaci a žánry stačí převzít jen při shodě konkrétního ISBN. Ukládají se
+jen dostupné miniatury Open Library. Obálkyknih.cz slouží pouze k online
+zobrazení. Znovu se kontroluje po 30 dnech, u neúspěšného výsledku po dni.
+Nový rozhovor vymění relaci bez zásahu do uložených doplňků či chatu Samanthy.
+
+Lokálně ověřený modelový dotaz nad cvičným katalogem, následná otázka na
+umístění druhé knihy a výběr pod pseudonymem. Edge 1366 a 390 px nad
+cvičnými daty ověřil rozbalení anotace, návrat z detailu a nový rozhovor.
+Hromadné doplnění skutečného katalogu ani vydání není součástí tohoto kroku.
+
 ## Karty knih a dočasná historie Knihovníka
 
 Karty berou nejprve uloženou obálku. U záznamů s ISBN využívají

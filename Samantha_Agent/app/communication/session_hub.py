@@ -446,6 +446,7 @@ class CanonicalSessionHub:
         client_message_id: str,
         client_sent_at: str = "",
         model_input_text: str | None = None,
+        output_schema: dict[str, Any] | None = None,
         read_only: bool = False,
         work_observer: Any = None,
     ) -> dict[str, Any]:
@@ -521,6 +522,8 @@ class CanonicalSessionHub:
                 with observing as accepted:
                     options = {"on_turn_accepted": accepted, "allow_steer": True, "allow_interrupt": True,
                                "on_usage": work_observer.measured} if accepted else {}
+                    if output_schema is not None:
+                        options["output_schema"] = output_schema
                     receipt: TurnReceipt = client.send_text(
                         thread_id=str(self._state["thread_id"]),
                         text=clean_model_input,

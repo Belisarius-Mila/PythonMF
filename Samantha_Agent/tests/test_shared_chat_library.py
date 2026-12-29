@@ -442,4 +442,129 @@ class SharedLibraryTests(unittest.TestCase):
         self.assertEqual(status['library']['items'][0]['id'], self.book['id'])
 
 
+
+
+class GuidedLibrarianTests(unittest.TestCase):
+    def setUp(self):
+        from app import librarian
+        self.guide = librarian
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / 'archive'
+        self.book, _, _, self.article = library_fixture(self.root)
+        self.reader = LibraryReader(self.root)
+        self.edition = archive_book_entry(title='Jiný titul', author='J. K. Autorka',
+            summary='Poznámka ' * 150, isbn='8071064912', location='Police C', archive_root=self.root)['item']
+
+    @staticmethod
+    def answer(home, public=(), **kw):
+        return json.dumps({'answer': 'Moje doporučení', 'home': home, 'public': public,
+                           'articles_requested': False, 'supplements': [], **kw})
+
+    def test_scoped_model_gets_all_books_not_six_or_articles_and_handles_initials(self):
+        from app.shared_chat_library import _book_topic
+        for n in range(9):
+            archive_book_entry(title=f'Záhada {n}', author='A. Příklad', summary='Detektivní román.',
+                               location='Dole', archive_root=self.root)
+        with patch('app.librarian.public_plan', side_effect=AssertionError('online')):
+            snap = self.guide.prepare(self.reader, 'J. K. Autorka', {}, 'home')
+        self.assertEqual(len(snap['evidence']['home']), 11)
+        self.assertEqual(_book_topic('Knihy od J. K. Autorky. Které?'), 'od J. K. Autorky')
+        self.assertEqual(self.reader.search('9788071064916')['items'][0]['title'], 'Jiný titul')
+        self.assertEqual(self.reader.search('8071064912')['items'][0]['title'], 'Jiný titul')
+        self.assertIn('Police C', json.dumps(snap['evidence']))
+        self.assertNotIn('Jablečný koláč', str(snap['evidence']))
+        self.assertNotIn('Syntetická studie', str(snap['evidence']))
+        self.assertNotIn(str(self.root), str(snap['evidence']))
+        first = self.guide.result(self.reader, snap, self.answer([9, 3, 0, 9, True, 50, -1, 1, 2]))
+        self.assertEqual(first['count'], 4)
+        second = self.guide.prepare(self.reader, 'Kde je ta druhá?', first, 'home')
+        self.assertEqual(second['evidence']['previous'][1]['title'], first['items'][1]['title'])
+
+    def test_scope_and_explicit_article_selection(self):
+        with patch('app.librarian.public_plan') as plan:
+            home = self.guide.prepare(self.reader, 'Jen doma, bez internetu.', {}, 'both')
+            self.assertEqual(home['evidence']['scope'], 'home')
+            plan.assert_not_called()
+            plan.return_value = {'query': '', 'articles': []}
+            web = self.guide.prepare(self.reader, 'Doporuč knihu.', {}, 'web')
+            self.assertEqual(web['evidence']['home'], [])
+            self.assertNotIn('Police C', str(plan.call_args))
+        snap = self.guide.prepare(self.reader, 'Najdi články o výzkumu.', {}, 'home')
+        ref = next(row['ref'] for row in snap['evidence']['home'] if 'article' in row)
+        self.assertEqual(self.guide.result(self.reader, snap, self.answer([ref]))['items'], [])
+        selected = self.guide.result(self.reader, snap, self.answer([ref], articles_requested=True))
+        self.assertEqual(selected['items'][0]['id'], self.article['id'])
+        with self.assertRaises(ValueError):
+            self.guide.result(self.reader, snap, 'broken')
+        with self.assertRaises(ValueError):
+            self.guide.prepare(self.reader, 'Knihy', {}, 'all')
+
+    def test_supplements_are_isolated_and_bound_to_the_actual_edition(self):
+        from app import librarian_supplements as extras
+        snap = self.guide.prepare(self.reader, 'Knihy', {}, 'home')
+        ref = next(row['ref'] for row in snap['evidence']['home'] if row.get('isbn'))
+        original = (self.root / 'registry.jsonl').read_bytes()
+        data = self.answer([ref], supplements=[{'ref': ref, 'aliases': 'A. Autorka', 'series': 'Řada 2',
+                            'summary': 'Poznámka AI', 'unrelated': 'nemá se uložit'}])
+        card = self.guide.result(self.reader, snap, data)['items'][0]
+        self.assertEqual(card['ai_extra']['series'], 'Řada 2')
+        self.assertNotIn('unrelated', card['ai_extra'])
+        self.assertFalse(extras.read(self.root, {**card, 'title': 'Jiné vydání'}))
+        self.assertGreater(len(self.reader.detail(card['id'])['text']), 700)
+        isbn = '9788071064916'
+        with patch.object(extras, 'search_public_books', return_value=[
+            {'isbns': ['9788025905289'], 'description': 'Cizí vydání'},
+            {'isbns': ['8071064912'], 'description': 'Správné vydání', 'url': 'https://example.org'}
+        ]), patch.object(extras, 'fetch_thumbnail', return_value=(b'jpeg-data', 'stored')):
+            extras._enrich(self.root, card, isbn)
+        saved = extras.decorate(self.root, card)
+        self.assertEqual(saved['catalog_extra']['description'], 'Správné vydání')
+        self.assertEqual(extras.cover(self.root, card), b'jpeg-data')
+        self.assertEqual(saved['ai_extra']['aliases'], 'A. Autorka')
+        self.assertEqual(original, (self.root / 'registry.jsonl').read_bytes())
+
+    def test_authenticated_turn_uses_schema_only_once_and_reset_drops_context(self):
+        from unittest.mock import Mock
+        hub = Mock()
+        entries = []
+        hub.snapshot.side_effect = lambda: {'messages': entries}
+
+        def send(**params):
+            entry = dict(client_message_id=params['client_message_id'], user_text=params['text'],
+                         status='completed', delivery_confirmed=True, answer=self.answer([1, 2]))
+            entries.append(entry)
+            return {'entry': entry}
+
+        hub.send.side_effect = send
+        service = SharedChat(self.root.parent/'isolated', hub_factory=lambda path: hub, ephemeral=True,
+                             library_reader=self.reader, launcher=lambda cb: cb())
+        editor = 'test-editor-123'
+        state = service.execute(dict(action='create', request_id='request-0001', name='Test', editor_id=editor))
+        token = state['client_token']
+
+        def act(action, **kw):
+            return service.execute(dict(action=action, editor_id=editor, client_token=token, **kw))
+
+        state = act('claim', expected_revision=0, takeover=True)
+        state = act('draft', expected_revision=state['draft']['revision'], text='Co máme doma?')
+        request = dict(expected_revision=state['draft']['revision'], role='librarian',
+                       client_message_id=state['draft']['client_message_id'])
+        with self.assertRaises(ChatError):
+            act('send', **request, scope='private')
+        state = act('send', **request, scope='home')
+        self.assertEqual(state['messages'][-1]['answer'], 'Moje doporučení')
+        self.assertEqual(state['submission']['status'], 'completed')
+        self.assertEqual(state['library']['count'], 2)
+        self.assertNotIn('model_context', str(state))
+        self.assertEqual(hub.send.call_args.kwargs['output_schema'], self.guide.ANSWER)
+        act('send', **request, scope='home')
+        self.assertEqual(hub.send.call_count, 1)
+        fresh = act('librarian_reset', expected_revision=state['draft']['revision'], room_id=state['room_id'])
+        self.assertNotEqual(fresh['room_id'], state['room_id'])
+        self.assertFalse(fresh['library'])
+        self.assertFalse(fresh['messages'])
+        hub.close.assert_called_once()
+
+
 if __name__ == '__main__': unittest.main()

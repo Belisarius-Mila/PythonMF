@@ -141,7 +141,14 @@
       this.flushPromise=request;
       return request.then(result=>{this.flushPromise=null;this.scheduleDraft();return result;},error=>{this.flushPromise=null;throw error;});
     }
-    async send(role=''){
+    async libraryAction(action){
+      return this.enqueue(async()=>{
+        const fields=action==='librarian_reset'?{room_id:this.state.room_id,expected_revision:this.state.draft.revision}:{};
+        this.apply(await this.api({action,...fields}));
+        this.error='';
+      });
+    }
+    async send(role='',scope='home'){
       if(!this.pending)await this.flush();
       return this.enqueue(async()=>{
         if(this.dirty&&!this.pending)throw new Error('Nejprve dokonči přenos rozepsaného textu.');
@@ -149,6 +156,7 @@
         if(!request){
           request={action:'send',room_id:this.state.room_id,expected_revision:this.state.draft.revision,client_message_id:this.state.draft.client_message_id};
           if(role)request.role=role;
+          if(role==='librarian'&&this.librarianEpoch)request.scope=scope;
           this.tabStorage.setItem('samantha-chat-pending',JSON.stringify(request));this.pending=request;
         }
         if(request.room_id!==this.state.room_id)throw new Error('Předchozí zpráva patří jinému rozhovoru.');
@@ -169,8 +177,9 @@
       doc.title='Knihovník · Cockpit';
       el('chatTitle').textContent='Knihovník';
       el('chatQuestionLabel').textContent='Otázka ke knihám a článkům';
-      el('chatLibraryHeading').textContent='Zdroje z Knihovny a webu';
-      el('input').placeholder='Třeba Najdi knihy a články o dějinách Rakouska.';
+      el('chatLibraryHeading').textContent='Výběr knih';
+      el('input').rows=2;
+      el('input').placeholder='Co si přečíst? Zkus třeba detektivku z naší knihovny…';
       el('create').textContent='Otevřít Knihovníka';
       el('name').value='Knihovník';
     }
@@ -179,6 +188,15 @@
       el('setup').hidden=Boolean(c.token);el('chat').hidden=!c.state;
       el('connection').textContent=c.state?`${c.online?'Připojeno':'Spojení není ověřené'}: ${c.state.name} · ${c.state.client_label}`:c.token?'Obnovuji připojení…':librarian?'Otevři Knihovníka.':'Vyber rozhovor nebo připoj telefon.';
       el('status').textContent=c.error;
+      if(librarian){
+        el('newLibraryChat').disabled=Boolean(!c.state||c.pending||c.busy||c.state.busy||c.dirty||c.text);
+        el('bookScope').disabled=Boolean(c.pending||c.state?.busy);
+        el('refresh').hidden=c.online&&!c.error&&c.state?.submission?.status!=='delivery_unknown';
+        const job=c.state?.supplement||{};
+        el('enrichBooks').disabled=Boolean(c.busy||job.running);
+        el('enrichStatus').textContent=!job.inventory?'':(job.running?'Zpracovávám ':'Dokončeno ')+job.done+' z '+job.total+
+          ' · Doplněno '+job.found+' · Z mezipaměti '+job.cached+' · Bez výsledku '+(job.done-job.found-job.cached);
+      }
       el('draftStatus').textContent=!c.state?'':c.dirty?(c.online?'Text se průběžně přenáší na druhé zařízení.':'Text je zachovaný zde; čekám na spojení.'):c.state.draft.text?'Rozepsaný text je uložený pro obě zařízení.':c.state.draft.can_edit?'Můžeš psát nebo diktovat. Text se přenáší automaticky.':'Klepni do otázky a začni psát nebo diktovat.';
       el('disconnect').hidden=!c.token;el('disconnect').disabled=c.busy;
       libraryUI?.render(c);
@@ -201,7 +219,7 @@
       el('input').readOnly=!c.canWriteLocally();
       if(el('input').value!==c.text)el('input').value=c.text;
       el('claim').textContent=draft.can_edit?'Klávesnice / diktování':'Převzít psaní zde';el('claim').disabled=c.busy||!c.online;el('send').disabled=c.busy||!c.online||(!c.pending&&(c.state.busy||(!c.text.trim()&&!c.dirty)));
-      el('send').textContent=c.pending?'Ověřit odeslání':librarian?'Zeptat se Knihovníka':'Odeslat';
+      el('send').textContent=c.pending?'Ověřit odeslání':librarian?'Zeptat se':'Odeslat';
       const status=c.state.submission?.status;
       el('work').textContent=status==='pending'?(c.state.submission.role==='librarian'?'Knihovník hledá a připravuje odpověď…':'Samantha odpovídá…'):status==='delivery_unknown'?'Dokončení předchozí zprávy není ověřené. Obnov stav; novou kopii neodesílej.':status==='not_sent'?'Zpráva nebyla odeslaná. Text je zachovaný; můžeš ji odeslat znovu.':'';
       el('recovery').hidden=!c.recovery||c.recovery.room_id!==c.state.room_id||c.recovery.text===draft.text;
@@ -209,7 +227,9 @@
       const next=JSON.stringify(c.state.messages);
       if(next!==fingerprint){
         const log=el('messages'),bottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
-        const historyWasOpen=librarian&&log.querySelector('details')?.open;
+        const past=librarian?el('pastQuestions'):log;
+        const historyWasOpen=librarian&&past.querySelector('details')?.open;
+        if(librarian)past.replaceChildren();
         log.replaceChildren();
         const messages=c.state.messages;
         let history=null;
@@ -225,18 +245,35 @@
           for(const [kind,title,text] of [['user','Ty',message.user_text],['assistant',librarian?'Knihovník':'Samantha',message.answer]]){
             if(!text)continue;const node=doc.createElement('div');node.className='message '+kind;
             const who=doc.createElement('strong');who.textContent=title;node.appendChild(who);
-            if(kind==='assistant')appendAnswer(doc,node,text,root.SamanthaLibrary.safeSource,librarian?null:url=>{el('savePanel').open=true;el('saveUrl').value=url;el('saveTitle').value='';el('saveText').value='';client.notify();el('saveUrl').focus();});
+            if(kind==='assistant')appendAnswer(doc,node,librarian?text.replace(/\*\*([^*]+)\*\*/g,'$1'):text,root.SamanthaLibrary.safeSource,librarian?null:url=>{el('savePanel').open=true;el('saveUrl').value=url;el('saveTitle').value='';el('saveText').value='';client.notify();el('saveUrl').focus();});
             else node.appendChild(doc.createTextNode(text));
             output.appendChild(node);
           }
         }
-        if(history)log.appendChild(history);
+        if(history)past.appendChild(history);
         fingerprint=next;if(bottom&&!librarian)log.scrollTop=log.scrollHeight;
       }
     }});
     function act(fn){void Promise.resolve().then(fn).catch(error=>{client.error=error.message;client.notify();});}
     if(root.SamanthaLibrary)libraryUI=root.SamanthaLibrary.create(doc,client,act,{librarian});
     el('create').onclick=()=>act(()=>client.setup('create',el('name').value));
+    const sendQuestion=()=>client.send(librarian?'librarian':'',librarian?doc.querySelector('input[name=scope]:checked').value:'home');
+    if(librarian){
+      el('newLibraryChat').onclick=()=>act(async()=>{
+        await client.libraryAction('librarian_reset');
+        doc.querySelector('input[value=home]').checked=true;
+        root.scrollTo(0,0);
+      });
+      el('enrichBooks').onclick=()=>act(()=>client.libraryAction('librarian_enrich'));
+      doc.addEventListener('librarian-question',event=>act(async()=>{
+        if(client.pending||client.busy||client.state.busy||client.dirty||client.text)throw Error('Nejdřív dokonči rozepsanou otázku.');
+        await client.claim();
+        const detail=event.detail;
+        const title='„'+detail.title+'“'+(detail.author?' ('+detail.author+')':'');
+        client.setText(detail.aboutBook?'O čem je kniha '+title+'? Bez spoilerů.':'Co víš o autorovi knihy '+title+'?');
+        await sendQuestion();
+      }));
+    }
     el('join').onclick=()=>act(()=>client.setup('join','iPhone',el('code').value.trim()));
     el('pair').onclick=()=>act(()=>client.pair());
     for(const id of ['saveUrl','saveTitle','saveText','saveCategory','saveVisit'])el(id).addEventListener('input',()=>{el('saveVisitLabel').hidden=el('saveCategory').value!=='travel_places';client.notify();});
@@ -258,10 +295,11 @@
     el('input').addEventListener('focus',beginWriting);
     el('input').addEventListener('blur',()=>{client.focused=false;});
     el('input').addEventListener('input',event=>{try{client.setText(event.target.value);}catch(_){client.error='Text se nepodařilo místně zachovat. Nezavírej okno; text můžeš zkopírovat.';client.notify();}});
-    el('input').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'&&!event.isComposing&&!el('send').disabled){event.preventDefault();act(()=>client.send(librarian?'librarian':''));}});
+    el('input').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'&&!event.isComposing&&!el('send').disabled){event.preventDefault();act(sendQuestion);}});
     el('send').addEventListener('pointerdown',event=>{if(doc.activeElement===el('input'))event.preventDefault();});
-    el('send').onclick=()=>act(()=>client.send(librarian?'librarian':''));el('refresh').onclick=()=>act(()=>client.refresh());
+    el('send').onclick=()=>act(sendQuestion);el('refresh').onclick=()=>act(()=>client.refresh());
     el('recover').onclick=()=>act(()=>client.restore());el('disconnect').onclick=()=>client.disconnect();
+    if(librarian&&!client.token)el('create').onclick();
     client.stopPolling=startPolling(client,doc,root);return client;
   }
   function startPolling(client,doc,browser=root){

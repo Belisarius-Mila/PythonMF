@@ -40,6 +40,16 @@ class FakeResponse:
 
 
 class BookIsbnLookupTests(unittest.TestCase):
+    def test_librarian_author_field_and_genre_headings(self):
+        def opener(request, **_kwargs):
+            self.assertIn("type=Author", request.full_url)
+            record = {"id": "test.book", "title": "Stopa", "formats": ["0/BOOKS/"],
+                      "subjectsExtended": [{"type": "genre/form", "heading": ["detektivní romány"]}]}
+            return FakeResponse(json.dumps({"status": "OK", "records": [record]}).encode())
+        match = search_public_books("Příklad", opener=opener, author_only=True)[0]
+        self.assertEqual(match["genres"], ["detektivní romány"])
+        self.assertIn("detektivní romány", match["subjects"])
+
     def test_public_topic_search_filters_media_and_returns_original_sources(self):
         def opener(request, **_kwargs):
             self.assertIn('lookfor=historie', request.full_url)

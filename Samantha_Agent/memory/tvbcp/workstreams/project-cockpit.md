@@ -1,5 +1,16 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 29. 12. 2026 — Knihovník K1 až K4
+
+Lokální panel nabízí Doma, Na internetu a Obojí. Po odpovědi se ukážou
+první tři karty každé skupiny. Ověřit po samostatném vydání na telefonu
+dotaz na detektivky, další otázku na druhou knihu, otevření celé anotace
+a návrat z detailu. Nad cvičnými daty prošel výběr modelem i návaznost.
+Edge na šířce 390 px zobrazil odpověď před první kartou bez vodorovného
+posunu. Dvě zkušební ISBN poskytla dvě anotace a jednu místní miniaturu.
+Původní katalog zůstává beze změny. Doplňky od AI vyžadují rozlišení
+od ověřeného zdroje, u dostupnosti obálky rozhoduje skutečný obrázek.
+
 ## Zdraví — domácí zásoba a registrace pastilek či spreje
 
 Přejímka ověří dotaz na pálení v krku, výpis pouze relevantní domácí

@@ -49,7 +49,7 @@ def categories(text):
 
 
 def _book_topic(question):
-    first_sentence = re.split(r"(?<=[.!?])\s+|\n", question.strip(), maxsplit=1)[0].strip(" .?!")
+    first_sentence = re.split(r"(?<=[!?])\s+|(?<!\b[A-Za-zÀ-ž]\.)(?<=\.)\s+|\n", question.strip(), maxsplit=1)[0].strip(" .?!")
     topic = re.sub(r"^(?:knihovníku[, ]+)?(?:najdi|vyhledej|hledej|hledám|doporuč|ukaž|chci|chtěl bych|chtěla bych)\s+(?:mi\s+)?", "", first_sentence,
                    flags=re.IGNORECASE)
     items = r"(?:knihy|knihu|tituly|články|článek|studie|studii)"
@@ -239,6 +239,11 @@ class LibraryReader:
                           content_kind='Uložená anotace / poznámky ke knize' if item.category == 'books' else 'Uložený text',
                           preview=text[:700 if item.category == 'books' else 300], image=None)
             if item.category == 'books':
+                classification = summary.get('book_classification') or {}
+                record.update({field: classification.get(field, []) for field in ('genres', 'languages', 'topics')})
+                record['subjects'] = summary.get('book_subjects', [])
+                record['book_tags'] = list(item.tags)
+                record['group_names'] = [g.get('label', '') for g in summary.get('book_groups', [])]
                 isbns = _isbn_keys([item.book_isbn])
                 record['cover_url'] = item.book_cover_url or (cover_url(next(iter(isbns))) if isbns else '')
             if item.category == 'travel_places':
@@ -249,7 +254,9 @@ class LibraryReader:
             if image:
                 record['image'] = {'attachment_id': image.id, 'variant': 'thumb' if image.thumb_file else 'readable' if image.readable_file else 'original'}
             group_labels = [' '.join(str(g.get(k, '')) for k in ('code', 'label', 'subject')) for g in summary.get('book_groups', [])]
-            metadata = ' '.join([item.title, item.book_author, item.book_location, *item.tags, *summary.get('book_subjects', []), *group_labels])
+            metadata = ' '.join([item.title, item.book_author, item.book_location, *item.tags, item.book_isbn,
+                                 *record.get('genres', []), *record.get('topics', []), *record.get('languages', []),
+                                 *summary.get('book_subjects', []), *group_labels])
             records.append((record, text, fold(metadata), fold(text)))
         self.signature, self.records = signature, records
         return records
@@ -262,6 +269,7 @@ class LibraryReader:
         needles = terms(query)
         # Category words and conversational commands are not content search terms.
         needles = [n for n in needles if n not in ('clane', 'clank', 'mist', 'misto', 'cesto', 'vedec', 'studi', 'kniha')]
+        isbn = next(iter(_isbn_keys([query])), '') if re.fullmatch(r'[0-9Xx -]{10,20}', query) else ''
         if crime_fiction:
             needles = [n for n in needles if n not in ('detek', 'krimi')] + ['detektiv', 'krimi']
         with self.lock:
@@ -272,13 +280,15 @@ class LibraryReader:
                     continue
                 if wanted and record['category'] not in wanted:
                     continue
+                if isbn and isbn not in _isbn_keys([record['book_isbn']]):
+                    continue
                 if crime_fiction and not CRIME_FICTION_MATCH.search(metadata + ' ' + body):
                     continue
                 if match_all and not all(re.search(r'\b' + term, metadata + ' ' + body)
                                          for term in needles if term not in ('detektiv', 'krimi')):
                     continue
                 score = sum(5 * metadata.count(n) + min(20, body.count(n)) for n in needles)
-                if needles and not score:
+                if needles and not score and not isbn:
                     continue
                 ranked.append((score, record, text))
             ranked.sort(key=lambda row: -row[0])

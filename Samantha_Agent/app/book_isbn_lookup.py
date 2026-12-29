@@ -316,7 +316,7 @@ def _lookup_book_in_search_index(
 
 
 
-def search_public_books(query: str, *, opener=None) -> list[dict[str, Any]]:
+def search_public_books(query: str, *, opener=None, author_only: bool = False) -> list[dict[str, Any]]:
     """Search public bibliographic records by topic, title or author."""
     query = query.strip()
     if not query or len(query) > 240:
@@ -325,10 +325,10 @@ def search_public_books(query: str, *, opener=None) -> list[dict[str, Any]]:
     tls_context = create_book_isbn_tls_context()
     sources_reached = 0
     requests = (
-        (KNIHOVNY_SEARCH_API, {"lookfor": query, "type": "AllFields", "limit": 24,
+        (KNIHOVNY_SEARCH_API, {"lookfor": query, "type": "Author" if author_only else "AllFields", "limit": 24,
             "field[]": ["id", "title", "authors", "formats", "publicationDates", "isbns", "summary", "subjectsExtended"]},
             "www.knihovny.cz", "records", _knihovny_topic_record, 12),
-        (OPEN_LIBRARY_SEARCH_API, {"q": query, "fields": "key,title,author_name,isbn,first_publish_year,subject", "limit": 12},
+        (OPEN_LIBRARY_SEARCH_API, {"author" if author_only else "q": query, "fields": "key,title,author_name,isbn,first_publish_year,subject", "limit": 12},
             "openlibrary.org", "docs", _open_library_topic_record, 6),
     )
     for endpoint, params, host, field, parse, timeout in requests:
@@ -360,10 +360,20 @@ def _knihovny_topic_record(record: dict[str, Any]) -> dict[str, Any] | None:
     if not title or not record_id:
         return None
     isbns = record.get("isbns")
+    headings, genres = [], []
+    for field in (record.get("subjectsExtended") or []):
+        if not isinstance(field, dict) or not isinstance(field.get("heading"), list):
+            continue
+        label = " — ".join(_clean_text(part, 120) for part in field["heading"] if isinstance(part, str))
+        if label:
+            headings.append(label)
+            if field.get("type") == "genre/form":
+                genres.append(label[:120])
     return {"title": title, "author": _knihovny_author(record.get("authors")),
             "year": _extract_publication_year(_join_catalog_values(record.get("publicationDates"), 100)),
             "description": _join_catalog_values(record.get("summary"), 950),
-            "subjects": _join_catalog_values(record.get("subjectsExtended"), 950),
+            "subjects": ", ".join(headings)[:950] or _join_catalog_values(record.get("subjectsExtended"), 950),
+            "genres": genres[:12],
             "isbns": isbns[:30] if isinstance(isbns, list) else [],
             "source": KNIHOVNY_SOURCE_NAME,
             "url": f"https://www.knihovny.cz/Record/{urllib.parse.quote(record_id, safe='._-')}"}

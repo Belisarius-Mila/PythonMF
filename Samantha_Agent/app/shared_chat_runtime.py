@@ -62,11 +62,12 @@ def make_hub(root, *, ephemeral=False):
         codex_binary=base.codex_binary, client_factory=base._new_client)
     with base._new_client() as client:
         config = client.read_effective_config(cwd=base.workspace.project_root)
-    overrides = restricted_chat_config(config, web_search="live")
+    from app.librarian import INSTRUCTIONS as LIBRARIAN_INSTRUCTIONS
+    overrides = restricted_chat_config(config, web_search="disabled" if ephemeral else "live")
     workspace = root / 'workspace'
     workspace.mkdir(parents=True, exist_ok=True, mode=0o700)
     return CanonicalSessionHub(state_path=root/'session.json', workspace=workspace,
-        client_factory=base._new_client, developer_instructions=INSTRUCTIONS,
+        client_factory=base._new_client, developer_instructions=LIBRARIAN_INSTRUCTIONS if ephemeral else INSTRUCTIONS,
         sandbox='read-only', sandbox_policy={'type': 'readOnly', 'networkAccess': False},
         approval_policy='never', model=profile['model'], reasoning_effort=profile['reasoning_effort'],
         config_overrides=overrides, ephemeral_thread=ephemeral,

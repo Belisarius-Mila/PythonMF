@@ -87,3 +87,18 @@ test('a source button selects the exact URL without initiating a save',()=>{
  const button=node.children.find(child=>child.tag==='button');assert.ok(button);
  assert.equal(selected,'');button.onclick();assert.equal(selected,'https://example.test/recept');
 });
+test('home scope shows three cards before expansion, no online cover request, and the original detail',()=>{
+ const f=fixture(()=>assert.fail('no automatic lookup'),{librarian:true});
+ const items=Array.from({length:7},(_,i)=>({...item('demo'+i),category:'books',book_author:'A. Autor',
+   genres:['detektivní romány'],book_location:'Police B',cover_url:'https://covers.openlibrary.org/b/isbn/9788071064916-S.jpg?default=false'}));
+ f.client.state.library={revision:1,items,librarian:{scope:'home',web_status:'disabled',public_books:[]}};
+ f.ui.render(f.client);
+ const cards=f.el('libraryResults').children;
+ assert.equal(cards.length,8);
+ assert.equal(cards.filter(card=>!card.hidden&&card.className==='library-card library-book').length,3);
+ assert.equal(cards[0].children[0].children[0].children[0].textContent,'Bez místní obálky');
+ assert.equal(cards[0].children[1].children[0].textContent,'Detail knihy');
+ assert.equal(f.el('libraryWeb').hidden,true);
+ cards.at(-1).onclick();
+ assert.equal(cards.filter(card=>!card.hidden).length,7);
+});

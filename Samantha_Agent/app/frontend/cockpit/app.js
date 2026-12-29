@@ -3833,9 +3833,36 @@ Soubor nebude trvale smazán.`);
     librarianPanel?.addEventListener("toggle", () => {
       if (librarianPanel.open && !libraryModal.classList.contains("hidden")) {
         if (!librarianFrame.hasAttribute("src")) librarianFrame.src = "/samantha/librarian/";
+        if (librarianFrame.getBoundingClientRect().bottom > window.innerHeight) {
+          librarianPanel.scrollIntoView({block:"start"});
+        }
       } else {
         librarianFrame.removeAttribute("src");
       }
+    });
+
+    const backToLibrarian = document.getElementById("backToLibrarian");
+    window.addEventListener("message", async event => {
+      if (event.origin !== window.location.origin || !librarianFrame ||
+          event.source !== librarianFrame.contentWindow || !librarianPanel?.open ||
+          libraryModal.classList.contains("hidden") || event.data?.kind !== "librarian-detail") return;
+      const id = event.data.id;
+      if (typeof id !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,180}$/.test(id)) return;
+      if (currentLibraryCategory !== "books" && !await loadLibraryCategory("books")) return;
+      if (!librarianPanel.open || libraryModal.classList.contains("hidden")) return;
+      await loadLibraryItem(id);
+      if (currentLibrarySelectedId !== id || !librarianPanel.open || libraryModal.classList.contains("hidden")) return;
+      backToLibrarian.classList.remove("hidden");
+      backToLibrarian.focus({preventScroll:true});
+      libraryReader.scrollIntoView({block:"start"});
+    });
+    backToLibrarian?.addEventListener("click", () => {
+      if (!librarianPanel.open) librarianPanel.open = true;
+      librarianFrame.focus({preventScroll:true});
+      librarianPanel.scrollIntoView({block:"start"});
+    });
+    librarianPanel?.addEventListener("toggle", () => {
+      if (!librarianPanel.open) backToLibrarian?.classList.add("hidden");
     });
 
     let libraryOpened = false;

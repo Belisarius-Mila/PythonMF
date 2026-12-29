@@ -1,5 +1,18 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 29. 12. 2026 — Knihovník K1 až K4
+
+Lokální změna v panelu Knihovna používá celý stručný knižní katalog, výběr
+modelem a pořadí předchozích karet. Odpověď je nad kartami, umístění je
+dostupné i modelu. Anotace, žánry a dostupné obálky se doplňují vedle
+původních dat. Popis a limity jsou v technical/shared_chat.md.
+
+Skutečný App Server nad cvičnými daty správně vybral druhou knihu a sedm
+titulů pod pseudonymem. Ověřen veřejný autorský dotaz a dvě zkušební ISBN.
+Prohlížeč ověřil celý text, detail a návrat na dvou šířkách. Dostupnost
+anotací a obálek závisí na zdroji. Nasazení, fyzická přejímka na telefonu
+a hromadné doplňování reálných dat zůstávají samostatné.
+
 ## Zdraví — Lékárník 2.0
 
 Místní vývoj přidal samostatnou záložku, vyhledávání a fotografie zásob,
