@@ -18,7 +18,6 @@ import app.cockpit as cockpit_module
 from app.cockpit import (
     COCKPIT_HTML,
     COCKPIT_POST_ACTIONS,
-    EMAIL_PROCESSING_HTML,
     action_queue_status,
     accept_document_classification_suggestion_action,
     cancel_payment_reminder_action,
@@ -82,12 +81,8 @@ from app.cockpit import (
     document_review_report_status,
     document_work_status,
     email_header_to_processing_item,
-    email_processing_batch_groups,
     email_processing_item_id,
-    email_processing_pending_work_items,
-    email_processing_pending_purge_items,
     classify_email_processing_category,
-    latest_email_processing_overview,
     local_seznam_email_source_detail,
     mark_reminder_done_action,
     move_document_lifecycle_action,
@@ -97,10 +92,8 @@ from app.cockpit import (
     parse_active_projects_table,
     parse_global_tools_table,
     parse_infrastructure_capabilities_table,
-    parse_email_processing_items,
     prepare_document_print_action,
     projects_status,
-    purge_trash_confirmation_phrase,
     quick_note_deliver_action,
     quick_note_detail_status,
     quick_notes_status,
@@ -108,20 +101,15 @@ from app.cockpit import (
     project_audit_report_file_status,
     project_audit_report_status,
     quantitative_status_overview,
-    preview_email_work_queue_attachment_action,
-    process_email_work_queue_batch,
-    process_email_work_queue_purge_trash_batch,
     read_email_processing_message_detail,
     read_email_processing_decisions,
     reminder_reference,
     reminder_source_detail_action,
     reminders_status,
     recovery_center_status,
-    save_email_processing_decision,
     search_document_index,
     session_autosave_cleanup_action,
     server_health_status,
-    set_email_processing_done_flag,
     set_document_reading_status_action,
     start_cockpit_restart_action,
     stored_documents_review_status,
@@ -131,7 +119,6 @@ from app.cockpit import (
     update_document_classification_metadata_action,
     web_apps_catalog,
 )
-from app.email.archive_models import EmailArchiveSource
 from app.email.models import EmailAttachmentMeta, EmailHeader, EmailMessage
 
 
@@ -182,7 +169,6 @@ class CockpitTests(unittest.TestCase):
         html_sources = {
             "interior": cockpit_module.INTERIOR_HTML,
             "cockpit": COCKPIT_HTML,
-            "email_processing": EMAIL_PROCESSING_HTML,
             "lekarna_admin": cockpit_module.lekarna_admin_page_html(),
             "document_reader": cockpit_module.document_reader_page_html("doc-test", "Test document"),
             "purchase_reader": cockpit_module.purchase_reader_page_html("purchase-test", "Test purchase"),
@@ -190,7 +176,7 @@ class CockpitTests(unittest.TestCase):
         routes: list[tuple[str, str]] = []
         for source_name, html_text in html_sources.items():
             for raw_path in re.findall(
-                r'(?<=["\'`])/(?:api|documents|purchases|email-processing|janicka-kucharka|lekarna-admin|local-apps)[^"\'`\s<)]*',
+                r'(?<=["\'`])/(?:api|documents|purchases|janicka-kucharka|lekarna-admin|local-apps)[^"\'`\s<)]*',
                 html_text,
             ):
                 route = raw_path.split("?", 1)[0].split("${", 1)[0]
@@ -255,8 +241,8 @@ class CockpitTests(unittest.TestCase):
             "/api/library/export/send": (
                 "test_library_send_pdf_export_action_preserves_exact_confirmation"
             ),
-            "/api/email-processing/decision": (
-                "test_email_processing_decision_is_saved_privately"
+            "/api/documents/intake-email-hide": (
+                "test_hiding_document_email_candidate_only_records_its_id"
             ),
         }
         cards = {item["path"]: item for item in COCKPIT_POST_ACTIONS}
@@ -2161,20 +2147,6 @@ class CockpitTests(unittest.TestCase):
             incoming = vault / "inbox" / "incoming"
             incoming.mkdir(parents=True)
             (incoming / "local.pdf").write_bytes(b"%PDF-1.4\n")
-            decisions_path = root / "email_processing_decisions.json"
-            save_email_processing_decision(
-                item_id="process-1",
-                action="process",
-                item={
-                    "id": "process-1",
-                    "provider": "iCloud",
-                    "folder": "INBOX",
-                    "uid": "14157",
-                    "date": "Mon, 1 Jun 2026 10:00:00 +0200",
-                    "subject": "Pojistná příloha",
-                },
-                path=decisions_path,
-            )
             mobile = root / "SamanthaDocumentInbox"
             mobile.mkdir()
             (mobile / "scan_A_manifest.json").write_text(
@@ -2197,27 +2169,20 @@ class CockpitTests(unittest.TestCase):
             }
 
             result = document_intake_status(
-                downloads=downloads,
-                decisions_path=decisions_path,
+                downloads,
                 mobile_inbox_dir=mobile,
                 vault_dir=vault,
             )
 
         self.assertTrue(result["ok"])
-        self.assertEqual(result["count"], 4)
+        self.assertEqual(result["count"], 3)
         sources = {source["id"]: source for source in result["sources"]}
-        self.assertEqual(sources["downloads"]["count"], 1)
-        self.assertEqual(sources["email"]["count"], 1)
-        self.assertEqual(sources["mobile"]["count"], 1)
-        self.assertEqual(sources["local_inbox"]["count"], 1)
+        self.assertEqual(set(sources), {"downloads", "mobile", "local_inbox"})
+        self.assertTrue(all(source["count"] == 1 for source in sources.values()))
         self.assertEqual(sources["mobile"]["items"][0]["title"], "Mobilní scan")
-        self.assertEqual(len(result["unified_items"]), 4)
-        self.assertEqual(result["unified_items"][0]["source_id"], "downloads")
-        self.assertEqual(result["unified_items"][0]["action_kind"], "open_scandocu")
-        self.assertEqual(result["unified_items"][1]["source_id"], "email")
-        self.assertEqual(result["unified_items"][1]["action_kind"], "open_email_processing")
-        self.assertEqual(result["unified_items"][2]["source_id"], "mobile")
-        self.assertEqual(result["unified_items"][3]["source_id"], "local_inbox")
+        items = result["unified_items"]
+        self.assertEqual([item["source_id"] for item in items], ["downloads", "mobile", "local_inbox"])
+        self.assertEqual(items[0]["action_kind"], "open_scandocu")
         self.assertNotIn("image", json.dumps(result, ensure_ascii=False))
 
     def test_document_cases_status_groups_by_asset_and_counterparty(self) -> None:
@@ -6930,151 +6895,35 @@ Dalsi krok:
         self.assertFalse(result["ok"])
         self.assertEqual(result["status"], "unknown_desktop_app")
 
-    def test_email_processing_overview_reads_latest_private_resume(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            root = Path(temp_dir)
-            older = root / "weekly_email_overview_2026_05_31_private.md"
-            latest = root / "weekly_email_overview_2026_06_01_private.md"
-            older.write_text("# Older\n\n## Faktury / e-shopy\n\n- Stará položka\n", encoding="utf-8")
-            latest.write_text(
-                "# Latest\n\n## Faktury / e-shopy\n\n"
-                "1. iCloud / INBOX / UID 14157 / 2026-05-29\n"
-                "   - Predmet: Nová položka\n"
-                "   - Duvod: faktura\n",
-                encoding="utf-8",
+    def test_hiding_document_email_candidate_only_records_its_id(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "decisions.json"
+            candidate = EmailHeader(
+                internal_id="17", date="Mon, 1 Jun 2026 10:00:00 +0200",
+                sender="synthetic@example.test", subject="Faktura PDF", source="iCloud", folder="INBOX",
             )
-
-            result = latest_email_processing_overview(root=root)
-
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["title"], "Latest")
-            self.assertIn("Nová položka", result["text"])
-            self.assertNotIn("Stará položka", result["text"])
-            self.assertTrue(result["path"].endswith("weekly_email_overview_2026_06_01_private.md"))
-            self.assertEqual(len(result["items"]), 1)
-            self.assertEqual(result["items"][0]["category"], "faktury/e-shopy")
-
-    def test_email_processing_parser_extracts_candidates(self) -> None:
-        text = """# Přehled
-
-## Faktury / e-shopy
-
-1. iCloud / INBOX / UID 14157 / 2026-05-29
-   - Predmet: Vaše faktura od společnosti Apple
-   - Duvod: faktura, silny kandidat na ulozeni
-
-## Ostatni kandidati
-
-- Seznam UID 155560: T-Mobile pevny internet.
-"""
-
-        items = parse_email_processing_items(text)
-
-        self.assertEqual(len(items), 2)
-        self.assertEqual(items[0]["provider"], "iCloud")
-        self.assertEqual(items[0]["uid"], "14157")
-        self.assertEqual(items[0]["subject"], "Vaše faktura od společnosti Apple")
-        self.assertEqual(items[1]["category"], "ostatní")
-        self.assertEqual(items[1]["provider"], "Seznam")
-
-    def test_email_processing_decision_is_saved_privately(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            path = Path(temp_dir) / "email_processing_decisions.json"
-            result = save_email_processing_decision(
-                item_id="abc123",
-                action="process",
-                item={"uid": "14157", "provider": "iCloud"},
-                path=path,
+            options = dict(
+                days=0, decisions_path=path, actions_path=path.with_name("actions.jsonl"),
+                icloud_provider_factory=lambda: _FakeEmailProvider([candidate]),
+                seznam_provider_factory=lambda: _FakeEmailProvider([]),
             )
-
-            decisions = read_email_processing_decisions(path)
-            self.assertTrue(result["ok"])
-            self.assertTrue(result["changed"])
-            self.assertFalse(result["idempotent_replay"])
-            self.assertEqual(decisions["abc123"]["action"], "process")
-            self.assertEqual(decisions["abc123"]["item"]["uid"], "14157")
-
-    def test_email_decision_frontend_sends_repository_operation_id(self) -> None:
-        self.assertIn("window.crypto.randomUUID", EMAIL_PROCESSING_HTML)
-        self.assertIn("operation_id: operationId", EMAIL_PROCESSING_HTML)
-
-    def test_email_done_flag_action_is_seznam_only_and_server_verified(self) -> None:
-        provider = _FakeArchiveProvider(_archive_source_without_attachment())
-
-        result = set_email_processing_done_flag(
-            provider="Seznam",
-            folder="INBOX",
-            uid="155560",
-            done=True,
-            seznam_provider_factory=lambda: provider,
-        )
-
-        self.assertTrue(result["ok"])
-        self.assertTrue(result["flagged"])
-        self.assertEqual(
-            provider.flag_calls,
-            [{"uid": "155560", "folder": "INBOX", "flagged": True}],
-        )
-
-        rejected = set_email_processing_done_flag(
-            provider="iCloud",
-            folder="INBOX",
-            uid="14157",
-            done=True,
-            seznam_provider_factory=lambda: self.fail("Seznam provider nesmí být vytvořen"),
-        )
-        self.assertFalse(rejected["ok"])
-        self.assertIn("pouze pro Seznam", rejected["message"])
-
-    def test_email_done_flag_has_explicit_ui_action_and_registry_card(self) -> None:
-        self.assertIn('fetch("/api/email-processing/done-flag"', EMAIL_PROCESSING_HTML)
-        self.assertIn('done.addEventListener("click"', EMAIL_PROCESSING_HTML)
-        self.assertIn('id="doneEmail"', EMAIL_PROCESSING_HTML)
-        self.assertIn('dialogWindow.confirm(prompt)', EMAIL_PROCESSING_HTML)
-        card = next(
-            item for item in COCKPIT_POST_ACTIONS if item["path"] == "/api/email-processing/done-flag"
-        )
-        self.assertEqual(card["risk"], "private_write")
-        self.assertEqual(card["confirmation"], "explicit_ui_action_reversible")
-        self.assertEqual(card["handler_name"], "set_email_processing_done_flag")
-
-    def test_seznam_header_flag_is_exposed_to_email_processing_ui(self) -> None:
-        item = email_header_to_processing_item(
-            EmailHeader(
-                internal_id="155560",
-                date="Wed, 15 Jul 2026 10:00:00 +0200",
-                sender="Sender <sender@example.com>",
-                subject="Zpracovaný e-mail",
-                source="Seznam",
-                folder="INBOX",
-                flagged=True,
-            ),
-            "Seznam",
-        )
-
-        self.assertTrue(item["imap_flagged"])
-
-    def test_email_decision_operation_replay_returns_original_action(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            path = Path(temp_dir) / "email_processing_decisions.json"
-            first = save_email_processing_decision(
-                item_id="abc123",
-                action="process",
-                item={"uid": "14157"},
-                path=path,
-                operation_id="request-one",
-            )
-            replay = save_email_processing_decision(
-                item_id="abc123",
-                action="trash_requested",
-                item={"uid": "14157"},
-                path=path,
-                operation_id="request-one",
-            )
-
-            self.assertEqual(first["action"], "process")
-            self.assertEqual(replay["action"], "process")
-            self.assertTrue(replay["idempotent_replay"])
+            item = document_intake_email_scan_status(**options)["items"][0]
+            key = item["id"]
+            self.assertFalse(cockpit_module.hide_document_email_candidate(item_id="", path=path)["ok"])
+            self.assertFalse(path.exists())
+            result = cockpit_module.hide_document_email_candidate(item_id=key, path=path)
+            self.assertTrue(result["ok"] and result["changed"])
+            stored = read_email_processing_decisions(path)[key]
+            self.assertEqual(stored["action"], "ignore")
+            self.assertEqual(stored["item"], {"id": key})
+            content = path.read_bytes()
+            repeat = cockpit_module.hide_document_email_candidate(item_id=key, path=path)
+            self.assertFalse(repeat["changed"])
+            self.assertEqual(path.read_bytes(), content)
+            refreshed = document_intake_email_scan_status(known_ids={key}, **options)
+            self.assertFalse(refreshed["items"])
+            self.assertIn(key, refreshed["suppressed_known_ids"])
+            self.assertFalse(path.with_name("actions.jsonl").exists())
 
     def test_new_email_headers_overview_wraps_readonly_unified_text(self) -> None:
         with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
@@ -7521,108 +7370,6 @@ Dalsi krok:
         self.assertFalse(result["ok"])
         self.assertIn("Neznámý", result["message"])
 
-    def test_email_processing_pending_work_items_returns_only_actionable_decisions(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            path = Path(temp_dir) / "email_processing_decisions.json"
-            save_email_processing_decision(
-                item_id="process-1",
-                action="process",
-                item={
-                    "id": "process-1",
-                    "category": "faktury/e-shopy",
-                    "provider": "iCloud",
-                    "folder": "INBOX",
-                    "uid": "14157",
-                    "date": "Mon, 1 Jun 2026 10:00:00 +0200",
-                    "subject": "Faktura",
-                },
-                path=path,
-            )
-            save_email_processing_decision(
-                item_id="ignore-1",
-                action="ignore",
-                item={"id": "ignore-1", "uid": "14158", "subject": "Ignorovat"},
-                path=path,
-            )
-
-            result = email_processing_pending_work_items(path=path)
-
-        self.assertTrue(result["ok"])
-        self.assertEqual(result["count"], 1)
-        self.assertEqual(result["items"][0]["id"], "process-1")
-        self.assertEqual(result["items"][0]["action"], "process")
-        self.assertFalse(result["items"][0]["is_new_header"])
-        self.assertTrue(result["items"][0]["work_ref"].startswith("emailworkref-"))
-        self.assertEqual(result["items"][0]["work_state"], "queued")
-        self.assertEqual(result["items"][0]["work_action"], "process")
-        self.assertIn({"id": "invoice", "label": "Faktury / e-shopy"}, result["items"][0]["batch_groups"])
-
-    def test_email_processing_pending_work_items_skips_outbound_folders(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            path = Path(temp_dir) / "email_processing_decisions.json"
-            save_email_processing_decision(
-                item_id="sent-1",
-                action="process",
-                item={
-                    "id": "sent-1",
-                    "category": "úřady/daně",
-                    "provider": "iCloud",
-                    "folder": "Sent Messages",
-                    "uid": "1652",
-                    "date": "Thu, 28 May 2026 13:32:11 +0200",
-                    "subject": "Daň z nemovitých věcí 2025 - Finanční správa",
-                },
-                path=path,
-            )
-            save_email_processing_decision(
-                item_id="inbox-1",
-                action="process",
-                item={
-                    "id": "inbox-1",
-                    "category": "úřady/daně",
-                    "provider": "iCloud",
-                    "folder": "INBOX",
-                    "uid": "14438",
-                    "date": "Thu, 28 May 2026 13:40:00 +0200",
-                    "subject": "Daň z nemovitých věcí 2025 - Finanční správa",
-                },
-                path=path,
-            )
-
-            result = email_processing_pending_work_items(path=path)
-
-        self.assertTrue(result["ok"])
-        self.assertEqual(result["count"], 1)
-        self.assertEqual(result["skipped_outbound_count"], 1)
-        self.assertEqual(result["items"][0]["id"], "inbox-1")
-        self.assertIn("Skryto odchozích", result["message"])
-
-    def test_email_processing_pending_work_items_skips_library_exports(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            path = Path(temp_dir) / "email_processing_decisions.json"
-            save_email_processing_decision(
-                item_id="library-export-1",
-                action="process",
-                item={
-                    "id": "library-export-1",
-                    "category": "faktury/e-shopy",
-                    "provider": "iCloud",
-                    "folder": "INBOX",
-                    "uid": "18001",
-                    "date": "Sun, 21 Jun 2026 10:00:00 +0200",
-                    "subject": "[SamanthaLibraryExport] Testovací článek",
-                    "pdf_attachment_count": 1,
-                },
-                path=path,
-            )
-
-            result = email_processing_pending_work_items(path=path)
-
-        self.assertTrue(result["ok"])
-        self.assertEqual(result["count"], 0)
-        self.assertEqual(result["skipped_library_export_count"], 1)
-        self.assertIn("Skryto exportů Knihovny", result["message"])
-
     def test_email_processing_classifies_tax_receipt_as_invoice(self) -> None:
         category = classify_email_processing_category(
             "Daňový doklad k objednávce č. 20727185",
@@ -7631,699 +7378,62 @@ Dalsi krok:
 
         self.assertEqual(category, "faktury/e-shopy")
 
-    def test_email_processing_pending_work_items_normalizes_saved_invoice_category(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            path = Path(temp_dir) / "email_processing_decisions.json"
-            save_email_processing_decision(
-                item_id="invoice-1",
-                action="process",
-                item={
-                    "id": "invoice-1",
-                    "category": "úřady/daně",
-                    "provider": "iCloud",
-                    "folder": "INBOX",
-                    "uid": "13549",
-                    "sender": '"OPTIMTOP s.r.o." <neodpovidat@idoklad.cz>',
-                    "subject": "Daňový doklad k objednávce č. 20727185",
-                    "date": "Wed, 01 Apr 2026 06:18:38 +0000 (UTC)",
-                    "pdf_attachment_count": 1,
-                    "worklist_tags": ["invoice_over_2000"],
-                },
-                path=path,
+    def test_communication_keeps_current_mail_and_archive_without_legacy_queue(self) -> None:
+        for keep in ('id="emailHubBtn">Komunikace', 'id="emailHubModal"', 'href="/emails-to-resolve/"',
+                     'id="emailArchiveBtn"', '"/email-archive/"', 'openEmailHub', 'openEmailArchive',
+                     '"/api/documents/intake-email-hide"', '"/api/documents/intake-email-scan"'):
+            self.assertIn(keep, COCKPIT_HTML)
+        for retired in ("Zpracování e-mailů", "emailWorkBtn", "openEmailProcessing",
+                        "/email-processing/", "open_email_processing", "E-mail work queue"):
+            self.assertNotIn(retired, COCKPIT_HTML)
+        self.assertFalse(any("/email-processing/" in c["path"] for c in COCKPIT_POST_ACTIONS))
+
+    def test_retired_email_page_and_endpoints_cannot_run(self) -> None:
+        from http.client import HTTPConnection
+        from tests.test_cockpit_http_security import running_cockpit_server
+
+        get_paths = ["/email-processing/"] + [
+            "/api/email-processing/" + name for name in ("overview", "pending-work", "pending-purge")
+        ]
+        post_paths = ["/api/email-processing/" + name for name in (
+            "done-flag", "decision", "read-message", "preview-attachment",
+            "process-batch", "purge-trash", "new-headers",
+        )]
+        with running_cockpit_server() as (host, port, _):
+            for method, paths in (("GET", get_paths), ("POST", post_paths)):
+                for path in paths:
+                    with self.subTest(path=path):
+                        conn = HTTPConnection(host, port, timeout=5)
+                        try:
+                            conn.request(method, path, body="{}" if method == "POST" else None,
+                                         headers={"Origin": f"http://{host}:{port}", "Content-Type": "application/json"})
+                            response = conn.getresponse()
+                            response.read()
+                            self.assertEqual(response.status, 404)
+                        finally:
+                            conn.close()
+
+    def test_document_email_hide_rejects_queue_actions(self) -> None:
+        from tests.test_cockpit_http_security import request_json, running_cockpit_server
+
+        with running_cockpit_server() as (host, port, _), patch.object(
+            cockpit_module, "hide_document_email_candidate", return_value={"ok": True},
+        ) as hide:
+            headers = {"Content-Type": "application/json", "Origin": f"http://{host}:{port}"}
+            route = "/api/documents/intake-email-hide"
+            key = "1234567890abcdef"
+            _, data, _ = request_json(
+                host, port, "POST", route, body=json.dumps({"item_id": key, "action": "trash_requested"}),
+                headers=headers,
             )
-
-            result = email_processing_pending_work_items(path=path)
-
-        self.assertEqual(result["count"], 1)
-        item = result["items"][0]
-        self.assertEqual(item["category"], "faktury/e-shopy")
-        self.assertEqual(item["original_category"], "úřady/daně")
-        self.assertNotIn({"id": "tax_office", "label": "Finanční správa"}, item["batch_groups"])
-        self.assertIn({"id": "invoice_over_2000", "label": "Faktury nad 2000 Kč"}, item["batch_groups"])
-
-    def test_email_processing_batch_groups_detects_reusable_blocks(self) -> None:
-        tax_groups = email_processing_batch_groups(
-            {
-                "category": "úřady/daně",
-                "sender": "Finanční správa ČR <daneelektronicky@fs.gov.cz>",
-                "subject": "Informace pro placení daně",
-                "pdf_attachment_count": 1,
-            }
-        )
-        vak_groups = email_processing_batch_groups(
-            {
-                "category": "faktury/e-shopy",
-                "sender": "vakmb <obchodni@vakmb.cz>",
-                "subject": "Faktura VS 123",
-                "worklist_tags": ["true_vak"],
-                "pdf_attachment_count": 1,
-            }
-        )
-        invoice_groups = email_processing_batch_groups(
-            {
-                "category": "faktury/e-shopy",
-                "subject": "Faktura",
-                "worklist_tags": ["invoice_over_2000"],
-                "amount_scan": {"max_amount_czk": 2500},
-                "pdf_attachment_count": 1,
-            }
-        )
-
-        self.assertIn({"id": "tax_office", "label": "Finanční správa"}, tax_groups)
-        self.assertIn({"id": "vak", "label": "VAK"}, vak_groups)
-        self.assertIn({"id": "invoice_over_2000", "label": "Faktury nad 2000 Kč"}, invoice_groups)
-
-    def test_process_email_work_queue_batch_archives_email_and_imports_pdf_attachment(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            root = Path(temp_dir)
-            decisions_path = root / "decisions.json"
-            archive_dir = root / "email_archive"
-            documents_dir = root / "documents"
-            actions_path = root / "work_queue_actions.jsonl"
-            activity_state_path = root / "activity_state.json"
-            raw_message = _raw_email_with_pdf_attachment()
-            provider = _FakeArchiveProvider(
-                EmailArchiveSource(
-                    uid="14157",
-                    date="Mon, 1 Jun 2026 10:00:00 +0200",
-                    sender="Sender <sender@example.com>",
-                    subject="Faktura za služby",
-                    body_text="Dobrý den, v příloze posíláme fakturu.",
-                    attachments=(
-                        EmailAttachmentMeta(
-                            filename="faktura.pdf",
-                            content_type="application/pdf",
-                            size_bytes=62,
-                            part_id="2",
-                            content_id="",
-                            disposition="attachment",
-                        ),
-                    ),
-                    original_eml=raw_message,
-                    provider="icloud",
-                    mailbox="INBOX",
-                )
+            self.assertFalse(data["ok"])
+            hide.assert_not_called()
+            status, data, _ = request_json(
+                host, port, "POST", route, body=json.dumps({"item_id": key}), headers=headers,
             )
-            save_email_processing_decision(
-                item_id="process-1",
-                action="process",
-                item={"id": "process-1", "provider": "iCloud", "folder": "INBOX", "uid": "14157"},
-                path=decisions_path,
-            )
-
-            result = process_email_work_queue_batch(
-                items=[
-                    {
-                        "id": "process-1",
-                        "provider": "iCloud",
-                        "folder": "INBOX",
-                        "uid": "14157",
-                        "category": "faktury/e-shopy",
-                        "queueDecision": "save",
-                        "saveAttachments": ["2"],
-                    }
-                ],
-                archive_directory=archive_dir,
-                documents_dir=documents_dir,
-                decisions_path=decisions_path,
-                actions_path=actions_path,
-                activity_state_path=activity_state_path,
-                icloud_provider_factory=lambda: provider,
-            )
-
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["summary"]["saved"], 1)
-            self.assertEqual(result["summary"]["attachments_imported"], 1)
-            self.assertTrue((archive_dir / "email-14157-faktura-za-sluzby" / "metadata.json").exists())
-            self.assertEqual(read_email_processing_decisions(decisions_path), {})
-            docs = self.read_jsonl(documents_dir / "index" / "documents_index.jsonl")
-            text_rows = self.read_jsonl(documents_dir / "index" / "text_index.jsonl")
-            self.assertEqual(len(docs), 1)
-            self.assertEqual(docs[0]["document_type"], "email-attachment-pdf")
-            self.assertEqual(docs[0]["reading_status"], "needs_review")
-            self.assertIn("faktura.pdf", docs[0]["original_filename"])
-            self.assertEqual(result["items"][0]["attachments"][0]["document_id"], docs[0]["document_id"])
-            self.assertEqual(result["items"][0]["attachments"][0]["document_ref"], document_reference(docs[0]["document_id"]))
-            manifest = json.loads((documents_dir / "vault" / "other" / docs[0]["document_id"] / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["reading_status"], "needs_review")
-            self.assertEqual(len(text_rows), 1)
-            self.assertTrue(actions_path.exists())
-            self.assertTrue(activity_state_path.exists())
-
-    def test_process_email_work_queue_batch_imports_selected_pdf_and_image_attachments(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            root = Path(temp_dir)
-            archive_dir = root / "archive"
-            documents_dir = root / "documents"
-            decisions_path = root / "decisions.json"
-            actions_path = root / "actions.jsonl"
-            activity_state_path = root / "activity.json"
-            raw_message = _raw_email_with_pdf_and_jpeg_attachments()
-            provider = _FakeArchiveProvider(
-                EmailArchiveSource(
-                    uid="14482",
-                    date="Tue, 16 Jun 2026 11:02:29 +0000",
-                    sender="Sender <sender@example.com>",
-                    subject="Faktura FAK_226210588",
-                    body_text="Dobrý den, v příloze je faktura a fotografie.",
-                    attachments=(
-                        EmailAttachmentMeta(
-                            filename="FAK_226210588.pdf",
-                            content_type="application/octet-stream",
-                            size_bytes=62,
-                            part_id="2",
-                            content_id="",
-                            disposition="attachment",
-                        ),
-                        EmailAttachmentMeta(
-                            filename="SL_Falta1.jpeg",
-                            content_type="application/octet-stream",
-                            size_bytes=16,
-                            part_id="3",
-                            content_id="",
-                            disposition="attachment",
-                        ),
-                    ),
-                    original_eml=raw_message,
-                    provider="icloud",
-                    mailbox="INBOX",
-                )
-            )
-            save_email_processing_decision(
-                item_id="process-14482",
-                action="process",
-                item={"id": "process-14482", "provider": "iCloud", "folder": "INBOX", "uid": "14482"},
-                path=decisions_path,
-            )
-
-            result = process_email_work_queue_batch(
-                items=[
-                    {
-                        "id": "process-14482",
-                        "provider": "iCloud",
-                        "folder": "INBOX",
-                        "uid": "14482",
-                        "category": "faktury/e-shopy",
-                        "queueDecision": "save",
-                        "saveAttachments": ["2", "3"],
-                        "attachment_metadata": [
-                            {"part_id": "2", "filename": "FAK_226210588.pdf"},
-                            {"part_id": "3", "filename": "SL_Falta1.jpeg"},
-                        ],
-                    }
-                ],
-                archive_directory=archive_dir,
-                documents_dir=documents_dir,
-                decisions_path=decisions_path,
-                actions_path=actions_path,
-                activity_state_path=activity_state_path,
-                icloud_provider_factory=lambda: provider,
-            )
-
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["summary"]["saved"], 1)
-            self.assertEqual(result["summary"]["errors"], 0)
-            self.assertEqual(result["summary"]["attachments_imported"], 2)
-            self.assertEqual(result["items"][0]["attachments_imported"], 2)
-            self.assertEqual(read_email_processing_decisions(decisions_path), {})
-            docs = self.read_jsonl(documents_dir / "index" / "documents_index.jsonl")
-            self.assertEqual([doc["document_type"] for doc in docs], ["email-attachment-pdf", "email-attachment-image"])
-            self.assertEqual(docs[1]["reading_status"], "needs_review")
-
-    def test_preview_email_work_queue_attachment_opens_temp_pdf_without_vault_import(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            root = Path(temp_dir)
-            preview_dir = root / "preview"
-            raw_message = _raw_email_with_pdf_attachment()
-            provider = _FakeArchiveProvider(
-                EmailArchiveSource(
-                    uid="14157",
-                    date="Mon, 1 Jun 2026 10:00:00 +0200",
-                    sender="Sender <sender@example.com>",
-                    subject="Faktura za služby",
-                    body_text="Dobrý den, v příloze posíláme fakturu.",
-                    attachments=(
-                        EmailAttachmentMeta(
-                            filename="faktura.pdf",
-                            content_type="application/pdf",
-                            size_bytes=62,
-                            part_id="2",
-                            content_id="",
-                            disposition="attachment",
-                        ),
-                    ),
-                    original_eml=raw_message,
-                    provider="icloud",
-                    mailbox="INBOX",
-                )
-            )
-            commands: list[list[str]] = []
-
-            result = preview_email_work_queue_attachment_action(
-                provider="iCloud",
-                folder="INBOX",
-                uid="14157",
-                part_id="2",
-                preview_dir=preview_dir,
-                opener=lambda command: commands.append(command),
-                icloud_provider_factory=lambda: provider,
-            )
-
-            self.assertTrue(result["ok"])
-            self.assertIn("dočasný náhled", result["message"])
-            self.assertEqual(commands[0][0], "/usr/bin/open")
-            self.assertTrue(Path(commands[0][1]).exists())
-            self.assertTrue(str(Path(commands[0][1])).startswith(str(preview_dir)))
-            self.assertFalse((root / "documents" / "index" / "documents_index.jsonl").exists())
-
-    def test_preview_email_work_queue_attachment_matches_header_part_id_by_filename(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            preview_dir = Path(temp_dir) / "preview"
-            provider = _FakeArchiveProvider(
-                EmailArchiveSource(
-                    uid="14482",
-                    date="Tue, 16 Jun 2026 11:02:29 +0000",
-                    sender="Sender <sender@example.com>",
-                    subject="Faktura FAK_226210588",
-                    body_text="Dobrý den, v příloze je faktura.",
-                    attachments=(
-                        EmailAttachmentMeta(
-                            filename="FAK_226210588.pdf",
-                            content_type="application/pdf",
-                            size_bytes=62,
-                            part_id="2",
-                            content_id="",
-                            disposition="attachment",
-                        ),
-                    ),
-                    original_eml=_raw_email_with_pdf_attachment(filename="FAK_226210588.pdf"),
-                    provider="icloud",
-                    mailbox="INBOX",
-                )
-            )
-            commands: list[list[str]] = []
-
-            result = preview_email_work_queue_attachment_action(
-                provider="iCloud",
-                folder="INBOX",
-                uid="14482",
-                part_id="1.2",
-                filename="FAK_226210588.pdf",
-                preview_dir=preview_dir,
-                opener=lambda command: commands.append(command),
-                icloud_provider_factory=lambda: provider,
-            )
-
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["filename"], "FAK_226210588.pdf")
-            self.assertTrue(Path(commands[0][1]).exists())
-
-    def test_preview_email_work_queue_attachment_opens_octet_stream_jpeg_by_filename(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            preview_dir = Path(temp_dir) / "preview"
-            provider = _FakeArchiveProvider(
-                EmailArchiveSource(
-                    uid="14482",
-                    date="Tue, 16 Jun 2026 11:02:29 +0000",
-                    sender="Sender <sender@example.com>",
-                    subject="Faktura FAK_226210588",
-                    body_text="Dobrý den, v příloze je faktura a fotografie.",
-                    attachments=(
-                        EmailAttachmentMeta(
-                            filename="SL_Falta1.jpeg",
-                            content_type="application/octet-stream",
-                            size_bytes=16,
-                            part_id="3",
-                            content_id="",
-                            disposition="attachment",
-                        ),
-                    ),
-                    original_eml=_raw_email_with_attachment(
-                        filename="SL_Falta1.jpeg",
-                        content_type="application/octet-stream",
-                        payload=b"\xff\xd8\xff\xe0jpeg-preview\xff\xd9",
-                    ),
-                    provider="icloud",
-                    mailbox="INBOX",
-                )
-            )
-            commands: list[list[str]] = []
-
-            result = preview_email_work_queue_attachment_action(
-                provider="iCloud",
-                folder="INBOX",
-                uid="14482",
-                part_id="1.3",
-                filename="SL_Falta1.jpeg",
-                preview_dir=preview_dir,
-                opener=lambda command: commands.append(command),
-                icloud_provider_factory=lambda: provider,
-            )
-
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["filename"], "SL_Falta1.jpeg")
-            self.assertTrue(Path(commands[0][1]).exists())
-
-    def test_process_email_work_queue_batch_skip_clears_decision_without_provider_call(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            path = Path(temp_dir) / "decisions.json"
-            save_email_processing_decision(
-                item_id="skip-1",
-                action="process",
-                item={"id": "skip-1", "provider": "iCloud", "folder": "INBOX", "uid": "14157"},
-                path=path,
-            )
-
-            result = process_email_work_queue_batch(
-                items=[
-                    {
-                        "id": "skip-1",
-                        "provider": "iCloud",
-                        "folder": "INBOX",
-                        "uid": "14157",
-                        "queueDecision": "skip",
-                    }
-                ],
-                archive_directory=Path(temp_dir) / "archive",
-                documents_dir=Path(temp_dir) / "documents",
-                decisions_path=path,
-                actions_path=Path(temp_dir) / "actions.jsonl",
-                activity_state_path=Path(temp_dir) / "activity.json",
-            )
-
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["summary"]["skipped"], 1)
-            self.assertEqual(read_email_processing_decisions(path), {})
-
-    def test_process_email_work_queue_batch_trash_requires_exact_confirmation(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            provider = _FakeArchiveProvider(_archive_source_without_attachment())
-
-            result = process_email_work_queue_batch(
-                items=[
-                    {
-                        "id": "trash-1",
-                        "provider": "iCloud",
-                        "folder": "INBOX",
-                        "uid": "14157",
-                        "queueDecision": "trash_requested",
-                    }
-                ],
-                archive_directory=Path(temp_dir) / "archive",
-                documents_dir=Path(temp_dir) / "documents",
-                decisions_path=Path(temp_dir) / "decisions.json",
-                actions_path=Path(temp_dir) / "actions.jsonl",
-                activity_state_path=Path(temp_dir) / "activity.json",
-                icloud_provider_factory=lambda: provider,
-            )
-
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["summary"]["trash_pending"], 1)
-            self.assertFalse(provider.trash_calls)
-            self.assertIn("Potvrzuji, přesuň 1 e-mail označený ke smazání do koše.", result["items"][0]["required_confirmation"])
-
-    def test_process_email_work_queue_batch_confirmed_trash_uses_provider_move(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            provider = _FakeArchiveProvider(_archive_source_without_attachment())
-
-            result = process_email_work_queue_batch(
-                items=[
-                    {
-                        "id": "trash-1",
-                        "provider": "iCloud",
-                        "folder": "INBOX",
-                        "uid": "14157",
-                        "queueDecision": "trash_requested",
-                    }
-                ],
-                trash_confirmation_text="Potvrzuji, přesuň e-mail UID 14157 do koše.",
-                archive_directory=Path(temp_dir) / "archive",
-                documents_dir=Path(temp_dir) / "documents",
-                decisions_path=Path(temp_dir) / "decisions.json",
-                actions_path=Path(temp_dir) / "actions.jsonl",
-                activity_state_path=Path(temp_dir) / "activity.json",
-                icloud_provider_factory=lambda: provider,
-            )
-
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["summary"]["trashed"], 1)
-            self.assertEqual(provider.trash_calls, [{"uid": "14157", "folder": "INBOX"}])
-            self.assertEqual(result["items"][0]["trash_folder"], "Deleted Messages")
-            self.assertEqual(result["items"][0]["trash_uid"], "914157")
-            self.assertEqual(result["items"][0]["message_id"], "<14157@example.com>")
-            action = json.loads((Path(temp_dir) / "actions.jsonl").read_text(encoding="utf-8").splitlines()[-1])
-            self.assertEqual(action["items"][0]["trash_folder"], "Deleted Messages")
-            self.assertEqual(action["items"][0]["trash_uid"], "914157")
-            self.assertEqual(action["items"][0]["message_id"], "<14157@example.com>")
-
-    def test_email_pending_purge_status_recovers_without_message_content(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            path = Path(temp_dir) / "actions.jsonl"
-            path.write_text(
-                json.dumps({
-                    "action": "process_email_work_queue_batch",
-                    "items": [{
-                        "item_id": "trash-1",
-                        "provider": "iCloud",
-                        "trash_folder": "Deleted Messages",
-                        "trash_uid": "914157",
-                        "message_id": "<14157@example.com>",
-                        "status": "trashed",
-                        "subject": "Private subject",
-                    }],
-                }) + "\n",
-                encoding="utf-8",
-            )
-
-            result = email_processing_pending_purge_items(path)
-
-            self.assertEqual(result["count"], 1)
-            self.assertNotIn("subject", result["items"][0])
-
-    def test_email_work_queue_can_reopen_durable_purge_candidates(self) -> None:
-        self.assertIn('fetch("/api/email-processing/pending-purge")', EMAIL_PROCESSING_HTML)
-        self.assertIn("initialPermanentDeleteItems = []", EMAIL_PROCESSING_HTML)
-        self.assertIn("Otevřít koš (", EMAIL_PROCESSING_HTML)
-
-    def test_email_windows_have_explicit_safe_return_navigation(self) -> None:
-        self.assertIn("← Zpět do Cockpitu", EMAIL_PROCESSING_HTML)
-        self.assertIn('id="backToEmailsBtn"', EMAIL_PROCESSING_HTML)
-        self.assertIn('id="backToCockpitBtn"', EMAIL_PROCESSING_HTML)
-        self.assertIn('queue.location.href = "/email-processing/"', EMAIL_PROCESSING_HTML)
-        self.assertIn('queue.location.href = "/"', EMAIL_PROCESSING_HTML)
-        self.assertIn("if (!window.closed) window.location.href = cockpitUrl", EMAIL_PROCESSING_HTML)
-
-    def test_process_email_work_queue_batch_confirmed_bulk_trash_uses_one_confirmation(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            provider = _FakeArchiveProvider(_archive_source_without_attachment())
-
-            result = process_email_work_queue_batch(
-                items=[
-                    {
-                        "id": "trash-1",
-                        "provider": "iCloud",
-                        "folder": "INBOX",
-                        "uid": "14157",
-                        "queueDecision": "trash_requested",
-                    },
-                    {
-                        "id": "trash-2",
-                        "provider": "iCloud",
-                        "folder": "INBOX",
-                        "uid": "14158",
-                        "queueDecision": "trash_requested",
-                    },
-                ],
-                trash_confirmation_text="Potvrzuji, přesuň 2 e-maily označené ke smazání do koše.",
-                archive_directory=Path(temp_dir) / "archive",
-                documents_dir=Path(temp_dir) / "documents",
-                decisions_path=Path(temp_dir) / "decisions.json",
-                actions_path=Path(temp_dir) / "actions.jsonl",
-                activity_state_path=Path(temp_dir) / "activity.json",
-                icloud_provider_factory=lambda: provider,
-            )
-
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["summary"]["trashed"], 2)
-            self.assertEqual(
-                provider.trash_calls,
-                [
-                    {"uid": "14157", "folder": "INBOX"},
-                    {"uid": "14158", "folder": "INBOX"},
-                ],
-            )
-
-    def test_process_email_work_queue_purge_trash_requires_confirmation(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            provider = _FakeArchiveProvider(_archive_source_without_attachment())
-
-            result = process_email_work_queue_purge_trash_batch(
-                items=[
-                    {
-                        "id": "trash-1",
-                        "provider": "iCloud",
-                        "uid": "14157",
-                        "trash_folder": "Deleted Messages",
-                        "trash_uid": "914157",
-                    }
-                ],
-                actions_path=Path(temp_dir) / "actions.jsonl",
-                icloud_provider_factory=lambda: provider,
-            )
-
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["summary"]["purge_pending"], 1)
-            self.assertFalse(provider.purge_calls)
-            self.assertEqual(result["required_confirmation"], "Potvrzuji, trvale smaž 1 e-mail z koše.")
-            self.assertIn("čeká na přesné potvrzení", result["message"])
-            self.assertEqual(result["items"][0]["required_confirmation"], result["required_confirmation"])
-
-    def test_process_email_work_queue_purge_trash_rejects_boolean_without_exact_phrase(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            provider = _FakeArchiveProvider(_archive_source_without_attachment())
-
-            result = process_email_work_queue_purge_trash_batch(
-                items=[
-                    {
-                        "id": "trash-1",
-                        "provider": "iCloud",
-                        "uid": "14157",
-                        "trash_folder": "Deleted Messages",
-                        "trash_uid": "914157",
-                    }
-                ],
-                confirmed=True,
-                actions_path=Path(temp_dir) / "actions.jsonl",
-                icloud_provider_factory=lambda: provider,
-            )
-
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["summary"]["purge_pending"], 1)
-            self.assertFalse(provider.purge_calls)
-            self.assertEqual(result["required_confirmation"], "Potvrzuji, trvale smaž 1 e-mail z koše.")
-
-    def test_process_email_work_queue_purge_trash_confirmation_phrase_handles_counts(self) -> None:
-        self.assertEqual(purge_trash_confirmation_phrase(1), "Potvrzuji, trvale smaž 1 e-mail z koše.")
-        self.assertEqual(purge_trash_confirmation_phrase(2), "Potvrzuji, trvale smaž 2 e-maily z koše.")
-        self.assertEqual(purge_trash_confirmation_phrase(5), "Potvrzuji, trvale smaž 5 e-mailů z koše.")
-
-    def test_process_email_work_queue_purge_trash_confirmed_uses_provider_expunge(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            provider = _FakeArchiveProvider(_archive_source_without_attachment())
-
-            result = process_email_work_queue_purge_trash_batch(
-                items=[
-                    {
-                        "id": "trash-1",
-                        "provider": "iCloud",
-                        "uid": "14157",
-                        "trash_folder": "Deleted Messages",
-                        "trash_uid": "914157",
-                        "message_id": "<14157@example.com>",
-                    }
-                ],
-                confirmed=True,
-                confirmation_text="Potvrzuji, trvale smaž 1 e-mail z koše.",
-                actions_path=Path(temp_dir) / "actions.jsonl",
-                icloud_provider_factory=lambda: provider,
-            )
-
-            self.assertTrue(result["ok"])
-            self.assertEqual(result["summary"]["purged"], 1)
-            self.assertEqual(
-                provider.purge_calls,
-                [
-                    {
-                        "trash_uid": "914157",
-                        "message_id": "<14157@example.com>",
-                        "trash_folder": "Deleted Messages",
-                    }
-                ],
-            )
-
-    def test_email_processing_html_contains_readonly_overview_controls(self) -> None:
-        self.assertIn("E-maily", EMAIL_PROCESSING_HTML)
-        self.assertIn("/api/email-processing/overview", EMAIL_PROCESSING_HTML)
-        self.assertIn("/api/email-processing/pending-work", EMAIL_PROCESSING_HTML)
-        self.assertIn("/api/email-processing/decision", EMAIL_PROCESSING_HTML)
-        self.assertIn("/api/email-processing/new-headers", EMAIL_PROCESSING_HTML)
-        self.assertIn("/api/email-processing/read-message", EMAIL_PROCESSING_HTML)
-        self.assertIn("/api/email-processing/process-batch", EMAIL_PROCESSING_HTML)
-        self.assertIn("/api/email-processing/purge-trash", EMAIL_PROCESSING_HTML)
-        self.assertIn("trashBatchBtn", EMAIL_PROCESSING_HTML)
-        self.assertIn("purgeTrashBtn", EMAIL_PROCESSING_HTML)
-        self.assertIn("Emaily určené ke smazání smazat", EMAIL_PROCESSING_HTML)
-        self.assertIn("Trvale smazat e-maily v koši", EMAIL_PROCESSING_HTML)
-        self.assertIn("confirmed: true", EMAIL_PROCESSING_HTML)
-        self.assertIn("confirmation_text: typed", EMAIL_PROCESSING_HTML)
-        self.assertIn("opiš přesně potvrzovací větu", EMAIL_PROCESSING_HTML)
-        self.assertIn("read-only", EMAIL_PROCESSING_HTML)
-        self.assertIn("Obnovit nové", EMAIL_PROCESSING_HTML)
-        self.assertIn('id="refreshBtn" disabled', EMAIL_PROCESSING_HTML)
-        self.assertIn("Nejdřív použij Načti emaily", EMAIL_PROCESSING_HTML)
-        self.assertIn("updateRefreshButtonState", EMAIL_PROCESSING_HTML)
-        self.assertIn("Načti emaily", EMAIL_PROCESSING_HTML)
-        self.assertIn("Načti rozpracované", EMAIL_PROCESSING_HTML)
-        self.assertIn("loadPendingWork", EMAIL_PROCESSING_HTML)
-        self.assertIn("Za posledních:", EMAIL_PROCESSING_HTML)
-        self.assertIn('id="emailDaysInput"', EMAIL_PROCESSING_HTML)
-        self.assertIn('min="1"', EMAIL_PROCESSING_HTML)
-        self.assertIn('max="14"', EMAIL_PROCESSING_HTML)
-        self.assertIn("Okno startuje prázdné", EMAIL_PROCESSING_HTML)
-        self.assertIn("Pracovní seznam je prázdný", EMAIL_PROCESSING_HTML)
-        self.assertIn("ve zvoleném rozsahu 1-14 dní", EMAIL_PROCESSING_HTML)
-        self.assertIn("loadNewHeaders({lastSevenDays: true})", EMAIL_PROCESSING_HTML)
-        self.assertIn("loadNewHeaders({newOnly: true})", EMAIL_PROCESSING_HTML)
-        self.assertIn("Zpracovat e-maily", EMAIL_PROCESSING_HTML)
-        self.assertIn("processEmailsBtn", EMAIL_PROCESSING_HTML)
-        self.assertIn("SamanthaEmailWorkQueue", EMAIL_PROCESSING_HTML)
-        self.assertIn("initializeWorkQueueWindow", EMAIL_PROCESSING_HTML)
-        self.assertIn("function returnToCockpit", EMAIL_PROCESSING_HTML)
-        self.assertIn("window.opener.focus", EMAIL_PROCESSING_HTML)
-        self.assertIn("window.close()", EMAIL_PROCESSING_HTML)
-        self.assertIn('cockpitBtn.addEventListener("click", returnToCockpit)', EMAIL_PROCESSING_HTML)
-        self.assertNotIn('cockpitBtn.addEventListener("click", () => {\\n      const cockpit = window.open("/", "SamanthaCockpit"', EMAIL_PROCESSING_HTML)
-        self.assertIn("Koš - čeká na potvrzení", EMAIL_PROCESSING_HTML)
-        self.assertIn("Detail se načte read-only", EMAIL_PROCESSING_HTML)
-        self.assertIn("Detail e-mailu", EMAIL_PROCESSING_HTML)
-        self.assertIn("detailLoaded", EMAIL_PROCESSING_HTML)
-        self.assertIn("Načítám celý e-mail read-only", EMAIL_PROCESSING_HTML)
-        self.assertIn("Detail načten z cache", EMAIL_PROCESSING_HTML)
-        self.assertIn("IMAP se znovu nevolal", EMAIL_PROCESSING_HTML)
-        self.assertIn("Uložit e-mail", EMAIL_PROCESSING_HTML)
-        self.assertIn("Neukládat", EMAIL_PROCESSING_HTML)
-        self.assertIn("Uložit</label>", EMAIL_PROCESSING_HTML)
-        self.assertIn("Jen náhled", EMAIL_PROCESSING_HTML)
-        self.assertIn(">Náhled</button>", EMAIL_PROCESSING_HTML)
-        self.assertIn("dočasnou kopii PDF nebo obrázku", EMAIL_PROCESSING_HTML)
-        self.assertIn("podporované PDF/obrázkové přílohy", EMAIL_PROCESSING_HTML)
-        self.assertIn("/api/email-processing/preview-attachment", EMAIL_PROCESSING_HTML)
-        self.assertIn("bindAttachmentPreviewButtons", EMAIL_PROCESSING_HTML)
-        self.assertIn("Právě uložené přílohy", EMAIL_PROCESSING_HTML)
-        self.assertIn("Otevřít uložené PDF", EMAIL_PROCESSING_HTML)
-        self.assertIn("/documents/read?document_id=", EMAIL_PROCESSING_HTML)
-        self.assertIn("collectImportedAttachments", EMAIL_PROCESSING_HTML)
-        self.assertIn("Zpracovat dávku", EMAIL_PROCESSING_HTML)
-        self.assertIn("hlavní seznam je vyprázdněný", EMAIL_PROCESSING_HTML)
-        self.assertIn("headersBusy", EMAIL_PROCESSING_HTML)
-        self.assertIn("Doplňuji chybějící hlavičky", EMAIL_PROCESSING_HTML)
-        self.assertIn("Zpracovat", EMAIL_PROCESSING_HTML)
-        self.assertIn("Ignorovat", EMAIL_PROCESSING_HTML)
-        self.assertIn("Koš", EMAIL_PROCESSING_HTML)
-        self.assertIn("faktury/e-shopy", EMAIL_PROCESSING_HTML)
-        self.assertIn("pojištění/smlouvy", EMAIL_PROCESSING_HTML)
-
-    def test_cockpit_html_contains_email_processing_controls(self) -> None:
-        self.assertIn("E-maily", COCKPIT_HTML)
-        self.assertIn("emailProcessingBtn", COCKPIT_HTML)
-        self.assertIn("emailHubModal", COCKPIT_HTML)
-        self.assertIn("emailWorkBtn", COCKPIT_HTML)
-        self.assertIn("emailArchiveBtn", COCKPIT_HTML)
-        self.assertIn("/email-processing/", COCKPIT_HTML)
-        self.assertIn("/email-archive/", COCKPIT_HTML)
-        self.assertIn("openEmailHub", COCKPIT_HTML)
-        self.assertIn("openEmailProcessing", COCKPIT_HTML)
-        self.assertIn("openEmailArchive", COCKPIT_HTML)
+            self.assertEqual(status, 200)
+            self.assertTrue(data["ok"])
+            hide.assert_called_once_with(item_id=key)
 
     def test_cockpit_navigation_groups_scandocu_under_documents(self) -> None:
         self.assertIn('id="documentsBtn">Dokumenty</button>', COCKPIT_HTML)
@@ -8604,115 +7714,6 @@ class _FakeMessageProvider:
     ) -> EmailMessage:
         self.calls.append({"uid": uid, "max_chars": max_chars, "folder": folder})
         return self._message
-
-
-class _FakeArchiveProvider:
-    def __init__(self, source: EmailArchiveSource) -> None:
-        self._source = source
-        self.archive_calls: list[dict[str, object]] = []
-        self.trash_calls: list[dict[str, object]] = []
-        self.purge_calls: list[dict[str, object]] = []
-        self.flag_calls: list[dict[str, object]] = []
-
-    def read_archive_source_by_uid(self, uid: str, max_chars: int = 50_000, folder: str = "INBOX") -> EmailArchiveSource:
-        self.archive_calls.append({"uid": uid, "max_chars": max_chars, "folder": folder})
-        return self._source
-
-    def move_message_to_trash(self, uid: str, folder: str = "INBOX") -> dict[str, str]:
-        self.trash_calls.append({"uid": uid, "folder": folder})
-        return {"trash_folder": "Deleted Messages", "trash_uid": f"9{uid}", "message_id": f"<{uid}@example.com>"}
-
-    def set_message_flagged(self, uid: str, folder: str = "INBOX", flagged: bool = True) -> bool:
-        self.flag_calls.append({"uid": uid, "folder": folder, "flagged": flagged})
-        return flagged
-
-    def permanently_delete_message_from_trash(
-        self,
-        *,
-        trash_uid: str = "",
-        message_id: str = "",
-        trash_folder: str = "",
-    ) -> None:
-        self.purge_calls.append({"trash_uid": trash_uid, "message_id": message_id, "trash_folder": trash_folder})
-
-
-def _archive_source_without_attachment() -> EmailArchiveSource:
-    return EmailArchiveSource(
-        uid="14157",
-        date="Mon, 1 Jun 2026 10:00:00 +0200",
-        sender="Sender <sender@example.com>",
-        subject="Faktura za služby",
-        body_text="Dobrý den.",
-        provider="icloud",
-        mailbox="INBOX",
-    )
-
-
-def _raw_email_with_pdf_attachment(filename: str = "faktura.pdf") -> bytes:
-    pdf_bytes = b"%PDF-1.4\n1 0 obj <<>> endobj\ntrailer <<>>\n%%EOF\n"
-    return _raw_email_with_attachment(
-        filename=filename,
-        content_type="application/pdf",
-        payload=pdf_bytes,
-        body=b"Dobry den, v priloze posilame fakturu.\r\n",
-    )
-
-
-def _raw_email_with_pdf_and_jpeg_attachments() -> bytes:
-    pdf_bytes = b"%PDF-1.4\n1 0 obj <<>> endobj\ntrailer <<>>\n%%EOF\n"
-    jpeg_bytes = b"\xff\xd8\xff\xe0jpeg-preview\xff\xd9"
-    return (
-        b"From: Sender <sender@example.com>\r\n"
-        b"Date: Tue, 16 Jun 2026 11:02:29 +0000\r\n"
-        b"Subject: Faktura FAK_226210588\r\n"
-        b"MIME-Version: 1.0\r\n"
-        b"Content-Type: multipart/mixed; boundary=\"outer\"\r\n"
-        b"\r\n"
-        b"--outer\r\n"
-        b"Content-Type: text/plain; charset=utf-8\r\n"
-        b"\r\n"
-        b"Dobry den, v priloze je faktura a fotografie.\r\n"
-        b"--outer\r\n"
-        b"Content-Type: application/octet-stream; name=\"FAK_226210588.pdf\"\r\n"
-        b"Content-Disposition: attachment; filename=\"FAK_226210588.pdf\"\r\n"
-        b"\r\n"
-        + pdf_bytes
-        + b"\r\n--outer\r\n"
-        b"Content-Type: application/octet-stream; name=\"SL_Falta1.jpeg\"\r\n"
-        b"Content-Disposition: attachment; filename=\"SL_Falta1.jpeg\"\r\n"
-        b"\r\n"
-        + jpeg_bytes
-        + b"\r\n--outer--\r\n"
-    )
-
-
-def _raw_email_with_attachment(
-    *,
-    filename: str,
-    content_type: str,
-    payload: bytes,
-    body: bytes = b"Dobry den, v priloze posilame soubor.\r\n",
-) -> bytes:
-    filename_bytes = filename.encode("utf-8")
-    content_type_bytes = content_type.encode("ascii")
-    return (
-        b"From: Sender <sender@example.com>\r\n"
-        b"Date: Mon, 1 Jun 2026 10:00:00 +0200\r\n"
-        b"Subject: Faktura za sluzby\r\n"
-        b"MIME-Version: 1.0\r\n"
-        b"Content-Type: multipart/mixed; boundary=\"outer\"\r\n"
-        b"\r\n"
-        b"--outer\r\n"
-        b"Content-Type: text/plain; charset=utf-8\r\n"
-        b"\r\n"
-        + body
-        + b"--outer\r\n"
-        b"Content-Type: " + content_type_bytes + b"; name=\"" + filename_bytes + b"\"\r\n"
-        b"Content-Disposition: attachment; filename=\"" + filename_bytes + b"\"\r\n"
-        b"\r\n"
-        + payload
-        + b"\r\n--outer--\r\n"
-    )
 
 
 if __name__ == "__main__":

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 import hashlib
-import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
@@ -43,6 +42,7 @@ def save_email_work_decision(
     action: str,
     item: Mapping[str, Any] | None = None,
     operation_id: str = "",
+    only_if_new: bool = False,
 ) -> RepositoryResult:
     repository = JsonWorkRepository(path, default={"decisions": {}})
     safe_item = copy.deepcopy(dict(item or {}))
@@ -53,6 +53,15 @@ def save_email_work_decision(
             raise WorkRepositoryError("Email decision repository has invalid decisions.")
         decisions = copy.deepcopy(raw_decisions)
         current = decisions.get(item_id)
+        if only_if_new and item_id in decisions:
+            # A stale scan must never replace a decision already made for this message.
+            if not isinstance(current, dict):
+                raise WorkRepositoryError("Invalid stored email decision.")
+            return RepositoryMutation(
+                document=document,
+                result={"item_id": item_id, "action": current.get("action", "")},
+                changed=False,
+            )
         if action:
             if (
                 isinstance(current, dict)
@@ -97,64 +106,3 @@ def save_email_work_decision(
 def _email_work_aggregate_ref(item_id: str) -> str:
     digest = hashlib.sha256(f"email-work-decision|{item_id}".encode("utf-8")).hexdigest()[:20]
     return f"emailwork-{digest}"
-
-
-def pending_email_purge_items(actions_path: Path) -> dict[str, Any]:
-    pending: dict[str, dict[str, str]] = {}
-    unrecoverable_ids: set[str] = set()
-    unreadable_rows = 0
-    if actions_path.exists():
-        for line in actions_path.read_text(encoding="utf-8").splitlines():
-            try:
-                record = json.loads(line)
-            except json.JSONDecodeError:
-                unreadable_rows += 1
-                continue
-            if not isinstance(record, dict):
-                continue
-            action = str(record.get("action", ""))
-            raw_items = record.get("items", [])
-            if not isinstance(raw_items, list):
-                continue
-            for raw_item in raw_items:
-                if not isinstance(raw_item, dict):
-                    continue
-                item_id = _bounded_text(raw_item.get("item_id"), 160)
-                if not item_id:
-                    continue
-                status = str(raw_item.get("status", ""))
-                if action == "purge_email_work_queue_trash_batch" and status == "purged":
-                    pending.pop(item_id, None)
-                    unrecoverable_ids.discard(item_id)
-                    continue
-                if action != "process_email_work_queue_batch" or status != "trashed":
-                    continue
-                provider = _bounded_text(raw_item.get("provider"), 80)
-                trash_uid = _bounded_text(raw_item.get("trash_uid"), 160)
-                message_id = _bounded_text(raw_item.get("message_id"), 300)
-                if not provider or (not trash_uid and not message_id):
-                    unrecoverable_ids.add(item_id)
-                    pending.pop(item_id, None)
-                    continue
-                pending[item_id] = {
-                    "id": item_id,
-                    "item_id": item_id,
-                    "provider": provider,
-                    "folder": _bounded_text(raw_item.get("folder"), 160),
-                    "uid": _bounded_text(raw_item.get("uid"), 160),
-                    "trash_folder": _bounded_text(raw_item.get("trash_folder"), 160),
-                    "trash_uid": trash_uid,
-                    "message_id": message_id,
-                }
-                unrecoverable_ids.discard(item_id)
-    return {
-        "ok": True,
-        "items": list(pending.values()),
-        "count": len(pending),
-        "unrecoverable_count": len(unrecoverable_ids),
-        "unreadable_rows": unreadable_rows,
-    }
-
-
-def _bounded_text(value: object, limit: int) -> str:
-    return " ".join(str(value or "").split())[:limit]

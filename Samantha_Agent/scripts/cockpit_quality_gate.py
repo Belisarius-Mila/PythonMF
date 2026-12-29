@@ -711,6 +711,7 @@ TEST_MODULES = (
     "tests.test_cockpit_email_agent",
     "tests.test_agent_reply",
     "tests.test_email_work_models",
+    "tests.test_email_vault_r2_flow",
     "tests.test_document_persistence",
     "tests.test_document_archive_browser",
     "tests.test_document_ai_metadata",

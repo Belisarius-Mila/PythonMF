@@ -37,7 +37,6 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Collection
 from datetime import date, datetime, timezone
-from email import message_from_bytes
 from email.utils import parsedate_to_datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
@@ -63,7 +62,6 @@ from app.cockpit_frontend import (
     COCKPIT_HTML,
     EMAIL_AGENT_HTML,
     EMAIL_ARCHIVE_HTML,
-    EMAIL_PROCESSING_HTML,
 )
 from app.cockpit_email_agent import (
     email_agent_overview, email_agent_dismiss_action, email_agent_edit_action, email_agent_archive_action,
@@ -273,7 +271,6 @@ from app.documents.vault import (
     DEFAULT_DOCUMENTS_DIR,
     DEFAULT_MOBILE_DOCUMENT_INBOX,
     PROJECT_ROOT,
-    apply_document_import_file,
     build_snippet,
     document_vault_status_summary,
     append_jsonl,
@@ -325,7 +322,6 @@ from app.github_urgent_reminders import sync_configured_github_urgent_reminders
 from app.urgent_reminders import DEFAULT_INDEX_PATH as URGENT_REMINDERS_INDEX_PATH
 from app.urgent_reminders import deliver_urgent_reminder
 from app.urgent_reminders import mark_urgent_reminder_done
-from app.email.activity_state import DEFAULT_EMAIL_ACTIVITY_STATE_PATH, record_email_archive_completed
 from app.email.archive_browser import (
     email_archive_ai_metadata_suggestion,
     email_archive_reference,
@@ -338,22 +334,18 @@ from app.email.archive_browser import (
     resolve_email_archive_incoming_file,
     vault_email_archive_attachments,
 )
-from app.email.archive_models import EmailArchiveSource
-from app.email.archive_service import DEFAULT_EMAIL_ARCHIVE_DIR, save_email_archive
+from app.email.archive_service import DEFAULT_EMAIL_ARCHIVE_DIR
 from app.email.config import EmailConfigError
 from app.email.icloud_provider import EmailProviderError, ICloudReadOnlyEmailProvider
 from app.email.models import EmailAttachmentMeta, EmailHeader, EmailMessage
 from app.email.redaction import redact_email_addresses
 from app.email.seznam_provider import SeznamEmailProviderError, SeznamReadOnlyEmailProvider
 from app.email.work_repository import (
-    pending_email_purge_items,
     read_email_work_decisions,
     save_email_work_decision as repository_save_email_work_decision,
 )
 from app.email.work_models import (
     classify_email_processing_category,
-    email_processing_batch_groups,
-    email_processing_is_inbound_work_folder,
     email_processing_item_id,
     email_processing_item_lookup_keys,
     email_processing_legacy_item_id,
@@ -412,7 +404,6 @@ EMAIL_SESSION_HANDOFF_DIR = PROJECT_ROOT / "data" / "private" / "email_session_h
 LOCAL_SEZNAM_EMAIL_DIR = PROJECT_ROOT / "data" / "private" / "email_seznam"
 EMAIL_PROCESSING_DECISIONS_FILE = EMAIL_SESSION_HANDOFF_DIR / "email_processing_decisions.json"
 EMAIL_WORK_QUEUE_ACTIONS_FILE = EMAIL_SESSION_HANDOFF_DIR / "email_work_queue_actions.jsonl"
-EMAIL_ATTACHMENT_PREVIEW_DIR = Path("/private/tmp/samantha_email_attachment_preview")
 DOCUMENT_PRINT_PRINTER_LABEL = "HP LaserJet M110w (1CA1A9)"
 DOCUMENT_PRINT_PREFERRED_CUPS_QUEUE = "HP_LaserJet_M110w__1CA1A9__20240926171754"
 DOCUMENT_PRINT_REQUIRED_WIFI = "Telekom-865692"
@@ -3588,16 +3579,6 @@ def empty_projects_summary() -> dict[str, Any]:
     }
 
 
-EMAIL_PROCESSING_CATEGORY_TITLES = {
-    "Faktury / e-shopy": "faktury/e-shopy",
-    "Pojisteni / smlouvy": "pojištění/smlouvy",
-    "Pojištění / smlouvy": "pojištění/smlouvy",
-    "Urady / dane": "úřady/daně",
-    "Úřady / daně": "úřady/daně",
-    "Ostatni kandidati": "ostatní",
-    "Ostatní kandidáti": "ostatní",
-}
-EMAIL_PROCESSING_ACTIONS = {"process", "ignore", "trash_requested", ""}
 DOCUMENT_INTAKE_LARGE_PDF_BYTES = 150_000
 DOCUMENT_INTAKE_EMAIL_POSITIVE_TERMS = (
     "smlouv",
@@ -3884,237 +3865,20 @@ def document_intake_email_candidate_filter(item: dict[str, Any]) -> dict[str, An
     }
 
 
-def parse_email_processing_items(text: str) -> list[dict[str, Any]]:
-    items: list[dict[str, Any]] = []
-    category = ""
-    current: dict[str, Any] | None = None
-
-    def finish_current() -> None:
-        nonlocal current
-        if not current:
-            return
-        current["id"] = email_processing_item_id(
-            str(current.get("category", "")),
-            str(current.get("provider", "")),
-            str(current.get("folder", "")),
-            str(current.get("uid", "")),
-            str(current.get("date", "")),
-            str(current.get("subject", "")),
-        )
-        current["legacy_id"] = email_processing_legacy_item_id(
-            str(current.get("category", "")),
-            str(current.get("provider", "")),
-            str(current.get("folder", "")),
-            str(current.get("uid", "")),
-            str(current.get("date", "")),
-            str(current.get("subject", "")),
-        )
-        items.append(current)
-        current = None
-
-    for line in text.splitlines():
-        section = re.match(r"^##\s+(.+?)\s*$", line)
-        if section:
-            finish_current()
-            category = EMAIL_PROCESSING_CATEGORY_TITLES.get(section.group(1).strip(), "")
-            continue
-        if not category:
-            continue
-
-        numbered = re.match(r"^\d+\.\s+(.+?)\s+/\s+(.+?)\s+/\s+UID\s+([^/]+?)\s+/\s+([0-9]{4}-[0-9]{2}-[0-9]{2})\s*$", line)
-        if numbered:
-            finish_current()
-            current = {
-                "category": category,
-                "provider": numbered.group(1).strip(),
-                "folder": numbered.group(2).strip(),
-                "uid": numbered.group(3).strip(),
-                "date": numbered.group(4).strip(),
-                "subject": "",
-                "reason": "",
-            }
-            continue
-
-        bullet = re.match(r"^-\s+(.+?)\s+UID\s+([^:]+):\s*(.+?)\s*$", line)
-        if bullet:
-            finish_current()
-            subject = bullet.group(3).strip()
-            current = {
-                "category": category,
-                "provider": bullet.group(1).strip(),
-                "folder": "",
-                "uid": bullet.group(2).strip(),
-                "date": "",
-                "subject": subject,
-                "reason": subject,
-            }
-            finish_current()
-            continue
-
-        if not current:
-            continue
-        subject = re.match(r"^\s*-\s+Predmet:\s*(.+?)\s*$", line)
-        if subject:
-            current["subject"] = subject.group(1).strip()
-            continue
-        reason = re.match(r"^\s*-\s+Duvod:\s*(.+?)\s*$", line)
-        if reason:
-            current["reason"] = reason.group(1).strip()
-            continue
-
-    finish_current()
-    return items
-
-
 def read_email_processing_decisions(path: Path = EMAIL_PROCESSING_DECISIONS_FILE) -> dict[str, dict[str, Any]]:
     return read_email_work_decisions(path)
 
 
-def set_email_processing_done_flag(
-    *,
-    provider: str,
-    folder: str,
-    uid: str,
-    done: bool,
-    seznam_provider_factory: Callable[[], object] | None = None,
+def hide_document_email_candidate(
+    *, item_id: str, path: Path = EMAIL_PROCESSING_DECISIONS_FILE,
 ) -> dict[str, Any]:
-    safe_provider = safe_text(provider).strip().casefold()
-    safe_folder = safe_text(folder).strip() or "INBOX"
-    safe_uid = safe_text(uid).strip()
-    if safe_provider != "seznam":
-        return {
-            "ok": False,
-            "flagged": False,
-            "message": "Příznak Hotovo je v této fázi povolený pouze pro Seznam.",
-        }
-    if not safe_uid:
-        return {"ok": False, "flagged": False, "message": "Chybí UID e-mailu."}
-    try:
-        client = (seznam_provider_factory or SeznamReadOnlyEmailProvider)()
-        set_flagged = getattr(client, "set_message_flagged", None)
-        if not callable(set_flagged):
-            return {
-                "ok": False,
-                "flagged": False,
-                "message": "Seznam provider neumí příznak Hotovo bezpečně nastavit.",
-            }
-        flagged = bool(set_flagged(uid=safe_uid, folder=safe_folder, flagged=bool(done)))
-    except (EmailConfigError, SeznamEmailProviderError) as exc:
-        return {"ok": False, "flagged": False, "message": str(exc)}
-    if flagged != bool(done):
-        return {
-            "ok": False,
-            "flagged": flagged,
-            "message": "Server nepotvrdil požadovaný stav příznaku.",
-        }
-    return {
-        "ok": True,
-        "flagged": flagged,
-        "message": "E-mail je na Seznamu označený příznakem Hotovo."
-        if flagged
-        else "Příznak Hotovo byl na Seznamu zrušen.",
-    }
-
-
-def save_email_processing_decision(
-    *,
-    item_id: str,
-    action: str,
-    item: dict[str, Any] | None = None,
-    path: Path = EMAIL_PROCESSING_DECISIONS_FILE,
-    operation_id: str = "",
-) -> dict[str, Any]:
-    item_id = item_id.strip()
-    action = action.strip()
-    if not item_id:
-        return {"ok": False, "message": "Chybí ID e-mailu."}
-    if action not in EMAIL_PROCESSING_ACTIONS:
-        return {"ok": False, "message": "Neznámá akce."}
-
-    repository_result = repository_save_email_work_decision(
-        path=path,
-        item_id=item_id,
-        action=action,
-        item=item if isinstance(item, dict) else {},
-        operation_id=operation_id,
+    """Hide only this scan candidate. The original message stays in its mailbox."""
+    if not isinstance(item_id, str) or not re.fullmatch(r"[a-f0-9]{16}", item_id):
+        return {"ok": False, "message": "Neplatné ID e-mailu."}
+    saved = repository_save_email_work_decision(
+        path=path, item_id=item_id, action="ignore", item={"id": item_id}, only_if_new=True,
     )
-    resolved_action = str(repository_result.result.get("action", action))
-    resolved_item_id = str(repository_result.result.get("item_id", item_id))
-    label = {
-        "process": "označeno ke zpracování",
-        "ignore": "označeno k ignorování",
-        "trash_requested": "označeno ke smazání po potvrzení",
-        "": "rozhodnutí zrušeno",
-    }[resolved_action]
-    return {
-        "ok": True,
-        "message": label,
-        "item_id": resolved_item_id,
-        "action": resolved_action,
-        "changed": repository_result.changed,
-        "idempotent_replay": repository_result.idempotent_replay,
-    }
-
-
-def email_processing_pending_work_items(
-    path: Path = EMAIL_PROCESSING_DECISIONS_FILE,
-) -> dict[str, Any]:
-    decisions = read_email_processing_decisions(path)
-    items: list[dict[str, Any]] = []
-    skipped_outbound_count = 0
-    skipped_library_export_count = 0
-    for item_id, decision in decisions.items():
-        action = str(decision.get("action", ""))
-        if action not in {"process", "trash_requested"}:
-            continue
-        raw_item = decision.get("item", {})
-        if not isinstance(raw_item, dict):
-            continue
-        item = dict(raw_item)
-        if not email_processing_is_inbound_work_folder(str(item.get("folder", ""))):
-            skipped_outbound_count += 1
-            continue
-        if email_processing_item_is_library_export(item):
-            skipped_library_export_count += 1
-            continue
-        normalized_category = classify_email_processing_category(
-            str(item.get("subject", "")),
-            str(item.get("sender", "")),
-        )
-        if normalized_category != "ostatní" and normalized_category != str(item.get("category", "")):
-            item["original_category"] = str(item.get("category", ""))
-            item["category"] = normalized_category
-        item["id"] = str(item.get("id") or item_id)
-        item["action"] = action
-        item["is_new_header"] = False
-        if "legacy_id" not in item:
-            item["legacy_id"] = email_processing_legacy_item_id(
-                str(item.get("category", "")),
-                str(item.get("provider", "")),
-                str(item.get("folder", "")),
-                str(item.get("uid", "")),
-                str(item.get("date", "")),
-                str(item.get("subject", "")),
-            )
-        batch_groups = email_processing_batch_groups(item)
-        item["batch_groups"] = batch_groups
-        item["primary_batch_group"] = batch_groups[0]["id"] if batch_groups else "other"
-        items.append(normalize_email_work_item(item))
-
-    items.sort(key=lambda item: email_header_timestamp(str(item.get("date", ""))), reverse=True)
-    message = f"Načteno rozpracovaných e-mailů: {len(items)}."
-    if skipped_outbound_count:
-        message += f" Skryto odchozích/konceptových položek: {skipped_outbound_count}."
-    if skipped_library_export_count:
-        message += f" Skryto exportů Knihovny: {skipped_library_export_count}."
-    return {
-        "ok": True,
-        "message": message,
-        "items": items,
-        "count": len(items),
-        "skipped_outbound_count": skipped_outbound_count,
-        "skipped_library_export_count": skipped_library_export_count,
-    }
+    return {"ok": True, "changed": saved.changed}
 
 
 def new_email_headers_overview(
@@ -4212,77 +3976,6 @@ def new_email_headers_overview(
     }
 
 
-def latest_email_processing_overview(root: Path = EMAIL_SESSION_HANDOFF_DIR) -> dict[str, Any]:
-    files = sorted(
-        root.glob("weekly_email_overview_*_private.md") if root.exists() else [],
-        key=lambda path: (path.stat().st_mtime, path.name),
-        reverse=True,
-    )
-    if not files:
-        return {
-            "ok": False,
-            "message": "Žádný uložený e-mailový přehled zatím není k dispozici.",
-            "path": "",
-            "title": "E-maily",
-            "text": "",
-            "updated_at": "",
-        }
-
-    path = files[0]
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        return {
-            "ok": False,
-            "message": f"Přehled se nepodařilo načíst: {exc}",
-            "path": str(relative_to_project(path)),
-            "title": path.name,
-            "text": "",
-            "updated_at": "",
-        }
-
-    title = path.stem
-    for line in text.splitlines():
-        if line.startswith("# "):
-            title = line[2:].strip() or title
-            break
-    updated_at = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).replace(microsecond=0).isoformat()
-    decisions = read_email_processing_decisions(root / EMAIL_PROCESSING_DECISIONS_FILE.name)
-    items = [
-        item
-        for item in parse_email_processing_items(text)
-        if not email_processing_item_is_library_export(item)
-    ]
-    for item in items:
-        decision = (
-            decisions.get(str(item.get("id", "")), {})
-            or decisions.get(str(item.get("legacy_id", "")), {})
-        )
-        action = str(decision.get("action", ""))
-        item["action"] = "process" if action == "save" else action
-    return {
-        "ok": True,
-        "message": "Načten poslední uložený read-only přehled e-mailů.",
-        "path": str(relative_to_project(path)),
-        "title": title,
-        "text": text,
-        "items": items,
-        "updated_at": updated_at,
-    }
-
-
-def empty_email_processing_overview() -> dict[str, Any]:
-    return {
-        "ok": True,
-        "message": "Pracovní seznam je prázdný. Zvol rozsah a načti e-maily.",
-        "path": "",
-        "title": "E-maily",
-        "text": "",
-        "items": [],
-        "updated_at": "",
-    }
-
-
 def email_attachment_to_processing_detail(attachment: EmailAttachmentMeta) -> dict[str, Any]:
     return {
         "filename": attachment.filename or "(bez názvu)",
@@ -4355,673 +4048,6 @@ def read_email_processing_message_detail(
         "message": "E-mail načten read-only.",
         "email": email_message_to_processing_detail(message),
     }
-
-
-def process_email_work_queue_batch(
-    *,
-    items: list[dict[str, Any]],
-    trash_confirmation_text: str = "",
-    archive_directory: Path = DEFAULT_EMAIL_ARCHIVE_DIR,
-    documents_dir: Path = DEFAULT_DOCUMENTS_DIR,
-    decisions_path: Path = EMAIL_PROCESSING_DECISIONS_FILE,
-    actions_path: Path = EMAIL_WORK_QUEUE_ACTIONS_FILE,
-    activity_state_path: Path = DEFAULT_EMAIL_ACTIVITY_STATE_PATH,
-    icloud_provider_factory: Callable[[], object] | None = None,
-    seznam_provider_factory: Callable[[], object] | None = None,
-) -> dict[str, Any]:
-    if not items:
-        return {"ok": False, "message": "Dávka je prázdná.", "items": []}
-
-    processed: list[dict[str, Any]] = []
-    has_error = False
-    trash_batch_size = sum(
-        1
-        for item in items
-        if isinstance(item, dict)
-        and safe_text(str(item.get("queueDecision") or item.get("action") or "")).strip() == "trash_requested"
-    )
-    for raw_item in items:
-        if not isinstance(raw_item, dict):
-            has_error = True
-            processed.append({"ok": False, "message": "Neplatná položka dávky."})
-            continue
-        result = process_email_work_queue_item(
-            item=raw_item,
-            trash_confirmation_text=trash_confirmation_text,
-            archive_directory=archive_directory,
-            documents_dir=documents_dir,
-            decisions_path=decisions_path,
-            activity_state_path=activity_state_path,
-            icloud_provider_factory=icloud_provider_factory,
-            seznam_provider_factory=seznam_provider_factory,
-            trash_batch_size=trash_batch_size,
-        )
-        processed.append(result)
-        has_error = has_error or not bool(result.get("ok"))
-
-    summary = {
-        "saved": sum(1 for item in processed if item.get("status") == "saved"),
-        "skipped": sum(1 for item in processed if item.get("status") == "skipped"),
-        "trash_pending": sum(1 for item in processed if item.get("status") == "trash_pending"),
-        "trashed": sum(1 for item in processed if item.get("status") == "trashed"),
-        "errors": sum(1 for item in processed if not item.get("ok")),
-        "attachments_imported": sum(int(item.get("attachments_imported", 0) or 0) for item in processed),
-    }
-    append_jsonl(
-        actions_path,
-        {
-            "action": "process_email_work_queue_batch",
-            "created_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-            "summary": summary,
-            "items": [
-                {
-                    "item_id": str(item.get("item_id", "")),
-                    "provider": str(item.get("provider", "")),
-                    "folder": str(item.get("folder", "")),
-                    "uid": str(item.get("uid", "")),
-                    "date": str(item.get("date", "")),
-                    "sender": str(item.get("sender", "")),
-                    "subject": str(item.get("subject", "")),
-                    "status": str(item.get("status", "")),
-                    "archive_id": str(item.get("archive_id", "")),
-                    "attachments_imported": int(item.get("attachments_imported", 0) or 0),
-                    "attachment_count": int(item.get("attachment_count", 0) or 0),
-                    "pdf_attachment_count": int(item.get("pdf_attachment_count", 0) or 0),
-                    "trash_folder": str(item.get("trash_folder", "")),
-                    "trash_uid": str(item.get("trash_uid", "")),
-                    "message_id": str(item.get("message_id", "")),
-                }
-                for item in processed
-            ],
-            "do_not_commit": True,
-        },
-    )
-    message = (
-        "Dávka zpracována s chybami."
-        if has_error
-        else "Dávka zpracována. Archivované e-maily a PDF přílohy jsou uložené lokálně."
-    )
-    return {"ok": not has_error, "message": message, "summary": summary, "items": processed}
-
-
-def process_email_work_queue_purge_trash_batch(
-    *,
-    items: list[dict[str, Any]],
-    confirmed: bool = False,
-    confirmation_text: str = "",
-    actions_path: Path = EMAIL_WORK_QUEUE_ACTIONS_FILE,
-    icloud_provider_factory: Callable[[], object] | None = None,
-    seznam_provider_factory: Callable[[], object] | None = None,
-) -> dict[str, Any]:
-    if not items:
-        return {"ok": False, "message": "Dávka pro trvalé smazání je prázdná.", "items": []}
-
-    safe_items = [item for item in items if isinstance(item, dict)]
-    required_confirmation = purge_trash_confirmation_phrase(len(safe_items))
-    if not confirmed or confirmation_text.strip() != required_confirmation:
-        return {
-            "ok": True,
-            "message": f"Trvalé smazání čeká na přesné potvrzení: {required_confirmation}",
-            "required_confirmation": required_confirmation,
-            "summary": {"purge_pending": len(safe_items), "purged": 0, "errors": 0},
-            "items": [
-                {
-                    "item_id": safe_text(str(item.get("id") or item.get("item_id") or "")),
-                    "provider": safe_text(str(item.get("provider", ""))),
-                    "uid": safe_text(str(item.get("uid", ""))),
-                    "status": "purge_pending",
-                    "ok": True,
-                    "required_confirmation": required_confirmation,
-                }
-                for item in safe_items
-            ],
-        }
-
-    processed: list[dict[str, Any]] = []
-    has_error = False
-    for item in safe_items:
-        result = process_email_work_queue_purge_trash_item(
-            item=item,
-            icloud_provider_factory=icloud_provider_factory,
-            seznam_provider_factory=seznam_provider_factory,
-        )
-        processed.append(result)
-        has_error = has_error or not bool(result.get("ok"))
-
-    summary = {
-        "purged": sum(1 for item in processed if item.get("status") == "purged"),
-        "purge_pending": sum(1 for item in processed if item.get("status") == "purge_pending"),
-        "errors": sum(1 for item in processed if not item.get("ok")),
-    }
-    append_jsonl(
-        actions_path,
-        {
-            "action": "purge_email_work_queue_trash_batch",
-            "created_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-            "summary": summary,
-            "items": [
-                {
-                    "item_id": str(item.get("item_id", "")),
-                    "provider": str(item.get("provider", "")),
-                    "trash_folder": str(item.get("trash_folder", "")),
-                    "trash_uid": str(item.get("trash_uid", "")),
-                    "status": str(item.get("status", "")),
-                }
-                for item in processed
-            ],
-            "do_not_commit": True,
-        },
-    )
-    message = "Trvalé smazání skončilo s chybami." if has_error else "E-maily v koši byly trvale smazány."
-    return {"ok": not has_error, "message": message, "summary": summary, "items": processed}
-
-
-def email_processing_pending_purge_items(
-    actions_path: Path = EMAIL_WORK_QUEUE_ACTIONS_FILE,
-) -> dict[str, Any]:
-    result = pending_email_purge_items(actions_path)
-    count = int(result.get("count", 0) or 0)
-    unrecoverable = int(result.get("unrecoverable_count", 0) or 0)
-    result["message"] = f"Obnoveno položek připravených k trvalému smazání: {count}."
-    if unrecoverable:
-        result["message"] += f" Starších neregenerovatelných záznamů: {unrecoverable}."
-    return result
-
-
-def purge_trash_confirmation_phrase(count: int) -> str:
-    safe_count = max(1, int(count or 1))
-    if safe_count == 1:
-        noun = "e-mail"
-    elif safe_count in {2, 3, 4}:
-        noun = "e-maily"
-    else:
-        noun = "e-mailů"
-    return f"Potvrzuji, trvale smaž {safe_count} {noun} z koše."
-
-
-def email_processing_message_id_ref(value: object) -> str:
-    normalized = " ".join(str(value or "").split())
-    if len(normalized) > 300:
-        return ""
-    return normalized
-
-
-def process_email_work_queue_purge_trash_item(
-    *,
-    item: dict[str, Any],
-    icloud_provider_factory: Callable[[], object] | None,
-    seznam_provider_factory: Callable[[], object] | None,
-) -> dict[str, Any]:
-    base = {
-        "item_id": safe_text(str(item.get("id") or item.get("item_id") or "")),
-        "provider": safe_text(str(item.get("provider", ""))),
-        "uid": safe_text(str(item.get("uid", ""))),
-        "folder": safe_text(str(item.get("folder", ""))),
-        "trash_folder": safe_text(str(item.get("trash_folder", ""))),
-        "trash_uid": safe_text(str(item.get("trash_uid", ""))),
-        "message_id": email_processing_message_id_ref(item.get("message_id", "")),
-    }
-    if not base["provider"]:
-        return {**base, "ok": False, "status": "error", "message": "Položce chybí provider."}
-    if not base["trash_uid"] and not base["message_id"]:
-        return {
-            **base,
-            "ok": False,
-            "status": "purge_pending",
-            "message": "Chybí UID v koši i Message-ID; nelze bezpečně trvale smazat.",
-        }
-    try:
-        safe_provider = str(base["provider"]).strip().casefold()
-        if safe_provider == "icloud":
-            client = (icloud_provider_factory or ICloudReadOnlyEmailProvider)()
-        elif safe_provider == "seznam":
-            client = (seznam_provider_factory or SeznamReadOnlyEmailProvider)()
-        else:
-            raise EmailProviderError("Neznámý e-mailový zdroj.")
-        purge = getattr(client, "permanently_delete_message_from_trash", None)
-        if not callable(purge):
-            return {
-                **base,
-                "ok": False,
-                "status": "purge_pending",
-                "message": "Provider zatím neumí trvalé smazání z koše.",
-            }
-        purge(  # type: ignore[misc]
-            trash_uid=str(base["trash_uid"]),
-            message_id=str(base["message_id"]),
-            trash_folder=str(base["trash_folder"]),
-        )
-    except (EmailConfigError, EmailProviderError, SeznamEmailProviderError) as exc:
-        return {**base, "ok": False, "status": "purge_pending", "message": str(exc)}
-    return {**base, "ok": True, "status": "purged", "message": "E-mail byl trvale smazán z koše."}
-
-
-def process_email_work_queue_item(
-    *,
-    item: dict[str, Any],
-    trash_confirmation_text: str,
-    archive_directory: Path,
-    documents_dir: Path,
-    decisions_path: Path,
-    activity_state_path: Path,
-    icloud_provider_factory: Callable[[], object] | None,
-    seznam_provider_factory: Callable[[], object] | None,
-    trash_batch_size: int = 1,
-) -> dict[str, Any]:
-    item_id = safe_text(str(item.get("id", ""))).strip()
-    provider = safe_text(str(item.get("provider", ""))).strip()
-    folder = safe_text(str(item.get("folder", "INBOX"))).strip() or "INBOX"
-    uid = safe_text(str(item.get("uid", ""))).strip()
-    decision = safe_text(str(item.get("queueDecision") or item.get("action") or "")).strip()
-    save_attachment_ids = {
-        safe_text(str(part_id)).strip()
-        for part_id in item.get("saveAttachments", [])
-        if safe_text(str(part_id)).strip()
-    }
-    save_attachment_filenames = {
-        safe_text(str(attachment.get("filename", ""))).strip()
-        for attachment in item.get("attachment_metadata", item.get("attachments", []))
-        if isinstance(attachment, dict)
-        and safe_text(str(attachment.get("part_id", ""))).strip() in save_attachment_ids
-        and safe_text(str(attachment.get("filename", ""))).strip()
-    }
-    base = {
-        "item_id": item_id,
-        "provider": provider,
-        "folder": folder,
-        "uid": uid,
-        "date": safe_text(str(item.get("date", "")))[:120],
-        "sender": redact_email_addresses(safe_text(str(item.get("sender", ""))))[:180],
-        "subject": safe_text(str(item.get("subject", "")))[:180],
-        "attachment_count": int(item.get("attachment_count", 0) or 0),
-        "pdf_attachment_count": int(item.get("pdf_attachment_count", 0) or 0),
-    }
-    if not uid or not provider:
-        return {**base, "ok": False, "status": "error", "message": "Položce chybí provider nebo UID."}
-    if decision == "skip":
-        clear_email_processing_decision(item_id=item_id, path=decisions_path)
-        return {**base, "ok": True, "status": "skipped", "message": "E-mail byl uzavřen bez uložení."}
-    if decision == "trash_requested":
-        return process_email_work_queue_trash_item(
-            base=base,
-            trash_confirmation_text=trash_confirmation_text,
-            decisions_path=decisions_path,
-            icloud_provider_factory=icloud_provider_factory,
-            seznam_provider_factory=seznam_provider_factory,
-            trash_batch_size=trash_batch_size,
-        )
-    if decision != "save":
-        return {**base, "ok": False, "status": "error", "message": "Položka nemá platné dávkové rozhodnutí."}
-
-    try:
-        source = read_email_archive_source_for_processing(
-            provider=provider,
-            folder=folder,
-            uid=uid,
-            icloud_provider_factory=icloud_provider_factory,
-            seznam_provider_factory=seznam_provider_factory,
-        )
-    except (EmailConfigError, EmailProviderError, SeznamEmailProviderError) as exc:
-        return {**base, "ok": False, "status": "error", "message": str(exc)}
-
-    archive_result = save_email_archive(source, directory=archive_directory)
-    if archive_result.created:
-        record_email_archive_completed(path=activity_state_path)
-
-    attachment_results = import_selected_email_attachments(
-        source=source,
-        selected_part_ids=save_attachment_ids,
-        documents_dir=documents_dir,
-        category=safe_text(str(item.get("category", ""))),
-        selected_filenames=save_attachment_filenames,
-    )
-    clear_email_processing_decision(item_id=item_id, path=decisions_path)
-    ok_attachments = [result for result in attachment_results if result.get("ok") and result.get("document_id")]
-    failed_attachments = [result for result in attachment_results if not result.get("ok")]
-    return {
-        **base,
-        "ok": not failed_attachments,
-        "status": "saved",
-        "archive_id": archive_result.archive_id,
-        "archive_created": archive_result.created,
-        "archive_path": str(relative_to_project(archive_result.path)),
-        "attachments_imported": len(ok_attachments),
-        "attachments": attachment_results,
-        "message": (
-            f"E-mail uložen do EmailArchiveVault; příloh uloženo: {len(ok_attachments)}."
-            if not failed_attachments
-            else f"E-mail uložen, ale {len(failed_attachments)} příloh se nepodařilo uložit."
-        ),
-    }
-
-
-def read_email_archive_source_for_processing(
-    *,
-    provider: str,
-    folder: str,
-    uid: str,
-    icloud_provider_factory: Callable[[], object] | None,
-    seznam_provider_factory: Callable[[], object] | None,
-) -> EmailArchiveSource:
-    safe_provider = provider.strip().casefold()
-    safe_uid = uid.strip()
-    safe_folder = folder.strip() or "INBOX"
-    if safe_provider == "icloud":
-        client = (icloud_provider_factory or ICloudReadOnlyEmailProvider)()
-    elif safe_provider == "seznam":
-        client = (seznam_provider_factory or SeznamReadOnlyEmailProvider)()
-    else:
-        raise EmailProviderError("Neznámý e-mailový zdroj.")
-    source = client.read_archive_source_by_uid(uid=safe_uid, folder=safe_folder, max_chars=200_000)  # type: ignore[attr-defined]
-    if not isinstance(source, EmailArchiveSource):
-        raise EmailProviderError("Provider vrátil neplatný archivní zdroj.")
-    return source
-
-
-def preview_email_work_queue_attachment_action(
-    *,
-    provider: str,
-    folder: str,
-    uid: str,
-    part_id: str,
-    filename: str = "",
-    preview_dir: Path = EMAIL_ATTACHMENT_PREVIEW_DIR,
-    opener: Callable[[list[str]], object] | None = None,
-    icloud_provider_factory: Callable[[], object] | None = None,
-    seznam_provider_factory: Callable[[], object] | None = None,
-) -> dict[str, Any]:
-    safe_part_id = safe_text(part_id).strip()
-    if not safe_part_id:
-        return {"ok": False, "message": "Chybí ID přílohy pro náhled."}
-    try:
-        source = read_email_archive_source_for_processing(
-            provider=provider,
-            folder=folder,
-            uid=uid,
-            icloud_provider_factory=icloud_provider_factory,
-            seznam_provider_factory=seznam_provider_factory,
-        )
-    except (EmailConfigError, EmailProviderError, SeznamEmailProviderError) as exc:
-        return {"ok": False, "message": str(exc)}
-    if source.original_eml is None:
-        return {"ok": False, "message": "Archivní zdroj neobsahuje původní EML, přílohu nelze otevřít."}
-
-    message = message_from_bytes(source.original_eml)
-    meta_by_part_id = {attachment.part_id: attachment for attachment in source.attachments}
-    safe_filename_hint = safe_text(filename).strip()
-    for index, part in enumerate(message.walk() if message.is_multipart() else [message]):
-        current_part_id = str(index)
-        meta = meta_by_part_id.get(current_part_id)
-        part_filename = safe_text(str((meta.filename if meta else part.get_filename()) or "")).strip()
-        if not email_attachment_part_matches(
-            current_part_id=current_part_id,
-            requested_part_id=safe_part_id,
-            part_filename=part_filename,
-            requested_filename=safe_filename_hint,
-        ):
-            continue
-        filename = safe_filename((meta.filename if meta else part.get_filename()) or f"attachment-{current_part_id}.bin")
-        content_type = (meta.content_type if meta else part.get_content_type()) or ""
-        if not email_attachment_is_previewable(content_type=content_type, filename=filename):
-            return {"ok": False, "part_id": safe_part_id, "filename": safe_text(filename), "message": "Náhled je zatím povolený jen pro PDF a obrázkové přílohy."}
-        payload = part.get_payload(decode=True)
-        if not isinstance(payload, bytes) or not payload:
-            return {"ok": False, "part_id": safe_part_id, "filename": safe_text(filename), "message": "Příloha neobsahuje čitelná data."}
-
-        preview_dir.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        preview_name = f"{stamp}_{safe_slug(provider, default='email', limit=24)}_{safe_slug(uid, default='uid', limit=40)}_{filename}"
-        preview_path = next_available_path(preview_dir / preview_name)
-        preview_path.write_bytes(payload)
-        runner = opener or (lambda command: subprocess.run(command, check=False))
-        runner(["/usr/bin/open", str(preview_path)])
-        return {
-            "ok": True,
-            "message": "Příloha otevřena jako dočasný náhled; nebyla uložena do document vaultu.",
-            "part_id": safe_part_id,
-            "filename": safe_text(filename),
-            "preview_path": str(preview_path),
-        }
-
-    return {"ok": False, "part_id": safe_part_id, "message": "Vybraná příloha nebyla v e-mailu nalezena."}
-
-
-def import_selected_email_attachments(
-    *,
-    source: EmailArchiveSource,
-    selected_part_ids: set[str],
-    documents_dir: Path,
-    category: str,
-    selected_filenames: set[str] | None = None,
-) -> list[dict[str, Any]]:
-    selected_names = {safe_text(name).strip() for name in (selected_filenames or set()) if safe_text(name).strip()}
-    if not selected_part_ids and not selected_names:
-        return []
-    if source.original_eml is None:
-        return [
-            {
-                "ok": False,
-                "part_id": part_id,
-                "message": "Archivní zdroj neobsahuje původní EML, přílohu nelze uložit.",
-            }
-            for part_id in sorted(selected_part_ids)
-        ]
-
-    message = message_from_bytes(source.original_eml)
-    meta_by_part_id = {attachment.part_id: attachment for attachment in source.attachments}
-    imported: list[dict[str, Any]] = []
-    found_part_ids: set[str] = set()
-    with tempfile.TemporaryDirectory(prefix="samantha_email_pdf_", dir="/private/tmp") as temp_dir:
-        temp_root = Path(temp_dir)
-        for index, part in enumerate(message.walk() if message.is_multipart() else [message]):
-            part_id = str(index)
-            meta = meta_by_part_id.get(part_id)
-            part_filename = safe_text(str((meta.filename if meta else part.get_filename()) or "")).strip()
-            matching_requested_ids = {
-                requested_id
-                for requested_id in selected_part_ids
-                if email_attachment_part_matches(
-                    current_part_id=part_id,
-                    requested_part_id=requested_id,
-                    part_filename=part_filename,
-                    requested_filename="",
-                )
-            }
-            filename_matched = bool(part_filename and part_filename in selected_names)
-            if not matching_requested_ids and not filename_matched:
-                continue
-            found_part_ids.update(matching_requested_ids)
-            if filename_matched:
-                found_part_ids.update(selected_part_ids or {part_id})
-            filename = safe_filename((meta.filename if meta else part.get_filename()) or f"attachment-{part_id}.pdf")
-            content_type = (meta.content_type if meta else part.get_content_type()) or ""
-            if not email_attachment_is_storable(content_type=content_type, filename=filename):
-                imported.append(
-                    {
-                        "ok": True,
-                        "status": "skipped",
-                        "part_id": part_id,
-                        "filename": safe_text(filename),
-                        "message": "Příloha není PDF ani podporovaný obrázek; pro dávkový import byla přeskočena.",
-                    }
-                )
-                continue
-            payload = part.get_payload(decode=True)
-            if not isinstance(payload, bytes) or not payload:
-                imported.append(
-                    {
-                        "ok": False,
-                        "part_id": part_id,
-                        "filename": safe_text(filename),
-                        "message": "Příloha neobsahuje čitelná data.",
-                    }
-                )
-                continue
-            attachment_kind = email_attachment_storage_kind(content_type=content_type, filename=filename)
-            document_type = "email-attachment-image" if attachment_kind == "image" else "email-attachment-pdf"
-            tag_kind = "image" if attachment_kind == "image" else "pdf"
-            temp_path = temp_root / filename
-            temp_path.write_bytes(payload)
-            try:
-                result = apply_document_import_file(
-                    source_path=str(temp_path),
-                    target_domain=email_processing_category_to_document_domain(category),
-                    document_type=document_type,
-                    counterparty=source.sender,
-                    tags=f"email,email-attachment,{tag_kind},{source.provider}",
-                    case_id=f"email-{source.provider}-{source.uid}",
-                    document_title=f"E-mail UID {source.uid} příloha {filename}",
-                    reading_status="needs_review",
-                    vault_dir=documents_dir,
-                )
-            except ValueError as exc:
-                imported.append(
-                    {
-                        "ok": False,
-                        "part_id": part_id,
-                        "filename": safe_text(filename),
-                        "message": str(exc),
-                    }
-                )
-                continue
-            imported.append(
-                {
-                    "ok": True,
-                    "part_id": part_id,
-                    "filename": safe_text(filename),
-                    "document_id": result.document_id,
-                    "document_ref": document_reference(result.document_id),
-                    "created": result.created,
-                    "stored_path": str(relative_to_project(result.destination)),
-                    "message": result.message,
-                }
-            )
-
-    for missing_part_id in sorted(selected_part_ids - found_part_ids):
-        imported.append(
-            {
-                "ok": False,
-                "part_id": missing_part_id,
-                "message": "Vybraná příloha nebyla v e-mailu nalezena.",
-            }
-        )
-    return imported
-
-
-def email_attachment_part_matches(
-    *,
-    current_part_id: str,
-    requested_part_id: str,
-    part_filename: str,
-    requested_filename: str,
-) -> bool:
-    if current_part_id == requested_part_id:
-        return True
-    if requested_filename and part_filename and part_filename == requested_filename:
-        return True
-    return False
-
-
-def email_attachment_is_previewable(*, content_type: str, filename: str) -> bool:
-    normalized_type = content_type.casefold().strip()
-    normalized_name = filename.casefold().strip()
-    previewable_extensions = (".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".tif", ".tiff")
-    if normalized_type == "application/pdf" or normalized_type.startswith("image/"):
-        return True
-    return normalized_name.endswith(previewable_extensions)
-
-
-def email_attachment_is_storable(*, content_type: str, filename: str) -> bool:
-    return email_attachment_storage_kind(content_type=content_type, filename=filename) in {"pdf", "image"}
-
-
-def email_attachment_storage_kind(*, content_type: str, filename: str) -> str:
-    normalized_type = content_type.casefold().strip()
-    normalized_name = filename.casefold().strip()
-    if normalized_type == "application/pdf" or normalized_name.endswith(".pdf"):
-        return "pdf"
-    if normalized_type.startswith("image/") or normalized_name.endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".tif", ".tiff")):
-        return "image"
-    return ""
-
-
-def email_processing_category_to_document_domain(category: str) -> str:
-    normalized = category.casefold()
-    if "pojist" in normalized or "smlouv" in normalized:
-        return "insurance"
-    if "úřad" in normalized or "urad" in normalized or "dan" in normalized:
-        return "tax"
-    return "other"
-
-
-def process_email_work_queue_trash_item(
-    *,
-    base: dict[str, Any],
-    trash_confirmation_text: str,
-    decisions_path: Path,
-    icloud_provider_factory: Callable[[], object] | None,
-    seznam_provider_factory: Callable[[], object] | None,
-    trash_batch_size: int = 1,
-) -> dict[str, Any]:
-    safe_batch_size = max(1, int(trash_batch_size or 1))
-    if safe_batch_size == 1:
-        noun = "e-mail označený"
-    elif safe_batch_size in {2, 3, 4}:
-        noun = "e-maily označené"
-    else:
-        noun = "e-mailů označených"
-    required = f"Potvrzuji, přesuň {safe_batch_size} {noun} ke smazání do koše."
-    legacy_required = f"Potvrzuji, přesuň e-mail UID {base['uid']} do koše."
-    entered = trash_confirmation_text.strip()
-    if entered not in {required, legacy_required}:
-        return {
-            **base,
-            "ok": True,
-            "status": "trash_pending",
-            "required_confirmation": required,
-            "message": f"Koš čeká na přesné potvrzení: {required}",
-        }
-    try:
-        safe_provider = str(base["provider"]).strip().casefold()
-        if safe_provider == "icloud":
-            client = (icloud_provider_factory or ICloudReadOnlyEmailProvider)()
-        elif safe_provider == "seznam":
-            client = (seznam_provider_factory or SeznamReadOnlyEmailProvider)()
-        else:
-            raise EmailProviderError("Neznámý e-mailový zdroj.")
-        move_to_trash = getattr(client, "move_message_to_trash", None)
-        if not callable(move_to_trash):
-            return {
-                **base,
-                "ok": False,
-                "status": "trash_pending",
-                "required_confirmation": required,
-                "message": "Provider zatím neumí bezpečný přesun do koše; položka zůstává čekající.",
-            }
-        trash_result = move_to_trash(uid=str(base["uid"]), folder=str(base["folder"]))  # type: ignore[misc]
-    except (EmailConfigError, EmailProviderError, SeznamEmailProviderError) as exc:
-        return {**base, "ok": False, "status": "trash_pending", "required_confirmation": required, "message": str(exc)}
-    clear_email_processing_decision(item_id=str(base["item_id"]), path=decisions_path)
-    trash_meta = trash_result if isinstance(trash_result, dict) else {}
-    return {
-        **base,
-        "ok": True,
-        "status": "trashed",
-        "trash_folder": safe_text(str(trash_meta.get("trash_folder", ""))),
-        "trash_uid": safe_text(str(trash_meta.get("trash_uid", ""))),
-        "message_id": email_processing_message_id_ref(trash_meta.get("message_id", "")),
-        "message": "E-mail byl přesunut do koše.",
-    }
-
-
-def clear_email_processing_decision(*, item_id: str, path: Path) -> None:
-    if not item_id:
-        return
-    repository_save_email_work_decision(
-        path=path,
-        item_id=item_id,
-        action="",
-    )
 
 
 def cockpit_status() -> dict[str, Any]:
@@ -7226,16 +6252,13 @@ def document_work_status(
 def document_intake_status(
     downloads: dict[str, Any] | None = None,
     *,
-    decisions_path: Path = EMAIL_PROCESSING_DECISIONS_FILE,
     mobile_inbox_dir: Path = DEFAULT_MOBILE_DOCUMENT_INBOX,
     vault_dir: Path = DEFAULT_DOCUMENTS_DIR,
     limit: int = 5,
 ) -> dict[str, Any]:
     resolved_downloads = downloads if downloads is not None else safe_downloads_status(limit=50)
-    email_pending = email_processing_pending_work_items(path=decisions_path)
     return build_document_intake_status(
         resolved_downloads,
-        email_pending,
         mobile_inbox_dir=mobile_inbox_dir,
         vault_dir=vault_dir,
         limit=limit,
@@ -9778,27 +8801,11 @@ COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
         "test_level": "direct",
     },
     {
-        "path": "/api/email-processing/done-flag",
-        "label": "Nastavit nebo zrusit Seznam IMAP priznak Hotovo",
+        "path": "/api/documents/intake-email-hide",
+        "label": "Skrýt e-mailový návrh ve vstupech dokumentů",
         "risk": "private_write",
-        "confirmation": "explicit_ui_action_reversible",
-        "handler_name": "set_email_processing_done_flag",
-        "test_level": "direct",
-    },
-    {
-        "path": "/api/email-processing/decision",
-        "label": "Ulozit pracovni rozhodnuti k e-mailu",
-        "risk": "private_write",
-        "confirmation": "none_backend",
-        "handler_name": "save_email_processing_decision",
-        "test_level": "direct",
-    },
-    {
-        "path": "/api/email-processing/read-message",
-        "label": "Nacist detail e-mailu",
-        "risk": "read_only_via_post",
-        "confirmation": "none_readonly",
-        "handler_name": "read_email_processing_message_detail",
+        "confirmation": "explicit_ui_action",
+        "handler_name": "hide_document_email_candidate",
         "test_level": "direct",
     },
     {
@@ -9810,43 +8817,11 @@ COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
         "test_level": "direct",
     },
     {
-        "path": "/api/email-processing/preview-attachment",
-        "label": "Nacist preview e-mail prilohy",
-        "risk": "read_only_via_post",
-        "confirmation": "none_readonly",
-        "handler_name": "preview_email_work_queue_attachment_action",
-        "test_level": "ui_presence",
-    },
-    {
         "path": "/api/project-audit/save",
         "label": "Ulozit systemovy audit",
         "risk": "private_write",
         "confirmation": "none_backend",
         "handler_name": "project_audit_report_status",
-        "test_level": "direct",
-    },
-    {
-        "path": "/api/email-processing/process-batch",
-        "label": "Zpracovat davku e-mailu",
-        "risk": "private_write",
-        "confirmation": "ui_confirm_plus_exact_phrase_for_trash",
-        "handler_name": "process_email_work_queue_batch",
-        "test_level": "direct",
-    },
-    {
-        "path": "/api/email-processing/purge-trash",
-        "label": "Trvale smazat e-maily z kose",
-        "risk": "delete_or_purge",
-        "confirmation": "exact_phrase",
-        "handler_name": "process_email_work_queue_purge_trash_batch",
-        "test_level": "direct",
-    },
-    {
-        "path": "/api/email-processing/new-headers",
-        "label": "Nacist nove hlavicky e-mailu",
-        "risk": "read_only_via_post",
-        "confirmation": "none_readonly",
-        "handler_name": "new_email_headers_overview",
         "test_level": "direct",
     },
 )
@@ -10146,9 +9121,6 @@ class CockpitServer:
                 if parsed.path == "/r2-adam/document/":
                     self.respond_html(R2_ADAM_DOCUMENT_READER_HTML)
                     return
-                if parsed.path == "/email-processing/":
-                    self.respond_html(EMAIL_PROCESSING_HTML)
-                    return
                 if parsed.path == "/emails-to-resolve/":
                     self.respond_html(EMAIL_AGENT_HTML)
                     return
@@ -10416,15 +9388,6 @@ class CockpitServer:
                     return
                 if parsed.path == "/api/consistency-status":
                     self.respond_json(document_consistency_status())
-                    return
-                if parsed.path == "/api/email-processing/overview":
-                    self.respond_json(empty_email_processing_overview())
-                    return
-                if parsed.path == "/api/email-processing/pending-work":
-                    self.respond_json(email_processing_pending_work_items())
-                    return
-                if parsed.path == "/api/email-processing/pending-purge":
-                    self.respond_json(email_processing_pending_purge_items())
                     return
                 if parsed.path == "/api/dev-runner/actions":
                     self.respond_json(cockpit_dev_runner_actions())
@@ -11287,44 +10250,12 @@ class CockpitServer:
                         )
                     )
                     return
-                if parsed.path == "/api/email-processing/done-flag":
+                if parsed.path == "/api/documents/intake-email-hide":
                     payload = self.read_json()
-                    self.respond_json(
-                        set_email_processing_done_flag(
-                            provider=str(payload.get("provider", "")),
-                            folder=str(payload.get("folder", "INBOX")),
-                            uid=str(payload.get("uid", "")),
-                            done=payload.get("done") is True,
-                        )
-                    )
-                    return
-                if parsed.path == "/api/email-processing/decision":
-                    payload = self.read_json()
-                    item = payload.get("item")
-                    self.respond_json(
-                        save_email_processing_decision(
-                            item_id=str(payload.get("item_id", "")),
-                            action=str(payload.get("action", "")),
-                            item=item if isinstance(item, dict) else {},
-                            operation_id=str(payload.get("operation_id", "")),
-                        )
-                    )
-                    return
-                if parsed.path == "/api/email-processing/read-message":
-                    payload = self.read_json()
-                    raw_max_chars = payload.get("max_chars", 12000)
-                    try:
-                        max_chars = int(raw_max_chars)
-                    except (TypeError, ValueError):
-                        max_chars = 12000
-                    self.respond_json(
-                        read_email_processing_message_detail(
-                            provider=str(payload.get("provider", "")),
-                            folder=str(payload.get("folder", "INBOX")),
-                            uid=str(payload.get("uid", "")),
-                            max_chars=max_chars,
-                        )
-                    )
+                    if not isinstance(payload, dict) or set(payload) != {"item_id"}:
+                        self.respond_json({"ok": False, "message": "Očekávám jen ID e-mailu."})
+                        return
+                    self.respond_json(hide_document_email_candidate(item_id=payload["item_id"]))
                     return
                 if parsed.path == "/api/email-archive/ai-metadata":
                     payload = self.read_json()
@@ -11335,70 +10266,10 @@ class CockpitServer:
                         )
                     )
                     return
-                if parsed.path == "/api/email-processing/preview-attachment":
-                    payload = self.read_json()
-                    self.respond_json(
-                        preview_email_work_queue_attachment_action(
-                            provider=str(payload.get("provider", "")),
-                            folder=str(payload.get("folder", "INBOX")),
-                            uid=str(payload.get("uid", "")),
-                            part_id=str(payload.get("part_id", "")),
-                            filename=str(payload.get("filename", "")),
-                        )
-                    )
-                    return
                 if parsed.path == "/api/project-audit/save":
                     payload = self.read_json()
                     mode = str(payload.get("mode", "full"))
                     self.respond_json(project_audit_report_status(mode=mode, save=True))
-                    return
-                if parsed.path == "/api/email-processing/process-batch":
-                    payload = self.read_json()
-                    raw_items = payload.get("items", [])
-                    items = raw_items if isinstance(raw_items, list) else []
-                    self.respond_json(
-                        process_email_work_queue_batch(
-                            items=[item for item in items if isinstance(item, dict)],
-                            trash_confirmation_text=str(payload.get("trash_confirmation_text", "")),
-                        )
-                    )
-                    return
-                if parsed.path == "/api/email-processing/purge-trash":
-                    payload = self.read_json()
-                    raw_items = payload.get("items", [])
-                    items = raw_items if isinstance(raw_items, list) else []
-                    self.respond_json(
-                        process_email_work_queue_purge_trash_batch(
-                            items=[item for item in items if isinstance(item, dict)],
-                            confirmed=bool(payload.get("confirmed")),
-                            confirmation_text=str(payload.get("confirmation_text", "")),
-                        )
-                    )
-                    return
-                if parsed.path == "/api/email-processing/new-headers":
-                    payload = self.read_json()
-                    raw_limit = payload.get("limit_per_source", 10)
-                    raw_days = payload.get("days", 0)
-                    try:
-                        limit = int(raw_limit)
-                    except (TypeError, ValueError):
-                        limit = 10
-                    try:
-                        days = int(raw_days)
-                    except (TypeError, ValueError):
-                        days = 0
-                    raw_known_ids = payload.get("known_ids", [])
-                    known_ids = set()
-                    if isinstance(raw_known_ids, list):
-                        known_ids = {str(item_id).strip() for item_id in raw_known_ids if str(item_id).strip()}
-                    self.respond_json(
-                        new_email_headers_overview(
-                            limit_per_source=limit,
-                            since=str(payload.get("since", "")),
-                            days=days,
-                            known_ids=known_ids,
-                        )
-                    )
                     return
                 self.respond_json({"error": "not_found"}, status=HTTPStatus.NOT_FOUND)
 

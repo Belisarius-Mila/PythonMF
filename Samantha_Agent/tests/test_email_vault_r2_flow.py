@@ -6,13 +6,18 @@ import unittest
 from email.message import EmailMessage
 from pathlib import Path
 
-from app.cockpit import process_email_work_queue_batch
 from app.communication.janicka_r2_backend import JanickaR2Backend
 from app.communication.janicka_r2_documents import (
     R2_DOCUMENTS_RELATIVE_ROOT,
     JanickaR2DocumentExistsError,
 )
-from app.documents.search_service import document_reference
+from app.documents.vault import apply_document_import_file
+from app.email.archive_browser import (
+    email_archive_reference,
+    read_email_archive_embedded_attachments,
+    resolve_email_archive_embedded_attachment,
+)
+from app.email.archive_service import save_email_archive
 from app.email.archive_models import EmailArchiveSource
 from app.email.models import EmailAttachmentMeta
 
@@ -62,27 +67,6 @@ def _source_snapshot(root: Path) -> dict[str, bytes]:
     }
 
 
-class _SyntheticArchiveProvider:
-    def __init__(self, source: EmailArchiveSource) -> None:
-        self.source = source
-        self.calls: list[dict[str, str | int]] = []
-
-    def read_archive_source_by_uid(
-        self,
-        uid: str,
-        max_chars: int = 50_000,
-        folder: str = "INBOX",
-    ) -> EmailArchiveSource:
-        self.calls.append(
-            {
-                "uid": uid,
-                "max_chars": max_chars,
-                "folder": folder,
-            }
-        )
-        return self.source
-
-
 class EmailVaultR2FlowTests(unittest.TestCase):
     def test_selected_email_pdf_reaches_create_only_r2_txt(self) -> None:
         with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
@@ -129,53 +113,27 @@ class EmailVaultR2FlowTests(unittest.TestCase):
                 provider="icloud",
                 mailbox="INBOX",
             )
-            provider = _SyntheticArchiveProvider(source)
-
-            imported = process_email_work_queue_batch(
-                items=[
-                    {
-                        "id": "synthetic-flow-001",
-                        "provider": "icloud",
-                        "folder": "INBOX",
-                        "uid": source.uid,
-                        "category": "faktury/e-shopy",
-                        "queueDecision": "save",
-                        "saveAttachments": ["2"],
-                        "attachment_metadata": [
-                            {
-                                "part_id": "2",
-                                "filename": pdf_name,
-                            }
-                        ],
-                    }
-                ],
-                archive_directory=archive_dir,
-                documents_dir=documents_dir,
-                decisions_path=root / "decisions.json",
-                actions_path=root / "actions.jsonl",
-                activity_state_path=root / "activity.json",
-                icloud_provider_factory=lambda: provider,
+            archived = save_email_archive(source, directory=archive_dir)
+            self.assertTrue(archived.created)
+            ref = email_archive_reference(archived.path.name)
+            parts = read_email_archive_embedded_attachments(ref, archive_directory=archive_dir)
+            self.assertEqual(len(parts), 1)
+            attachment = resolve_email_archive_embedded_attachment(
+                ref, parts[0]["attachment_ref"], archive_directory=archive_dir,
             )
-
-            self.assertTrue(imported["ok"])
-            self.assertEqual(imported["summary"]["saved"], 1)
-            self.assertEqual(imported["summary"]["attachments_imported"], 1)
-            attachment = imported["items"][0]["attachments"][0]
-            document_id = attachment["document_id"]
-            self.assertEqual(
-                attachment["document_ref"],
-                document_reference(document_id),
+            self.assertTrue(attachment["ok"])
+            self.assertEqual(attachment["data"], pdf_payload)
+            pdf = root / pdf_name
+            pdf.write_bytes(attachment["data"])
+            imported = apply_document_import_file(
+                source_path=str(pdf), target_domain="other", document_type="email-attachment-pdf",
+                counterparty=source.sender, tags="email,email-attachment,pdf,icloud",
+                case_id=f"email-{source.provider}-{source.uid}",
+                document_title=f"E-mail UID {source.uid} příloha {pdf_name}",
+                reading_status="needs_review", vault_dir=documents_dir,
             )
-            self.assertEqual(
-                provider.calls,
-                [
-                    {
-                        "uid": source.uid,
-                        "max_chars": 200_000,
-                        "folder": "INBOX",
-                    }
-                ],
-            )
+            self.assertTrue(imported.created)
+            self.assertTrue(imported.document_id)
 
             source_before_r2 = _source_snapshot(documents_dir)
             backend = JanickaR2Backend.bind(

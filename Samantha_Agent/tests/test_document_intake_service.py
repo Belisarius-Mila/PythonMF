@@ -14,7 +14,7 @@ from app.documents.intake_service import (
 
 
 class DocumentIntakeServiceTests(unittest.TestCase):
-    def test_status_combines_four_sources_without_payload_content(self) -> None:
+    def test_status_combines_local_sources_without_payload_content(self) -> None:
         with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
             root = Path(temp_dir)
             vault = root / "documents"
@@ -29,26 +29,17 @@ class DocumentIntakeServiceTests(unittest.TestCase):
             )
             (mobile / "scan_A_page_001.jpg").write_bytes(b"image")
             downloads = {"items": [{"name": "download.pdf", "status": "new", "modified_at": "2026-07-11"}]}
-            email_pending = {"items": [{
-                "action": "process",
-                "subject": "Doklad",
-                "provider": "icloud",
-                "folder": "INBOX",
-                "date": "2026-07-11",
-            }]}
-
             result = document_intake_status(
                 downloads,
-                email_pending,
                 mobile_inbox_dir=mobile,
                 vault_dir=vault,
             )
 
-        self.assertEqual(result["count"], 4)
-        self.assertEqual([source["id"] for source in result["sources"]], ["downloads", "email", "mobile", "local_inbox"])
-        self.assertEqual(len(result["unified_items"]), 4)
+        self.assertEqual(result["count"], 3)
+        self.assertEqual([source["id"] for source in result["sources"]], ["downloads", "mobile", "local_inbox"])
+        self.assertEqual(len(result["unified_items"]), 3)
         refs = [item["intake_ref"] for item in result["unified_items"]]
-        self.assertEqual(len(set(refs)), 4)
+        self.assertEqual(len(set(refs)), 3)
         self.assertTrue(all(ref.startswith("intakeref-") for ref in refs))
         self.assertNotIn("image", json.dumps(result, ensure_ascii=False))
 
@@ -73,10 +64,9 @@ class DocumentIntakeServiceTests(unittest.TestCase):
 
         result = document_intake_unified_items(sources=sources)
 
-        self.assertEqual([item["source_id"] for item in result], ["downloads", "email", "mobile"])
+        self.assertEqual([item["source_id"] for item in result], ["downloads", "mobile"])
         self.assertEqual(result[0]["action_kind"], "open_scandocu")
-        self.assertEqual(result[1]["action_kind"], "open_email_processing")
-        self.assertEqual(result[2]["action_kind"], "manual")
+        self.assertEqual(result[1]["action_kind"], "manual")
 
 
 if __name__ == "__main__":

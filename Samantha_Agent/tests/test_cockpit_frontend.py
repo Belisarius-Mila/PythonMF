@@ -13,7 +13,6 @@ from app.cockpit_frontend import (
     INTERIOR_HTML,
     EMAIL_AGENT_HTML,
     EMAIL_ARCHIVE_HTML,
-    EMAIL_PROCESSING_HTML,
     FRONTEND_JAVASCRIPT_MODULES,
     FRONTEND_ROOT,
     CockpitFrontendError,
@@ -26,7 +25,6 @@ RENDERED_PAGES = {
     "interior": INTERIOR_HTML,
     "email_agent": EMAIL_AGENT_HTML,
     "email_archive": EMAIL_ARCHIVE_HTML,
-    "email_processing": EMAIL_PROCESSING_HTML,
     "cockpit": COCKPIT_HTML,
 }
 
@@ -237,7 +235,9 @@ const disabled = {...active, state:"disabled", message:"Automatika vypnutá"};
 
         self.assertIn("from app.cockpit_frontend import (", source)
         self.assertNotIn('EMAIL_ARCHIVE_HTML = """', source)
-        self.assertNotIn('EMAIL_PROCESSING_HTML = """', source)
+        self.assertNotIn("EMAIL_PROCESSING_HTML", source)
+        with self.assertRaises(CockpitFrontendError):
+            load_frontend_page("email_processing")
         self.assertNotIn('COCKPIT_HTML = """', source)
 
     def test_cockpit_frontend_separates_live_todos_from_memory_suggestions(self) -> None:

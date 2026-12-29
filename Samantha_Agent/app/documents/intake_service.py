@@ -23,7 +23,6 @@ from app.documents.vault import (
 
 def document_intake_status(
     downloads: dict[str, Any],
-    email_pending: dict[str, Any],
     *,
     mobile_inbox_dir: Path = DEFAULT_MOBILE_DOCUMENT_INBOX,
     vault_dir: Path = DEFAULT_DOCUMENTS_DIR,
@@ -31,10 +30,6 @@ def document_intake_status(
 ) -> dict[str, Any]:
     download_items = [item for item in downloads.get("items", []) if isinstance(item, dict)]
     new_downloads = [item for item in download_items if item.get("status") == "new"]
-    email_items = [
-        item for item in email_pending.get("items", [])
-        if isinstance(item, dict) and str(item.get("action", "")) == "process"
-    ]
     snapshots = [
         DocumentIntakeSourceSnapshot(
             source=DocumentIntakeSource.DOWNLOADS,
@@ -49,29 +44,6 @@ def document_intake_status(
                     source_key=str(item.get("name", "")),
                 )
                 for item in new_downloads[:limit]
-            ),
-        ),
-        DocumentIntakeSourceSnapshot(
-            source=DocumentIntakeSource.EMAIL,
-            state=DocumentIntakeState.READY if email_items else DocumentIntakeState.EMPTY,
-            total_count=len(email_items),
-            next_action=(
-                "Zpracovat označené e-maily a PDF přílohy."
-                if email_items
-                else "Žádný e-mail není označený ke zpracování."
-            ),
-            items=tuple(
-                DocumentIntakeItem.build(
-                    source=DocumentIntakeSource.EMAIL,
-                    title=str(item.get("subject", "") or "E-mail bez předmětu"),
-                    meta=f"{item.get('provider', '')} / {item.get('folder', '')} / {item.get('date', '')}",
-                    source_key=str(
-                        item.get("source_key")
-                        or item.get("id")
-                        or f"{item.get('provider', '')}|{item.get('folder', '')}|{item.get('uid', '')}"
-                    ),
-                )
-                for item in email_items[:limit]
             ),
         ),
         _mobile_document_intake_snapshot(mobile_inbox_dir=mobile_inbox_dir, limit=limit),

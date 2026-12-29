@@ -14,12 +14,12 @@ from app.documents.intake_models import (
 class DocumentIntakeModelTests(unittest.TestCase):
     def test_stable_reference_uses_private_key_without_exposing_it(self) -> None:
         first = DocumentIntakeItem.build(
-            source=DocumentIntakeSource.EMAIL,
+            source=DocumentIntakeSource.LOCAL_INBOX,
             title="Doklad",
             source_key="private-provider/inbox/123",
         )
         second = DocumentIntakeItem.build(
-            source=DocumentIntakeSource.EMAIL,
+            source=DocumentIntakeSource.LOCAL_INBOX,
             title="Přejmenovaný doklad",
             source_key="private-provider/inbox/123",
         )
@@ -69,7 +69,7 @@ class DocumentIntakeModelTests(unittest.TestCase):
 
     def test_snapshot_rejects_item_from_different_source(self) -> None:
         item = DocumentIntakeItem.build(
-            source=DocumentIntakeSource.EMAIL,
+            source=DocumentIntakeSource.LOCAL_INBOX,
             title="E-mail",
             source_key="mail-1",
         )

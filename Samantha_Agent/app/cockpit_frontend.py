@@ -18,7 +18,6 @@ FRONTEND_PAGE_IDS = (
     "interior_masks",
     "email_agent",
     "email_archive",
-    "email_processing",
     "cockpit",
 )
 FRONTEND_JAVASCRIPT_MODULES = {
@@ -84,6 +83,5 @@ CALENDAR_OVERVIEW_HTML = load_frontend_page("calendar_overview")
 CALENDAR_TASK_HTML = load_frontend_page("calendar_task")
 EMAIL_ARCHIVE_HTML = load_frontend_page("email_archive")
 EMAIL_AGENT_HTML = load_frontend_page("email_agent")
-EMAIL_PROCESSING_HTML = load_frontend_page("email_processing")
 COCKPIT_HTML = load_frontend_page("cockpit")
 SHARED_CHAT_HTML = load_frontend_page("samantha_chat")

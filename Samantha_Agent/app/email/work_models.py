@@ -31,23 +31,6 @@ def email_processing_stable_key(provider: str, folder: str, uid: str) -> str:
     return "|".join([provider_key, folder_key, uid_key])
 
 
-def email_processing_is_inbound_work_folder(folder: str) -> bool:
-    folder_key = " ".join((folder or "INBOX").casefold().split())
-    outbound_folders = {
-        "sent",
-        "sent messages",
-        "sent mail",
-        "odeslané",
-        "odeslane",
-        "odeslaná pošta",
-        "odeslana posta",
-        "outbox",
-        "drafts",
-        "koncepty",
-    }
-    return folder_key not in outbound_folders
-
-
 def email_processing_legacy_item_id(
     category: str,
     provider: str,
@@ -158,50 +141,6 @@ def classify_email_processing_category(subject: str, sender: str = "") -> str:
     if any(token in value for token in ("úřad", "urad", "finanční", "financni", "datov", "správa", "sprava")):
         return "úřady/daně"
     return "ostatní"
-
-
-def email_processing_batch_groups(item: dict[str, Any]) -> list[dict[str, str]]:
-    text = " ".join(
-        [
-            str(item.get("sender", "")),
-            str(item.get("subject", "")),
-            str(item.get("reason", "")),
-            " ".join(str(tag) for tag in (item.get("worklist_tags") or []) if str(tag).strip()),
-        ]
-    ).casefold()
-    category = str(item.get("category", "")).casefold()
-    tags = {str(tag).strip() for tag in (item.get("worklist_tags") or []) if str(tag).strip()}
-    groups: list[dict[str, str]] = []
-
-    def add(group_id: str, label: str) -> None:
-        if not any(group["id"] == group_id for group in groups):
-            groups.append({"id": group_id, "label": label})
-
-    if "true_tax_office" in tags or any(
-        needle in text for needle in ("daneelektronicky", "fs.mfcr.cz", "fs.gov.cz", "finanční správa")
-    ):
-        add("tax_office", "Finanční správa")
-    if "true_vak" in tags or "vakmb" in text or "vodovod" in text or "kanaliz" in text:
-        add("vak", "VAK")
-    amount_scan = item.get("amount_scan")
-    max_amount = 0.0
-    if isinstance(amount_scan, dict):
-        try:
-            max_amount = float(amount_scan.get("max_amount_czk", 0) or 0)
-        except (TypeError, ValueError):
-            max_amount = 0.0
-    if "invoice_over_2000" in tags or max_amount > 2000:
-        add("invoice_over_2000", "Faktury nad 2000 Kč")
-    if category == "faktury/e-shopy":
-        add("invoice", "Faktury / e-shopy")
-    if int(item.get("pdf_attachment_count", 0) or 0) > 0:
-        add("pdf", "S PDF přílohou")
-    if int(item.get("large_pdf_attachment_count", 0) or 0) > 0:
-        add("large_pdf", "Velké PDF")
-    if not groups:
-        add("other", "Ostatní")
-    return groups
-
 
 
 @dataclass(frozen=True)

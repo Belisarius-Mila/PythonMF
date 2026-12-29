@@ -26,14 +26,13 @@
     const caminoFilmLibrary = window.SamanthaFilmLibrary.create(caminoFilmModal, {editor: caminoFilmEditor, feedback: caminoFilmFeedback.report, clearFeedback: caminoFilmFeedback.clear});
     const projectsBtn = document.getElementById("projectsBtn");
     const remindersBtn = document.getElementById("remindersBtn");
-    const emailProcessingBtn = document.getElementById("emailProcessingBtn");
+    const emailHubBtn = document.getElementById("emailHubBtn");
     const documentsBtn = document.getElementById("documentsBtn");
     const serviceBtn = document.getElementById("serviceBtn");
     const documentsPanel = document.getElementById("documentsPanel");
     const overviewPanel = document.getElementById("overviewPanel");
     const emailHubModal = document.getElementById("emailHubModal");
     const emailHubCloseBtn = document.getElementById("emailHubCloseBtn");
-    const emailWorkBtn = document.getElementById("emailWorkBtn");
     const emailArchiveBtn = document.getElementById("emailArchiveBtn");
     const servicePanel = document.getElementById("servicePanel");
     const janickaBtn = document.getElementById("janickaBtn");
@@ -713,12 +712,11 @@
         "libraryDeleteBtn",
         "projectsBtn",
         "remindersBtn",
-        "emailProcessingBtn",
+        "emailHubBtn",
         "documentsBtn",
         "documentsPanel",
         "emailHubModal",
         "emailHubCloseBtn",
-        "emailWorkBtn",
         "emailArchiveBtn",
         "scanDocuBtn",
         "scanDocuReviewBtn",
@@ -1139,10 +1137,10 @@
       if (!itemId) return;
       if (button) button.disabled = true;
       try {
-        const res = await fetch("/api/email-processing/decision", {
+        const res = await fetch("/api/documents/intake-email-hide", {
           method: "POST",
           headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({item_id: itemId, action: "ignore", item})
+          body: JSON.stringify({item_id: itemId})
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.message || "Nepodařilo se uložit ignorování.");
@@ -1198,7 +1196,6 @@
         return Number(source.count || 0);
       };
       const downloadsCount = sourceCount("downloads");
-      const queuedEmailCount = sourceCount("email");
       const mobileCount = sourceCount("mobile");
       const localInboxCount = sourceCount("local_inbox");
       const emailCandidateCount = Number(lastEmailIntakeMonitor.count || 0);
@@ -1210,7 +1207,7 @@
       setDocumentCardState(documentIntakeCount, unifiedItems.length > 0 || Number(data.count) > 0 || emailCandidateCount > 0, unavailableIntake);
       if (unavailableIntake) documentIntakeSources.open = true;
       if (documentIntakeSummary) {
-        documentIntakeSummary.textContent = `Downloads: ${downloadsCount} | E-mail kandidáti: ${emailCandidateCount} | E-mail work queue: ${queuedEmailCount} | Mobilní: ${mobileCount} | Lokální: ${localInboxCount} | Potlačeno e-mail filtrem: ${filteredEmailCount}`;
+        documentIntakeSummary.textContent = `Downloads: ${downloadsCount} | E-mail kandidáti: ${emailCandidateCount} | Mobilní: ${mobileCount} | Lokální: ${localInboxCount} | Potlačeno e-mail filtrem: ${filteredEmailCount}`;
       }
       documentIntakeList.innerHTML = "";
       documentIntakeSourceList.innerHTML = "";
@@ -1247,13 +1244,6 @@
             button.textContent = item.action_label || "ScanDocu";
             button.addEventListener("click", openScanDocu);
             row.appendChild(button);
-          } else if (item.action_kind === "open_email_processing") {
-            const button = document.createElement("button");
-            button.className = "secondary";
-            button.type = "button";
-            button.textContent = item.action_label || "E-maily";
-            button.addEventListener("click", openEmailProcessing);
-            row.appendChild(button);
           }
           documentIntakeList.appendChild(row);
         });
@@ -1279,11 +1269,6 @@
             ? ` PDF: ${item.pdf_attachment_count}${item.large_pdf_attachment_count ? ", velké PDF: " + item.large_pdf_attachment_count : ""}.`
             : (item.attachment_count ? ` Přílohy: ${item.attachment_count}.` : "");
           action.textContent = `${item.filter_label || "Dokumentový kandidát"}${filterReasons ? " | " + filterReasons : ""}.${attachmentMeta} Read-only: tělo e-mailu není načtené, přílohy nejsou stažené.`;
-          const button = document.createElement("button");
-          button.className = "secondary";
-          button.type = "button";
-          button.textContent = "E-maily";
-          button.addEventListener("click", openEmailProcessing);
           const hideButton = document.createElement("button");
           hideButton.className = "secondary";
           hideButton.type = "button";
@@ -1292,7 +1277,6 @@
           row.appendChild(title);
           row.appendChild(meta);
           row.appendChild(action);
-          row.appendChild(button);
           row.appendChild(hideButton);
           documentIntakeList.appendChild(row);
         });
@@ -6890,10 +6874,6 @@ ${item.context || ""}`);
       }
     }
 
-    function openEmailProcessing() {
-      openEmailPage("/email-processing/", "SamanthaEmailProcessing");
-    }
-
     function openEmailArchive() {
       openEmailPage("/email-archive/", "SamanthaEmailArchive");
     }
@@ -7017,9 +6997,8 @@ ${item.context || ""}`);
     projectsBtn.addEventListener("click", openProjectsModal);
     reviewReportBtn.addEventListener("click", loadDocumentReviewReport);
     remindersBtn.addEventListener("click", openRemindersModal);
-    emailProcessingBtn.addEventListener("click", openEmailHub);
+    emailHubBtn.addEventListener("click", openEmailHub);
     emailHubCloseBtn.addEventListener("click", closeEmailHub);
-    emailWorkBtn.addEventListener("click", openEmailProcessing);
     emailArchiveBtn.addEventListener("click", openEmailArchive);
 	    remindersCloseBtn.addEventListener("click", closeRemindersModal);
 		    quickNotesCloseBtn.addEventListener("click", closeQuickNotesModal);
@@ -7302,7 +7281,7 @@ ${item.context || ""}`);
     let cockpitMainArea = "prehled";
     const cockpitAreaButtons = {
       prehled: document.getElementById("overviewBtn"), dokumenty: documentsBtn,
-      servis: serviceBtn, komunikace: emailProcessingBtn, knihovna: libraryBtn, rodina: janickaBtn,
+      servis: serviceBtn, komunikace: emailHubBtn, knihovna: libraryBtn, rodina: janickaBtn,
     };
     const cockpitModalAreas = {
       caminoFilmModal: "rodina",

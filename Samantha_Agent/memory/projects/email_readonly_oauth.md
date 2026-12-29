@@ -2488,3 +2488,30 @@ výběr kalendářů a údaje z místní čtečky.
 Živý audit před opravou ukázal, že oba lednové termíny už byly v rozsahu,
 ale byly až za šesti rovnou vykreslenými položkami původní sekce. Cílené
 testy ověřily přelom roku, společné řazení i typ, obnovu a vyřízení přehledu.
+
+## 2026-12-29 21:56 CET — Vyřazení starého zpracování e-mailů z Komunikace
+
+**Hotovo**
+Místní Cockpit už nenabízí starou obrazovku ani dávkovou frontu.
+Zůstávají E-maily k řešení, Archiv e-mailů, Pošta Samanthy, kalendář
+a připomenutí. Dokumenty dál hledají návrhy v hlavičkách zpráv. Volba
+Neukazovat předává jen ID, nepřepíše starší rozhodnutí a nemění schránku.
+
+**Rozhodnutí**
+Míla tento postup vyřadil. Zachovat uložené zprávy, přílohy a záznamy
+rozhodnutí včetně historie, která brání opětovnému nabízení vyřízené pošty.
+Nesouvisející nástroje, služby ani pravidla doručování se nemění.
+
+**Další krok**
+Po případném vydání ověřit Komunikaci a vstupy dokumentů i na telefonu.
+
+**Navrhované další kroky**
+Další funkci vybrat podle tlačítka v Cockpitu společně s Mílou.
+
+**Technický důkaz**
+Záloha 21 původních souborů z `7ad1b848` ověřena po jednotlivých souborech.
+Před změnou prošlo 495 testů, po úpravě stejných 17 modulů 467 testů.
+Původní stránka a deset starých rozhraní vracejí 404. Samostatný test
+ověřil přenos syntetické PDF přílohy z archivu přes trezor do R2.
+Rozpis změn a postup přejímky jsou ve Stažených v souboru
+`Samantha_SDK_statistika_uklidu_20261229.txt`.

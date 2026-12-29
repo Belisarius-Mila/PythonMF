@@ -12,7 +12,6 @@ from app.documents.vault import safe_text
 
 class DocumentIntakeSource(str, Enum):
     DOWNLOADS = "downloads"
-    EMAIL = "email"
     MOBILE = "mobile"
     LOCAL_INBOX = "local_inbox"
 
@@ -26,7 +25,6 @@ class DocumentIntakeState(str, Enum):
 
 class DocumentIntakeAction(str, Enum):
     OPEN_SCANDOCU = "open_scandocu"
-    OPEN_EMAIL_PROCESSING = "open_email_processing"
     MANUAL = "manual"
 
 
@@ -44,12 +42,6 @@ SOURCE_POLICIES: dict[DocumentIntakeSource, DocumentIntakeSourcePolicy] = {
         priority=10,
         action=DocumentIntakeAction.OPEN_SCANDOCU,
         action_label="ScanDocu",
-    ),
-    DocumentIntakeSource.EMAIL: DocumentIntakeSourcePolicy(
-        label="E-mail work queue",
-        priority=20,
-        action=DocumentIntakeAction.OPEN_EMAIL_PROCESSING,
-        action_label="E-maily",
     ),
     DocumentIntakeSource.MOBILE: DocumentIntakeSourcePolicy(
         label="Mobilní sken",
