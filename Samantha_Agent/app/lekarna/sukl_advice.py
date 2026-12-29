@@ -54,7 +54,8 @@ def _label(value):
 
 
 def _strength_key(value):
-    return re.sub(r"\s+", "", normalize_for_match(value))
+    # Retain decimal separators and ratios. 1.5 mg and 15 mg must never compare equal.
+    return re.sub(r"\s+", "", value.casefold().replace(",", ".").replace("µ", "μ"))
 
 
 def _leaflet_text(original):
@@ -77,7 +78,12 @@ def verified_product(candidate, home_item=None, *, opener=None):
     opener = opener or _official_open
     kind = candidate["kind"]
     dispensing = PRESCRIPTION if kind == "doctor" else OTC
-    form = candidate.get("form", "")
+    if kind == "check":
+        dispensing = OTC | PRESCRIPTION
+    identity = (home_item or {}) if kind == "home" else candidate
+    form = identity.get("form", "")
+    if kind in {"home", "check"} and not all(identity.get(field) for field in ("name", "strength", "form")):
+        return None
     if kind == "home":
         codes = [home_item["sukl_code"]] if home_item else []
     else:
@@ -96,8 +102,8 @@ def verified_product(candidate, home_item=None, *, opener=None):
             package = _label(data.get("doplnek"))
             if not official_name or not strength:
                 continue
-            if kind != "home" and (normalize_for_match(official_name) != normalize_for_match(candidate["name"])
-                    or _strength_key(strength) != _strength_key(candidate["strength"])
+            if (normalize_for_match(official_name) != normalize_for_match(identity["name"])
+                    or _strength_key(strength) != _strength_key(identity["strength"])
                     or not matches_product_form(form, _label(data.get("lekovaFormaKod")), package)):
                 continue
             source = API + f"dokumenty/{code}/pil"
@@ -107,7 +113,7 @@ def verified_product(candidate, home_item=None, *, opener=None):
         except (OSError, ValueError, UnicodeError, pdfplumber.utils.exceptions.PdfminerException):
             continue
         return {"code": code, "kind": kind, "name": official_name, "strength": strength,
-                "package": package, "source": source, "leaflet": leaflet,
+                "form": form, "prescription": status in PRESCRIPTION, "package": package, "source": source, "leaflet": leaflet,
                 "location": home_item.get("location", "") if home_item else "",
                 "restriction": home_item.get("restriction", "") if home_item else ""}
     return None

@@ -7,6 +7,7 @@
     questions: 'Co ještě upřesnit',
   };
   const medicineTitles = {
+    check: 'Kontrolovaný přípravek',
     home: 'Z domácí lékárny k ověření',
     pharmacy: 'Volně prodejná možnost k ověření v lékárně',
     doctor: 'Možnost na předpis k probrání s lékařem',
@@ -22,6 +23,7 @@
   }
 
   function linkedSource(container, label, address) {
+    if (!address) return;
     const url = new URL(address);
     if (url.protocol !== 'https:' || !sourceHosts.has(url.hostname)) return;
     const link = add(container, 'a', label);
@@ -30,21 +32,110 @@
     link.rel = 'noopener noreferrer';
   }
 
-  function checkbox(container, value, label, checked = false) {
-    const row = add(container, 'label');
-    const input = add(row, 'input');
-    input.type = 'checkbox';
-    input.value = value;
-    input.checked = checked;
-    add(row, 'span', label);
-    return input;
+  function action(container, text, run) {
+    const button = add(container, 'button', text);
+    button.type = 'button';
+    button.addEventListener('click', run);
+    return button;
   }
 
-  function showAnswer(container, turn, openRecord, previous) {
+  function boxCard(container, item, number, handlers) {
+    const card = add(container, 'div');
+    card.className = 'package';
+    const head = add(card, 'div');
+    head.className = 'row';
+    if (item.photo) {
+      const photo = add(head, 'img');
+      photo.loading = 'lazy';
+      photo.alt = 'Krabička ' + item.name;
+      photo.addEventListener('error', () => photo.hidden = true);
+      photo.src = '/api/health-records/advice/photo?' + new URLSearchParams({profile: handlers.profile, ref: item.ref});
+    }
+    const label = add(head, 'div');
+    label.className = 'grow';
+    const heading = item.inventory_only || !item.kind ? 'Domácí evidence · vhodnost nepotvrzena' : medicineTitles[item.kind];
+    add(label, 'small', heading);
+    add(label, 'h4', number + '. ' + [item.name, item.strength, item.form].filter(Boolean).join(' · '));
+    if (item.substance) add(label, 'div', item.substance);
+    if (item.location) add(label, 'div', 'Uložení · ' + item.location);
+    if (item.expiry_state) {
+      const expiry = item.expiry_state === 'unknown' ? 'Expirace není ověřená'
+        : (item.expiry_state === 'expired' ? 'Prošlé balení · ' : 'Expirace · ') + item.expiry;
+      if (item.expiry_state !== 'valid') add(label, 'div', expiry).className = 'attention';
+      else add(label, 'div', expiry);
+    }
+    if (item.for_profile === false) add(card, 'p', 'Balení není přiřazené tomuto profilu.').className = 'attention';
+    if (item.prescription) add(card, 'p', 'Výdej na předpis · k probrání s lékařem.');
+    if (item.also_pharmacy) add(card, 'p', 'Stejný přípravek je vedený jako volně prodejný.');
+    if (item.reason) add(card, 'p', item.reason);
+    if (item.caution) add(card, 'p', item.caution).className = 'attention';
+    if (item.checks?.length) add(card, 'p', 'Ověř ' + item.checks.join(', ') + '.');
+    if (item.verify_package) add(card, 'p', 'Ověř původní obal, název, sílu a expiraci.').className = 'attention';
+    if (item.package_confirmed) add(card, 'p', 'Obal potvrzený pro tento rozhovor.');
+    if (item.package || item.source || item.sukl_code) {
+      const details = add(card, 'details');
+      add(details, 'summary', 'Podrobnosti o přípravku');
+      if (item.package) add(details, 'p', item.package);
+      if (item.sukl_code || item.code) add(details, 'p', 'Kód SÚKL ' + (item.sukl_code || item.code));
+      if (item.source) linkedSource(details, 'Příbalová informace · SÚKL', item.source);
+    }
+    if (handlers.choose && item.for_profile && item.expiry_state !== 'expired') {
+      action(card, 'Prověřit přípravek', () => handlers.choose(item));
+    }
+    if (handlers.confirm && item.can_confirm_package && !item.package_confirmed) {
+      const details = add(card, 'details');
+      add(details, 'summary', 'Mám krabičku');
+      const field = add(add(details, 'label', 'Expirace na obalu (MM/RRRR nebo RRRR-MM-DD)'), 'input');
+      field.placeholder = 'MM/RRRR';
+      field.maxLength = 10;
+      const file = add(details, 'input');
+      file.type = 'file';
+      file.accept = 'image/jpeg,image/png,image/heic,image/heif';
+      file.hidden = true;
+      const scan = action(details, 'Přečíst expiraci z fotky', () => file.click());
+      const status = add(details, 'p');
+      status.setAttribute('role', 'status');
+      file.onchange = async () => {
+        if (!file.files[0]) return;
+        const photo = file.files[0];
+        file.value = '';
+        scan.disabled = true;
+        field.value = '';
+        box.checked = false;
+        next.disabled = true;
+        status.textContent = 'Čtu expiraci na Macu…';
+        try {
+          const guess = await handlers.scan(photo, () => details.isConnected);
+          if (!guess || !details.isConnected) return;
+          box.checked = false;
+          next.disabled = true;
+          if (guess.expiry) field.value = guess.expiry;
+          status.textContent = guess.expiry ? 'Zkontroluj přečtené datum podle obalu.'
+            : 'Jednoznačnou expiraci jsem nenašel. Zadej ji ručně.';
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          scan.disabled = false;
+        }
+      };
+      const label = add(details, 'label');
+      label.className = 'row';
+      const box = add(label, 'input');
+      box.type = 'checkbox';
+      add(label, 'span', 'Souhlasí název, síla, forma, expirace i kód SÚKL ' + item.sukl_code + '.').className = 'grow';
+      add(details, 'p', 'Jen pro tento rozhovor. Sklad se nezmění.').className = 'quiet';
+      const next = action(details, 'Pokračovat s balením', () => handlers.confirm(item, field.value.trim()));
+      next.disabled = true;
+      field.oninput = box.onchange = () => next.disabled = !field.value.trim() || !box.checked;
+      action(details, 'Nemám ji u sebe', () => { details.open = false; handlers.skip(item); }).className = 'link';
+    }
+  }
+
+  function showAnswer(container, turn, openRecord, previous, handlers) {
     const answer = turn.answer;
     const message = add(container, 'article');
     message.dataset.urgency = answer.urgency;
-    add(message, 'p', turn.question);
+    add(message, 'p', turn.question).className = 'asked';
     const showAction = !answer.compact || answer.urgency !== previous?.urgency
       || answer.urgency === 'today' || answer.urgency === 'emergency';
     if (showAction && answer.urgency !== 'doctor') add(message, 'h3', answer.action);
@@ -52,27 +143,21 @@
       add(message, 'a', 'Zavolat 155').href = 'tel:155';
     }
     if (answer.urgency !== 'doctor' && answer.summary) add(message, 'p', answer.summary);
-    if (answer.medicines.length) add(message, 'h4', 'Posouzení Lékárníka');
-    for (const medicine of answer.medicines) {
-      add(message, 'h4', medicine.inventory_only ? 'Evidováno doma · vhodnost nepotvrzena' : medicineTitles[medicine.kind]);
-      add(message, 'p', [medicine.name, medicine.strength, medicine.package].filter(Boolean).join(' · '));
-      if (medicine.location) add(message, 'p', 'Umístění v lékárně — ' + medicine.location);
-      if (medicine.also_pharmacy) add(message, 'p', 'Stejný přípravek je vedený jako volně prodejný.');
-      if (medicine.verify_package && !medicine.inventory_only) add(message, 'p', 'Před použitím ověř původní obal, název, sílu a expiraci.');
-      add(message, 'p', medicine.reason);
-      add(message, 'p', medicine.caution);
-      linkedSource(message, 'Příbalová informace · SÚKL', medicine.source);
+    const rows = [...answer.medicines, ...(answer.inventory_matches || [])];
+    if (rows.length) {
+      const check = rows[0].kind === 'check';
+      add(message, 'h4', check ? 'Kontrola podle příbalových informací' : 'Výsledek Lékárníka');
+      rows.forEach((item, index) => boxCard(message, item, index + 1, handlers));
     }
-    if (answer.inventory_matches?.length) {
-      add(message, 'h4', 'Z domácí evidence');
-      add(message, 'p', 'Evidované přípravky ze související kategorie. Před použitím ověř vhodnost u lékárníka a zkontroluj balení a expiraci.');
-      const list = add(message, 'ul');
-      for (const item of answer.inventory_matches) {
-        const row = add(list, 'li', [item.name, item.strength, item.form, item.location].filter(Boolean).join(' · '));
-        if (item.checks?.length) add(row, 'span', ' — Ověř ' + item.checks.join(', ') + '.');
-      }
+    if (answer.medicine_notice) add(message, 'p', answer.medicine_notice).className = 'notice';
+    if (answer.excluded?.length) {
+      const omitted = add(message, 'details');
+      add(omitted, 'summary', 'Proč jsem některé možnosti vyřadil?');
+      for (const reason of new Set(answer.excluded)) add(omitted, 'p', reason);
     }
-    if (answer.medicine_notice) add(message, 'p', answer.medicine_notice);
+    if (turn.products.length && handlers.restore && !['today', 'emergency'].includes(answer.urgency)) {
+      action(message, 'Upravit zadané přípravky', () => handlers.restore(turn));
+    }
     if (answer.urgency === 'doctor') {
       if (showAction) add(message, 'h3', answer.action);
       if (answer.summary) add(message, 'p', answer.summary);
@@ -105,8 +190,28 @@
     for (const source of answer.sources) linkedSource(add(list, 'li'), source.title, source.url);
   }
 
-  function create({profile, request, openRecord}) {
+  function create({profile, request, openRecord, readContent}) {
     const chats = new Map();
+    let mode = 'pharmacist';
+    let page = mode;
+    let localVersion = 0;
+    let photoVersion = 0;
+    let photoUrl = '';
+    function clearScan() {
+      photoVersion++;
+      if (photoUrl) URL.revokeObjectURL(photoUrl);
+      photoUrl = '';
+      element('ocr').hidden = true;
+      element('ocr-preview').removeAttribute('src');
+      element('ocr-preview').hidden = true;
+      element('ocr-text').textContent = '';
+    }
+    const chatKey = () => profile.value + '/' + mode;
+    const state = () => {
+      const key = chatKey();
+      if (!chats.has(key)) chats.set(key, {turns: [], stage: '', status: '', task: 'symptoms', products: [], draft: ''});
+      return chats.get(key);
+    };
     const question = element('question');
     const form = element('form');
     const review = element('review');
@@ -114,6 +219,9 @@
     const profileSave = element('profile-save');
     let profileVersion = 0;
     function showProfile(data) {
+      const stamp = data.confirmed_on ? 'Profil potvrzen ' + data.confirmed_on.split('-').reverse().join('. ')
+        : 'Zdravotní profil zatím nebyl potvrzen.';
+      element('confirmed').textContent = element('freshness').textContent = stamp;
       element('birth').value = data.birth_date;
       element('medication').value = data.medication;
       element('risks').value = data.risks;
@@ -128,8 +236,7 @@
       profileSave.disabled = false;
     }
 
-    profileEditor.addEventListener('toggle', async () => {
-      if (!profileEditor.open) return;
+    async function loadProfile() {
       const version = ++profileVersion;
       profileSave.disabled = true;
       element('profile-form').reset();
@@ -141,9 +248,9 @@
         showProfile(data);
         element('profile-status').textContent = '';
       } catch (error) {
-        if (version === profileVersion) element('profile-status').textContent = error.message;
+        if (version === profileVersion) element('profile-status').textContent = element('freshness').textContent = error.message;
       }
-    });
+    }
 
     element('profile-form').addEventListener('submit', async event => {
       event.preventDefault();
@@ -158,38 +265,192 @@
         if (version !== profileVersion) return;
         showProfile(data);
         element('profile-status').textContent = 'Profil je uložený.';
+        for (const [key, chat] of chats) {
+          if (!key.startsWith(profile.value + '/')) continue;
+          if (chat.stage === 'review') {
+            chat.snapshot = null;
+            chat.stage = '';
+            chat.status = 'Profil je aktualizovaný. Připrav dotaz znovu.';
+          }
+        }
+        draw(state(), true);
       } catch (error) {
         if (version !== profileVersion) return;
         profileSave.disabled = false;
         element('profile-status').textContent = error.message;
       }
     });
-    const state = () => {
-      if (!chats.has(profile.value)) chats.set(profile.value, {turns: [], stage: '', status: ''});
-      return chats.get(profile.value);
-    };
-
     function showReview(chat) {
       const stock = element('stock');
       stock.replaceChildren();
       if (!chat.snapshot) return;
-      const inventory = add(stock, 'details');
-      add(inventory, 'summary', !chat.snapshot.pharmacy_ready ? 'Domácí lékárna není dostupná.'
-        : 'Domácí lékárna · ' + chat.snapshot.stock.length + ' položek');
-      for (const item of chat.snapshot.stock) {
-        const expiry = item.expiry_state === 'expired' ? 'prošlé' : item.expiry_state === 'valid' ? item.expiry : 'chybí ověřená expirace';
-        add(inventory, 'p', [item.name, item.strength, item.form, expiry].filter(Boolean).join(' · '));
-        if (item.can_confirm_package) {
-          checkbox(inventory, item.ref, 'Mám původní balení a ověřil jsem název, sílu, expiraci a kód SÚKL ' + item.sukl_code + '.');
+      element('review-title').textContent = 'Podklady · ' + profile.selectedOptions[0].textContent;
+      add(stock, 'p', chat.snapshot.pharmacy_ready ? 'Domácí evidence · ' + chat.snapshot.stock_count + ' položek'
+        : 'Domácí lékárna není dostupná.');
+      if (chat.snapshot.missing.length) {
+        add(stock, 'p', 'Pro posouzení léků doplň ' + chat.snapshot.missing.join(', ') + '.').className = 'attention';
+        action(stock, 'Doplnit profil', () => panel('profile'));
+      }
+    }
+
+    function updateTask(chat) {
+      const local = chat.task === 'stock';
+      const products = ['product', 'combination'].includes(chat.task);
+      element('local').hidden = !local;
+      element('boxes').hidden = !products;
+      element('box-title').textContent = chat.task === 'combination' ? 'Kombinace přípravků' : 'Údaje z krabičky';
+      element('label').textContent = chat.turns.length ? 'Navázat na odpověď' : 'Tvůj dotaz';
+      element('question').placeholder = mode === 'advisor' ? 'Popiš potíže nebo se zeptej na výsledky a prevenci…'
+        : 'Popiš potíže nebo se zeptej na léky…';
+      for (const button of element('actions').querySelectorAll('button')) {
+        button.setAttribute('aria-pressed', String(chat.task === button.dataset.task));
+        button.disabled = !!chat.stage;
+      }
+      element('confirmation').hidden = !chat.package;
+      element('confirmation').replaceChildren();
+      if (chat.package) {
+        add(element('confirmation'), 'span', 'Potvrzení obalu · ' + chat.package.expiry);
+        action(element('confirmation'), 'Zrušit potvrzení', () => task('symptoms')).className = 'link';
+      }
+      element('add').disabled = chat.products.length >= 3;
+    }
+
+    function productRows(chat) {
+      const list = element('products');
+      list.replaceChildren();
+      if (!['product', 'combination'].includes(chat.task)) return;
+      chat.products.forEach((row, i) => {
+        const group = add(list, 'div');
+        for (const [key, label] of [['name', 'Název'], ['strength', 'Síla'], ['form', 'Forma']]) {
+          const field = add(add(group, 'label', label), 'input');
+          field.value = row[key] || '';
+          field.maxLength = 160;
+          // Validate the product server-side after the local urgent-symptom check.
+          if (key === 'strength') field.placeholder = 'Opiš z obalu';
+          field.oninput = () => row[key] = field.value;
         }
+        action(group, 'Odebrat', () => {
+          chat.products.splice(i, 1);
+          if (!chat.products.length) task('symptoms');
+          else { productRows(chat); updateTask(chat); }
+        }).setAttribute('aria-label', 'Odebrat přípravek ' + (i + 1));
+      });
+    }
+
+    async function searchStock() {
+      const version = ++localVersion;
+      const results = element('local-results');
+      const count = element('local-count');
+      results.replaceChildren();
+      count.textContent = 'Hledám v evidenci…';
+      try {
+        const data = await request('advice/inventory', {query: element('term').value, expiry: element('expiry').value});
+        if (version !== localVersion) return;
+        count.textContent = 'Nalezená balení · ' + data.items.length;
+        data.items.forEach((row, i) => boxCard(results, row, i + 1, {
+          profile: profile.value, choose: item => task('product', item),
+        }));
+      } catch (error) {
+        if (version === localVersion) count.textContent = error.message;
       }
-      if (!chat.snapshot.medication_context_complete) {
-        add(stock, 'p', 'Pokud chceš návrh léku, doplň chybějící údaje v části Upravit zdravotní profil.');
+    }
+
+    function task(name, item) {
+      const chat = state();
+      if (chat.stage) return;
+      if (!item && chat.task === name && chat.products.length) {
+        element('products').querySelector('input').focus();
+        return;
       }
+      clearScan();
+      chat.task = name;
+      chat.package = null;
+      if (name === 'product' || name === 'combination') {
+        chat.products = item ? [{name: item.name, strength: item.strength, form: item.form}]
+          : (name === 'product' ? [{}] : [{}, {}]);
+        question.value = name === 'product' ? 'Prověř tento přípravek vzhledem k mému profilu.'
+          : 'Prověř kombinaci těchto přípravků a mých aktuálních léků.';
+      } else {
+        chat.products = [];
+        if (question.value === chat.prefill) question.value = '';
+      }
+      chat.prefill = chat.products.length ? question.value : '';
+      chat.draft = question.value;
+      productRows(chat);
+      updateTask(chat);
+      if (name === 'stock') { searchStock(); element('term').focus(); }
+      else if (chat.products.length) element('products').querySelector('input').focus();
+      else question.focus();
+    }
+
+    element('search').onsubmit = event => { event.preventDefault(); searchStock(); };
+    element('expiry').onchange = searchStock;
+    for (const button of element('actions').querySelectorAll('button')) button.onclick = () => task(button.dataset.task);
+    element('add').onclick = () => {
+      const chat = state();
+      if (chat.products.length >= 3) return;
+      if (question.value === chat.prefill) {
+        question.value = chat.draft = chat.prefill = 'Prověř kombinaci těchto přípravků a mých aktuálních léků.';
+      }
+      chat.products.push({});
+      chat.task = 'combination';
+      productRows(chat);
+      updateTask(chat);
+    };
+    async function readPackage(file, active) {
+      if (file.size > 6 * 1024 * 1024) throw Error('Fotka může mít nejvýše 6 MiB.');
+      const content = await readContent(file);
+      if (active()) return request('advice/inspect-package', {content});
+    }
+
+    element('scan').onclick = () => element('file').click();
+    element('file').onchange = async () => {
+      const file = element('file').files[0];
+      if (!file) return;
+      element('file').value = '';
+      clearScan();
+      const version = photoVersion;
+      const chat = state();
+      const message = element('ocr-message');
+      const text = element('ocr-text');
+      element('ocr').hidden = false;
+      text.textContent = '';
+      message.textContent = 'Čtu fotografii na Macu…';
+      try {
+        const guess = await readPackage(file, () => version === photoVersion && !chat.stage);
+        if (!guess || version !== photoVersion || chat.stage) return;
+        if (['image/jpeg', 'image/png'].includes(file.type)) {
+          photoUrl = URL.createObjectURL(file);
+          element('ocr-preview').src = photoUrl;
+          element('ocr-preview').hidden = false;
+        }
+        const empty = chat.products.find(row => !row.name && !row.strength && !row.form);
+        if (empty) {
+          Object.assign(empty, {name: guess.name, strength: '', form: guess.form});
+          productRows(chat);
+        }
+        message.textContent = guess.warning || (empty ? 'Zkontroluj název a formu. Sílu opiš z obalu, čísla v přepisu mohou být chybná.' : 'Přepis z fotky · vyplněné údaje zůstaly zachované.');
+        text.textContent = guess.text;
+      } catch (error) {
+        if (version === photoVersion) message.textContent = error.message;
+      }
+    };
+
+    function followBox(chat, row, expiry) {
+      if (chat.stage || chat !== state()) return;
+      task('symptoms');
+      chat.package = expiry ? {ref: row.ref, confirmed: true, expiry} : null;
+      question.value = [row.name, row.strength, row.form].filter(Boolean).join(' · ') +
+        (expiry ? ' — obal souhlasí. Co ještě potřebuji ověřit?' : ' — balení teď nemám u sebe. Jaké jsou další možnosti?');
+      chat.draft = chat.prefill = question.value;
+      updateTask(chat);
+      question.focus();
     }
 
     function draw(chat, refresh = false) {
       if (chat !== state()) return;
+      updateTask(chat);
+      element('reset').disabled = !!chat.stage && chat.stage !== 'review';
       element('status').textContent = chat.status;
       element('fields').disabled = !!chat.stage;
       element('review').hidden = chat.stage !== 'review';
@@ -199,8 +460,26 @@
       if (refresh) {
         const answers = element('answers');
         answers.replaceChildren();
+        let older;
         for (let index = chat.turns.length - 1; index >= 0; index--) {
-          showAnswer(answers, chat.turns[index], openRecord, chat.turns[index - 1]?.answer);
+          if (index < chat.turns.length - 1 && !older) {
+            older = add(answers, 'details');
+            add(older, 'summary', 'Dřívější odpovědi v tomto rozhovoru · ' + (chat.turns.length - 1));
+          }
+          const handlers = {profile: profile.value, scan: readPackage};
+          if (!chat.stage && index === chat.turns.length - 1) {
+            handlers.restore = turn => {
+              task(turn.products.length > 1 ? 'combination' : 'product');
+              chat.products = turn.products.map(row => ({...row}));
+              question.value = chat.draft = turn.question;
+              productRows(chat);
+              updateTask(chat);
+              element('products').querySelector('input').focus();
+            };
+            handlers.confirm = (row, expiry) => followBox(chat, row, expiry);
+            handlers.skip = row => followBox(chat, row, '');
+          }
+          showAnswer(older || answers, chat.turns[index], openRecord, chat.turns[index - 1]?.answer, handlers);
         }
         showReview(chat);
       }
@@ -209,15 +488,22 @@
     function result(chat, response) {
       chat.stage = '';
       chat.status = response.message || '';
+      const id = chat.snapshot?.review_id;
       chat.snapshot = null;
       if (response.state === 'done') {
-        chat.turns.push({question: chat.question, answer: response});
-        chat.turns = chat.turns.slice(-8);
+        chat.previous = id;
+        chat.package = null;
+        chat.task = 'symptoms';
+        chat.turns.push({question: chat.question, answer: response, products: chat.products});
+        chat.products = [];
+        chat.draft = '';
+        if (chat === state()) { productRows(chat); clearScan(); }
+        if (chat.turns.length > 8) chat.turns.splice(1, 1);
         chat.record = null;
         if (chat === state()) question.value = '';
       }
       draw(chat, true);
-      if (response.state === 'done' && chat === state()) {
+      if (response.state === 'done' && chat === state() && page === mode) {
         element('answers').scrollIntoView({block: 'start'});
       }
     }
@@ -233,10 +519,7 @@
       try {
         const response = await request('advice/prepare', {
           question: chat.question, record_id: chat.record?.id ?? null,
-          history: chat.turns.slice(-3).map(({question, answer}) => [
-            question.replace(/\s+/g, ' ').slice(0, 600), answer.summary,
-            ...Object.keys(sectionTitles).flatMap(field => answer[field]),
-          ].filter(Boolean).join('\n').slice(0, 1600)),
+          mode, previous_review_id: chat.previous, package: chat.package, products: chat.products,
         });
         if (response.state === 'done') {
           result(chat, response);
@@ -250,17 +533,14 @@
         chat.status = error.message;
       }
       draw(chat, true);
+      if (chat === state() && chat.stage === 'review' && page === mode) review.scrollIntoView({block: 'nearest'});
     });
-
-    function selected(container) {
-      return Array.from(element(container).querySelectorAll('input:checked'), row => row.value);
-    }
 
     async function check(chat, key, initial) {
       try {
         const payload = initial ? {
           review_id: chat.snapshot.review_id, confirmed: true,
-          report_scope: 'profile', packages: selected('stock'),
+          report_scope: 'profile', packages: [],
         } : null;
         const params = new URLSearchParams({profile: key, review_id: chat.snapshot.review_id});
         const read = () => request('advice/status?' + params);
@@ -313,21 +593,68 @@
       draw(chat, true);
       question.focus();
     });
+    function panel(name) {
+      page = name;
+      for (const button of document.querySelectorAll('[data-panel]')) {
+        button.setAttribute('aria-pressed', String(name === button.dataset.panel));
+      }
+      profileEditor.hidden = name !== 'profile';
+      document.getElementById('records-panel').hidden = name !== 'records';
+      document.getElementById('health-advisor').hidden = !['advisor', 'pharmacist'].includes(name);
+      document.getElementById('status').hidden = name !== 'records';
+      if (name === 'records' || name === 'profile') return;
+      if (mode !== name) {
+        mode = name;
+        clearLocal();
+      }
+      const chat = state();
+      const pharma = mode === 'pharmacist';
+      document.getElementById('advisor-heading').textContent = pharma ? 'Lékárník' : 'Zdravotní poradce';
+      element('intro').textContent = pharma ? 'Co dnes potřebuješ zjistit?' : 'Zeptej se na potíže, výsledky vyšetření nebo prevenci.';
+      element('actions').hidden = !pharma;
+      question.value = chat.stage ? chat.question : chat.draft;
+      productRows(chat);
+      draw(chat, true);
+      if (chat.task === 'stock') searchStock();
+    }
+
+    function clearLocal() {
+      localVersion++;
+      clearScan();
+      element('search').reset();
+      element('local-results').replaceChildren();
+      element('local-count').textContent = '';
+      element('file').value = '';
+    }
+
+    question.oninput = () => { state().draft = question.value; };
+    for (const button of document.querySelectorAll('[data-panel]')) button.onclick = () => panel(button.dataset.panel);
+    element('back').onclick = () => panel(mode);
+    element('update').onclick = () => panel('profile');
+    element('reset').onclick = () => {
+      chats.delete(chatKey());
+      clearLocal();
+      panel(mode);
+      question.focus();
+    };
     profile.addEventListener('change', () => {
-      profileVersion++;
-      profileEditor.open = false;
-      profileSave.disabled = true;
-      element('profile-form').reset();
-      form.reset();
-      question.value = state().stage ? state().question : '';
-      draw(state(), true);
+      const lastPage = page;
+      clearLocal();
+      element('confirmed').textContent = element('freshness').textContent = '';
+      loadProfile();
+      panel(mode);
+      if (lastPage !== mode) panel(lastPage);
     });
-    return {forRecord(record) {
+    loadProfile();
+    panel(mode);
+    return {panel, forRecord(record) {
+      panel('advisor');
       document.getElementById('health-advisor').scrollIntoView();
       const chat = state();
       if (chat.stage) return;
       chat.record = record;
       if (!question.value) question.value = 'Vysvětli tuto zprávu a co mám probrat s lékařem.';
+      chat.draft = question.value;
       draw(chat);
       question.focus();
     }};

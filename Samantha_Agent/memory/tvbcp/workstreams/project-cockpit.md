@@ -4799,3 +4799,26 @@ Vydat oba navazující commity Zdraví schváleným p+n a ověřit běžící Co
 **Technický důkaz**
 20 cílených testů prošlo. Cvičné průchody ověřují hovorové znění,
 návaznost na předchozí dotaz a respektování rozhodnutí modelu.
+
+## 2026-12-29 10:19 CET — Lékárník 2.0
+
+**Hotovo**
+Samostatná záložka vyhledá domácí balení, zobrazí fotografii a expiraci,
+naváže na předchozí výsledek a nabídne kontrolu až tří přípravků.
+Změněný profil a zásoba vyžadují novou přípravu dotazu.
+
+**Rozhodnutí**
+Míla schválil vývoj Lékárníka 2.0. Kontrola krabičky následuje po výběru
+a platí pro tento rozhovor. Místní inventář lze číst bez volání modelu.
+
+**Další krok**
+Po samostatném schválení vydání ověřit živý průchod na cvičném případu.
+
+**Navrhované další kroky**
+Žádné nové.
+
+**Technický důkaz**
+27 testů Zdraví prošlo. Edge ověřil dva rozměry okna, dvě osoby,
+navazující dotaz, potvrzení obalu, nový případ, kombinaci i naléhavou větev.
+Skutečný Tesseract na cvičné fotce zaměnil číslici, proto se síla ručně
+opisuje z balení. Model a SÚKL v tomto průchodu zastoupila cvičná data.

@@ -1,5 +1,14 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## Zdraví — Lékárník 2.0
+
+Místní vývoj přidal samostatnou záložku, vyhledávání a fotografie zásob,
+návaznost na konkrétní balení a kontrolu přípravků i kombinací. Po úpravě
+profilu se staré podklady neodešlou. Ověřeno 27 testy Zdraví a v Edge
+nad cvičnými daty se skutečným OCR. Sílu musí uživatel opsat z obalu.
+Model a registr byly v prohlížeči simulované. Živá přejímka a vydání
+čekají na samostatné rozhodnutí. Viz `projects/samantha_health.md`.
+
 ## Zdraví — záměr dotazu určuje model
 
 Místní oprava odstranila slovní podmínku pro rozpoznání dotazu na lék.

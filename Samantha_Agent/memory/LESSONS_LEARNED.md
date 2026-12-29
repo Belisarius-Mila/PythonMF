@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-162 — Rozpoznaná síla léku vyžaduje kontrolu podle obalu
+
+- **Problém.** Místní OCR na čitelné cvičné etiketě zaměnilo číslici síly. Katalog přitom může obsahovat i chybně přečtenou variantu.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 29122026
+- **Řešení.** U návrhu z fotografie ponechat sílu prázdnou pro ruční přepis, oddělit šarži a expiraci od názvu a zkontrolovat název, sílu i formu proti registru. Před kontrolou úplnosti zachovat místní rozpoznání naléhavého dotazu.
+- **Ověření.** Edge se skutečným Tesseractem zopakoval záměnu na cvičném obalu. Nesprávný údaj se do pole nedostal a bez doplnění síly se lékové posouzení nespustilo.
+
 ### LL-161 — Náhled viditelný modelu a zobrazení fotek v chatu
 
 - **Problém.** Model načetl obrazové bloky MCP, ale uživatel v chatu dostal pouze jejich popis.

@@ -27,32 +27,88 @@
     li button { text-align: left; width: 100%; background: white; border: 0; }
     li button:hover { background: #f1f6f3; }
     pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
-    #health-advisor textarea { width: 100%; min-height: 4.5rem; box-sizing: border-box; }
-    #health-advisor fieldset { margin: 0 0 .85rem; border: 0; padding: 0; }
-    #health-advisor form details, #advice-review label { margin: .75rem 0; }
-    #advice-review label { display: flex; align-items: baseline; gap: .55rem; }
-    #advice-answers article { border-left: .25rem solid #aebfba; margin: .9rem 0; padding: .5rem .85rem; }
-    #advice-answers article[data-urgency="emergency"] { border-color: #b52e25; background: #fff3f1; }
-    #advice-answers a + a { margin-left: .65rem; }
-    .advice-detail { margin-top: .75rem; }
-    #status { min-height: 1.2rem; margin-bottom: 0; }
+    * { box-sizing: border-box; }
+    main { max-width: 61rem; line-height: 1.5; }
+    button, summary, select { cursor: pointer; }
+    button:hover:enabled { border-color: #287970; background: #e2f1e9; }
+    .primary:hover:enabled { background: #093e39; }
+    :focus-visible { outline: 3px solid #248f82; outline-offset: 3px; }
+    h1 { font-size: 2rem; margin: 0; letter-spacing: -.04em; }
+    h3, h4, p { margin: .55rem 0; }
+    .spread { justify-content: space-between; align-items: center; }
+    .mast { margin: .8rem 0; }
+    .mast label { display: flex; align-items: center; gap: .75rem; }
+    .mast select { background: white; min-width: 8rem; }
+    .quiet, small { color: #47605d; font-size: .9rem; }
+    nav { display:flex; flex-wrap:wrap; gap:.3rem; border-bottom:1px solid #c9d8d3; }
+    nav button, .link { color: #145751; background: transparent; border-color: transparent; }
+    nav button { padding: .7rem .95rem; font-weight: 570; border-radius: .45rem .45rem 0 0; }
+    nav button[aria-pressed=true] { color:#103e39; border-bottom:3px solid #14766c; background:#deeee7; }
+    .link { text-decoration: underline; text-underline-offset: .2em; padding: .25rem .4rem; }
+    section { padding:clamp(1rem, 3vw, 2rem); border-radius:1rem; }
+    section, input, select, textarea, .grow, #advice-products > * { min-width: 0; max-width:100%; }
+    section, .package, article { overflow-wrap: anywhere; }
+    #health-advisor h2 { font-size:1.55rem; margin:0; letter-spacing:-.03em; }
+    #advice-intro { margin: .35rem 0 1.1rem; }
+    #advice-actions { display:grid; grid-template-columns: repeat(4,1fr); gap:.7rem; }
+    #advice-actions button { padding:.85rem; display:grid; gap:.4rem; text-align:left; background:#f6faf8; border-color:#d5e0dc; font-weight:600; }
+    #advice-actions button[aria-pressed=true], #advice-actions button:hover { border-color:#217467; background:#e9f5ef; }
+    svg { width:1.45rem; height:1.45rem; stroke: #176f65; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.7; fill:none; }
+    #advice-fields, .package fieldset { border:0; padding:0; margin:0; min-width:0; }
+    #advice-form { margin-top:1rem; }
+    #advice-question { width:100%; min-height:5rem; padding:.9rem; }
+    #advice-profile-form textarea { width:100%; min-height:6rem; }
+    #advice-profile-form label, #advice-submit { margin-top:.85rem; }
+    #advice-review, #advice-local, #advice-boxes { background:#f3f7f5; padding:1rem; border-radius:.75rem; margin-top:1rem; }
+    #advice-review .row { margin-top:1rem; }
+    #advice-answers article { padding: .8rem 0; margin-top:1rem; border-top: 1px solid #d5e0dc; }
+    #advice-answers article[data-urgency="emergency"], #advice-answers article[data-urgency="today"] {
+      background:#fff3f1; padding:1rem; border-left:.25rem solid #b52e25; }
+    .asked { margin-left:auto; background:#e7f2ef; border-radius:.9rem .9rem .15rem .9rem; padding:.65rem 1rem; width:fit-content; max-width:90%; }
+    .package { background:white; border:1px solid #cbdcd7; padding:1rem; margin:.8rem 0; border-radius:.75rem; }
+    .package h4 { margin:0; font-size:1.1rem; }
+    .package img { width:7rem; max-height:6rem; object-fit:contain; margin:0; }
+    .package .row { align-items:center; }
+    .package summary, article summary { color:#145751; font-weight:550; margin:.6rem 0; }
+    .package input[type=checkbox] { width:1.2rem; height:1.2rem; flex-shrink:0; }
+    .attention { color:#834507; font-weight:550; }
+    .notice { white-space: pre-line; padding:.7rem 1rem; border-left:3px solid #bc812f; background:#fcf7ed; }
+    #advice-products > div { display:grid; grid-template-columns: 2fr 1fr 1.3fr auto; gap:.6rem; align-items:end; margin:.6rem 0; }
+    #advice-products input, #advice-local input { width:100%; }
+    #advice-local-results { max-height:28rem; overflow:auto; }
+    #advice-medical-details h2 { margin:0; }
+    #advice-status:not(:empty), #status:not(:empty) { padding:.7rem; background:#f6f3e7; border-radius:.5rem; }
+    #advice-context { margin-top:1rem; border-top:1px solid #e2eae6; padding-top:.85rem; }
+    @media(max-width: 43rem) {
+      main { padding:1rem .75rem 3rem; }
+      nav, #advice-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; }
+      nav button { font-size:.94rem; padding:.6rem .25rem; }
+      #advice-actions button { font-size:.9rem; padding:.6rem; }
+      #advice-products > div { grid-template-columns:1fr 1fr; }
+      #advice-products label:first-child { grid-column:1/-1; }
+      #advice-local, #advice-boxes, .package { padding:.75rem; }
+      #advice-context { align-items:flex-start; }
+    }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
 <main>
   <a href="/">Zpět do Cockpitu</a>
-  <h1>Zdraví</h1>
-  <div class="row">
-    <label>Čí zprávy<select id="profile"><option value="mila">Míla</option><option value="jana">Jana</option></select></label>
-    <button class="primary" id="new" type="button">Nová zpráva</button>
+  <div class="row spread mast">
+    <h1>Zdraví</h1>
+    <label>Profil<select id="profile"><option value="mila">Míla</option><option value="jana">Jana</option></select></label>
   </div>
+  <nav aria-label="Části Zdraví">
+    <button data-panel="records">Zprávy</button>
+    <button data-panel="advisor">Zdravotní poradce</button>
+    <button data-panel="pharmacist" aria-pressed="true">Lékárník</button>
+    <button data-panel="profile">Zdravotní profil</button>
+  </nav>
   <p id="status" role="status" aria-live="polite"></p>
-  <section id="health-advisor" aria-labelledby="advisor-heading">
-    <h2 id="advisor-heading">Zdravotní poradce</h2>
-    <p>Popiš potíže nebo se zeptej na výsledky a prevenci. Při akutním ohrožení v ČR volej <a href="tel:155">155</a>.</p>
-    <details id="advice-medical-details">
-      <summary>Upravit zdravotní profil</summary>
+  <section id="advice-medical-details" hidden>
+      <h2>Zdravotní profil</h2>
+      <p class="quiet" id="advice-confirmed"></p>
       <form id="advice-profile-form" class="advice-detail">
         <p id="advice-profile-age"></p>
         <label id="advice-calendar-row" hidden>Osoba z rodinného kalendáře<select id="advice-person"></select></label>
@@ -60,30 +116,81 @@
         <label>Co aktuálně užíváš, včetně volně prodejných léků a doplňků<textarea id="advice-medication" maxlength="1000"></textarea></label>
         <label>Alergie, důležitá onemocnění a další omezení<textarea id="advice-risks" maxlength="1000"></textarea></label>
         <p>Pokud žádné nemáš, napiš „žádné“. Profil můžeš kdykoli upravit.</p>
-        <button id="advice-profile-save" type="submit" disabled>Uložit zdravotní profil</button>
+        <button id="advice-profile-save" type="submit" disabled>Potvrdit a uložit profil</button>
         <p id="advice-profile-status" role="status"></p>
       </form>
-    </details>
+      <button id="advice-back" class="link">Zpět k dotazu</button>
+  </section>
+  <section id="health-advisor" aria-labelledby="advisor-heading">
+    <div class="row spread">
+      <h2 id="advisor-heading">Lékárník</h2>
+      <button id="advice-reset" class="link">+ Nový problém</button>
+    </div>
+    <p id="advice-intro" class="quiet">Co dnes potřebuješ zjistit?</p>
+    <div id="advice-actions">
+      <button data-task="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9 12 2l9 7v12H3Z M9 14h6m-3-3v6"/></svg>Co máme doma?</button>
+      <button data-task="symptoms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v4a2 2 0 0 1-2 2H9l-6 3V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3M6 11h3l2-4 3 8 2-4h5"/></svg>Mám potíže</button>
+      <button data-task="product"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="1" width="10" height="22" rx="5" transform="rotate(45 12 12)"/><path d="m8.5 8.5 7 7"/></svg>Prověřit lék</button>
+      <button data-task="combination"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/></svg>Kontrola kombinace</button>
+    </div>
+    <div id="advice-local" hidden>
+      <form id="advice-search" class="row">
+        <label class="grow">Hledat doma<input type="search" id="advice-term" maxlength="240" placeholder="Název, účinná látka nebo kategorie"></label>
+        <label>Expirace<select id="advice-expiry"><option value="all">Všechna balení</option><option value="unknown">Neznámá</option><option value="expired">Prošlá</option><option value="valid">V termínu</option></select></label>
+        <button class="primary">Hledat</button>
+      </form>
+      <p class="quiet">Pouze místní evidence. Záznam ve skladu nepotvrzuje vhodnost použití.</p>
+      <p id="advice-local-count" role="status"></p>
+      <div id="advice-local-results"></div>
+    </div>
     <div id="advice-answers" aria-live="polite"></div>
     <form id="advice-form">
       <fieldset id="advice-fields">
-        <label>Dotaz pro vybraný profil<textarea id="advice-question" maxlength="1600" required></textarea></label>
+        <div id="advice-boxes" hidden>
+          <strong id="advice-box-title"></strong>
+          <p class="quiet">Podle obalu zkontroluj všechny údaje. Porovnám je s příbalovými informacemi a aktuálními léky v profilu.</p>
+          <div id="advice-products"></div>
+          <div class="row">
+            <button type="button" id="advice-add">+ Další přípravek</button>
+            <button type="button" id="advice-scan">Načíst fotku krabičky</button>
+            <input id="advice-file" type="file" accept="image/jpeg,image/png,image/heic,image/heif" hidden>
+          </div>
+          <div id="advice-ocr" hidden>
+            <p id="advice-ocr-message" class="attention" role="status"></p>
+            <img id="advice-ocr-preview" alt="Vybraná fotka pro kontrolu údajů" hidden>
+            <details><summary>Neověřený přepis z fotky</summary><pre id="advice-ocr-text"></pre></details>
+          </div>
+          <small>Fotku přečtu jen na Macu. Do evidence se nic neuloží.</small>
+        </div>
         <p id="advice-selected" hidden></p>
-        <button id="advice-prepare" type="submit" class="primary">Připravit dotaz</button>
+        <p id="advice-confirmation" class="quiet" hidden></p>
+        <label><span id="advice-label">Tvůj dotaz</span>
+          <textarea id="advice-question" maxlength="1600" placeholder="Popiš potíže nebo se zeptej na léky…" required></textarea>
+        </label>
+        <div class="row spread" id="advice-submit">
+          <small>Při akutním ohrožení v ČR volej <a href="tel:155">155</a>.</small>
+          <button id="advice-prepare" type="submit" class="primary">Připravit dotaz</button>
+        </div>
       </fieldset>
     </form>
     <p id="advice-status" role="status"></p>
     <div id="advice-review" hidden>
-      <h3>Podklady k dotazu</h3>
-      <p>Poradce OpenAI obdrží dotaz, zdravotní profil, domácí inventář a všechny uložené přepisy zpráv vybrané osoby.</p>
+      <h3 id="advice-review-title">Podklady k dotazu</h3>
+      <p>OpenAI dostane dotaz, kontext rozhovoru, zdravotní profil, všechny uložené přepisy této osoby a domácí inventář bez umístění a fotografií. Ověření může zahrnovat více kroků.</p>
+      <p class="quiet">Na poslední výsledek můžeš navázat do 15 minut. Nový problém začne s prázdnou historií.</p>
       <div id="advice-stock"></div>
       <div class="row">
-        <button id="advice-send" type="button" class="primary">Odeslat poradci</button>
+        <button id="advice-send" type="button" class="primary">Potvrdit a odeslat</button>
         <button id="advice-edit" type="button">Upravit dotaz</button>
       </div>
     </div>
     <button id="advice-check" type="button" hidden>Ověřit stav dotazu</button>
+    <div class="row spread quiet" id="advice-context">
+      <span id="advice-freshness"></span><button class="link" id="advice-update">Upravit zdravotní profil</button>
+    </div>
   </section>
+  <div id="records-panel" hidden>
+  <button class="primary" id="new" type="button">Nová zpráva</button>
   <section id="draft" aria-labelledby="draft-heading" hidden>
     <h2 id="draft-heading"></h2>
     <form id="import">
@@ -133,6 +240,7 @@
     <h3>Uložený přepis</h3>
     <pre id="detail-text"></pre>
   </section>
+  </div>
 </main>
 <script src="/health-records/advisor.js"></script>
 <script>
@@ -206,6 +314,7 @@
       element('detail-date').textContent = record.exam_date || 'Datum vyšetření neuvedeno';
       element('detail-text').textContent = record.transcript || 'Přepis zatím chybí.';
       element('download').href = base + 'original' + parameters({id});
+      advisor?.panel('records');
       detail.hidden = false;
       detail.scrollIntoView({block: 'nearest'});
     } catch (error) {
@@ -352,7 +461,7 @@
   });
   element('search').addEventListener('submit', event => { event.preventDefault(); search(); });
   profile.addEventListener('change', () => { element('query').value = ''; status.textContent = ''; search(); });
-  const advisor = window.SamanthaHealthAdvisor?.create({profile, request, openRecord});
+  const advisor = window.SamanthaHealthAdvisor?.create({profile, request, openRecord, readContent});
   element('open-advice').addEventListener('click', () => {
     if (currentRecord?.profile === profile.value) advisor?.forRecord(currentRecord);
   });

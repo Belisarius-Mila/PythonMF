@@ -3,6 +3,8 @@ from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from io import BytesIO
 import json
+import sqlite3
+from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -15,8 +17,10 @@ from PIL import Image
 
 from app import cockpit
 from app.documents.vault import TextExtractionResult
-from app.health_advisor import ASSESSMENT, HealthAdvisor, _stock
+from app.health_advisor import ASSESSMENT, PRODUCT_CHECK, VERIFICATION, HealthAdvisor, _stock
 from app.health_records import suggest_report_title
+from app.health_pharmacy import label_expiry
+from app.lekarna.models import DomaciLek
 from app.lekarna.sukl_advice import verified_product
 from app.lekarna.sukl_dlp import exact_product_codes
 
@@ -238,7 +242,6 @@ class HealthRecordsHttpTests(unittest.TestCase):
 
 
     def test_advice_profile_reuses_calendar_age_and_persists_each_person(self):
-        from datetime import date
         people = [
             SimpleNamespace(person_id="m", display_name="Miloslav", relation="", active=True, birth_date=date(1965, 1, 1)),
             SimpleNamespace(person_id="j1", display_name="Jana", relation="Cvičná první", active=True, birth_date=date(1964, 1, 1)),
@@ -258,6 +261,65 @@ class HealthRecordsHttpTests(unittest.TestCase):
             self.assertEqual(jana["medication"], "Cvičné údaje")
             self.assertEqual(json.loads(self.call("advice/profile?profile=mila")[2])["medication"], "")
             self.assertEqual(json.loads(self.call("search?profile=jana")[2])["records"], [])
+
+
+    def test_existing_profile_confirmation_date(self):
+        self.archive_path.parent.mkdir()
+        with sqlite3.connect(self.archive_path) as db:
+            db.execute("CREATE TABLE advice_profiles(profile TEXT PRIMARY KEY, birth_date, person_id, medication, risks)")
+            db.execute("INSERT INTO advice_profiles VALUES('mila','1980-02-01','','Cvičná položka','žádné')")
+        with patch("app.health_records.load_family_people", return_value=[]):
+            before = json.loads(self.call("advice/profile?profile=mila")[2])
+            self.assertEqual(before["confirmed_on"], "")
+            after = json.loads(self.call("advice/profile", {"profile": "mila", **before})[2])
+            self.assertEqual(after["confirmed_on"], date.today().isoformat())
+            self.assertEqual(after["medication"], before["medication"])
+            self.assertEqual(json.loads(self.call("advice/profile?profile=jana")[2])["confirmed_on"], "")
+
+    def test_local_inventory_filter_and_photos_do_not_call_advisor(self):
+        directory = self.archive_path.parent / "Leky_v_Krabickach"
+        directory.mkdir(parents=True)
+        (directory / "preview.jpg").write_bytes(self.jpeg_document())
+        (directory / "link.jpg").symlink_to(directory / "preview.jpg")
+        def item(name, source, expiry):
+            fields = dict.fromkeys(DomaciLek.__dataclass_fields__, "")
+            fields.update(nazev=name, zdroj=source, expirace=expiry, Search_Tags=name)
+            return DomaciLek(**fields)
+
+        items = [item("Ukázka", "Leky_v_Krabickach/preview.jpg", ""),
+                 item("Druhá", "Leky_v_Krabickach/link.jpg", "12/2000"),
+                 item("Třetí", "../preview.jpg", "12/2099")]
+        with patch("app.health_pharmacy.DEFAULT_PHOTO_DIR", directory), \
+                patch("app.health_pharmacy.load_active_domaci_leky", return_value=items), \
+                patch("app.cockpit_health_records.ADVISOR") as advisor:
+            payload = {"profile": "mila", "query": "ukazka"}
+            self.assertEqual(self.call("advice/inventory", payload, {"X-Forwarded-For": "100.64.0.15"})[0], 403)
+            row, = json.loads(self.call("advice/inventory", payload)[2])["items"]
+            self.assertTrue(row["photo"])
+            self.assertNotIn("zdroj", row)
+            photo = "advice/photo?profile=mila&ref=" + row["ref"]
+            status, headers, image = self.call(photo)
+            self.assertEqual(status, 200)
+            self.assertIn("no-store", headers["Cache-Control"])
+            self.assertTrue(image.startswith(b"\xff\xd8"))
+            self.assertEqual(self.call(photo, headers={"X-Forwarded-For": "100.64.0.15"})[0], 403)
+            self.assertEqual(self.call("advice/photo?profile=mila&ref=../preview.jpg")[0], 400)
+            items.reverse()
+            rows = json.loads(self.call("advice/inventory", {"profile": "mila"})[2])["items"]
+            self.assertEqual(rows[-1]["ref"], row["ref"])
+            self.assertFalse(any(i["photo"] for i in rows[:2]))
+            expired, = json.loads(self.call("advice/inventory", {"profile": "jana", "expiry": "expired"})[2])["items"]
+            self.assertFalse(expired["can_confirm_package"])
+            self.assertEqual(expired["name"], "Druhá")
+            self.assertEqual(self.call("advice/photo?profile=mila&ref=" + expired["ref"])[0], 400)
+            with patch("app.health_pharmacy.inspect_file", return_value={"transcript": "ALFA\n90 mg tablety\nEXP 12/2038", "warning": ""}):
+                payload = {"profile": "mila", "content": b64encode(image).decode()}
+                photo = json.loads(self.call("advice/inspect-package", payload)[2])
+                self.assertNotIn("strength", photo)
+                self.assertEqual(photo["name"], "ALFA")
+                self.assertEqual(photo["expiry"], "12/2038")
+            self.assertFalse(advisor.mock_calls)
+        self.assertFalse(self.archive_path.exists())
 
 
 class HealthAdvisorMedicineTests(unittest.TestCase):
@@ -295,7 +357,8 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
                     "sila": "500 mg", "pro_koho": "", "nevhodne_pro_koho": "", "umisteni": "",
                     "expirace": "", "nutno_overit": "ano", "stav_obalu": "KRABICKA_FOTO", "zdroj": "",
                     "PIL_Source": "SÚKL · kód 0012345", "PIL_Match_Status": "overeno_sukl_dlp_pil",
-                    "pouziti": "", "kategorie": ""}
+                    "pouziti": "", "kategorie": "", "mnozstvi": "", "poznamky": "", "Search_Tags": "",
+                    "jistota_cteni": "", "overeno_z_letaku": ""}
         cases = ({}, {"expirace": "2000-01-31"}, {"stav_obalu": "ZBYTKY_BEZ_KRABICKY"},
                  {"pro_koho": "Jana"}, {"PIL_Match_Status": "nejista_varianta_sukl"})
         rows = [SimpleNamespace(**(baseline | change)) for change in cases]
@@ -611,3 +674,123 @@ class HealthAdvisorMedicineTests(unittest.TestCase):
         self.assertFalse(matches_product_form("sprej do krku", "NAS SPR SOL", ""))
         self.assertFalse(matches_product_form("ORM SPR SOL", "NAS SPR SOL", ""))
         self.assertTrue(matches_product_form("nosní sprej", "NAS SPR SOL", ""))
+
+class PharmacistCaseTests(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+        self.saved = {"age": 46, "medication": "žádné", "risks": "žádné"}
+        self.archive = SimpleNamespace(advisor_profile=lambda p: dict(self.saved),
+                                       advisor_snapshot=lambda p: ("Cvičný úplný přepis", []))
+        self.stock = [dict(ref="L" + str(i), name="Ukázka", strength=strength, form="tablety",
+                           location="Skrytá police " + str(i), can_confirm_package=True,
+                           sukl_code=code, expiry_state="unknown", photo=True)
+                      for i, (strength, code) in enumerate([("50 mg", "0012345"), ("50 mg", "0012345"),
+                                                            ("125 mg", "0012346")], 1)]
+        self.payload = {"question": "Co máme doma?", "mode": "pharmacist"}
+        self.advisor = HealthAdvisor(model=self.model, inventory=lambda *args: (self.stock, True),
+                                     product=self.product, launcher=lambda work: work())
+
+    def product(self, candidate, home):
+        return {"code": home["sukl_code"] if home else "0012345", "kind": candidate["kind"],
+                "name": (home or candidate)["name"], "leaflet": "Cvičný leták", "location": "Skrytá police"}
+
+    def model(self, prompt, schema, data):
+        self.calls.append((schema, data))
+        self.assertNotIn("Skrytá police", json.dumps(data, ensure_ascii=False))
+        self.assertEqual(data["reports_markdown"], "Cvičný úplný přepis")
+        if schema is ASSESSMENT:
+            return {**assessment("self_care", [{"kind": "home", "stock_ref": ref} for ref in ("L2", "L1")],
+                                 medicine_requested=True), "inventory_refs": ["L1", "L2", "L3"]}
+        if schema is PRODUCT_CHECK:
+            return {"findings": ["Cvičná shoda.", "Vezmi 2 tablety denně."],
+                    "uncertainty": "Cvičná nejistota.", "questions": []}
+        self.assertIs(schema, VERIFICATION)
+        return {"options": [{"kind": "home", "code": "0012345", "matches_symptom": True,
+                             "suitable_to_discuss": True, "reason": "Cvičný důvod.", "caution": "Výhrada."}]}
+
+    def turn(self, **fields):
+        review = self.advisor.prepare(self.archive, "mila", {**self.payload, **fields})
+        self.assertNotIn("stock", review)
+        key = review["review_id"]
+        response = self.advisor.start("mila", key, [], confirmed=True)
+        self.assertEqual(response["state"], "done")
+        return key, response
+
+    def test_case_keeps_rendered_order_and_confirmation_per_box(self):
+        key, first = self.turn()
+        self.assertEqual([row["ref"] for row in first["medicines"]], ["L2", "L1"])
+        self.assertEqual([row["strength"] for row in first["inventory_matches"]], ["125 mg"])
+        follow = dict(question="A ten druhý?", previous_review_id=key, package={
+            "ref": "L1", "confirmed": True, "expiry": "12/2099"})
+        for change in ({"ref": "L9"}, {"confirmed": False}, {"expiry": "04/2000"}, {"expiry": "nevím"}):
+            with self.assertRaises(ValueError):
+                self.turn(**{**follow, "package": {**follow["package"], **change}})
+        with self.assertRaises(ValueError):
+            self.advisor.prepare(self.archive, "jana", {**self.payload, **follow})
+        with self.assertRaises(ValueError):
+            self.turn(mode="advisor", previous_review_id=key)
+        next_key, second = self.turn(**follow)
+        self.assertEqual(len(self.calls), 4)
+        context = self.calls[-2][1]["user_context"][0]
+        self.assertLess(context.index("1. L2"), context.index("2. L1"))
+        self.assertIn("125 mg", context)
+        self.assertIn("Výhrada.", context)
+        self.assertEqual([row["verify_package"] for row in second["medicines"]], [True, False])
+        self.assertNotIn("package_confirmed", self.stock[0])
+        _, later = self.turn(previous_review_id=next_key)
+        self.assertFalse(later["medicines"][1]["verify_package"])
+        _, fresh = self.turn()
+        self.assertTrue(fresh["medicines"][1]["verify_package"])
+        self.assertFalse(self.calls[-2][1]["user_context"])
+
+    def test_pending_question_cannot_send_stale_profile_or_stock(self):
+        for row, key in ((self.saved, "medication"), (self.stock[0], "strength")):
+            preview = self.advisor.prepare(self.archive, "mila", self.payload)
+            row[key] = "změna"
+            with self.assertRaisesRegex(ValueError, "Připrav"):
+                self.advisor.start("mila", preview["review_id"], [], confirmed=True)
+        self.assertFalse(self.calls)
+
+    def test_two_calls_at_most_and_no_partial_combination(self):
+        products = [{"name": name, "form": "tablety", "strength": "50 mg"} for name in ("První", "Druhý")]
+        key, response = self.turn(products=products)
+        self.assertEqual([s for s, _ in self.calls], [ASSESSMENT, PRODUCT_CHECK])
+        self.assertIn("Cvičná shoda", response["medicine_notice"])
+        self.assertNotIn("Vezmi", response["medicine_notice"])
+        self.assertNotIn("leaflet", response["medicines"][0])
+        self.assertEqual(self.advisor.start("mila", key, [], confirmed=True), response)
+        self.assertEqual(len(self.calls), 2)
+        self.advisor.product = lambda c, h: None if c["name"] == "Druhý" else self.product(c, h)
+        _, blocked = self.turn(products=products)
+        self.assertFalse(blocked["medicines"])
+        self.assertIn("Přípravek 2", blocked["excluded"][0])
+        self.assertEqual(len(self.calls), 3)
+        self.saved["medication"] = "nevím"
+        _, missing = self.turn(products=products)
+        self.assertIn("aktuální léky", missing["medicine_notice"])
+        self.assertNotIn("alergie", missing["medicine_notice"])
+        self.assertEqual(len(self.calls), 4)
+
+    def test_label_expiry_rejects_batch_dates_and_ambiguity(self):
+        self.assertEqual(label_expiry("LOT 10/2034 EXP 09.2032"), "09/2032")
+        self.assertEqual(label_expiry("LOT 10/2034"), "")
+        self.assertEqual(label_expiry("EXP 10/2034 EXP 11/2034"), "")
+        self.assertEqual(label_expiry("EXP 31.01.2034"), "")
+
+    def test_mismatch_and_decimal_strength_never_pass_home_check(self):
+        class Fake(BytesIO):
+            def geturl(self):
+                return self.url
+
+        def opener(url, *, timeout):
+            official = {"kodSUKL": "0012345", "nazev": "UKÁZKA", "sila": "15MG", "lekovaFormaKod": "TBL NOB",
+                        "stavRegistraceKod": "R", "zpusobVydejeKod": "F"}
+            response = Fake(b"%PDF-1.6" if url.endswith("/pil") else json.dumps(official).encode())
+            response.url = url
+            return response
+
+        good = dict(self.stock[0], strength="15 mg")
+        with patch("app.lekarna.sukl_advice._leaflet_text", return_value="Cvičný leták."):
+            self.assertTrue(verified_product({"kind": "home"}, good, opener=opener))
+            for change in ({"strength": "1,5 mg"}, {"strength": "125 mg"}, {"form": "sirup"}, {"name": "Jiný"}):
+                self.assertIsNone(verified_product({"kind": "home"}, {**good, **change}, opener=opener))

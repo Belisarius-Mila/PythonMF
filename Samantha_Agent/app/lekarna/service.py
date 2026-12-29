@@ -61,12 +61,19 @@ def search_domaci_leky_records(
     csv_path: Path = DEFAULT_DOMACI_LEKY_CSV,
     limit: int = 10,
 ) -> list[DomaciLekMatch]:
+    if not _expand_query_terms(query):
+        return []
+    return rank_domaci_leky(query, load_domaci_leky(csv_path), limit)
+
+
+def rank_domaci_leky(query: str, records: list[DomaciLek], limit: int) -> list[DomaciLekMatch]:
+    """Rank the same inventory snapshot whose package identifiers are displayed."""
     query_terms = _expand_query_terms(query)
     if not query_terms:
         return []
 
     matches: list[DomaciLekMatch] = []
-    for lek in load_domaci_leky(csv_path):
+    for lek in records:
         if _is_retired(lek):
             continue
         score, reasons = _score_record(lek, query_terms)

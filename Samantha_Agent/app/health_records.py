@@ -33,7 +33,7 @@ _OCR_SLOT = threading.BoundedSemaphore()
 _ADVICE_PROFILE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS advice_profiles (
     profile TEXT PRIMARY KEY, birth_date TEXT NOT NULL, person_id TEXT NOT NULL,
-    medication TEXT NOT NULL, risks TEXT NOT NULL
+    medication TEXT NOT NULL, risks TEXT NOT NULL, confirmed_on TEXT NOT NULL DEFAULT ''
 )
 """
 _SCHEMA = """
@@ -215,6 +215,7 @@ class HealthArchive:
         people = {item.person_id: item for item in load_family_people()
                   if item.active and item.birth_date and item.display_name.casefold() in names}
         data = dict.fromkeys(("birth_date", "person_id", "medication", "risks"), "")
+        confirmed_on = ""
         if changes is not None:
             for key, value in changes.items():
                 if key not in data or not isinstance(value, str) or len(value) > 1000 or "\0" in value:
@@ -229,21 +230,27 @@ class HealthArchive:
             with closing(self._open(write=True)) as connection, connection:
                 connection.executescript(_SCHEMA)
                 connection.execute(_ADVICE_PROFILE_SCHEMA)
+                if "confirmed_on" not in {row["name"] for row in connection.execute("PRAGMA table_info(advice_profiles)")}:
+                    connection.execute("ALTER TABLE advice_profiles ADD COLUMN confirmed_on TEXT NOT NULL DEFAULT ''")
+                confirmed_on = today.isoformat()
                 connection.execute(
-                    """INSERT INTO advice_profiles VALUES(?,?,?,?,?) ON CONFLICT(profile) DO UPDATE SET
+                    """INSERT INTO advice_profiles(profile,birth_date,person_id,medication,risks,confirmed_on)
+                       VALUES(?,?,?,?,?,?) ON CONFLICT(profile) DO UPDATE SET
                        birth_date=excluded.birth_date, person_id=excluded.person_id,
-                       medication=excluded.medication, risks=excluded.risks""", (profile, *data.values()))
+                       medication=excluded.medication, risks=excluded.risks,
+                       confirmed_on=excluded.confirmed_on""", (profile, *data.values(), confirmed_on))
         elif self.path.is_file():
             with closing(self._open()) as connection:
                 if connection.execute("SELECT 1 FROM sqlite_master WHERE name='advice_profiles'").fetchone():
                     row = connection.execute("SELECT * FROM advice_profiles WHERE profile=?", (profile,)).fetchone()
                     if row:
                         data.update({key: row[key] for key in data})
+                        confirmed_on = dict(row).get("confirmed_on", "")
         person = people.get(data["person_id"])
         if not data["person_id"] and len(people) == 1:
             person = next(iter(people.values()))
         birth = date.fromisoformat(data["birth_date"]) if data["birth_date"] else person.birth_date if person else None
-        return {**data, "age": age_on_date(birth, today) if birth else None,
+        return {**data, "confirmed_on": confirmed_on, "age": age_on_date(birth, today) if birth else None,
                 "age_source": "profile" if data["birth_date"] else "calendar" if person else "",
                 "calendar_choices": [{"id": item.person_id, "label": " · ".join(filter(None, (item.display_name, item.relation)))}
                                      for item in people.values()]}

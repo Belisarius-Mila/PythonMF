@@ -113,3 +113,11 @@ O výslovném dotazu na lék nebo domácí zásobu rozhoduje pouze model podle
 významu otázky a předchozího dialogu. Bývalý slovní filtr byl odstraněn.
 Strukturované rozhodnutí spouští výpis evidence a doplňující výběr
 kandidátů. Kontrola přípravku a vhodnosti používá stávající postup.
+
+## 29. 12. 2026 — Lékárník 2.0 v místním Zdraví
+
+- Čtyři záložky sdílejí přepínač osoby. Lékárník je výchozí. Místní hledání ve skladu a filtry expirace pracují bez modelu. Pořadí shod používá existující hodnocení Lékárny. Náhledy vznikají ze zdroje příslušného záznamu, bez předání cesty nebo obrázku modelu.
+- Zdravotní poradce a Lékárník mají samostatný rozhovor pro každou osobu. Server pro navázání uchovává původní otázku a nejvýše sedm dalších výměn včetně pořadí zobrazených variant, důvodů a výhrad. Výsledek je dostupný 15 minut. Nový problém zahájí prázdný rozhovor. Změna profilu nebo zásoby před odesláním vyžaduje novou přípravu. Datum potvrzení profilu se doplní až při jeho uložení.
+- Přirozený dotaz posuzuje model. V záložce Lékárník proběhne výběr v prvním kroku a případné posouzení příbalových informací ve druhém. Původní poradce zachovává doplňující výběr. Obě role po potvrzení dál pracují s celým přehledem vybrané osoby a zásobou bez umístění. Kontrola jednoho až tří konkrétních přípravků vyžaduje shodu všech zadaných variant s údaji SÚKL a čitelný text letáku. Neúspěšná shoda brání závěru o kombinaci. Jde o orientační přehled pro konzultaci s odborníkem, bez dávkování.
+- Krabičku identifikuje otisk záznamu a pořadí mezi identickými kopiemi. Síla, forma a název se kontrolují i u známého kódu. Potvrzení obalu a expirace patří zvolenému balení v tomto rozhovoru. Sklad se nemění. Místní OCR navrhuje název a formu, případně jednoznačně označenou expiraci. Sílu uživatel přepisuje podle obalu, protože cvičný snímek prokázal záměnu číslic.
+- Lokálně prošlo 27 testů Zdraví a syntetický průchod Edge na šířkách 1100 a 390 px, včetně skutečného Tesseractu. V prohlížečové zkoušce byly odpovědi modelu a registru simulované. Živé posouzení, přejímka na fyzickém zařízení a vydání zůstávají samostatné kroky. Přístup je nadále pouze z místního Macu.

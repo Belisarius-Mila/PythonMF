@@ -8,7 +8,8 @@ import sqlite3
 from urllib.parse import parse_qs, quote
 
 from app.cockpit_personal_connector import _local_client
-from app.health_advisor import HealthAdvisor
+from app.health_advisor import HealthAdvisor, stock_rows
+from app.health_pharmacy import inspect_package, inventory_search, thumbnail
 from app.health_records import ARCHIVE_PATH, HealthArchive, MAX_DOCUMENT_BYTES, inspect_file, require_profile
 
 
@@ -43,8 +44,9 @@ def _original(payload):
 
 def health_records_route(parsed, handler, *, method="GET"):
     get_routes = {"/health-records/", "/health-records/advisor.js", _BASE + "search",
-                  _BASE + "detail", _BASE + "original", _BASE + "advice/status", _BASE + "advice/profile"}
-    post_routes = {_BASE + suffix for suffix in ("inspect", "save", "rename", "advice/prepare", "advice/start", "advice/profile")}
+                  _BASE + "detail", _BASE + "original", _BASE + "advice/status", _BASE + "advice/profile", _BASE + "advice/photo"}
+    post_routes = {_BASE + suffix for suffix in ("inspect", "save", "rename", "advice/prepare", "advice/start", "advice/profile",
+                                                "advice/inventory", "advice/inspect-package")}
     if parsed.path not in (get_routes if method == "GET" else post_routes):
         return False
     if not _local_client(handler):
@@ -71,6 +73,13 @@ def health_records_route(parsed, handler, *, method="GET"):
             if parsed.path == _BASE + "advice/profile":
                 handler.respond_json(archive.advisor_profile(profile, changes={
                     key: _text(payload, key) for key in ("birth_date", "person_id", "medication", "risks")}))
+                return True
+            if parsed.path == _BASE + "advice/inventory":
+                handler.respond_json(inventory_search(profile, _text(payload, "query"),
+                                                      _text(payload, "expiry", "all"), stock_rows))
+                return True
+            if parsed.path == _BASE + "advice/inspect-package":
+                handler.respond_json(inspect_package(_original(payload)))
                 return True
             if parsed.path == _BASE + "advice/prepare":
                 handler.respond_json(ADVISOR.prepare(archive, profile, payload))
@@ -105,6 +114,15 @@ def health_records_route(parsed, handler, *, method="GET"):
         profile = require_profile(params.get("profile", ""))
         if parsed.path == _BASE + "advice/profile":
             handler.respond_json(archive.advisor_profile(profile))
+            return True
+        if parsed.path == _BASE + "advice/photo":
+            image = thumbnail(profile, params.get("ref", ""))
+            handler.send_response(HTTPStatus.OK)
+            handler.send_header("Content-Type", "image/jpeg")
+            handler.send_header("Content-Length", str(len(image)))
+            handler.send_header("Cache-Control", "private, no-store")
+            handler.end_headers()
+            handler.wfile.write(image)
             return True
         if parsed.path == _BASE + "advice/status":
             handler.respond_json(ADVISOR.status(profile, params.get("review_id", "")))
