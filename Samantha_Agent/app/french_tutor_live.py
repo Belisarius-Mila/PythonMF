@@ -1,8 +1,6 @@
 """Durable external-call journal. A lost response never repeats a provider call."""
-import base64
 import hashlib
 import json
-from uuid import uuid4
 
 from app.file_persistence import exclusive_file_lock, FileLockTimeoutError
 from app.french_tutor_protocol import TutorError, TutorConflict, identifier, encode

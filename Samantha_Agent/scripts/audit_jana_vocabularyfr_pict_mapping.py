@@ -230,7 +230,6 @@ def main() -> int:
                     )
                 )
 
-    concrete_rows = mapped_rows + exact_rows
     report: list[str] = []
     report.append("# Jana VocabularyFR mapping audit")
     report.append("")

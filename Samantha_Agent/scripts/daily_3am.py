@@ -33,10 +33,6 @@ EXIT_INVALID_USAGE = 40
 
 PRAGUE_TZ = ZoneInfo("Europe/Prague")
 DEFAULT_PROJECT_DIR = Path(__file__).resolve().parents[1]
-DEFAULT_LOG_FILE = DEFAULT_PROJECT_DIR / "logs" / "daily_3am.log"
-DEFAULT_STATE_DIR = DEFAULT_PROJECT_DIR / "data" / "daily_3am"
-DEFAULT_COLORS_NUMBERS_OWL_CONFIG = DEFAULT_PROJECT_DIR / "config" / "colors_numbers_owl_current.json"
-DEFAULT_COLORS_NUMBERS_OWL_SPEECH_CSV = DEFAULT_PROJECT_DIR / "config" / "OwlSpeech.csv"
 COLORS_NUMBERS_APP_DIR = Path("ColorsAndNumbers") / "web_colors_numbers"
 DOCS_COLORS_NUMBERS_APP_DIR = Path("docs") / "colors-numbers"
 COLORS_NUMBERS_ALLOWED_DIRS = (COLORS_NUMBERS_APP_DIR, DOCS_COLORS_NUMBERS_APP_DIR)

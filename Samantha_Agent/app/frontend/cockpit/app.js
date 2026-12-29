@@ -142,8 +142,6 @@
     const libraryBookOverview = document.getElementById("libraryBookOverview");
     const libraryBookOverviewCount = document.getElementById("libraryBookOverviewCount");
     const bookFacetSelects = {subjects: document.getElementById("libraryBookSubjectFilter"), groups: document.getElementById("libraryBookGroupFilter"), genres: document.getElementById("libraryBookGenreFilter"), topics: document.getElementById("libraryBookTopicFilter"), languages: document.getElementById("libraryBookLanguageFilter"), author: document.getElementById("libraryBookAuthorFilter"), location: document.getElementById("libraryBookLocationFilter")};
-    const libraryBookAuthorFilter = document.getElementById("libraryBookAuthorFilter");
-    const libraryBookLocationFilter = document.getElementById("libraryBookLocationFilter");
     const libraryBookClearFiltersBtn = document.getElementById("libraryBookClearFiltersBtn");
     const libraryList = document.getElementById("libraryList");
     const libraryReader = document.getElementById("libraryReader");

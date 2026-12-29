@@ -3,7 +3,6 @@ from collections import Counter
 from contextlib import contextmanager, ExitStack
 from datetime import datetime
 import hashlib
-import io
 import mimetypes
 import os
 from pathlib import Path

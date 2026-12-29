@@ -6,7 +6,6 @@ from datetime import datetime, timedelta, timezone
 from functools import partial
 import hashlib
 import json
-from pathlib import Path
 import re
 import threading
 from uuid import uuid4

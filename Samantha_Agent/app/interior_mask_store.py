@@ -9,7 +9,6 @@ from pathlib import Path
 from contextlib import closing
 
 from PIL import Image
-import io
 
 from app.interior_masks import SIZE, composite, png, sample_image, validate_layers
 

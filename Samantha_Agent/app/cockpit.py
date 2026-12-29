@@ -19,7 +19,6 @@ from app.cockpit_email_calendar import email_calendar_draft_action, email_calend
 from app.interior_ai import interior_ai_start_action, interior_ai_recover_action
 
 import csv
-import errno
 import base64
 import binascii
 import html
@@ -3599,7 +3598,6 @@ EMAIL_PROCESSING_CATEGORY_TITLES = {
     "Ostatní kandidáti": "ostatní",
 }
 EMAIL_PROCESSING_ACTIONS = {"process", "ignore", "trash_requested", ""}
-EMAIL_PROCESSING_CATEGORY_ORDER = ("faktury/e-shopy", "pojištění/smlouvy", "úřady/daně", "ostatní")
 DOCUMENT_INTAKE_LARGE_PDF_BYTES = 150_000
 DOCUMENT_INTAKE_EMAIL_POSITIVE_TERMS = (
     "smlouv",

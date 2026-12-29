@@ -1,5 +1,4 @@
 """Additional WhatsApp attachment formats. No path or file content from the caller."""
-import io
 import json
 from pathlib import Path
 import shutil

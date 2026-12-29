@@ -10,9 +10,6 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DOWNLOADS_DIR = Path.home() / "Downloads"
 KNOWLEDGE_INBOX_ROOT = PROJECT_ROOT / "data" / "private" / "knowledge_inbox"
-INCOMING_DIR = KNOWLEDGE_INBOX_ROOT / "incoming"
-PROCESSED_DIR = KNOWLEDGE_INBOX_ROOT / "processed"
-NOTES_DIR = KNOWLEDGE_INBOX_ROOT / "notes"
 COPY_CONFIRMATION_PHRASE = "Potvrzuji kopirovani do knowledge inbox"
 
 

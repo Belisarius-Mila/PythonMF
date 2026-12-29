@@ -5,7 +5,6 @@ calls an LLM, changes learner storage, commits Git, or publishes a website.
 """
 from __future__ import annotations
 
-import copy
 import csv
 import fcntl
 import hashlib

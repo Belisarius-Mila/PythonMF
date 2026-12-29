@@ -8,7 +8,6 @@ import imaplib
 import json
 import os
 import re
-import sys
 from dataclasses import dataclass
 from datetime import date
 from email import message_from_bytes

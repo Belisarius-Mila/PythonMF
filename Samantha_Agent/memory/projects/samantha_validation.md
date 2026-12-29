@@ -165,3 +165,26 @@ Všechny ostatní reference nezměněné, archivy po operaci ověřené. Původn
 108 PASS, aktuální záznamy67 PASS a7 Git fixture zkoušek. Závěrečný commit,
 kontrola jeho dokumentů a konečné zarovnání jsou v soukromé autoritě
  data/private/repo_alignment_20261201/completion.json.
+
+## 2026-12-29 15:39 CET — Úklid nepoužívaného kódu SDK, první skupina
+
+**Hotovo**
+Z 24 zdrojových souborů zmizelo 20 nepoužívaných importovaných jmen,
+osm konstant, jeden výpočet a pět proměnných JavaScriptu. Všechny soubory,
+prvky rozhraní i data zůstaly zachované.
+
+**Rozhodnutí**
+Míla schválil 34 položek z části A auditu. Šest položek projektu Camino
+zůstává odložených. Statistika rozlišuje celé odstraněné řádky od úprav
+sdílených importů a nezapočítává dokumentaci.
+
+**Další krok**
+Před případným rozšířením úklidu prověřit vnější použití dalších kandidátů.
+
+**Navrhované další kroky**
+U staršího režimu pošty nejprve ověřit, zda se stále spouští ručně.
+
+**Technický důkaz**
+Proti `66ff88ec` ubylo 34 původních řádků a dva kratší importy přibyly.
+Čistý úbytek je 32 řádků. Rozpis po projektech je ve Stažených v souboru
+`Samantha_SDK_statistika_uklidu_20261229.txt`.

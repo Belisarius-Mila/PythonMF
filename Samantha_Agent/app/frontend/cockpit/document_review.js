@@ -102,7 +102,6 @@
     function renderDocumentReviewReportItem(item) {
         const row = document.createElement("div");
         row.className = "work-item";
-        const documentRef = item.document_ref || "";
         const title = document.createElement("div");
         title.className = "work-title";
         title.textContent = item.title || item.document_id || "Dokument bez názvu";
