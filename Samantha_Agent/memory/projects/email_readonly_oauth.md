@@ -2515,3 +2515,15 @@ Původní stránka a deset starých rozhraní vracejí 404. Samostatný test
 ověřil přenos syntetické PDF přílohy z archivu přes trezor do R2.
 Rozpis změn a postup přejímky jsou ve Stažených v souboru
 `Samantha_SDK_statistika_uklidu_20261229.txt`.
+
+## 2026-12-30 07:40 CET — Dokončení úklidu obrazovky Zpracování e-mailů
+
+Po výslovném potvrzení odstraněny tři odpojené soubory původní stránky
+v `app/frontend/email_processing` (1 423 řádků). Celkový čistý úbytek
+této funkce v aplikaci je 2 732 řádků. Zprávy, přílohy a historie zůstaly
+beze změny. Místní úprava čeká na případné samostatné vydání.
+
+Záloha všech tří souborů se shoduje s původním obsahem v `7ad1b848`
+i s verzí v `b90a43c4`. Před odstraněním i po něm prošlo stejných osm
+kontrol nabídky, archivu, skrytí návrhu a nedostupnosti staré stránky
+a jejích rozhraní. Po vydání zůstává ruční zkouška podle statistiky.
