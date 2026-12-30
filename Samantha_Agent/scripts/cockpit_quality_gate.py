@@ -514,6 +514,7 @@ TEST_MODULES = (
     "tests.test_cockpit_server",
     "tests.test_cockpit_status_service",
     "tests.test_camino_receiver",
+    "tests.test_camino_recorder",
     "tests.test_camino_chunk_receiver",
     "tests.test_camino_domain",
     "tests.test_camino_viewer",

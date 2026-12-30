@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-163 — Zátěž offline úložiště v odděleném profilu
+
+- **Problém.** V anonymním kontextu Edge selhal zápis gigabajtového vzorku na kvótě i při zdánlivě dostatečném odhadu.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 30122026
+- **Řešení.** Pro zátěž použít čerstvý izolovaný diskový profil a soubor po blocích. Zachovat kontrolu rezervy a ošetření skutečného selhání zápisu. Kvóta není záruka místa.
+- **Ověření.** `camino_recorder_browser.cjs --large` uložil tři dny po 1 GiB a obnovil první ze 16 částí. Menší test při nedostatku místa zachoval dřívější položku. Výdrž iPhonu se přijímá samostatně.
+
 ### LL-162 — Rozpoznaná síla léku vyžaduje kontrolu podle obalu
 
 - **Problém.** Místní OCR na čitelné cvičné etiketě zaměnilo číslici síly. Katalog přitom může obsahovat i chybně přečtenou variantu.

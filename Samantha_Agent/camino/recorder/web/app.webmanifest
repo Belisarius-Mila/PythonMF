@@ -1,0 +1,11 @@
+{
+  "name": "Camino · Záznamník",
+  "short_name": "Camino",
+  "lang": "cs",
+  "scope": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "theme_color": "#103f3c",
+  "background_color": "#f8f6ef",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

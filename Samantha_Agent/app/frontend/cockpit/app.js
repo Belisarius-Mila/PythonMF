@@ -1670,6 +1670,16 @@
       revealReviewCard: () => { reviewReportCount.closest(".work-card").open = true; },
     });
 
+    function renderCaminoRecorderLink(url) {
+      const link = document.getElementById("caminoRecorderLink");
+      if (!link) return;
+      const valid = typeof url === "string" && url === url.trim() &&
+        /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.ts\.net:8443\/camino-record\/$/.test(url);
+      link.classList.toggle("hidden", !valid);
+      if (valid) link.setAttribute("href", url);
+      else link.removeAttribute("href");
+    }
+
     function renderCaminoViewerLink(data) {
       const link = document.getElementById("caminoViewerLink");
       const status = document.getElementById("dashboardCamino");
@@ -1687,6 +1697,7 @@
 
 	    function renderDashboard(data) {
       renderCaminoViewerLink(data.camino_viewer);
+      renderCaminoRecorderLink(data.camino_recorder);
       setDashboardStatusSignal("main", "ok", "Hlavní status načten");
       const work = data.document_work || {};
       const summary = work.summary || {};

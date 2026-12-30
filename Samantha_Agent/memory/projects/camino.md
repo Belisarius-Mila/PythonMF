@@ -1,9 +1,25 @@
 # Camino
 
-Aktualizováno: 2026-12-15 15:51 CET — zmrazení projektu
+Aktualizováno: 2026-12-30 10:13 CET — místní zkušební webové Camino, provoz dál pozastavený
 Pracovní proud: `project-camino` · typ Project · režim paused · priorita 1.
 
 ## Aktuální stav
+
+- 30. 12. 2026 10:13 CET — Na Mílův pokyn jsou oba celky lokálně spojené
+  nad syntetickými daty. [Záznamník a výsledky](../../camino/recorder/README.md)
+  popisuje OPFS, IndexedDB, obnovitelný export, ověření příjmu a samostatné
+  uzavření pro film. Prošly tři čekající dny po 1 GiB, přenos jednoho dne
+  s výpadky a zkouška oddělených oprávnění. Připravena [jedna zkouška
+  na iPhonu](../../camino/docs/WEB_RECORDER_IPHONE.md). Vyžaduje samostatně
+  povolenou soukromou testovací adresu. Nativní telefon, živý archiv,
+  přístupy a provoz beze změny. Bez p+n.
+
+- 30. 12. 2026 — Pro návrat po `/new` je v [předání Camina](../handoffs/workstreams/project-camino.md)
+  plán mobilního záznamníku z Cockpitu. Míla počítá běžně s nejvýše 1 GiB
+  denně, ručním exportem a vědomým dávkovým odesláním na Mac. Bez nahrávání
+  pod zámkem, odesílání po zavření a nové volby „Jen pro mě“. Ochrana starých
+  soukromých záznamů zůstává. Adam připraví na pokyn dva funkční celky
+  k jedné společné zkoušce. Zatím pouze návrh, bez zásahu do provozu.
 
 - 15. 12. 2026 — Míla projekt zmrazil. Vývoj, provozní zásahy a samostatná
   záloha živého archivu jsou možné jen na jeho výslovnou žádost. Starší

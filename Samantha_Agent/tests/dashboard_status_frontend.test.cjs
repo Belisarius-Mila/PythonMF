@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('app/frontend/cockpit/app.js', 'utf8');
-const names = ['renderCaminoViewerLink','renderDashboard','setDashboardPendingIfEmpty','dashboardValueIsPending','setDashboardValue','formatDashboardLoadedAt','dashboardStatusRank','dashboardStatusPriority','setDashboardStatusSignal','updateDashboardOverallStatus','escapeDashboardHtml'];
+const names = ['renderCaminoRecorderLink','renderCaminoViewerLink','renderDashboard','setDashboardPendingIfEmpty','dashboardValueIsPending','setDashboardValue','formatDashboardLoadedAt','dashboardStatusRank','dashboardStatusPriority','setDashboardStatusSignal','updateDashboardOverallStatus','escapeDashboardHtml'];
 const functions = names.map(name => {
   const start = source.indexOf(`function ${name}(`);
   assert.ok(start >= 0, name);

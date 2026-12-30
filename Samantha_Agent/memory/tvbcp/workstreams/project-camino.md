@@ -1,6 +1,10 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 ## Aktuální stav
 
+- 30. 12. 2026 — [Webové Camino](../../handoffs/workstreams/project-camino.md)
+  lokálně propojené od záznamu přes export až po ověření na zkušebním Macu.
+  Fyzická zkouška čeká na samostatně schválenou privátní adresu. Bez p+n.
+
 - 2026-11-04 20:20 CET: Lokální testová oprava Terry odstraňuje závislost
   čistého stdin kontraktu na FFmpeg a doplňuje samostatný Orus kontrakt
   celého textu/90% tempa bez instalovaných médií. Skutečná integrace zůstala
@@ -5425,3 +5429,52 @@ Vyčkat na výslovný pokyn Míly.
 Testy katalogu a výběru řadí projekt mezi pozastavené. Běžná záloha
 Samanthy vynechá živý doplněk a zapíše `not_requested` do manifestu.
 Bez zásahu do služby, obsahu archivu nebo dosavadních záloh.
+
+### 2026-12-30 09:48 CET — Webové Camino na iPhonu
+
+**Hotovo**
+Míla má pro nový chat uložený plán od pořízení záznamu bez sítě po ověření
+celého dne na Macu. Vývoj zatím nezačal.
+
+**Rozhodnutí**
+Počítat běžně s nejvýše 1 GiB denně. Ruční export médií je přijatelný.
+Přenos spustí Míla s otevřenou aplikací. Vynechat nahrávání pod zámkem,
+odesílání po zavření a funkci „Jen pro mě“. Dřívější soukromé záznamy
+zůstanou chráněné. Míla chce zkoušet ucelenou aplikaci.
+
+**Další krok**
+Po `/new` obnovit kontext a na Mílův pokyn zahájit místní vývoj.
+
+**Navrhované další kroky**
+1. Připravit mobilní záznam, místní uložení a obnovitelný export dne.
+2. Ověřit přenos na zkušební Mac, prohlížení a film. Připravit jednu
+   společnou přejímku na iPhonu.
+
+**Technický důkaz**
+Plán v `handoffs/workstreams/project-camino.md` odlišuje potvrzený příjem
+od zálohy. Kvůli vazbě archivu na jednoho zapisovatele v `revision_store.py`
+počítá s odděleným testovacím archivem. Webová verze dosud nebyla testována.
+
+### 2026-12-30 10:13 CET — Záznamník a příjem celého dne
+
+**Hotovo**
+Záznamy, komentáře a jejich vazby lze uložit bez spojení, obnovit ze Souborů
+a vědomě přenést na oddělený zkušební Mac. Nové záznamy počkají na další
+dávku. Přijatý den lze samostatně uzavřít pro film.
+
+**Rozhodnutí**
+Míla zadal oba celky bez zásahu do živého archivu a bez p+n. Nativní
+aplikace i dosavadní přístupy zůstaly zachované. Žádné automatické sdílení.
+
+**Další krok**
+Po souhlasu připravit soukromou adresu pro jedinou společnou zkoušku na iPhonu.
+
+**Navrhované další kroky**
+Ověřit na telefonu výdrž úložiště, ovládání, kameru, zvuk, sdílení a návrat
+po výpadku. Případný ostrý přechod posoudit samostatně.
+
+**Technický důkaz**
+Edge uložil 3 × 1 GiB. Přenos jednoho dne s výpadkem a ztrátou odpovědi
+odeslal 128 různých částí, výsledkem je jedna účtenka. Obnoveno ze 16 částí.
+Izolované kontroly Vieweru a projektu pro film včetně HEIC a HEVC/MOV
+prošly na syntetických datech. [Zkoušky a omezení](../../../camino/recorder/README.md).

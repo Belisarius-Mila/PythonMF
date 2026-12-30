@@ -1,6 +1,166 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 ## Aktuální stav
 
+```text
+Nazev: Webové Camino na iPhonu — uložení dne a export na Mac
+Pracovni proud: project-camino
+Typ: Project
+Priorita: 1
+Stav: ceka na retest
+Pripomenout pri startu: ano
+Datum: 2026-12-30 10:13 CET
+```
+
+**Co se resilo:**
+Po obnovení předání z 09:48 Míla zadal samostatný místní vývoj obou celků.
+Výchozí 8cffb48e je předkem lokálního main 7fe5eddf. Čtyři další commity
+Camino nezměnily. Prosincové pozastavení provozu a živého archivu platí dál.
+
+**Co je hotove:**
+Mobilní záznamník, místní fronta, export a obnova dne. Druhý celek přenáší
+potvrzený snímek dne do oddělené laboratoře, navazuje přes ID a ověřuje
+úplný seznam, vazby a soubory. Čtenář má samostatný grant. Pro film je
+zvláštní uzavření dne. Edge na loopbacku uložil tři dny po 1 GiB. První
+prošel výpadkem po 64. části a ztrátou konečné odpovědi. Přesně 128 částí,
+jedna účtenka, 16 částí exportu s ověřenou obnovou. Podrobnosti a hranice
+měření jsou v [zápisu zkoušek](../../../camino/recorder/README.md).
+
+**Co neni hotove:**
+Bez nasazení, přesměrování Serve nebo instalace. Fyzický iPhone, skutečné
+úložiště, hardware, sdílení do Fotek, vzdálená síť a Janin přístroj neověřeny.
+Živá střižna nečte zkušební data. O přechodu zapisovatele nebylo rozhodnuto.
+
+**Dalsi krok:**
+Po samostatném souhlasu připravit soukromou zkušební adresu oddělené
+laboratoře a provést [jednu zkoušku](../../../camino/docs/WEB_RECORDER_IPHONE.md).
+
+**Navrhovane dalsi kroky:**
+1. Při chybě zopakovat jen dotčený krok, zachovat původní ID dávky.
+2. Teprve podle výsledku řešit případné převzetí zápisu, frontu, zálohu a návrat.
+
+**Zmenene nebo relevantni soubory:**
+`camino/recorder/`, `WEB_RECORDER_IPHONE.md`, podmíněný odkaz v Cockpitu,
+testy záznamníku a mapa domény. Původní plán i starší stav zůstávají níže.
+
+**Bezpecnost / neukladat:**
+Vývoj pouze na syntetických datech. Zachovat nativní aplikaci, její frontu,
+živý archiv, přístupy a dosavadní zálohy. Bez přenosu osobních dat do chatu,
+Gitu nebo externím službám. Bez migrace, mazání, změny provozu a p+n.
+<!-- SAMANTHA_CURRENT_STATUS_END -->
+
+## Plán pro nový chat — 30. 12. 2026
+
+### Co Míla požaduje
+
+- Běžně nejvýš **1 GiB za den** dohromady za fotografie, videa a komentáře.
+  Je to odhad zátěže. Počítat i s několika dny bez spojení.
+- Fotografovat, natáčet, namluvit nebo napsat komentář a uchovat vazbu mezi
+  záznamy. Ruční export médií je v pořádku. Odeslání na Mac spustí Míla
+  vědomě s aplikací otevřenou na odemčeném telefonu.
+- Vynechat nahrávání pod zámkem a automatické odesílání po zavření.
+  Vynechat **„Jen pro mě“** včetně přepínače a zvláštní soukromé úvahy.
+  Běžné mluvené a psané komentáře zůstávají.
+- Připravit celý použitelný postup včetně kvalitního UI. Míla nebude přebírat
+  jednotlivé obrazovky. Cílem je jedna společná zkouška od rána do večera.
+
+### Návrh provedení — 1. Telefon a místní export
+
+**Ráno.** Z Cockpitu otevřít „Zaznamenávat cestu“, nabídnout vlastní ikonu
+na ploše iPhonu. „Otevřít Camino“ zůstane pro prohlížení, „Film Camino“ pro
+střih. Po prvním online spuštění ověřit připravenost pro práci bez sítě.
+Ukázat zvolenou cestu, den, dostupné místo a počet i objem neodeslaných položek.
+
+**Na cestě.** Velká tlačítka Foto, Video, Namluvit, Napsat a výběr z Fotek.
+Náhled posledního záznamu, přehrání a časová osa dne. Komentář lze připojit
+ke konkrétnímu okamžiku nebo uložit samostatně. Zachovat stabilní ID, pořadí,
+čas pořízení včetně časového pásma a volitelnou polohu při pořízení.
+Při přerušení označit neúplný záznam, nabídnout obnovenou část a znovu
+nezapínat mikrofon bez akce uživatele.
+
+**Uložení.** Prověřit OPFS pro média, IndexedDB pro vazby a frontu,
+Service Worker jen pro statické rozhraní. Ověřit dostupnou kvótu a možnost
+trvalejšího uložení na konkrétním iPhonu. Zapisovat po částech, úspěch
+hlásit až po kontrole místního souboru a jeho vazeb. Po pádu obnovit frontu.
+Při nedostatku místa včas varovat, zachovat již uložené položky a nabídnout
+export. Nic automaticky neodstraňovat. Úložiště prohlížeče samo o sobě
+nestačí jako dlouhodobá záloha.
+
+**Exportovat den.** Rozlišit dvě potřeby.
+
+- Pro fotky a videa nabídnout systémové sdílení do Fotek podle možností
+  zařízení, případně po menších skupinách nebo přes Soubory. Ověřit, co
+  iOS skutečně dovolí. Pouhé otevření sdílení nepotvrzuje uložení.
+- Pro obnovu celého dne uložit do Souborů balíček, případně několik částí.
+  Zahrnout původní média, zvuk, texty a seznam s vazbami, časy, pořadím,
+  polohou, velikostmi a kontrolními součty. Ověřit obnovu do prázdného
+  úložiště i opakovaný import bez duplicit. Samotné Fotky tyto vazby
+  nezaručují. Kopie ve stejném telefonu nechrání před ztrátou telefonu.
+
+### Návrh provedení — 2. Přenos na Mac a využití dne
+
+**Večer.** Tlačítko „Odeslat na Mac“ ukáže cestu, den, počet položek a objem.
+Po potvrzení zachovat přesný obsah dávky. Nové záznamy počkají na další.
+Použít privátní spojení přes Tailscale a HTTPS. Přenášet metadata, komentáře,
+fotografie a videa po částech. Nabídnout pozastavení a vědomé pokračování
+po návratu. Po výpadku ověřit, co Mac skutečně přijal, a doposlat jen chybějící
+části. Při nedostupném Macu zachovat vše místně.
+
+**Průběh.** V telefonu → Čeká → Odesílám → Ověřuji → **Ověřeno na Macu**.
+Ani 100 % přenesených bajtů nestačí. Mac musí potvrdit úplnost seznamu,
+vazeb a uložení všech souborů včetně velikostí a SHA-256. Nejasný výsledek
+nejprve dohledat podle ID dávky. Potvrzení příjmu a samostatnou zálohu
+rozlišit. Uzavření úplného dne pro Film Camino je další výslovný krok.
+
+**Soukromí.** Oddělit oprávnění zapisujícího vlastníka od Janina přístupu
+jen pro čtení. Nové běžné záznamy typu `diary` mohou být po přenosu vidět
+Janě jen u cesty, kterou jí Míla zpřístupnil. Nové cesty automaticky nesdílet.
+Staré `owner_only`, skryté a neznámé položky nepřeklasifikovat a nevystavit
+v prohlížeči, filmu, náhledech, souhrnech ani počtech. Nevložit trvalý klíč
+vlastníka do klientského kódu. Oprávnění pro kameru, mikrofon a polohu
+omezit na mobilní záznamník.
+
+**Jediný zapisovatel.** Současný archiv váže `writer_device_id` na celý
+archiv. Jiný zapisovatel může dostat `409 writer_mismatch` i u jiné cesty.
+Proto vyvíjet nad samostatným zkušebním archivem. Nekopírovat identitu
+nativního iPhonu, nepřepisovat vazbu a nepovolit souběžný zápis. Před
+případným ostrým přechodem samostatně rozhodnout o převzetí zápisu,
+zkontrolovat nedokončené přenosy, zálohu a možnost návratu.
+
+### Jak Adam ověří hotový celek
+
+1. Bez Míly ověřit mobilní rozložení, čitelnost, práci jednou rukou,
+   oprávnění, režim bez sítě, restart, přerušení nahrávky, málo místa
+   a obnovu exportu. Simulovat den kolem 1 GiB i několik čekajících dnů.
+2. Na odděleném Macu či v izolovaném přijímači nasimulovat výpadek uprostřed
+   videa i ztrátu posledního potvrzení. Porovnat předlohu a přijatý den
+   po jednotlivých položkách. Poškozený nebo neúplný den nesmí projít.
+   Ověřit formáty z iPhonu, přehrání, pořadí komentářů, ochranu soukromí
+   a návaznost uzavřeného dne na film. Spustit předepsanou doménovou bránu.
+3. **Jedna zkouška s Mílou na iPhonu** po přípravě dostupné testovací verze.
+   V režimu Letadlo pořídit například 20 fotek, dvě videa a několik komentářů.
+   Zavřít, znovu otevřít, ověřit obsah a vyzkoušet export. Na vzdálené síti
+   přerušit a dokončit přenos. Na Macu společně ověřit úplnost bez duplicit,
+   povolené zobrazení a použitelnost ve filmu. Případný další test zaměřit
+   jen na konkrétní nalezenou chybu. Skutečnou výdrž úložiště, kameru,
+   mikrofon a sdílení v iOS uvádět až podle fyzické zkoušky.
+
+### Kde navázat v kódu
+
+- Cockpit a omezení oprávnění — `app/frontend/cockpit/page.html`,
+  `app/frontend/cockpit/app.js`, `app/cockpit.py`.
+- Nativní předloha — `camino/app/README.md`, `camino/app/App/CaminoApp.swift`
+  a `CaminoSyncCoordinator.swift`. V `camino/docs/` zejména
+  `PHOTO_LIBRARY_IMPORT.md`, `M2b_AUDIO_LAYOUT_REPORT.md` a `C05b_IOS_SYNC_REPORT.md`.
+- Přenos a jediný zapisovatel — `camino/docs/C03b_API_CONTRACT.md`,
+  `camino/server/application.py`, `camino/server/media_store.py`,
+  `camino/domain/revision_store.py`. Využít existující ověřování částí a příjmu.
+- Soukromí a film — `camino/docs/V05_PRIVACY_AMENDMENT.md`,
+  `MULTI_PROJECT_ACCESS_REPORT.md`, `P2B_CLOSED_DAY_REPORT.md`
+  a `camino/film/closed_day.py`. Nový záznamník je samostatný návrh pro
+  vlastníka. Stávající webový prohlížeč zůstává pouze ke čtení.
+
+## Historie před plánem z 30. 12. 2026
+
 - 15. 12. 2026 — Míla projekt zmrazil. Vývoj, provozní zásahy a samostatná
   záloha živého archivu jsou možné jen na jeho výslovnou žádost. Starší
   rozpracované kroky zůstávají uložené bez připomínání.
@@ -29,7 +189,6 @@
 - Žádný nový trvalý ukazatel, migrace nebo přepis osobních střihů. Původní data a renderové revize zachované; mimo platná oprávnění/koš se film nevybere. Fyzický browser/Safari/iPhone výběr zatím NEOVĚŘENO.
 - Účtenku převzal a ověřil terminálový Adam. return_channel=caller, returned_to_adam=false nepotvrzuje automatický portálový návrat a nevyvolává retry.
 - Další krok: po uloženém střihu obnovit Cockpit a otevřít střižnu; přijmout poslední rozpracovaný film, ruční volbu, refresh bez přepnutí a nové otevření. Následný výsledkový zápis je místní dokumentační checkpoint pro další balíček, bez dalšího p+n. Report camino_film_resume_latest_20261028.md.
-<!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ### Předchozí stav po p+n UI 1
 

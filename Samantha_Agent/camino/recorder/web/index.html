@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#103f3c" />
+    <title>Camino · Záznamník</title>
+    <link rel="manifest" href="app.webmanifest" />
+    <link rel="icon" href="icon.svg" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="stylesheet" href="screen.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="frame bar">
+        <img src="icon.svg" width="44" height="44" alt="" />
+        <h1>Camino</h1>
+        <button id="options">Nastavení</button>
+      </div>
+    </header>
+    <main class="frame">
+      <section id="summary">
+        <div class="row">
+          <label for="trip">Cesta</label><span id="offline">Kontroluji režim bez sítě…</span>
+        </div>
+        <div class="row">
+          <select id="trip" aria-label="Cesta"></select
+          ><button id="newTrip" aria-label="Nová cesta">＋</button>
+        </div>
+        <div class="row">
+          <input type="date" id="date" aria-label="Vybraný den" /><button id="today">Dnes</button>
+        </div>
+        <div id="space"></div>
+        <div id="queue"></div>
+      </section>
+      <p id="notice" role="status">Otevírám místní deník…</p>
+      <fieldset id="actions" disabled>
+        <legend class="sr">Zachytit</legend>
+        <div class="grid">
+          <button id="photo">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 6h4l2-3h6l2 3h4q1 0 1 2v11q0 1-2 1H4q-2 0-2-2V8q0-2 1-2Z" />
+              <circle cx="12" cy="13" r="4" /></svg
+            >Foto
+          </button>
+          <button id="video">
+            <svg viewBox="0 0 24 24">
+              <rect x="2" y="5" width="14" height="14" rx="3" />
+              <path d="M16 10l6-4v12l-6-4Z" /></svg
+            >Video
+          </button>
+          <button id="audio">
+            <svg viewBox="0 0 24 24">
+              <rect x="9" y="2" width="6" height="13" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v4m-3 0h6" /></svg
+            >Namluvit
+          </button>
+          <button id="text">
+            <svg viewBox="0 0 24 24"><path d="M3 21l1-5L17 3q2-2 4 0t0 4L8 20ZM15 5l4 4M13 21h8" /></svg
+            >Napsat
+          </button>
+        </div>
+        <button id="picker">Vybrat z Fotek</button>
+        <input hidden type="file" id="imageFile" accept="image/*" capture="environment" />
+        <input hidden type="file" id="videoFile" accept="video/*" capture="environment" />
+        <input hidden type="file" id="gallery" accept="image/*,video/*" multiple />
+        <div class="row">
+          <h2>Den na cestě</h2>
+          <span id="total"></span>
+        </div>
+        <div id="days"></div>
+        <div id="timeline"></div>
+      </fieldset>
+      <section id="progress" hidden>
+        <label for="meter" id="phase"></label><progress id="meter" max="1"></progress
+        ><button id="pause">Pozastavit</button>
+      </section>
+      <p id="receipt"></p>
+      <button id="film" hidden>Uzavřít den pro Film Camino</button>
+      <footer>
+        <button id="export">Exportovat den</button><button id="send" class="primary">Odeslat na Mac</button>
+      </footer>
+    </main>
+    <dialog id="settings">
+      <h2>Na cestu</h2>
+      <p>
+        Zkušební verze pro syntetická data. V Safari zvol Sdílet → Přidat na plochu. Poprvé otevři ikonu s
+        připojením a zkontroluj režim bez sítě. Používej pak stále stejnou ikonu.
+      </p>
+      <p id="storage"></p>
+      <button id="persist">Požádat o trvalé uložení</button>
+      <details>
+        <summary>Identifikátor zkušební cesty</summary>
+        <p id="tripCode"></p>
+      </details>
+      <label><input id="gps" type="checkbox" /> Přidat dostupnou polohu při pořízení</label>
+      <p>
+        Jen jednotlivé body. Na zpřístupněné cestě je může vidět i Jana. K výběru z Fotek polohu nepřidávám.
+      </p>
+      <p>Úložiště prohlížeče není záloha. Kopie v telefonu ho nechrání před ztrátou.</p>
+      <button id="restore">Obnovit den ze Souborů</button><input id="packages" type="file" hidden multiple />
+      <button data-close>Hotovo</button>
+    </dialog>
+    <dialog id="compose">
+      <h2 id="writing"></h2>
+      <textarea id="note" rows="6" maxlength="20000" placeholder="Co si chceš zapamatovat?"></textarea>
+      <button class="primary" id="save">Uložit komentář</button><button data-close>Zavřít s konceptem</button>
+    </dialog>
+    <dialog id="mic">
+      <h2 id="listening">Nahrávám</h2>
+      <p id="timer"></p>
+      <p>Nech telefon odemčený a záznamník otevřený.</p>
+      <button class="primary" id="stop">Zastavit a uložit</button>
+    </dialog>
+    <dialog id="exporter">
+      <h2>Exportovat den</h2>
+      <p>
+        Pro obnovu ulož všechny části stejné sady do Souborů. Obsahují i komentáře a případnou polohu. Jsou
+        nešifrované.
+      </p>
+      <div id="parts"></div>
+      <h3>Fotky a videa zvlášť</h3>
+      <p>Sdílej po jednom do Fotek nebo Souborů. Uložení si ověř v cíli. Samotná média nezachovají vazby.</p>
+      <div id="share"></div>
+      <p id="exportStatus" role="status"></p>
+      <button data-close>Hotovo</button>
+    </dialog>
+    <dialog id="confirm">
+      <h2 id="intent"></h2>
+      <p id="batch"></p>
+      <p>Jen zkušební Mac. Přenos proběhne v otevřené aplikaci. Na povolené cestě může deník vidět Jana.</p>
+      <label
+        >Kód vlastníka pro zkušební Mac<input
+          id="token"
+          type="password"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+      /></label>
+      <button class="primary" id="go">Potvrdit</button><button data-close>Zpět</button>
+    </dialog>
+  </body>
+</html>
