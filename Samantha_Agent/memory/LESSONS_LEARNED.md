@@ -578,6 +578,8 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - Řešení: Pouze čtecímu Tailscale subprocessu předat TAILSCALE_BE_CLI=1, neměnit rodičovské prostředí, síť ani služby. Pojmenovat ochrannou fázi samostatně. Test s minimálním launchd prostředím vrací přesný původní snapshot Camino/Serve/autosave.
 - Doplnění 30. 12. 2026 — Při startu dočasné trasy může registrace nastat mezi odečty Serve a Funnel. Pouze při přechodu z přesného výchozího stavu na jedinou plánovanou trasu bez Funnel zopakovat dvojici čtení a vyžádat shodu obou s cílem. Při jiné změně zastavit. Ověřeno v `test_camino_recorder.py` včetně odmítnutí nestabilní trasy a dalších změn.
 
+- Doplnění 30. 12. 2026 — Při `ERR_FAILED` po načtení QR prověř proces a živé HTTPS. Konec na kartě je jen horní mez. Při obnově prokazatelně nepoužité dočasné trasy dodrž původní konec přes `not_after`. Shoda samotné adresy nedokládá, že běží původní přijímač. Ověřeno na Macu i v `test_camino_recorder.py`.
+
 ### LL-071 — Spotřeba p+n zahrnuje i předání a dohled
 
 - Problém: Samotná levná sazba pomocníka nedokazuje úsporu celého workflow; kumulativní thread total, cached input a reasoning se snadno započítají dvakrát.

@@ -4,8 +4,8 @@
 - 30. 12. 2026 — [Webové Camino](../../handoffs/workstreams/project-camino.md)
   lokálně propojené od záznamu přes export až po ověření na zkušebním Macu.
   Po vydání Cockpitu Míla potvrdil čtyři kontroly na iPhonu. Záznamník
-  a přenos mají samostatnou dočasnou adresu ověřenou z Macu. Před zkouškou
-  na iPhonu ověřit stav běhu `iphone-20261230-02` s koncem 31. 12. ve 12:29 CET.
+  a přenos mají po výpadku samostatnou dočasnou adresu znovu ověřenou z Macu.
+  Na iPhonu zbývá opakovat načtení pro běh `iphone-20261230-03` do 31. 12. 12:29 CET.
 
 - 2026-11-04 20:20 CET: Lokální testová oprava Terry odstraňuje závislost
   čistého stdin kontraktu na FFmpeg a doplňuje samostatný Orus kontrakt
@@ -5541,3 +5541,25 @@ Přenést zkušební den, ověřit příjem a po ukončení porovnat síť s pů
 Po opravě kontroly souběžného startu prošlo 13 testů. HTTPS z Macu pro
 záznamník i Cockpit 200, identita bez kódu 401, čtenář a ostré rozhraní
 na zkušebním portu 404. Dekódovaný QR obsahuje jen adresu. Telefon čeká na přejímku.
+
+### 2026-12-30 20:13 CET — Obnova po nedostupném QR
+
+**Hotovo**
+Na iPhonu `ERR_FAILED` na správné adrese. Dočasný běh 02 prokazatelně
+skončil už ve 13:45. Přesná příčina neznámá. Původní trasy byly obnovené.
+
+**Rozhodnutí**
+Před prvním přenosem byl archiv bez dat a zapisovatele. Běh 03 má stejnou
+adresu, vlastní prázdný archiv, nový kód a pevný původní konec. Bez
+automatických restartů, prodloužení, změny ACL nebo zásahu do živého archivu.
+
+**Další krok**
+Ověřit načtení na iPhonu v Safari se zapnutým Tailscale.
+
+**Navrhované další kroky**
+Při přenosu použít kód z nové karty. Po ukončení ověřit návrat k původním trasám.
+
+**Technický důkaz**
+14 testů záznamníku prošlo. Z Macu ověřena stejná adresa v QR, záznamník
+i Cockpit HTTPS 200, bez kódu identita 401, čtenář a živé API na 8445 vracejí
+404. Původní proces Cockpitu i jeho trasy zachované. Funnel vypnutý.

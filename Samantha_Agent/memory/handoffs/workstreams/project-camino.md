@@ -8,7 +8,7 @@ Typ: Project
 Priorita: 1
 Stav: ceka na retest
 Pripomenout pri startu: ano
-Datum: 2026-12-30 12:29 CET
+Datum: 2026-12-30 20:13 CET
 ```
 
 **Co se resilo:**
@@ -39,6 +39,13 @@ otevřena soukromá karta s QR adresou. Kód pro přenos je zvlášť uvnitř ka
 První běh `iphone-20261230-01` skončil při kontrole Serve před přenosem,
 původní síť byla ověřeně obnovena. Jeho účtenku ani archiv nepoužívat.
 
+Při večerním pokusu na iPhonu správná adresa ohlásila `ERR_FAILED`.
+Běh 02 skončil ve 13:45 ve fázi active. Příčina nedoložena. Před obnovou
+ověřen původní stav sítě, ukončený proces a prázdná laboratoř bez zapisovatele.
+Ve 20:13 ověřen nový prázdný běh `iphone-20261230-03` na stejné adrese,
+nejdéle do původních 12:29 CET 31. 12. Platí jen kód z nově otevřené karty.
+Cockpit i záznamník z Macu HTTPS 200. Původní služby a ostatní trasy zachované.
+
 **Co neni hotove:**
 Odkaz „Zaznamenávat cestu“ je skrytý. Kontroly URL pro port 8445 jsou
 jen v místním zdroji. Pro tuto zkoušku použít přímo QR na Macu.
@@ -47,7 +54,7 @@ vzdálená síť a Janin přístroj zatím čekají na ověření.
 Živá střižna nečte zkušební data. O přechodu zapisovatele nebylo rozhodnuto.
 
 **Dalsi krok:**
-Ověřit `camino.recorder.trial.status("iphone-20261230-02")`. Během platnosti
+Ověřit `camino.recorder.trial.status("iphone-20261230-03")`. Během platnosti
 zkusit na iPhonu [záznam a přenos](../../../camino/docs/WEB_RECORDER_IPHONE.md).
 Po ukončení ověřit návrat k výchozím trasám podle [návodu](../../../camino/recorder/README.md).
 Při nejistotě číst původní stav. Neopakovat aktivaci ani zakládání archivu naslepo.

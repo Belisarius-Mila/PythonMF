@@ -233,12 +233,26 @@ def _await(run, states, timeout):
     raise TimeoutError("Check this trial's status before any further action")
 
 
-def prepare(run):
+def _deadline(plan):
+    now = time.time()
+    limit = plan.get("not_after")
+    if limit is None:
+        return now + DAY
+    check(type(limit) is int and limit > now, "Invalid or expired trial deadline")
+    return min(limit, now + DAY)
+
+
+def prepare(run, *, not_after=None):
     """Create one empty archive, reserve loopback and test it without publishing."""
     root = _path(run)
     if root.exists():
+        if not_after is not None:
+            check(_load(root / "plan.json").get("not_after") == not_after, "Different trial deadline")
         return status(run)
     plan = _network()
+    if not_after is not None:
+        plan["not_after"] = not_after
+        _deadline(plan)
     with socket.socket() as test:
         test.bind(("127.0.0.1", PORT))
     ROOT.mkdir(mode=0o700, exist_ok=True)
@@ -288,7 +302,7 @@ def status(run):
             pass
         finally:
             conn.close()
-    owned = _ours(network, plan)
+    owned = live and _ours(network, plan)
     return {
         **info,
         "plan": digest(encode(plan)),
@@ -309,6 +323,7 @@ def activate(run, *, expected_plan, confirmation):
     state = status(run)
     if state["approval_recorded"]:
         return state
+    _deadline(plan)
     check(
         state["phase"] == "local"
         and state["loopback"]
@@ -336,7 +351,7 @@ def _worker(run):
 
     root = _path(run)
     plan = _load(root / "plan.json")
-    lease = {"until": time.time() + DAY, "enabled": False}
+    lease = {"until": time.time(), "enabled": False}
     proc = server = thread = None
     error = "Interrupted"
     stage = "init"
@@ -349,6 +364,7 @@ def _worker(run):
     # A repeated invocation must not replace the first worker's status.
     atomic_create_text(root / "worker", str(os.getpid()))
     try:
+        lease["until"] = _deadline(plan)
         check(not any((root / "archive").iterdir()), "Empty archive required")
         receiver = Receiver(root / "archive")
         identity = receiver.identity()
@@ -388,11 +404,11 @@ def _worker(run):
                     "Trial changed",
                 )
                 stage = "serve"
-                lease["until"] = time.time() + DAY
+                lease["until"] = _deadline(plan)
                 record("starting")
                 proc = _serve()
                 for _ in range(30):
-                    if proc.poll() is not None or (root / "stop").exists():
+                    if proc.poll() is not None or (root / "stop").exists() or time.time() >= lease["until"]:
                         break
                     routes = _routes(starting=plan)
                     if _ours(routes, plan):
@@ -402,7 +418,10 @@ def _worker(run):
                 check(proc.poll() is None and _ours(_routes(), plan), "Unverified Serve session")
                 stage = "https"
                 _probe(plan, owner, identity, remote=True)
-                check(_ours(_routes(), plan) and not (root / "stop").exists(), "Trial changed")
+                check(
+                    _ours(_routes(), plan) and not (root / "stop").exists() and time.time() < lease["until"],
+                    "Trial changed",
+                )
                 stage = "card"
                 atomic_create_text(root / CARD, _card(plan, owner, lease["until"]))
                 lease["enabled"] = True
@@ -421,6 +440,9 @@ def _worker(run):
                 "Private Serve required",
                 "Unprotected receiver",
                 "Wrong archive",
+                "Listener stopped",
+                "Serve stopped",
+                "Invalid or expired trial deadline",
             )
             or re.fullmatch(r"web-[0-9]{3}", str(exc))
         ):

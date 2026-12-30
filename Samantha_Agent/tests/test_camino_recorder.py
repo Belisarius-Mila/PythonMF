@@ -227,9 +227,46 @@ class RecorderTests(unittest.TestCase):
                     self.assertEqual(wait.call_count, 1)
                     self.assertEqual((path / "approval.json").read_bytes(), original)
 
+    def test_trial_fixed_deadline_never_extends_or_reopens(self):
+        with patch.object(trial.time, "time", return_value=1000):
+            self.assertEqual(trial._deadline({}), 1000 + trial.DAY)
+            self.assertEqual(trial._deadline({"not_after": 1000 + 2 * trial.DAY}), 1000 + trial.DAY)
+            for value in (999, 1000, True, "1001", 1001.1):
+                with self.assertRaises(ValueError):
+                    trial._deadline({"not_after": value})
+        with patch.object(trial, "ROOT", self.root.resolve() / "private"):
+            trial.ROOT.mkdir(mode=0o700)
+            run = "trial-local"
+            path = trial._path(run)
+            path.mkdir(mode=0o700)
+            plan = {"origin": ORIGIN, "not_after": 1000, "baseline": digest(encode({}))}
+            trial.atomic_create_bytes(path / "plan.json", encode(plan))
+            with self.assertRaisesRegex(ValueError, "Different trial deadline"):
+                trial.prepare(run, not_after=1001)
+            with patch.object(trial, "status", return_value={"approval_recorded": False}):
+                with self.assertRaisesRegex(ValueError, "expired"):
+                    trial.activate(run, expected_plan=digest(encode(plan)), confirmation=trial.CONFIRMATION)
+            self.assertFalse((path / "approval.json").exists())
+            with patch.object(trial, "_serve") as serve:
+                trial._worker(run)
+                serve.assert_not_called()
+            with (
+                patch.object(trial, "_routes", return_value={}),
+                patch.object(trial, "_ours", return_value=True),
+            ):
+                state = trial.status(run)
+            self.assertEqual(state["phase"], "failed")
+            self.assertFalse(state["route_verified"])
+
     def test_trial_worker_closes_only_its_foreground_session_on_failed_https(self):
         run = "trial-local"
-        plan = {"origin": ORIGIN, "login": "owner@example.test", "baseline": digest(encode({}))}
+        limit = int(trial.time.time()) + 600
+        plan = {
+            "origin": ORIGIN,
+            "login": "owner@example.test",
+            "baseline": digest(encode({})),
+            "not_after": limit,
+        }
         with patch.object(trial, "ROOT", self.root.resolve() / "private"):
             trial.ROOT.mkdir(mode=0o700)
             path = trial._path(run)
@@ -250,11 +287,20 @@ class RecorderTests(unittest.TestCase):
                 patch.object(trial, "_routes", return_value={}),
                 patch.object(trial, "_ours", return_value=True),
                 patch.object(trial, "PORT", 0),
-                patch.object(trial, "_probe", side_effect=[None, ValueError("unverified HTTPS")]),
+                patch.object(trial, "_probe") as probe,
                 patch.object(trial, "_serve") as serve,
             ):
+                observed = []
+
+                def verify_limit(*args, remote):
+                    if remote:
+                        observed.append(trial._load(path / "status.json")["until"])
+                        raise ValueError("unverified HTTPS")
+
+                probe.side_effect = verify_limit
                 serve.return_value.poll.return_value = None
                 trial._worker(run)
+                self.assertEqual(observed, [limit])
                 serve.assert_called_once_with()
                 serve.return_value.terminate.assert_called_once_with()
                 self.assertEqual(trial._load(path / "status.json")["stage"], "https")

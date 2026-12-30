@@ -1,6 +1,6 @@
 # Webové Camino · izolovaná zkušební verze
 
-Vývoj podle předání z 30. 12. 2026. Pouze syntetická data. [Jedna společná zkouška na iPhonu](../docs/WEB_RECORDER_IPHONE.md) teprve čeká na zpřístupnění odděleného prostředí. Provozní služba Camina, její archiv, účty, fronta nativního telefonu i živá střižna zůstávají mimo tento proces.
+Vývoj podle předání z 30. 12. 2026. Pouze syntetická data. [Jedna společná zkouška na iPhonu](../docs/WEB_RECORDER_IPHONE.md) vyžaduje aktivní soukromé připojení. Provozní služba Camina, její archiv, účty, fronta nativního telefonu i živá střižna zůstávají mimo tento proces.
 
 ## Spuštění na vývojovém Macu
 
@@ -38,6 +38,14 @@ složku pod `~/Library/Application Support/PythonMF/CaminoRecorderLab` mimo Git.
    na vlastní dočasný proces. Ověř `baseline=true` a `loopback=false`.
    Nikdy neresetuj Serve. Archiv, stav a místní karta zůstávají na Macu,
    ukončený proces už kód nepřijme. Nový běh automaticky nenavazuje na rozpracovaný den.
+
+Při chybě načtení QR ověř živý stav, i když ještě neuplynula doba na kartě.
+Dočasný Serve může skončit dřív. Při prokázaném výpadku před prvním použitím
+ověř ukončení procesu, návrat původních tras, prázdný archiv bez zapisovatele
+a platný rozsah souhlasu. Pro nový prázdný běh se stejnou adresou použij
+`prepare(run, not_after=…)` s původním koncem v celých unixových sekundách.
+Limit je součástí ověřovaného plánu a platí i po aktivaci. K přenosu je třeba
+kód z nové karty. Při zahájeném přenosu zachovej identitu původního archivu.
 
 ## Co chrání data
 

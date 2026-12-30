@@ -1,9 +1,15 @@
 # Camino
 
-Aktualizováno: 2026-12-30 12:29 CET — dočasná soukromá zkouška připravená pro iPhone
+Aktualizováno: 2026-12-30 20:13 CET — obnovené soukromé připojení pro zkoušku na iPhonu
 Pracovní proud: `project-camino` · typ Project · režim paused · priorita 1.
 
 ## Aktuální stav
+
+- 30. 12. 2026 20:13 CET — První fyzické načtení QR narazilo na výpadek
+  běhu 02 ve 13:45. Po ověření původních tras a prázdné laboratoře běží
+  `iphone-20261230-03` s novým zkušebním archivem a kódem. QR shodný,
+  pevný konec 31. 12. ve 12:29 CET. Z Macu ověřený záznamník i Cockpit,
+  opakování na iPhonu otevřené. Bez zásahu do živého archivu a bez p+n.
 
 - 30. 12. 2026 12:29 CET — Míla potvrdil dočasnou trasu 8445 pro
   zkoušku. Přístup přes QR na Macu, běh `iphone-20261230-02` nejdéle
