@@ -1,10 +1,10 @@
 # Camino na iPhonu · jedna zkouška od rána do večera
 
-**Před zkouškou** Adam připraví po samostatném souhlasu soukromou zkušební adresu, prázdný archiv a přístup vlastníka. Zatím není nasazeno. Použij jen zkušební náměty bez lidí, jmen a osobních údajů. Polohu nech vypnutou mimo předem domluvenou zkoušku. Nativní Camino ani staré přenosy neotvírej.
+**Před zkouškou** Adam na Macu připraví samostatný prázdný archiv. Po potvrzení dočasného soukromého připojení ověří HTTPS a otevře kartu s QR kódem a dobou platnosti. Nech Mac zapnutý. Použij jen zkušební náměty bez lidí, jmen a osobních údajů. Polohu nech vypnutou. Nativní Camino ani staré přenosy neotvírej.
 
 ## Ráno
 
-1. V Cockpitu klepni na **Zaznamenávat cestu**. V Safari vyber Sdílet → Přidat na plochu. Zavři původní kartu a otevři novou ikonu ještě s připojením. Celou zkoušku pokračuj z této ikony.
+1. Zapni na iPhonu Tailscale. Fotoaparátem načti QR kód z karty na Macu. V Safari vyber **Sdílet → Přidat na plochu**. Zavři původní kartu a otevři novou ikonu ještě s připojením. Celou zkoušku pokračuj z této ikony.
 2. Vyber zkušební cestu a dnešní datum. Zkontroluj volnou kvótu a hlášení **Rozhraní připravené bez sítě**. V Nastavení požádej o trvalé uložení a poznamenej si výsledek. Pokud chybí místo nebo rozhraní není připravené, nepokračuj s jedinou kopií materiálu.
 3. Přepni na Letadlo a vypni i Wi‑Fi. Zavři a znovu otevři ikonu. Aplikace se musí otevřít bez spojení s Macem.
 
@@ -16,9 +16,9 @@
 
 ## Večer
 
-7. Mimo domácí Wi‑Fi připoj Tailscale. V původní ikoně vyber **Odeslat na Mac**, ověř cestu, datum, počet a objem a potvrď. Telefon nech odemčený. Během videa přeruš spojení. Přidej krátkou poznámku, znovu připoj síť a vědomě pokračuj. Původní dávka se dokončí samostatně. Poznámku odešli v další dávce.
+7. Mimo domácí Wi‑Fi připoj Tailscale. V původní ikoně vyber **Odeslat na Mac**, ověř cestu, datum, počet a objem. Zadej kód vlastníka ze soukromé karty na Macu a potvrď. Kód neposílej do chatu. Telefon nech odemčený. Během videa přeruš spojení. Přidej krátkou poznámku, znovu připoj síť a vědomě pokračuj. Původní dávka se dokončí samostatně. Poznámku odešli v další dávce.
 8. Vyčkej na **Ověřeno na Macu**. Adam porovná obsah, velikosti, otisky, pořadí a počet jedinečných médií. Ověřený příjem sám nedokládá zálohu.
-9. Zkušební čtenář nesmí novou cestu vidět. Až po výslovném povolení této jedné zkušební cesty ověřte ve Vieweru náhledy, komentáře a přehrání. Druhá cesta zůstává skrytá.
+9. Zkušební čtenář nemá přístup. Kontrola náhledů, komentářů a přehrání ve Vieweru vyžaduje samostatné povolení jedné zkušební cesty a oddělený čtecí přístup. Druhá cesta zůstane skrytá.
 10. Po kontrole úplnosti potvrď **Uzavřít den pro Film Camino**. Adam ověří záběry, délky, hlasy a platnost projektu v odděleném archivu. Živá střižna zůstává beze změny.
 11. Nakonec na jiné zkušební cestě přeruš rozběhnutou nahrávku odchodem z aplikace. Po návratu se mikrofon nesmí sám zapnout. Zkontroluj označení neúplnosti, dostupnou část a její přehrání. Takový den zatím nelze uzavřít pro film.
 

@@ -17,12 +17,13 @@ from fastapi.testclient import TestClient
 
 from app.camino_viewer_link import camino_recorder_url
 from camino.domain.model import ContractError
+from camino.recorder import trial
 from camino.recorder.lab import BASE, STATIC, create_lab
 from camino.recorder.receiver import Receiver, Rejected, digest, encode
 from camino.server.media_store import DEFAULT_CHUNK_BYTES, MediaStoreError
 from scripts.cockpit_quality_gate import node_binary
 
-ORIGIN = "https://test.lab.ts.net:8443"
+ORIGIN = "https://test.lab.ts.net:8445"
 
 
 def new_id():
@@ -107,10 +108,12 @@ class RecorderTests(unittest.TestCase):
         for url in [
             ORIGIN + BASE,
             "",
-            "http://test.lab.ts.net:8443" + BASE,
+            "http://test.lab.ts.net:8445" + BASE,
             ORIGIN + BASE + "?token=x",
             "https://a.b.ts.net/camino-record/",
-            "https://evil.com:8443" + BASE,
+            "https://evil.com:8445" + BASE,
+            "https://test.lab.ts.net:8443" + BASE,
+            "https://test.lab.ts.net:8444" + BASE,
             ORIGIN + BASE + "\n",
         ]:
             with patch.dict(os.environ, {"CAMINO_RECORDER_LAB_URL": url}):
@@ -135,6 +138,114 @@ class RecorderTests(unittest.TestCase):
             ).status_code,
             403,
         )
+
+    def test_trial_owner_only_expiry_and_private_receipt(self):
+        owner = secrets.token_urlsafe(24)
+        plan = {"origin": ORIGIN, "login": "owner@example.test"}
+        lease = {"enabled": False, "until": trial.time.time() + 60}
+        app = trial._trial_app(self.lab, plan, owner, trial.WEB, lease)
+        client = TestClient(app, base_url=ORIGIN)
+        identity = BASE + "api/identity"
+        self.assertEqual(client.get(BASE).status_code, 403)
+        client.headers.update({"Authorization": "Bearer " + owner, "Tailscale-User-Login": "other"})
+        self.assertEqual(client.get(identity).status_code, 403)
+        client.headers.update({"Tailscale-User-Login": plan["login"], "Origin": ORIGIN})
+        self.assertEqual(client.get("/viewer/projects").status_code, 404)
+        self.assertEqual(client.get(identity, headers={"Host": "invalid"}).status_code, 403)
+        self.assertEqual(client.get(identity, headers={"Authorization": "Bearer invalid"}).status_code, 401)
+        self.assertEqual(client.get(identity).json(), self.lab.identity())
+        self.add("text", "Pouze zkouška.")
+        data = encode(self.body)
+        path = BASE + "api/batch/" + self.key
+        self.assertEqual(client.put(path, content=data).status_code, 403)
+        lease["enabled"] = True
+        self.assertEqual(client.put(path, content=data).json()["state"], "waiting")
+        proof = client.post(path + "/verify", headers={"X-Camino-Manifest": digest(data)}).json()
+        self.assertEqual((proof["state"], proof["count"]), ("verified", 1))
+        lease["until"] = 0
+        self.assertEqual(client.get(identity).status_code, 404)
+
+    def test_trial_serves_one_exact_temporary_route_and_never_replaces_a_port(self):
+        before = {"TCP": {"8443": {"HTTPS": True}}, "Web": {"test.lab.ts.net:8443": {}}}
+        plan = {"origin": ORIGIN, "baseline": digest(encode(before))}
+        own = {
+            "TCP": {"8445": {"HTTPS": True}},
+            "Web": {"test.lab.ts.net:8445": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8786"}}}},
+        }
+        routes = {**before, "Foreground": {"session": own}}
+        self.assertTrue(trial._ours(routes, plan))
+        self.assertFalse(trial._ours({**routes, "Web": {}}, plan))
+        self.assertFalse(trial._ours({**routes, "Foreground": {"a": own, "b": own}}, plan))
+        self.assertFalse(trial._ours({**routes, "AllowFunnel": {"host": True}}, plan))
+        self.assertFalse(trial._ours(before, plan))
+        with patch.object(trial, "_query", return_value={"AllowFunnel": {"host": True}}):
+            with self.assertRaises(ValueError):
+                trial._routes()
+        with self.assertRaises(ValueError):
+            trial.activate("trial-fake", expected_plan="fake", confirmation="OK")
+        with self.assertRaises(ValueError):
+            trial.status("../invalid")
+
+    def test_trial_approval_bound_to_original_plan_and_not_replayed(self):
+        with patch.object(trial, "ROOT", self.root.resolve() / "private"):
+            trial.ROOT.mkdir(mode=0o700)
+            run = "trial-local"
+            path = trial._path(run)
+            path.mkdir(mode=0o700)
+            plan = {"origin": ORIGIN, "nonce": "test"}
+            trial.atomic_create_bytes(path / "plan.json", encode(plan))
+            args = {"expected_plan": digest(encode(plan)), "confirmation": trial.CONFIRMATION}
+            local = {"phase": "local", "approval_recorded": False, "loopback": True}
+            with (
+                patch.object(trial, "status", return_value=local),
+                patch.object(trial, "_network") as network,
+            ):
+                network.return_value = {"origin": "https://other.example.ts.net:8445"}
+                with self.assertRaises(ValueError):
+                    trial.activate(run, **args)
+                self.assertFalse((path / "approval.json").exists())
+                network.return_value = {"origin": ORIGIN}
+                with patch.object(trial, "_await", return_value=local) as wait:
+                    trial.activate(run, **args)
+                    original = (path / "approval.json").read_bytes()
+                    local["approval_recorded"] = True
+                    trial.activate(run, **args)
+                    self.assertEqual(wait.call_count, 1)
+                    self.assertEqual((path / "approval.json").read_bytes(), original)
+
+    def test_trial_worker_closes_only_its_foreground_session_on_failed_https(self):
+        run = "trial-local"
+        plan = {"origin": ORIGIN, "login": "owner@example.test", "baseline": digest(encode({}))}
+        with patch.object(trial, "ROOT", self.root.resolve() / "private"):
+            trial.ROOT.mkdir(mode=0o700)
+            path = trial._path(run)
+            path.mkdir(mode=0o700)
+            (path / "archive").mkdir(mode=0o700)
+            trial.atomic_create_bytes(path / "plan.json", encode(plan))
+            trial.atomic_create_bytes(
+                path / "approval.json",
+                encode(
+                    {
+                        "plan": digest(encode(plan)),
+                        "expires": trial.time.time() + 60,
+                    }
+                ),
+            )
+            with (
+                patch.object(trial, "_network", return_value=plan),
+                patch.object(trial, "_routes", return_value={}),
+                patch.object(trial, "_ours", return_value=True),
+                patch.object(trial, "PORT", 0),
+                patch.object(trial, "_probe", side_effect=[None, ValueError("unverified HTTPS")]),
+                patch.object(trial, "_serve") as serve,
+            ):
+                serve.return_value.poll.return_value = None
+                trial._worker(run)
+                serve.assert_called_once_with()
+                serve.return_value.terminate.assert_called_once_with()
+                self.assertEqual(trial._load(path / "status.json")["stage"], "https")
+                self.assertFalse((path / trial.CARD).exists())
+                self.assertTrue((path / "archive" / "recorder.sqlite").exists())
 
     def test_resume_only_missing_lost_ack_and_separate_film(self):
         first = b"a" * DEFAULT_CHUNK_BYTES

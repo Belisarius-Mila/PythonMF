@@ -4,7 +4,8 @@
 - 30. 12. 2026 — [Webové Camino](../../handoffs/workstreams/project-camino.md)
   lokálně propojené od záznamu přes export až po ověření na zkušebním Macu.
   Po vydání Cockpitu Míla potvrdil čtyři kontroly na iPhonu. Záznamník
-  a přenos čekají na samostatně schválenou soukromou zkušební adresu.
+  a přenos mají místně připravený oddělený archiv. Připojení iPhonu čeká
+  na přesnou větu pro dočasnou změnu Tailscale Serve.
 
 - 2026-11-04 20:20 CET: Lokální testová oprava Terry odstraňuje závislost
   čistého stdin kontraktu na FFmpeg a doplňuje samostatný Orus kontrakt
@@ -5498,3 +5499,24 @@ Na iPhonu vyzkoušet záznam bez sítě, export, obnovu a přenos dne na Mac.
 **Technický důkaz**
 Cockpit `a9561c00`, účtenka `74b7ffb977b82b537047d4dc9474e255`, provozní
 kontroly 5/5, Mílova přejímka 4/4. Záznamník zůstal skrytý a nevyzkoušený na telefonu.
+
+### 2026-12-30 11:47 CET — Oddělená laboratoř pro iPhone
+
+**Hotovo**
+Na Macu běží zkušební přijímač. Pro telefon je připravený prázdný archiv.
+Zkoušky přenosu proběhly v jiné kopii. Živý archiv zůstal stranou.
+
+**Rozhodnutí**
+Míla zadal přípravu izolovaného prostředí. Souhlas se změnou sítě dosud chybí.
+
+**Další krok**
+Po přesném potvrzení připojit dočasnou soukromou adresu 8445, ověřit HTTPS
+a zpřístupnit na Macu QR kód. Původně zvažovaný port 8443 používá francouzština.
+
+**Navrhované další kroky**
+Na iPhonu projít záznam, obnovu a přenos dne. Po skončení ověřit původní trasy.
+
+**Technický důkaz**
+13 testů přijímače a záznamníku prošlo. Edge ověřil práci bez sítě a návrat
+po výpadku. Místní přijímač odmítl cizí identitu a chybějící kód, čtenář
+nemá přístup. Původní Serve, proces Camina, konfigurace a autosave shodné.

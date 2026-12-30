@@ -26,4 +26,4 @@ def camino_recorder_url() -> str:
     """Only an explicitly configured, separate private origin. Never derive it from the Viewer."""
     url = os.environ.get("CAMINO_RECORDER_LAB_URL", "")
     label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-    return url if re.fullmatch(rf"https://{label}\.{label}\.ts\.net:8443/camino-record/", url) else ""
+    return url if re.fullmatch(rf"https://{label}\.{label}\.ts\.net:8445/camino-record/", url) else ""

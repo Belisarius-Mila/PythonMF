@@ -97,7 +97,7 @@ test("reserve blocks a new write but leaves inspection and export available", as
 
 test("only exact static resources use offline cache, never credentials or media", () => {
   const handlers = {};
-  const base = "https://test.lab.ts.net:8443/camino-record/";
+  const base = "https://test.lab.ts.net:8445/camino-record/";
   vm.runInNewContext(readFileSync("camino/recorder/web/sw.js", "utf8"), {
     URL,
     self: {
@@ -144,10 +144,12 @@ test("Cockpit removes invalid and stale recorder links", () => {
   const render = vm.runInNewContext(code + ";renderCaminoRecorderLink", {
     document: { getElementById: () => link },
   });
-  const url = "https://test.lab.ts.net:8443/camino-record/";
+  const url = "https://test.lab.ts.net:8445/camino-record/";
   for (const input of [
     "https://example.com/",
     url + "?token=x",
+    url.replace(":8445", ":8443"),
+    url.replace(":8445", ":8444"),
     url + "\n",
     undefined,
     "javascript:alert(1)",

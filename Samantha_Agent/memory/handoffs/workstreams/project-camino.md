@@ -6,9 +6,9 @@ Nazev: Webové Camino na iPhonu — uložení dne a export na Mac
 Pracovni proud: project-camino
 Typ: Project
 Priorita: 1
-Stav: ceka na retest
+Stav: ceka na rozhodnuti
 Pripomenout pri startu: ano
-Datum: 2026-12-30 11:30 CET
+Datum: 2026-12-30 11:47 CET
 ```
 
 **Co se resilo:**
@@ -30,15 +30,25 @@ Míla následně schválil vydání všech pěti commitů do `a9561c00` a potvrd
 i Knihovník. V Komunikaci zmizela stará obrazovka Zpracování e-mailů.
 GitHub a nasazení Cockpitu potvrzuje účtenka `74b7ffb977b82b537047d4dc9474e255`.
 
+Na Mílův pokyn připravený místní běh `iphone-20261230-01`. Při ověření
+byl na 127.0.0.1:8786 prázdný archiv bez cest a dávek. Čekání bez
+aktivace končí 31. 12. 2026 v 11:46 CET. Porty 8443 a 8444 patří jazykům.
+Pro Camino je připravený port 8445 a vstup přes QR na Macu.
+
 **Co neni hotove:**
-Zkušební služba není nasazená. Odkaz „Zaznamenávat cestu“ je skrytý.
+Tailscale Serve pro laboratoř zatím nebyl aktivován. Odkaz „Zaznamenávat
+cestu“ je skrytý. Kontroly URL pro port 8445 jsou jen v místním zdroji.
 Záznamník a přenos na iPhonu, úložiště, kamera, mikrofon, sdílení do Fotek,
 vzdálená síť a Janin přístroj zatím čekají na ověření.
 Živá střižna nečte zkušební data. O přechodu zapisovatele nebylo rozhodnuto.
 
 **Dalsi krok:**
-Po samostatném souhlasu připravit soukromou zkušební adresu oddělené
-laboratoře a provést [jednu zkoušku](../../../camino/docs/WEB_RECORDER_IPHONE.md).
+Nejprve `camino.recorder.trial.status("iphone-20261230-01")`. Po přesné
+větě podle globální brzdy připojit pouze schválenou dočasnou trasu
+8445 → 8786 nejvýše na 24 hodin. Postup a ověření jsou v
+[návodu](../../../camino/recorder/README.md). Po ověření HTTPS vyčistit kartu
+schválení, ukázat místní QR a provést [jednu zkoušku](../../../camino/docs/WEB_RECORDER_IPHONE.md).
+Při nejistotě číst původní stav. Neopakovat aktivaci ani zakládání archivu naslepo.
 
 **Navrhovane dalsi kroky:**
 1. Při chybě zopakovat jen dotčený krok, zachovat původní ID dávky.

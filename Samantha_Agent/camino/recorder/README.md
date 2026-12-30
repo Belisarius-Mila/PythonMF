@@ -8,7 +8,36 @@ Z kořene Samanthy s existujícím prostředím serveru Camina spusť `.venv/bin
 
 Po restartu použij `--resume JMÉNO` pro tutéž označenou laboratoř. Nový archiv má jinou identitu. Dočasná složka není bezpečná dlouhodobá úschova. Volitelné `--share-trip UUID` jen při tomto obnovení povolí konkrétní existující zkušební cestu a vyžádá oddělený čtecí kód. ID cesty je v Nastavení záznamníku. Čtenář používá jméno `jana` a cestu `/viewer/projects`. Bez výslovné volby zůstane nová cesta vypnutá. Server nemá rozhraní pro udělování grantů na dálku.
 
-Pro budoucí telefonní zkoušku je vyhrazený samostatný HTTPS origin `https://STROJ.TAILNET.ts.net:8443`. Parametr `--origin` pouze kontroluje očekávaný Host a Origin. Nic nevystavuje. Odkaz v Cockpitu se ukáže až s odpovídajícím `CAMINO_RECORDER_LAB_URL` zakončeným `/camino-record/`. Před zkouškou je potřeba zvlášť schválit a ověřit privátní Serve, dostupnost portu, ACL, vypnutý Funnel, Host a návrat k výchozí konfiguraci. Do té doby žádná změna routování. Oprávnění pro kameru, polohu a mikrofon má v laboratoři jen stránka záznamníku.
+## Oddělená zkouška s iPhonem
+
+Porty 8443 a 8444 už využívají jazykové aplikace. Laboratoř má vlastní HTTPS na 8445.
+Pro první zkoušku použij přímý QR kód. Cockpit se kvůli zkoušce nerestartuje.
+Jeho volitelný odkaz vyžaduje novou verzi obou kontrol adresy a nastavenou
+`CAMINO_RECORDER_LAB_URL` ve tvaru `https://STROJ.TAILNET.ts.net:8445/camino-record/`.
+Samotné `--origin` ve vývojovém serveru žádnou trasu neotevírá.
+
+Registrované operace jsou v `camino.recorder.trial`. Používej je na Macu
+v prostředí serveru s balíčky `certifi` a `qrcode`. Každá zkouška má vlastní
+složku pod `~/Library/Application Support/PythonMF/CaminoRecorderLab` mimo Git.
+
+1. `prepare(run)` jednou založí prázdný archiv, uloží kopii rozhraní a ověří
+   přijímač na 127.0.0.1:8786. Blokuje zápis. Po 24 hodinách čekání skončí.
+2. `status(run)` ověří místní proces, stav Serve a vrátí otisk plánu. Před
+   zpřístupněním zkontroluj vlastní iPhone, původní trasy a vypnutý Funnel.
+   Bez přesné věty podle `global_safety_brake.md` se síť nemění.
+3. `activate(run, expected_plan=…, confirmation=…)` váže souhlas na stejný
+   plán. Spustí jen dočasný proces Serve, nejdéle na 24 hodin. Přijímač
+   kontroluje identitu vlastníka předanou Serve, Host a u zápisu také Origin
+   a náhodný kód. Čtenář ani cesty Vieweru nejsou přístupné. ACL se nemění.
+   Ověření z Macu nenahrazuje zkoušku průchodu přes ACL ze skutečného telefonu.
+4. Jen při `phase=ready`, `loopback=true`, `route_verified=true` a
+   `card_ready=true` otevři na Macu soukromou kartu `Camino – zkouška na iPhonu.html`.
+   Karta obsahuje kód pro tento běh, QR jen adresu. Nic z karty nesdílej.
+5. Při nejasném výsledku zkontroluj pouze původní `status(run)`. Předčasné
+   ukončení přes `stop(run, expected_plan=…, confirmation=…)` se vztahuje
+   na vlastní dočasný proces. Ověř `baseline=true` a `loopback=false`.
+   Nikdy neresetuj Serve. Archiv, stav a místní karta zůstávají na Macu,
+   ukončený proces už kód nepřijme. Nový běh automaticky nenavazuje na rozpracovaný den.
 
 ## Co chrání data
 

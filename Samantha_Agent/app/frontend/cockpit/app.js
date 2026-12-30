@@ -1674,7 +1674,7 @@
       const link = document.getElementById("caminoRecorderLink");
       if (!link) return;
       const valid = typeof url === "string" && url === url.trim() &&
-        /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.ts\.net:8443\/camino-record\/$/.test(url);
+        /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.ts\.net:8445\/camino-record\/$/.test(url);
       link.classList.toggle("hidden", !valid);
       if (valid) link.setAttribute("href", url);
       else link.removeAttribute("href");

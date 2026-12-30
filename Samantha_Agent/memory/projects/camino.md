@@ -1,9 +1,16 @@
 # Camino
 
-Aktualizováno: 2026-12-30 11:30 CET — Cockpit ověřený na iPhonu, laboratoř čeká na souhlas
+Aktualizováno: 2026-12-30 11:47 CET — laboratoř běží místně, čeká na potvrzení privátní sítě
 Pracovní proud: `project-camino` · typ Project · režim paused · priorita 1.
 
 ## Aktuální stav
+
+- 30. 12. 2026 11:47 CET — Oddělená laboratoř `iphone-20261230-01`
+  má vlastní prázdný archiv a kopii webu. Ověřený loopback 8786, odmítnutí
+  cizí identity i chybějícího kódu. Změnu Serve na 8445 blokuje požadavek
+  na přesnou potvrzovací větu. Porty 8443/8444 používají jazykové aplikace.
+  Viz [předání](../handoffs/workstreams/project-camino.md) a
+  [příprava zkoušky](../../camino/recorder/README.md).
 
 - 30. 12. 2026 11:30 CET — Po vydání pěti commitů do `a9561c00` Míla
   potvrdil otevření Camina, střižny a Knihovníka i odstranění staré obrazovky

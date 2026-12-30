@@ -47,7 +47,7 @@ STATIC = {
     },
 }
 LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-REMOTE = rf"https://{LABEL}\.{LABEL}\.ts\.net:8443"
+REMOTE = rf"https://{LABEL}\.{LABEL}\.ts\.net:8445"
 LOCAL = r"http://127\.0\.0\.1:[0-9]{4,5}"
 
 
@@ -64,7 +64,7 @@ async def bounded(request, limit):
     return bytes(data)
 
 
-def create_lab(receiver: Receiver, origin: str, owner: str):
+def create_lab(receiver: Receiver, origin: str, owner: str, *, web: Path = WEB):
     require(re.fullmatch(REMOTE, origin) or re.fullmatch(LOCAL, origin))
     require(len(owner) >= 32 and owner.isascii() and owner.strip() == owner)
     readers = RevocableTokenStore(receiver.root / "lab-readers.sqlite")
@@ -161,7 +161,7 @@ def create_lab(receiver: Receiver, origin: str, owner: str):
         if name not in STATIC:
             return Response(status_code=404)
         return FileResponse(
-            WEB / STATIC[name],
+            web / STATIC[name],
             media_type="application/manifest+json" if name.endswith("webmanifest") else None,
         )
 
