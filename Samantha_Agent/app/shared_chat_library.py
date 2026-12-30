@@ -12,7 +12,10 @@ import threading
 import unicodedata
 from urllib.parse import urlsplit
 
-from app.article_archive import CATEGORY_LABELS, DEFAULT_ARCHIVE_ROOT, article_item_from_raw, resolve_archive_relative_file
+from app.article_archive import (
+    CATEGORY_LABELS, DEFAULT_ARCHIVE_ROOT, _serialized_archive_write, archive_text_entry,
+    article_item_from_raw, normalize_manual_text, resolve_archive_relative_file,
+)
 from app.book_inventory import canonical_isbn, cover_url
 
 ITEM_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,180}')
@@ -176,6 +179,24 @@ class LibraryReader:
             end = min(len(text), offset + PAGE_CHARS)
             return {'ok': True, 'item': dict(item), 'text': text[offset:end], 'offset': offset,
                     'next_offset': end, 'more': end < len(text), 'total_chars': len(text), 'sha256': sha}
+
+
+@_serialized_archive_write
+def save_recipe(reader, recipe, *, archive_root):
+    """Deduplicate under the same archive lock as manual entries, then check the actual stored text."""
+    title, text = recipe['title'], recipe['text']
+    for item, stored in reader._records():
+        if (item['category'] == 'recipes' and item['title'].casefold() == title.casefold()
+                and normalize_manual_text(stored) == text):
+            return {'saved_id': item['id'], 'duplicate': True}
+    result = archive_text_entry(title=title, text=text, category='recipes',
+                                source_label='Knihovník', archive_root=archive_root)
+    saved_id = result['item']['id']
+    reader.signature = None
+    if not any(item['id'] == saved_id and item['category'] == 'recipes'
+               and item['title'] == title and stored == text for item, stored in reader._records()):
+        raise ValueError('Recept se nepodařilo ověřit v knihovně.')
+    return {'saved_id': saved_id, 'duplicate': False}
 
 
 READER = LibraryReader()

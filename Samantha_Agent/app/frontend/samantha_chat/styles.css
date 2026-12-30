@@ -36,6 +36,10 @@ details{margin:12px 0}summary{cursor:pointer}#messages{min-height:160px;max-heig
 .librarian-view #chat .composer{order:-4}
 .librarian-view #chat #work{order:-3;color:#526b64}
 .librarian-view #chat #messages{order:-2;overflow:visible;max-height:none;padding:0;scrollbar-gutter:auto}
+.librarian-view #chat #recipeProposal{order:-2;background:#fff;border:1px solid #cfded4;border-radius:12px;padding:14px;overflow-wrap:anywhere}
+.librarian-view #recipeName{margin:0 0 .7rem}
+.librarian-view #recipeBody{white-space:pre-wrap;overflow-wrap:anywhere}
+.librarian-view #recipeState{color:#35594e;font-size:.92rem;margin:.75rem 0}
 .librarian-view #chat #libraryPanel{order:-1}
 .librarian-view :is(#work,#messages,#pastQuestions,#status,#libraryStatus,#libraryWebStatus):empty{display:none}
 .librarian-view .librarian-tools,.librarian-view .actions,.library-book-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
@@ -46,6 +50,8 @@ details{margin:12px 0}summary{cursor:pointer}#messages{min-height:160px;max-heig
 .librarian-view #bookScope span{display:block;font-size:.88rem;border-radius:8px;cursor:pointer;padding:9px 14px}
 .librarian-view #bookScope :checked+span{background:#215d51;color:white}
 .librarian-view #bookScope :focus-visible+span{outline:2px solid #d87c25}
+.librarian-view .scope-help{color:#425853;font-size:.86rem;margin:.5rem 0 0}
+.librarian-view .composer:has(input[value=web]:checked,input[value=both]:checked) .scope-help{display:none}
 .librarian-view .composer textarea{margin:8px 0;min-height:68px;display:block;background:white;border-color:#94ada5}
 .librarian-view button{background:#215d51;padding:8px 14px;font-weight:600;font-size:.92rem}
 .librarian-view button.secondary,.librarian-view .library-book-actions button{background:#e8efeb;color:#174e42}

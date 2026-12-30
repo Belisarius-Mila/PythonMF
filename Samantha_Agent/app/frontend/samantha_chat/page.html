@@ -7,6 +7,13 @@
 </section>
 <section id="chat" hidden aria-label="Knihovník">
   <div id="messages" role="log" aria-label="Zprávy rozhovoru" aria-live="polite"></div>
+  <article id="recipeProposal" aria-labelledby="recipeName" hidden>
+    <h2 id="recipeName"></h2>
+    <div id="recipeBody" class="library-text"></div>
+    <p id="recipeState" role="status"></p>
+    <button id="recipeSave" type="button">Uložit do receptů</button>
+    <button id="recipeShow" class="secondary" type="button" hidden>Otevřít v Receptech</button>
+  </article>
   <p id="work" role="status"></p>
   <details id="libraryPanel"><summary id="chatLibraryHeading">Výběr knih</summary>
     <p id="libraryStatus" role="status" aria-live="polite"></p><div id="libraryResults" class="library-results"></div>
@@ -22,7 +29,8 @@
       </fieldset>
       <button type="button" class="secondary" id="newLibraryChat">Nový rozhovor</button>
     </div>
-    <textarea id="input" aria-label="Otázka ke knihám a článkům" maxlength="12000" rows="2" readonly placeholder="Co si přečíst? Zkus třeba detektivku z naší knihovny…"></textarea>
+    <p class="scope-help">Doma začnu v knihovně. Když je potřeba, dohledám zdroje na webu. Pro čistě domácí hledání napiš „bez internetu“.</p>
+    <textarea id="input" aria-label="Otázka ke knihám, článkům nebo receptům" maxlength="12000" rows="2" readonly placeholder="Zeptej se na knihu, článek nebo recept…"></textarea>
     <div class="actions"><button id="send" type="button">Zeptat se</button><button id="refresh" type="button" class="secondary">Obnovit stav</button></div>
   </div>
   <div id="pastQuestions"></div>

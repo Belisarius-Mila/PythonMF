@@ -139,6 +139,135 @@ class GuidedLibrarianTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.guide.prepare(self.reader, 'Knihy', {}, 'all')
 
+    def test_home_recipe_is_readable_without_public_search_or_cookbooks(self):
+        with patch('app.librarian.public_plan', side_effect=AssertionError('unexpected public search')):
+            snap = self.guide.prepare(self.reader, 'Máme recept na jablečný koláč?', {}, 'home')
+            recipe = next(x for x in snap['evidence']['home'] if x.get('recipe'))
+            self.assertIn('Jablka', recipe['excerpt'])
+            result = self.guide.result(self.reader, snap, self.answer([recipe['ref']], needs_web=False))
+            self.assertEqual(result['items'][0]['category'], 'recipes')
+            self.assertFalse(result['librarian']['auto_web'])
+            self.assertIsNone(result['recipe'])
+            title = self.guide.prepare(self.reader, 'Máme jablečný koláč?', {}, 'home')
+            self.assertTrue(any(x.get('recipe') for x in title['evidence']['home']))
+            again = self.guide.prepare(self.reader, 'Jak se peče?', result, 'home')
+            self.assertTrue(any(x.get('recipe') for x in again['evidence']['home']))
+
+    def test_explicit_local_only_blocks_even_a_model_web_request(self):
+        with patch('app.librarian.public_plan', side_effect=AssertionError('unexpected public search')):
+            for scope in ('home', 'web', 'both'):
+                for suffix in ('jen doma', 'bez internetu', 'nechoď na web', 'offline', 'pouze v naší knihovně'):
+                    with self.subTest(scope=scope, suffix=suffix):
+                        snap = self.guide.prepare(self.reader, 'Najdi recept, ' + suffix, {}, scope)
+                        packet = self.guide.result(self.reader, snap, self.answer([], needs_web=True))
+                        self.assertEqual(packet['librarian']['web_status'], 'disabled')
+                        self.assertFalse(packet['librarian']['auto_web'])
+
+    def test_public_recipes_and_web_sources_do_not_require_article_keyword(self):
+        plan = dict(query='', articles=[
+            dict(title='Zdroj', url='https://example.org/recept', summary='Suroviny'),
+            dict(title='Chyba', url='javascript:void(0)', summary='Není webový odkaz')])
+        private = {'items': [{'title': 'Rodinný předpis', 'category': 'recipes'}]}
+        with patch('app.librarian.public_plan', return_value=plan) as search:
+            for scope in ('web', 'both'):
+                snap = self.guide.prepare(self.reader, 'Najdi na internetu recept.', private, scope)
+                packet = self.guide.result(self.reader, snap, self.answer([], needs_web=True))
+                self.assertEqual(packet['librarian']['articles'], plan['articles'][:1])
+                self.assertNotIn('Rodinný předpis', str(search.call_args))
+                self.assertNotIn('Police B', str(search.call_args))
+                self.assertFalse(packet['librarian']['auto_web'])
+            self.assertEqual(search.call_count, 2)
+
+            snap = self.guide.prepare(self.reader, 'Knihy bez článků', {}, 'web')
+            self.assertEqual(snap['evidence']['web_articles'], [])
+
+    def test_follow_up_can_reuse_exact_draft_without_a_new_search(self):
+        with patch('app.librarian.public_plan', side_effect=AssertionError('unexpected public search')):
+            recipe = {'title': 'Placka', 'text': 'Mouka a voda.\n\nZdroje\nhttps://example.org/placka'}
+            for original in (recipe, dict(recipe, saved_id='already-saved')):
+                snap = self.guide.prepare(self.reader, 'Ulož ho.', {'recipe': original}, 'home')
+                self.assertEqual(snap['evidence']['previous_recipe'], recipe)
+                packet = self.guide.result(self.reader, snap, self.answer([], needs_web=False,
+                    recipe={'reuse_previous': True, 'text': 'Změna', 'title': 'Změna'}))
+                self.assertEqual(packet['recipe'], original)
+
+    def test_auto_web_miss_never_saves_or_fabricates_on_failure(self):
+        for result, status in ((OSError(), 'unavailable'), ({'query': '', 'articles': []}, 'empty')):
+            with patch('app.librarian.public_plan', side_effect=[result]) as search:
+                snap = self.guide.prepare(self.reader, 'Dohledej mi nějaký recept', {}, 'home')
+                packet = self.guide.result(self.reader, snap, self.answer([], needs_web=True,
+                    recipe={'title': 'Nepodložené', 'text': 'Nepodložené'}))
+                self.assertIsNone(packet['recipe'])
+                self.assertTrue(packet['librarian']['auto_web'])
+                self.assertEqual(packet['librarian']['web_status'], status)
+                self.assertEqual(search.call_count, 1)
+
+    def test_recipe_confirmation_is_bound_to_session_turn_revision_and_cannot_replay(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import Mock
+        hub = Mock()
+        entries = []
+        hub.snapshot.side_effect = lambda: {'messages': entries}
+
+        def send(**params):
+            entry = dict(client_message_id=params['client_message_id'], user_text=params['text'],
+                         status='completed', delivery_confirmed=True, answer=self.answer([], needs_web=True))
+            entries.append(entry)
+            return {'entry': entry}
+
+        hub.send.side_effect = send
+        service = LibrarianChat(self.root.parent/'chat', hub_factory=lambda path: hub,
+                                library_reader=self.reader, launcher=lambda cb: cb())
+        def create(name):
+            return service.execute(dict(action='create', request_id=name, editor_id='editor-001'))
+        def call(action, **kw):
+            return service.execute(dict(action=action, editor_id='editor-001', client_token=token, **kw))
+
+        token = create('recipe-demo-01')['client_token']
+        other = create('recipe-demo-02')
+        state = call('claim', expected_revision=0, takeover=True)
+        question = 'Máme recept na ovocnou placku?'
+        def ask(state):
+            state = call('draft', expected_revision=state['draft']['revision'], text=question)
+            return call('send', expected_revision=state['draft']['revision'], scope='home',
+                        client_message_id=state['draft']['client_message_id'], role='librarian')
+        plan = dict(query='', answer='Nalezeno na webu.', recipe={'title': 'Ovocná placka', 'text': 'Těsto a ovoce.'},
+                    articles=[dict(title='Zdroj', url='https://example.org/placka', summary='Shrnutí')])
+        before = (self.root/'registry.jsonl').read_bytes()
+        with patch('app.librarian.public_plan', return_value=plan) as search:
+            state = ask(state)
+            search.assert_called_once_with(question, [], fallback=True)
+            self.assertIn('Nalezeno na webu.', state['messages'][-1]['answer'])
+            self.assertEqual(before, (self.root/'registry.jsonl').read_bytes())
+            self.assertTrue(state['library']['librarian']['auto_web'])
+            def approval(state):
+                return dict(room_id=state['room_id'], client_message_id=state['library']['client_message_id'],
+                            expected_library_revision=state['library']['revision'], confirmed=True)
+            fields = approval(state)
+            for bad in ({'confirmed': 1}, {'confirmed': False}, {'text': 'Podvrh'}, {'category': 'books'},
+                        {'room_id': other['room_id']}, {'expected_library_revision': True},
+                        {'expected_library_revision': 999}, {'client_message_id': 'another-message'}):
+                with self.assertRaises(ChatError):
+                    call('save_recipe', **{**fields, **bad})
+            with self.assertRaises(ChatError):
+                service.execute(dict(action='save_recipe', client_token=other['client_token'],
+                                     editor_id='editor-001', **fields))
+            self.assertEqual(before, (self.root/'registry.jsonl').read_bytes())
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(lambda _: call('save_recipe', **fields), range(2)))
+            ids = {x['library']['recipe']['saved_id'] for x in results}
+            self.assertEqual(len(ids), 1)
+            saved = self.reader.detail(ids.pop())
+            self.assertEqual(saved['item']['category'], 'recipes')
+            self.assertEqual(saved['text'], 'Těsto a ovoce.\n\nZdroje\nhttps://example.org/placka')
+            state = ask(results[0])
+            with self.assertRaises(ChatError):
+                call('save_recipe', **fields)
+            state = call('save_recipe', **approval(state))
+            self.assertTrue(state['library']['recipe']['duplicate'])
+            self.assertEqual(len(self.reader._records()), 6)
+            self.assertEqual(search.call_count, 2)
+
     def test_supplements_are_isolated_and_bound_to_the_actual_edition(self):
         from app import librarian_supplements as extras
         snap = self.guide.prepare(self.reader, 'Knihy', {}, 'home')

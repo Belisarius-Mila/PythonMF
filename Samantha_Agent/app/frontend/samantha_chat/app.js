@@ -90,6 +90,12 @@
       if(!request){request={action:'create',request_id:uuid(this.crypto)};this.tabStorage.setItem(key,JSON.stringify(request));}
       return this.enqueue(async()=>{const data=await this.api(request);this.token=data.client_token;this.storage.setItem(KEY,this.token);this.tabStorage.removeItem(key);this.apply(data);this.error='';});
     }
+    async saveRecipe(room_id,client_message_id,expected_library_revision){
+      return this.enqueue(async()=>{
+        const data=await this.api({action:'save_recipe',room_id,client_message_id,expected_library_revision,confirmed:true});
+        this.apply(data);this.error='';
+      });
+    }
     async libraryOpen(item_id){return this.enqueue(async()=>{this.apply(await this.api({action:'library_open',item_id,expected_library_revision:this.state.library?.revision||0}));this.error='';});}
     libraryDetail(id,offset=0,digest=''){return this.api(null,'/api/librarian/library/item?'+new URLSearchParams({id,offset:String(offset),sha256:digest}));}
     claim(takeover=true){
@@ -177,6 +183,21 @@
         ' · Doplněno '+job.found+' · Z mezipaměti '+job.cached+' · Bez výsledku '+(job.done-job.found-job.cached);
       libraryUI?.render(c);
       if(!c.state)return;
+      const view=c.state.library||{},recipe=view.recipe;
+      const proposal=el('recipeProposal');
+      proposal.hidden=!(recipe&&view.client_message_id===c.state.submission?.client_message_id&&c.state.submission.status==='completed');
+      if(!proposal.hidden){
+        const room=c.state.room_id;
+        const save=el('recipeSave'),show=el('recipeShow');
+        if(el('recipeName').textContent!==recipe.title)el('recipeName').textContent=recipe.title;
+        if(el('recipeBody').textContent!==recipe.text)el('recipeBody').textContent=recipe.text;
+        save.hidden=Boolean(recipe.saved_id);
+        save.disabled=Boolean(c.busy||c.pending||!c.online||c.state.busy);
+        save.onclick=()=>act(()=>client.saveRecipe(room,view.client_message_id,view.revision));
+        el('recipeState').textContent=recipe.saved_id?(recipe.duplicate?'Stejný recept už v Receptech je.':'Uloženo v Knihovně v kategorii Recepty.'):'Návrh zatím není uložený.';
+        show.hidden=!recipe.saved_id||root.parent===root;
+        show.onclick=()=>root.parent.postMessage({kind:'librarian-recipe-detail',id:recipe.saved_id},root.location.origin);
+      }
       const draft=c.state.draft;
       el('input').readOnly=!c.canWriteLocally();
       if(el('input').value!==c.text)el('input').value=c.text;

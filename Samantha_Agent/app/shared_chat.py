@@ -157,6 +157,10 @@ class LibrarianChat:
         client, room = self._client(document, token)
         messages, running = self._session(client['room_id'])
         last = self._effective_send(room, messages, running)
+        for message in messages:
+            extra = room.get('web_answers', {}).get(message['client_message_id'])
+            if extra:
+                message['answer'] += '\n\n' + extra
         if last and not any(m['client_message_id'] == last['client_message_id'] for m in messages):
             messages.append({**{k: last.get(k, '') for k in ('client_message_id', 'user_text')},
                              'answer': '', 'status': last['status'], 'received_at': '', 'completed_at': ''})
@@ -189,6 +193,7 @@ class LibrarianChat:
             'send': {'expected_revision', 'client_message_id', 'role', 'scope'},
             'librarian_reset': {'expected_revision', 'room_id'},
             'librarian_enrich': set(),
+            'save_recipe': {'room_id', 'client_message_id', 'expected_library_revision', 'confirmed'},
             'library_open': {'item_id', 'expected_library_revision'},
         }
         if not isinstance(action, str) or action not in fields or set(payload) - (
@@ -216,6 +221,39 @@ class LibrarianChat:
 
         token = payload.get('client_token')
         token_hash(token)
+        if action == 'save_recipe':
+            if payload.get('confirmed') is not True:
+                raise ChatError('Uložení do Receptů vyžaduje potvrzení.')
+
+            def save(document):
+                client, room = self._client(document, token)
+                library = room.get('library') or {}
+                submission = room.get('submission') or {}
+                recipe = library.get('recipe')
+                revision = payload.get('expected_library_revision')
+                if (not recipe or payload.get('room_id') != client['room_id']
+                        or type(revision) is not int or revision != library.get('revision')
+                        or submission.get('status') != 'completed'
+                        or payload.get('client_message_id') != submission.get('client_message_id')
+                        or library.get('client_message_id') != submission.get('client_message_id')):
+                    raise ChatError('Návrh receptu se změnil. Zkontroluj aktuální odpověď.')
+                if recipe.get('saved_id'):
+                    return RepositoryMutation(document, changed=False)
+                # The client confirms only the exact current proposal. Never accept text, category or a path.
+                from app.shared_chat_library import save_recipe
+                reader = self._library_reader()
+                with reader.lock:
+                    saved = save_recipe(reader, recipe, archive_root=reader.root)
+                recipe.update(saved)
+                return RepositoryMutation(document)
+
+            try:
+                self.repo.transact(save)
+            except ChatError:
+                raise
+            except (OSError, RuntimeError, ValueError, UnicodeError) as error:
+                raise ChatError('Uložení se nepodařilo ověřit. Zkontroluj Recepty v Knihovně.') from error
+            return self.status(token, editor)
         if action == 'librarian_enrich':
             from app.librarian_supplements import schedule
             self._client(self._read(), token)
@@ -330,6 +368,12 @@ class LibrarianChat:
             stored = document['rooms'][room_id]
             if stored['submission']['client_message_id'] != submission['client_message_id']:
                 raise ChatError('Podklady nepatří původní otázce.')
+            extra = packet.pop('web_answer', '')
+            if extra:
+                answers = stored.setdefault('web_answers', {})
+                answers[submission['client_message_id']] = extra
+                if len(answers) > 100:
+                    answers.pop(next(iter(answers)))
             stored['library'] = {**packet, 'revision': (stored.get('library') or {}).get('revision', 0) + 1,
                                  'client_message_id': submission['client_message_id']}
             return RepositoryMutation(document)

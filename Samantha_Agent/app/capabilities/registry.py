@@ -443,12 +443,12 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         notes="GET never creates a room, model client, thread or turn. Device credentials stay out of URLs and logs.",
     ),
     CapabilityRecord(
-        capability_id="librarian_action", label="Submit an explicit Knihovník question or book enrichment request",
+        capability_id="librarian_action", label="Submit a Knihovník question, enrich books or confirm a recipe",
         risk=RiskLevel.EXTERNAL_GENERATION, reads=("authenticated librarian question, chosen scope and catalogue",),
-        writes=("temporary conversation and selected catalogue supplements",),
+        writes=("temporary conversation, selected catalogue supplements and explicitly confirmed new recipes",),
         tool="app.cockpit_shared_chat.librarian_action", audit=AuditPolicy.REDACTED,
         metadata={"durable_consent": "trusted_external_generation_v1"},
-        notes="Only explicit questions start model work. Home scope excludes public searches. Web and combined scopes can query external catalogues. Explicit ISBN enrichment can update supplements. The original catalogue is preserved.",
+        notes="Only explicit questions start model work. Home starts locally and may request a separate public search when needed. Explicit local-only requests disable public searches. Explicit ISBN enrichment can update supplements. Only explicit confirmation of a current draft can add a recipe. No edits to existing items.",
     ),
     CapabilityRecord(
         capability_id="science_news_translation_budget_preview", label="Preview one study's exact translation budget",

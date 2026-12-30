@@ -3708,3 +3708,9 @@ Doplnění 2026-12-03 07:37 CET: oprava vydaná 470e4502, nový CI 47049473059 o
 - Kontext: slovní předvýběr opomíjel katalogové žánry a ořízl iniciály autorů. Druhá kniha při navazujícím dotazu ztratila identitu.
 - Řešení: předat úplný stručný katalog a minulý výběr v pořadí zobrazení. Číselné odkazy ověřovat nad týmž snímkem. Knihy od autora hledat v poli autora.
 - Ověření: skutečný model nad cvičnými záznamy vybral díla pod pseudonymem a správnou druhou kartu. Veřejný katalog potvrdil rozdíl mezi hledáním autora a slovním hledáním.
+
+### 2026-12-30 — Knihovník a potvrzení aktuálního receptu
+
+- Domácí hledání potřebuje přístup k samostatné kategorii Recepty i bez kuchařek.
+- Veřejné dohledání oddělit od katalogu. Zápis vázat na přesný návrh, relaci, otázku a verzi výběru. Shodu kontrolovat pod zámkem archivu.
+- Ve cvičné knihovně souběžná potvrzení vytvořila jediný záznam. Zastaralá potvrzení byla odmítnuta, uložený text včetně odkazu prošel zpětným čtením.

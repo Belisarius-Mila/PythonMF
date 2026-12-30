@@ -1,5 +1,17 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 30. 12. 2026 — Knihovník, automatické hledání a Recepty
+
+Lokálně je Doma výchozím místem hledání. Když podklady nestačí, Knihovník
+může ve stejné odpovědi doplnit veřejné zdroje. „Bez internetu“ tomu zabrání.
+Do Receptů přidává pouze zobrazený návrh po potvrzení. Podrobnosti jsou
+v `technical/shared_chat.md`. Při restartu se neuložený návrh ztratí.
+
+Skutečný App Server nad cvičnou knihovnou našel veřejný recept. Zápis a čtení
+prošly v odděleném archivu. Prošlo 39 cílených testů a ověření prohlížeče na
+dvou šířkách včetně opakovaného uložení. Po samostatně povoleném vydání
+ověřit na telefonu návaznost z Knihovníka do detailu Receptů.
+
 ## 29. 12. 2026 — Knihovník K1 až K4
 
 Lokální změna v panelu Knihovna používá celý stručný knižní katalog, výběr

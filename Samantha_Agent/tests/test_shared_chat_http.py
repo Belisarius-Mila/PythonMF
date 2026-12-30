@@ -65,11 +65,11 @@ class SharedChatHTTPTests(unittest.TestCase):
         self.assertFalse(self.service._read()['rooms'])
         self.assertEqual(self.tasks, [])
 
-    def test_librarian_page_is_inert_and_cannot_pair_or_write_from_chat(self):
+    def test_librarian_page_is_inert_and_rejects_pairing_and_retired_writes(self):
         status,body = self.request('/samantha/librarian/')
         self.assertEqual(status, 200)
         for present in ('class="librarian-view"', 'data-librarian-epoch=', 'id="newLibraryChat"',
-                        'id="bookScope"', 'id="enrichBooks"', '/api/librarian/action'):
+                        'id="bookScope"', 'id="enrichBooks"', 'id="recipeSave"', 'Uložit do receptů', '/api/librarian/action'):
             self.assertIn(present, body)
         for retired in ('Připojit telefon','library_save','pairCode','savePanel','/api/samantha-chat/',
                         'samantha-only','libraryVisitSave','Otázka pro Samanthu'):

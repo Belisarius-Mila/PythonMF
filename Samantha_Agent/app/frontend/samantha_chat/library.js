@@ -159,8 +159,8 @@
       const results=el('libraryWebResults');
       results.replaceChildren();
       if(!view)return;
-      el('libraryWebTitle').textContent='Na internetu';
-      const messages={need_topic:'Napiš téma, autora nebo název knihy.',unavailable:'Veřejné katalogy se nepodařilo načíst.',empty:'Veřejné katalogy nenašly použitelný výsledek.'};
+      el('libraryWebTitle').textContent=view.auto_web?'Hledání na internetu po kontrole doma':'Na internetu';
+      const messages={need_topic:'Napiš téma, autora nebo název knihy.',unavailable:'Hledání na internetu se nepodařilo dokončit.',empty:'Na internetu nejsou k dispozici žádné výsledky.'};
       const catalogLabels={home:'V domácím katalogu',check:'Shoda názvu k ověření',unmatched:'V domácím katalogu bez shody',unknown:'Domácí dostupnost neověřena'};
       el('libraryWebStatus').textContent=messages[view.web_status]||'';
       if(view.web_status==='found'&&!view.public_books?.length&&!view.articles?.length)panel.hidden=true;

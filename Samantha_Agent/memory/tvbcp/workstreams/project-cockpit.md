@@ -1,5 +1,15 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 30. 12. 2026 — Zkouška Knihovníka v Receptech
+
+Lokálně ověřeno na cvičné knihovně a v prohlížeči na 390 a 1366 px.
+Po vydání otevřít Knihovníka na iPhonu a v režimu Doma se zeptat na chybějící
+recept. Očekává se domácí výsledek, veřejný zdroj a návrh bez ručního přepnutí.
+Před uložením zkontrolovat množství a postup. Teprve tlačítko Uložit do receptů
+přidá položku. Otevřít v Receptech má ukázat stejný text a odkaz. Shodné
+opakování nemá vytvořit kopii. S dovětkem „bez internetu“ zůstává web vypnutý.
+Rozhodnutí o dohledání závisí na modelu. Fyzická přejímka dosud neproběhla.
+
 ## 29. 12. 2026 — Knihovník K1 až K4
 
 Lokální panel nabízí Doma, Na internetu a Obojí. Po odpovědi se ukážou

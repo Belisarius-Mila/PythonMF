@@ -3838,10 +3838,12 @@ Soubor nebude trvale smazán.`);
     window.addEventListener("message", async event => {
       if (event.origin !== window.location.origin || !librarianFrame ||
           event.source !== librarianFrame.contentWindow || !librarianPanel?.open ||
-          libraryModal.classList.contains("hidden") || event.data?.kind !== "librarian-detail") return;
+          libraryModal.classList.contains("hidden") ||
+          !["librarian-detail", "librarian-recipe-detail"].includes(event.data?.kind)) return;
       const id = event.data.id;
       if (typeof id !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,180}$/.test(id)) return;
-      if (currentLibraryCategory !== "books" && !await loadLibraryCategory("books")) return;
+      const category = event.data.kind === "librarian-recipe-detail" ? "recipes" : "books";
+      if ((category === "recipes" || currentLibraryCategory !== category) && !await loadLibraryCategory(category)) return;
       if (!librarianPanel.open || libraryModal.classList.contains("hidden")) return;
       await loadLibraryItem(id);
       if (currentLibrarySelectedId !== id || !librarianPanel.open || libraryModal.classList.contains("hidden")) return;

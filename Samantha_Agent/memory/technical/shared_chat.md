@@ -1,6 +1,28 @@
 # Knihovník a historie společného rozhovoru Samanthy
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 30. 12. 2026 — Knihovník dohledá chybějící údaje a nabídne uložení receptu
+
+Režim Doma začíná domácí evidencí. U dotazu na jídlo zahrnuje samostatnou
+kategorii Recepty. Pokud model označí potřebu webu, systém pro tento dotaz
+jednou spustí samostatné veřejné hledání. Dostane aktuální otázku bez
+připojeného domácího katalogu, minulých karet, návrhu či historie. Přepínač
+zůstává na Doma. Výrazy „jen doma“ a „bez internetu“ veřejné hledání vypnou
+i při opačném rozhodnutí modelu. Toto chování nahrazuje starší popis Doma.
+Při chybě nebo bez zdroje nevzniká z automatického hledání návrh receptu.
+
+Uživatel vidí přesný návrh včetně odkazů. Akce `save_recipe` vyžaduje
+potvrzení tlačítkem, platnou relaci, dokončenou otázku a aktuální verzi
+výběru. Text, kategorii ani cestu klient neposílá. Pod zámkem archivu se
+porovná název a normalizovaný text, nový záznam se ověří zpětným načtením.
+Shodný návrh otevře stávající položku. Žádné původní záznamy se neupravují.
+Dočasný návrh je třeba uložit před novým rozhovorem nebo restartem.
+
+Ověřen skutečný App Server se cvičnou knihovnou, veřejným zdrojem a zpětným
+načtením. V prohlížeči prošly šířky 390 a 1366 px nad cvičnými daty.
+Model rozhoduje o potřebě webu a správnost receptu posuzuje uživatel.
+Po samostatném nasazení zbývá přejímka na fyzickém iPhonu.
+
 ## 30. 12. 2026 — Ukončení samostatného chatu Samantha
 
 Míla vyřadil tlačítko Samantha z hlavní lišty Cockpitu i jeho funkci.
