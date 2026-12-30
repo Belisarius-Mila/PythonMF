@@ -3,7 +3,8 @@
 
 - 30. 12. 2026 — [Webové Camino](../../handoffs/workstreams/project-camino.md)
   lokálně propojené od záznamu přes export až po ověření na zkušebním Macu.
-  Fyzická zkouška čeká na samostatně schválenou privátní adresu. Bez p+n.
+  Po vydání Cockpitu Míla potvrdil čtyři kontroly na iPhonu. Záznamník
+  a přenos čekají na samostatně schválenou soukromou zkušební adresu.
 
 - 2026-11-04 20:20 CET: Lokální testová oprava Terry odstraňuje závislost
   čistého stdin kontraktu na FFmpeg a doplňuje samostatný Orus kontrakt
@@ -5478,3 +5479,22 @@ Edge uložil 3 × 1 GiB. Přenos jednoho dne s výpadkem a ztrátou odpovědi
 odeslal 128 různých částí, výsledkem je jedna účtenka. Obnoveno ze 16 částí.
 Izolované kontroly Vieweru a projektu pro film včetně HEIC a HEVC/MOV
 prošly na syntetických datech. [Zkoušky a omezení](../../../camino/recorder/README.md).
+
+### 2026-12-30 11:30 CET — Kontrola Cockpitu na iPhonu
+
+**Hotovo**
+Míla potvrdil, že se otevře Camino, Film Camino i Knihovník. V Komunikaci
+už není stará obrazovka Zpracování e-mailů.
+
+**Rozhodnutí**
+Míla schválil vydání pěti commitů do Cockpitu. Živý archiv zůstal beze změny.
+
+**Další krok**
+Po samostatném souhlasu připravit soukromou adresu oddělené laboratoře.
+
+**Navrhované další kroky**
+Na iPhonu vyzkoušet záznam bez sítě, export, obnovu a přenos dne na Mac.
+
+**Technický důkaz**
+Cockpit `a9561c00`, účtenka `74b7ffb977b82b537047d4dc9474e255`, provozní
+kontroly 5/5, Mílova přejímka 4/4. Záznamník zůstal skrytý a nevyzkoušený na telefonu.

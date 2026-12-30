@@ -1,9 +1,14 @@
 # Camino
 
-Aktualizováno: 2026-12-30 10:13 CET — místní zkušební webové Camino, provoz dál pozastavený
+Aktualizováno: 2026-12-30 11:30 CET — Cockpit ověřený na iPhonu, laboratoř čeká na souhlas
 Pracovní proud: `project-camino` · typ Project · režim paused · priorita 1.
 
 ## Aktuální stav
+
+- 30. 12. 2026 11:30 CET — Po vydání pěti commitů do `a9561c00` Míla
+  potvrdil otevření Camina, střižny a Knihovníka i odstranění staré obrazovky
+  zpracování e-mailů. Soukromá zkouška záznamníku a přenosu na iPhonu
+  zůstává otevřená. Služba Camina ani živý archiv se vydáním neměnily.
 
 - 30. 12. 2026 10:13 CET — Na Mílův pokyn jsou oba celky lokálně spojené
   nad syntetickými daty. [Záznamník a výsledky](../../camino/recorder/README.md)

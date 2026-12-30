@@ -8,7 +8,7 @@ Typ: Project
 Priorita: 1
 Stav: ceka na retest
 Pripomenout pri startu: ano
-Datum: 2026-12-30 10:13 CET
+Datum: 2026-12-30 11:30 CET
 ```
 
 **Co se resilo:**
@@ -25,9 +25,15 @@ prošel výpadkem po 64. části a ztrátou konečné odpovědi. Přesně 128 č
 jedna účtenka, 16 částí exportu s ověřenou obnovou. Podrobnosti a hranice
 měření jsou v [zápisu zkoušek](../../../camino/recorder/README.md).
 
+Míla následně schválil vydání všech pěti commitů do `a9561c00` a potvrdil
+čtyři kontroly Cockpitu na iPhonu. Otevírá se prohlížeč Camina, střižna
+i Knihovník. V Komunikaci zmizela stará obrazovka Zpracování e-mailů.
+GitHub a nasazení Cockpitu potvrzuje účtenka `74b7ffb977b82b537047d4dc9474e255`.
+
 **Co neni hotove:**
-Bez nasazení, přesměrování Serve nebo instalace. Fyzický iPhone, skutečné
-úložiště, hardware, sdílení do Fotek, vzdálená síť a Janin přístroj neověřeny.
+Zkušební služba není nasazená. Odkaz „Zaznamenávat cestu“ je skrytý.
+Záznamník a přenos na iPhonu, úložiště, kamera, mikrofon, sdílení do Fotek,
+vzdálená síť a Janin přístroj zatím čekají na ověření.
 Živá střižna nečte zkušební data. O přechodu zapisovatele nebylo rozhodnuto.
 
 **Dalsi krok:**
@@ -45,7 +51,7 @@ testy záznamníku a mapa domény. Původní plán i starší stav zůstávají 
 **Bezpecnost / neukladat:**
 Vývoj pouze na syntetických datech. Zachovat nativní aplikaci, její frontu,
 živý archiv, přístupy a dosavadní zálohy. Bez přenosu osobních dat do chatu,
-Gitu nebo externím službám. Bez migrace, mazání, změny provozu a p+n.
+Gitu nebo externím službám. Bez migrace, mazání, změny provozu Camina a dalšího p+n.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
 ## Plán pro nový chat — 30. 12. 2026
