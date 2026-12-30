@@ -1,5 +1,27 @@
-# Společný provozní rozhovor Samanthy
+# Knihovník a historie společného rozhovoru Samanthy
 <!-- SAMANTHA_CURRENT_STATUS_START -->
+
+## 30. 12. 2026 — Ukončení samostatného chatu Samantha
+
+Míla vyřadil tlačítko Samantha z hlavní lišty Cockpitu i jeho funkci.
+V místní verzi skončil trvalý společný rozhovor, párování zařízení,
+sdílení diktátu, obecné odpovědi a ukládání z chatu do Knihovny.
+Staré pokyny ke spuštění a párování v zápisech níže jsou historické.
+Původní soukromá historie, články, knihy a stav návštěv se nemazaly.
+
+Knihovník zůstává v Knihovně na `/samantha/librarian/` s dočasnou relací
+a vlastními cestami `/api/librarian/`. Ve zdrojích zůstávají názvy souborů
+`shared_chat*` a složky `samantha_chat` pro Knihovníka. Omezení nástrojů
+z runtime využívá také Zdravotní poradce. Samostatný spouštěč terminálu
+`/api/samantha/open` není součástí webového chatu a zůstal beze změny.
+
+Záloha 27 podkladů ověřena vůči `70750f4d`. Před změnou 207 kontrol, po
+ní 182 nad stejným výběrem. Testy ukončených akcí nahrazují kontroly
+nedostupnosti a oddělení relací. Stará stránka a tři rozhraní vracejí 404.
+Edge na šířkách 1366 a 390 px prošel přes Knihovnu k jedné zkušební
+odpovědi, kartě knihy s umístěním a novému rozhovoru. Použit cvičný
+katalog a náhrada modelu. Po samostatném vydání ověřit na skutečném
+zařízení i přechod na detail a návrat ke Knihovníkovi.
 
 ## 29. 12. 2026 — Knihovník K1 až K4
 

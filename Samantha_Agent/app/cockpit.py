@@ -3,7 +3,7 @@ from __future__ import annotations
 from app.interior_mask_store import interior_mask_action
 from app.cockpit_interior import INTERIOR_HTML, InteriorRoutes, interior_atelier_action
 from app.cockpit_calendar import CalendarOverviewRoutes, calendar_overview_action
-from app.cockpit_shared_chat import shared_chat_get, shared_chat_action, shared_chat_service
+from app.cockpit_shared_chat import librarian_get, librarian_action
 from app.cockpit_calendar_agenda import calendar_agenda_status, calendar_agenda_action
 from app.cockpit_calendar_delete import calendar_delete_action
 from app.cockpit_calendar_edit import calendar_edit_action
@@ -7865,7 +7865,7 @@ COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
     {'path': '/api/photos/delete-confirm', 'label': 'Soukromé fotografie: delete-confirm', 'risk': 'delete_or_purge', 'confirmation': 'exact_phrase_and_immutable_preview', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/verify', 'label': 'Soukromé fotografie: verify', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/archive', 'label': 'Soukromé fotografie: archive', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
-    {"path": "/api/samantha-chat/action", "label": "Společný rozhovor Samanthy", "risk": "external_ai", "confirmation": "explicit_chat_action", "handler_name": "shared_chat_action", "test_level": "direct"},
+    {"path": "/api/librarian/action", "label": "Knihovník v Knihovně", "risk": "external_ai", "confirmation": "explicit_chat_action", "handler_name": "librarian_action", "test_level": "direct"},
     {
         "path": "/api/documents/scans",
         "label": "Uložit potvrzený vícestránkový sken",
@@ -9021,7 +9021,7 @@ class CockpitServer:
                         result = email_calendar_draft_status(params["id"][0])
                         self.respond_json(result, status=HTTPStatus.OK if result["ok"] else HTTPStatus.BAD_REQUEST)
                     return
-                if shared_chat_get(parsed, self):
+                if librarian_get(parsed, self):
                     return
                 if calendar_routes.dispatch(parsed=parsed, responder=self):
                     return
@@ -9510,9 +9510,8 @@ class CockpitServer:
                 if parsed.path.startswith("/api/photos/"):
                     photo_post_route(parsed, self)
                     return
-                if parsed.path == "/api/samantha-chat/action":
-                    result = shared_chat_action(self.read_json(), peer=self.client_address[0],
-                                                service=shared_chat_service(self.headers)) if not parsed.query else {"ok": False, "message": "Neplatný požadavek."}
+                if parsed.path == "/api/librarian/action":
+                    result = librarian_action(self.read_json()) if not parsed.query else {"ok": False, "message": "Neplatný požadavek."}
                     self.respond_json(result, status=HTTPStatus.OK if result['ok'] else HTTPStatus.BAD_REQUEST)
                     return
                 canonical_release_server = int(self.server.server_address[1]) == COCKPIT_PORT

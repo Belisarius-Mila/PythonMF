@@ -2,17 +2,15 @@
   'use strict';
   const bookCovers=typeof module!=='undefined'&&module.exports?require('../cockpit/book_quick_add.js'):root.SamanthaBookQuick;
   function safeSource(value){try{if(typeof value!=='string'||/[\x00-\x1f]/.test(value))return '';const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u.href:'';}catch(_){return '';}}
-  function create(doc,client,act,{librarian=false}={}){
+  function create(doc,client,act){
     const el=id=>doc.getElementById(id);let fingerprint='',epoch=0,loaded=null,pending=false,lastRequest=null,requested='',previousQuery;
-    el('librarySearch').onclick=()=>act(()=>client.librarySearch(el('libraryQuery').value));
-    el('libraryQuery').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();act(()=>client.librarySearch(el('libraryQuery').value));}});
     async function read(id,offset=0,digest=''){
       const ticket=epoch;lastRequest={id,offset,digest};pending=true;el('libraryMore').disabled=true;
       el('libraryReadingStatus').textContent='Načítám uložený text…';
       try{
         const data=await client.libraryDetail(id,offset,digest);if(ticket!==epoch)return;
         if(data.item.id!==id||data.offset!==offset||offset&&data.sha256!==digest)throw Error('Část textu neodpovídá původní položce. Otevři ji znovu.');
-        if(offset===0){el('libraryText').textContent=data.text;el('libraryTitle').textContent=data.item.title;el('libraryMeta').textContent=[data.item.content_kind,data.item.book_author,data.item.book_location].filter(Boolean).join(' · ');const url=safeSource(data.item.source_url);el('librarySource').hidden=!url;el('librarySource').href=url;el('libraryVisit').hidden=data.item.category!=='travel_places';if(data.item.category==='travel_places')el('libraryVisitState').value=data.item.visit_state;}
+        if(offset===0){el('libraryText').textContent=data.text;el('libraryTitle').textContent=data.item.title;el('libraryMeta').textContent=[data.item.content_kind,data.item.book_author,data.item.book_location].filter(Boolean).join(' · ');const url=safeSource(data.item.source_url);el('librarySource').hidden=!url;el('librarySource').href=url;}
         else el('libraryText').textContent+=data.text;
         loaded=data;el('libraryMore').textContent='Načíst další část uloženého textu';el('libraryMore').hidden=!data.more;
         el('libraryReadingStatus').textContent=!data.item.text_available?'U položky není dostupný uložený text.':`Zobrazeno ${data.next_offset} z ${data.total_chars} znaků uloženého textu.${data.more?' Další část načteš tlačítkem.':' Uložený text je zobrazený celý.'}`;
@@ -20,7 +18,6 @@
       finally{if(ticket===epoch){pending=false;el('libraryMore').disabled=false;}}
     }
     el('libraryMore').onclick=()=>{if(!pending&&lastRequest){const r=loaded?{id:loaded.item.id,offset:loaded.next_offset,digest:loaded.sha256}:lastRequest;void read(r.id,r.offset,r.digest);}};
-    el('libraryVisitSave').onclick=()=>{if(loaded)act(()=>client.libraryVisitState(loaded.item.id,el('libraryVisitState').value,loaded.item.visit_state));};
     function openItem(id){
       requested=id;
       act(async()=>{
@@ -143,7 +140,7 @@
       return card;
     }
     function paginate(results){
-      if(!librarian||results.children.length<=3)return;
+      if(results.children.length<=3)return;
       const cards=Array.from(results.children);
       let limit=3;
       const more=doc.createElement('button');
@@ -162,11 +159,11 @@
       const results=el('libraryWebResults');
       results.replaceChildren();
       if(!view)return;
-      if(librarian)el('libraryWebTitle').textContent='Na internetu';
+      el('libraryWebTitle').textContent='Na internetu';
       const messages={need_topic:'Napiš téma, autora nebo název knihy.',unavailable:'Veřejné katalogy se nepodařilo načíst.',empty:'Veřejné katalogy nenašly použitelný výsledek.'};
       const catalogLabels={home:'V domácím katalogu',check:'Shoda názvu k ověření',unmatched:'V domácím katalogu bez shody',unknown:'Domácí dostupnost neověřena'};
       el('libraryWebStatus').textContent=messages[view.web_status]||'';
-      if(librarian&&view.web_status==='found'&&!view.public_books?.length&&!view.articles?.length)panel.hidden=true;
+      if(view.web_status==='found'&&!view.public_books?.length&&!view.articles?.length)panel.hidden=true;
       for(const row of view.articles||[]){
         if(!safeSource(row.url))continue;
         const card=doc.createElement('article');card.className='library-card';
@@ -179,44 +176,28 @@
         const link=doc.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
         link.textContent=book.source;
         const meta=[book.author,book.year,catalogLabels[book.catalog_status],book.book_location&&'Umístění: '+book.book_location];
-        if(librarian){
-          results.appendChild(bookCard(book,{title:book.title,meta,summary:book.description,link}));
-          continue;
-        }
-        const card=doc.createElement('article');card.className='library-card';
-        const title=doc.createElement('h3');title.textContent=book.title;card.appendChild(title);
-        const details=doc.createElement('p');details.textContent=meta.filter(Boolean).join(' · ');card.appendChild(details);
-        card.appendChild(link);
-        if(book.local_id){
-          const button=doc.createElement('button');button.type='button';button.textContent='Otevřít domácí záznam';
-          button.onclick=()=>openItem(book.local_id);card.appendChild(button);
-        }
-        results.appendChild(card);
+        results.appendChild(bookCard(book,{title:book.title,meta,summary:book.description,link}));
       }
       paginate(results);
     }
     function render(c){
       const current=c.state?.library||{},submission=c.state?.submission;
-      const waiting=librarian&&submission?.status==='pending'&&submission.client_message_id!==current.client_message_id;
+      const waiting=submission?.status==='pending'&&submission.client_message_id!==current.client_message_id;
       const view=waiting?{}:current,next=JSON.stringify([c.token,c.state?.room_id,view,waiting]);
-      el('librarySearch').disabled=!c.online||c.busy||Boolean(c.state?.busy);
       if(next===fingerprint)return;
-      const newQuery=librarian&&previousQuery!==undefined&&view.client_message_id&&view.client_message_id!==previousQuery;
+      const newQuery=previousQuery!==undefined&&view.client_message_id&&view.client_message_id!==previousQuery;
       if(c.state)previousQuery=view.client_message_id||'';
       fingerprint=next;epoch++;loaded=null;lastRequest=null;pending=false;el('libraryResults').replaceChildren();
-      el('libraryText').textContent='';el('libraryReadingStatus').textContent='';el('libraryReader').hidden=true;el('librarySource').hidden=true;el('libraryMore').hidden=true;el('libraryVisit').hidden=true;
-      el('libraryStatus').textContent=waiting?'Načítám nové výsledky…':view.notice||(view.items?`${view.count} výsledků z ${view.catalog_count} položek; zobrazeno ${view.items.length}.`:'Napiš hledanou knihu, autora nebo téma.');
-      if(librarian){
-        const panel=el('libraryPanel');
-        panel.hidden=!view.revision||waiting;
-        el('chatLibraryHeading').textContent=view.librarian?.scope==='web'?'Výsledky':'V domácí knihovně'+(view.items?.length?' ('+view.items.length+')':'');
-        el('libraryStatus').textContent=view.notice||(!view.items?.length&&view.librarian?.scope!=='web'?'Bez odpovídající domácí položky.':'');
-      }
+      el('libraryText').textContent='';el('libraryReadingStatus').textContent='';el('libraryReader').hidden=true;el('librarySource').hidden=true;el('libraryMore').hidden=true;
+      const panel=el('libraryPanel');
+      panel.hidden=!view.revision||waiting;
+      el('chatLibraryHeading').textContent=view.librarian?.scope==='web'?'Výsledky':'V domácí knihovně'+(view.items?.length?' ('+view.items.length+')':'');
+      el('libraryStatus').textContent=view.notice||(!view.items?.length&&view.librarian?.scope!=='web'?'Bez odpovídající domácí položky.':'');
       renderPublicBooks(view.librarian);
       if(!c.state)return;
       if(view.revision)el('libraryPanel').open=true;
       (view.items||[]).forEach((item,index)=>{
-        if(librarian&&item.category==='books'){
+        if(item.category==='books'){
           const url=safeSource(item.source_url),link=url?doc.createElement('a'):null;
           if(link){link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Původní zdroj';}
           el('libraryResults').appendChild(bookCard(item,{title:`[${index+1}] ${item.title}`,
@@ -228,7 +209,7 @@
         const card=doc.createElement('div');card.className='library-card';
         if(item.image){const img=doc.createElement('img');img.alt='';img.loading='lazy';img.src='/api/library/attachment?'+new URLSearchParams({id:item.id,attachment_id:item.image.attachment_id,variant:item.image.variant});card.appendChild(img);}
         const title=doc.createElement('h3');title.textContent=`[${index+1}] ${item.title}`;card.appendChild(title);
-        for(const text of [[item.category_label,item.book_author,item.book_location,item.visit_state_label].filter(Boolean).join(' · '),item.preview]){const p=doc.createElement('p');p.textContent=text;card.appendChild(p);}
+        for(const text of [[item.category_label,item.book_author,item.book_location].filter(Boolean).join(' · '),item.preview]){const p=doc.createElement('p');p.textContent=text;card.appendChild(p);}
         const button=doc.createElement('button');button.type='button';button.textContent='Otevřít';button.onclick=()=>openItem(item.id);card.appendChild(button);el('libraryResults').appendChild(card);
       });
       paginate(el('libraryResults'));
@@ -236,7 +217,7 @@
         const reader=el('libraryReader');reader.hidden=false;
         if(requested===view.selected_id){
           reader.focus({preventScroll:true});
-          if(librarian)scrollInside(reader);else reader.scrollIntoView({block:'start'});
+          scrollInside(reader);
         }
         void read(view.selected_id);
       }

@@ -7,10 +7,10 @@ class Element{
  addEventListener(){} appendChild(v){this.children.push(v);} replaceChildren(){this.children=[];}
  set innerHTML(_){throw Error('HTML injection forbidden');}
 }
-function fixture(read,options){
+function fixture(read){
  const elements=new Map(),doc={getElementById:id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);},createElement:()=>new Element()};
- const client={token:'synthetic-token',online:true,busy:false,state:{room_id:'room',library:{}},libraryDetail:read,librarySearch:async()=>{},libraryOpen:async()=>{}};
- const ui=create(doc,client,fn=>void fn(),options);return {client,ui,el:doc.getElementById};
+ const client={token:'synthetic-token',online:true,busy:false,state:{room_id:'room',library:{}},libraryDetail:read,libraryOpen:async()=>{}};
+ const ui=create(doc,client,fn=>void fn());return {client,ui,doc,el:doc.getElementById};
 }
 function item(id){return {id,title:'Synthetic '+id,category_label:'Recepty',preview:'<img src=x onerror=alert(1)>',content_kind:'Uložený text',text_available:true,source_url:'https://example.test/source'};}
 function page(id,text,offset=0,more=false){return {ok:true,item:item(id),text,offset,next_offset:offset+text.length,total_chars:more?8:offset+text.length,more,sha256:'synthetic-hash'};}
@@ -27,7 +27,8 @@ test('opening a result brings its reader into view without another chat turn',as
  const reader=f.el('libraryReader');
  let focused=false,scrolled=false;
  reader.focus=()=>{focused=true;};
- reader.scrollIntoView=()=>{scrolled=true;};
+ reader.getBoundingClientRect=()=>({top:54});
+ f.doc.defaultView={scrollY:0,scrollTo(x,y){scrolled=x===0&&y===42;}};
  f.client.state.library={revision:1,items:[item('book')]};
  f.ui.render(f.client);
  f.client.libraryOpen=async id=>show(f,id,2);
@@ -37,7 +38,7 @@ test('opening a result brings its reader into view without another chat turn',as
  assert.equal(f.el('libraryText').textContent,'ANOTACE');
 });
 test('librarian book card exposes its image, shelf and annotation without a reader request',()=>{
- const f=fixture(()=>assert.fail('an inline annotation needs no reader request'),{librarian:true});
+ const f=fixture(()=>assert.fail('an inline annotation needs no reader request'));
  f.client.state.library={revision:1,items:[{...item('book'),category:'books',book_location:'Police B',
    cover_url:'https://covers.openlibrary.org/b/isbn/9788071064916-S.jpg?default=false'}]};
  f.ui.render(f.client);
@@ -79,16 +80,16 @@ test('web answer links show exact addresses while untrusted markup stays text',(
  assert.match(node.children.at(-1).text,/user:secret/);
  assert.equal(node.children[2].textContent,' (https://example.test/a_(b)?q=1#part)');
 });
-test('a source button selects the exact URL without initiating a save',()=>{
+test('source links do not offer the retired chat save action',()=>{
  const {appendAnswer}=require('../app/frontend/samantha_chat/app.js');
  const doc={createElement:tag=>Object.assign(new Element(),{tag}),createTextNode:text=>({text})};
- const node=new Element();let selected='';
- appendAnswer(doc,node,'[Zdroj](https://example.test/recept)',safeSource,url=>{selected=url;});
- const button=node.children.find(child=>child.tag==='button');assert.ok(button);
- assert.equal(selected,'');button.onclick();assert.equal(selected,'https://example.test/recept');
+ const node=new Element();
+ appendAnswer(doc,node,'[Zdroj](https://example.test/text)',safeSource);
+ assert.equal(node.children.filter(child=>child.tag==='a').length,1);
+ assert.equal(node.children.some(child=>child.tag==='button'),false);
 });
 test('home scope shows three cards before expansion, no online cover request, and the original detail',()=>{
- const f=fixture(()=>assert.fail('no automatic lookup'),{librarian:true});
+ const f=fixture(()=>assert.fail('no automatic lookup'));
  const items=Array.from({length:7},(_,i)=>({...item('demo'+i),category:'books',book_author:'A. Autor',
    genres:['detektivní romány'],book_location:'Police B',cover_url:'https://covers.openlibrary.org/b/isbn/9788071064916-S.jpg?default=false'}));
  f.client.state.library={revision:1,items,librarian:{scope:'home',web_status:'disabled',public_books:[]}};

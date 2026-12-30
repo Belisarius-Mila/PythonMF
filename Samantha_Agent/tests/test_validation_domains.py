@@ -78,7 +78,7 @@ class ValidationDomainsTests(unittest.TestCase):
                 self.assertEqual(result.mode,'targeted')
                 self.assertTrue(result.modules)
 
-    def test_shared_chat_frontend_and_node_fixture_keep_the_real_two_client_test(self):
+    def test_librarian_frontend_and_node_fixture_keep_the_http_and_runtime_tests(self):
         for path in ('app/frontend/samantha_chat/app.js', 'app/frontend/samantha_chat/page.html',
                      'app/frontend/samantha_chat/styles.css', 'tests/shared_chat_frontend.test.cjs',
                      'tests/shared_chat_browser_timers.test.cjs', 'app/shared_chat_library.py',

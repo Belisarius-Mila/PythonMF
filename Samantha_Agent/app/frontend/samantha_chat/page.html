@@ -1,43 +1,20 @@
 <!doctype html>
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Samantha — rozhovor</title><style>{{SAMANTHA_CSS}}</style></head>
+<title>Knihovník · Cockpit</title><style>{{SAMANTHA_CSS}}</style></head>
 <body><main>
-<header><a class="samantha-only" href="/">← Cockpit</a><h1 id="chatTitle">Samantha</h1><p id="connection" role="status">Připojuji rozhovor…</p></header>
-<section id="setup" hidden aria-label="Připojení rozhovoru">
-  <h2 class="samantha-only">Rozhovor na monitoru</h2><label class="samantha-only">Název počítače<input id="name" maxlength="40" value="Mint" autocomplete="off"></label>
-  <button id="create" type="button">Zahájit rozhovor</button>
-  <h2 class="samantha-only">Připojit telefon</h2><label class="samantha-only">Kód z monitoru<input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Šestimístný kód"></label>
-  <button id="join" type="button" class="samantha-only">Připojit se k rozhovoru</button>
+<section id="setup" hidden aria-label="Připojení ke Knihovníkovi">
+  <button id="create" type="button">Otevřít Knihovníka</button>
 </section>
-<section id="chat" hidden aria-label="Společný rozhovor">
-  <details id="pairPanel" class="samantha-only" hidden><summary>Připojit telefon</summary>
-    <button id="pair" type="button">Zobrazit připojovací kód</button>
-    <p id="pairCode" aria-live="polite"></p><p>Kód je jednorázový a platí deset minut. Na iPhonu otevři Samanthu a zadej ho.</p>
-  </details>
+<section id="chat" hidden aria-label="Knihovník">
   <div id="messages" role="log" aria-label="Zprávy rozhovoru" aria-live="polite"></div>
   <p id="work" role="status"></p>
-  <details id="savePanel" class="samantha-only"><summary>Uložit do Knihovny</summary>
-    <label>Adresa stránky<input id="saveUrl" type="url" maxlength="2000" placeholder="https://…"></label>
-    <label>Název textu<input id="saveTitle" maxlength="500" placeholder="Název položky"></label>
-    <label>Text k uložení<textarea id="saveText" maxlength="120000" rows="5" placeholder="Vlož vybraný text, nebo ponech prázdné pro stažení celé stránky."></textarea></label>
-    <label>Uložit jako<select id="saveCategory"><option value="other">Článek</option><option value="recipes">Recept</option><option value="travel_places">Místo</option></select></label>
-    <label id="saveVisitLabel" hidden>Stav místa<select id="saveVisit"><option value="unknown">Neurčeno</option><option value="visited">Navštíveno</option><option value="want_to_visit">Chceme navštívit</option><option value="tip">Tip</option></select></label>
-    <button id="savePrepare" type="button">Zkontrolovat před uložením</button>
-    <p id="saveStatus" role="status" aria-live="polite"></p>
-    <div id="savePreview" hidden><p id="saveDetails"></p><p id="saveDescription"></p><pre id="saveTextPreview"></pre><button id="saveConfirm" type="button">Potvrdit uložení</button></div>
-    <button id="saveVerify" type="button" hidden>Ověřit původní uložení</button>
-    <button id="saveOpen" type="button" hidden>Najít uloženou položku</button>
-  </details>
-  <details id="libraryPanel"><summary id="chatLibraryHeading">Knihovna — knihy, články, recepty a místa</summary>
-    <p class="samantha-only">Můžeš se zeptat v rozhovoru nebo hledat přímo zde. Výsledky a otevřená položka jsou společné s druhým zařízením.</p>
-    <label class="samantha-only">Hledat v naší Knihovně<input id="libraryQuery" maxlength="2000" type="search" placeholder="Například knihy o historii nebo Rakousko"></label>
-    <button id="librarySearch" class="samantha-only" type="button">Hledat v Knihovně</button>
+  <details id="libraryPanel"><summary id="chatLibraryHeading">Výběr knih</summary>
     <p id="libraryStatus" role="status" aria-live="polite"></p><div id="libraryResults" class="library-results"></div>
     <section id="libraryWeb" hidden aria-labelledby="libraryWebTitle"><h3 id="libraryWebTitle">Veřejné knižní katalogy</h3><p id="libraryWebStatus" role="status"></p><div id="libraryWebResults" class="library-results"></div></section>
-    <article id="libraryReader" tabindex="-1" hidden aria-label="Otevřená položka Knihovny"><h2 id="libraryTitle"></h2><p id="libraryMeta"></p><a id="librarySource" target="_blank" rel="noopener noreferrer" hidden>Původní zdroj</a><div id="libraryVisit" hidden><label>Stav místa<select id="libraryVisitState"><option value="unknown">Neurčeno</option><option value="visited">Navštíveno</option><option value="want_to_visit">Chceme navštívit</option><option value="tip">Tip</option></select></label><button id="libraryVisitSave" type="button">Uložit stav místa</button></div><p id="libraryReadingStatus" role="status"></p><div id="libraryText" class="library-text"></div><button id="libraryMore" type="button" hidden>Načíst další část uloženého textu</button></article>
+    <article id="libraryReader" tabindex="-1" hidden aria-label="Otevřená položka Knihovny"><h2 id="libraryTitle"></h2><p id="libraryMeta"></p><a id="librarySource" target="_blank" rel="noopener noreferrer" hidden>Původní zdroj</a><p id="libraryReadingStatus" role="status"></p><div id="libraryText" class="library-text"></div><button id="libraryMore" type="button" hidden>Načíst další část uloženého textu</button></article>
   </details>
   <div class="composer">
-    <div class="librarian-only librarian-tools">
+    <div class="librarian-tools">
       <fieldset id="bookScope" aria-label="Kde hledat">
         <label><input type="radio" name="scope" value="home" checked><span>Doma</span></label>
         <label><input type="radio" name="scope" value="web"><span>Na internetu</span></label>
@@ -45,13 +22,11 @@
       </fieldset>
       <button type="button" class="secondary" id="newLibraryChat">Nový rozhovor</button>
     </div>
-    <button id="claim" type="button">Převzít psaní zde</button>
-    <p id="draftStatus" role="status" aria-live="polite"></p>
-    <label><span id="chatQuestionLabel">Otázka pro Samanthu</span><textarea id="input" maxlength="12000" rows="4" readonly placeholder="Piš nebo diktuj. Můžeš hledat v naší Knihovně i na internetu."></textarea></label>
-    <div class="actions"><button id="send" type="button">Odeslat</button><button id="refresh" type="button" class="secondary">Obnovit stav</button></div>
+    <textarea id="input" aria-label="Otázka ke knihám a článkům" maxlength="12000" rows="2" readonly placeholder="Co si přečíst? Zkus třeba detektivku z naší knihovny…"></textarea>
+    <div class="actions"><button id="send" type="button">Zeptat se</button><button id="refresh" type="button" class="secondary">Obnovit stav</button></div>
   </div>
-  <div class="librarian-only" id="pastQuestions"></div>
-  <details class="librarian-only librarian-tools-more">
+  <div id="pastQuestions"></div>
+  <details class="librarian-tools-more">
     <summary>Doplnit údaje o knihách</summary>
     <p>Podle ISBN zkusím získat chybějící údaje a obálky z veřejných katalogů. Původní záznamy zůstanou beze změny. Doplňky uvidíš při dalším hledání.</p>
     <button type="button" class="secondary" id="enrichBooks">Doplnit podle ISBN</button>
@@ -59,6 +34,5 @@
   </details>
   <details id="recovery" hidden><summary>Text zachovaný na tomto zařízení</summary><pre id="recoveryText"></pre><button id="recover" type="button">Použít zachovaný text</button></details>
 </section>
-<button id="disconnect" type="button" class="secondary" hidden>Změnit připojení tohoto zařízení</button>
 <p id="status" role="status" aria-live="polite"></p>
 </main><script>{{SAMANTHA_JAVASCRIPT}}</script></body></html>

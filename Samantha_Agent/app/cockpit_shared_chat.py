@@ -1,60 +1,48 @@
-"""Shared-chat HTTP adapter under Cockpit's existing host/origin checks."""
+"""Knihovník HTTP adapter under Cockpit's existing host/origin checks."""
 from http import HTTPStatus
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from app.shared_chat import SharedChat, ChatError
-from app.cockpit_frontend import SHARED_CHAT_HTML
+from app.shared_chat import LibrarianChat, ChatError
+from app.cockpit_frontend import LIBRARIAN_HTML
 
-CHAT = SharedChat()
 _LIBRARIAN_ROOT = TemporaryDirectory(prefix='samantha-librarian-')
 _LIBRARIAN_EPOCH = uuid4().hex
 
 
-def _librarian_hub(root):
-    from app.shared_chat_runtime import make_hub
-    return make_hub(root, ephemeral=True)
+LIBRARIAN_CHAT = LibrarianChat(_LIBRARIAN_ROOT.name)
 
 
-LIBRARIAN_CHAT = SharedChat(_LIBRARIAN_ROOT.name, hub_factory=_librarian_hub, ephemeral=True)
-
-
-def shared_chat_service(headers):
-    return LIBRARIAN_CHAT if headers.get('X-Samantha-Surface') == 'librarian' else CHAT
-
-
-def shared_chat_status(token, editor_id, *, service=None):
+def librarian_status(token, editor_id):
     if not token:
         return {'ok': True, 'needs_setup': True}
     try:
-        return (service or CHAT).status(token, editor_id)
+        return LIBRARIAN_CHAT.status(token, editor_id)
     except ChatError as error:
         return {'ok': False, 'message': str(error)}
     except Exception:
         return {'ok': False, 'message': 'Rozhovor nelze ověřit. Zachovej rozepsaný text a obnov přehled.'}
 
 
-def shared_chat_action(payload, *, peer='local', service=None):
+def librarian_action(payload):
     try:
-        return (service or CHAT).execute(payload, peer=peer)
+        return LIBRARIAN_CHAT.execute(payload)
     except ChatError as error:
         return {'ok': False, 'message': str(error)}
     except Exception:
         return {'ok': False, 'message': 'Výsledek není ověřený. Obnov stav původní zprávy; novou kopii neodesílej.'}
 
 
-def shared_chat_get(parsed, responder):
-    chat_pages = ('/samantha/', '/samantha/librarian/')
-    if parsed.path not in (*chat_pages, '/api/samantha-chat/state', '/api/samantha-chat/library/item'):
+def librarian_get(parsed, responder):
+    if parsed.path not in ('/samantha/librarian/', '/api/librarian/state', '/api/librarian/library/item'):
         return False
-    service = shared_chat_service(responder.headers)
-    if parsed.path == '/api/samantha-chat/library/item':
+    if parsed.path == '/api/librarian/library/item':
         from urllib.parse import parse_qs
         try:
             query = parse_qs(parsed.query, keep_blank_values=True)
             if set(query) - {'id', 'offset', 'sha256'} or any(len(v) != 1 for v in query.values()):
                 raise ValueError()
-            result = service.library_detail(responder.headers.get('X-Samantha-Client', ''),
+            result = LIBRARIAN_CHAT.library_detail(responder.headers.get('X-Samantha-Client', ''),
                 responder.headers.get('X-Samantha-Editor', ''), query.get('id', [''])[0],
                 int(query.get('offset', ['0'])[0]), query.get('sha256', [''])[0])
         except Exception:
@@ -64,13 +52,11 @@ def shared_chat_get(parsed, responder):
     if parsed.query:
         responder.respond_json({'ok': False, 'message': 'Neplatný požadavek.'}, status=HTTPStatus.BAD_REQUEST)
     elif parsed.path == '/samantha/librarian/':
-        responder.respond_html(SHARED_CHAT_HTML.replace('<body>', f'<body data-librarian-epoch="{_LIBRARIAN_EPOCH}">', 1))
-    elif parsed.path in chat_pages:
-        responder.respond_html(SHARED_CHAT_HTML)
+        body = f'<body class="librarian-view" data-librarian-epoch="{_LIBRARIAN_EPOCH}">'
+        responder.respond_html(LIBRARIAN_HTML.replace('<body>', body, 1))
     else:
-        result = shared_chat_status(responder.headers.get('X-Samantha-Client', ''),
-                                    responder.headers.get('X-Samantha-Editor', ''), service=service)
-        if service is LIBRARIAN_CHAT:
-            result['librarian_epoch'] = _LIBRARIAN_EPOCH
+        result = librarian_status(responder.headers.get('X-Samantha-Client', ''),
+                                  responder.headers.get('X-Samantha-Editor', ''))
+        result['librarian_epoch'] = _LIBRARIAN_EPOCH
         responder.respond_json(result, status=HTTPStatus.OK if result['ok'] else HTTPStatus.BAD_REQUEST)
     return True

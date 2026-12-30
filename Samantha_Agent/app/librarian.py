@@ -7,9 +7,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from app import librarian_supplements as extras
-from app.book_isbn_lookup import BookIsbnLookupError
+from app.book_isbn_lookup import BookIsbnLookupError, search_public_books
 from app.shared_chat_library import (ARTICLE_CATEGORIES, ARTICLE_REQUEST, NO_ARTICLES, _group_public_books,
-                                     fold, safe_url, search_public_books)
+                                     fold, safe_url)
 
 SCOPES = ('home', 'web', 'both')
 TEXT = {'type': 'string'}
