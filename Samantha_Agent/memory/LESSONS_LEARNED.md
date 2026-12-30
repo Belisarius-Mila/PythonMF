@@ -576,6 +576,7 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 - Typ: opakující se
 - Řešení nalezeno: 17102026
 - Řešení: Pouze čtecímu Tailscale subprocessu předat TAILSCALE_BE_CLI=1, neměnit rodičovské prostředí, síť ani služby. Pojmenovat ochrannou fázi samostatně. Test s minimálním launchd prostředím vrací přesný původní snapshot Camino/Serve/autosave.
+- Doplnění 30. 12. 2026 — Při startu dočasné trasy může registrace nastat mezi odečty Serve a Funnel. Pouze při přechodu z přesného výchozího stavu na jedinou plánovanou trasu bez Funnel zopakovat dvojici čtení a vyžádat shodu obou s cílem. Při jiné změně zastavit. Ověřeno v `test_camino_recorder.py` včetně odmítnutí nestabilní trasy a dalších změn.
 
 ### LL-071 — Spotřeba p+n zahrnuje i předání a dohled
 

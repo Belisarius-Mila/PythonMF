@@ -4,8 +4,8 @@
 - 30. 12. 2026 — [Webové Camino](../../handoffs/workstreams/project-camino.md)
   lokálně propojené od záznamu přes export až po ověření na zkušebním Macu.
   Po vydání Cockpitu Míla potvrdil čtyři kontroly na iPhonu. Záznamník
-  a přenos mají místně připravený oddělený archiv. Připojení iPhonu čeká
-  na přesnou větu pro dočasnou změnu Tailscale Serve.
+  a přenos mají samostatnou dočasnou adresu ověřenou z Macu. Před zkouškou
+  na iPhonu ověřit stav běhu `iphone-20261230-02` s koncem 31. 12. ve 12:29 CET.
 
 - 2026-11-04 20:20 CET: Lokální testová oprava Terry odstraňuje závislost
   čistého stdin kontraktu na FFmpeg a doplňuje samostatný Orus kontrakt
@@ -5520,3 +5520,24 @@ Na iPhonu projít záznam, obnovu a přenos dne. Po skončení ověřit původn�
 13 testů přijímače a záznamníku prošlo. Edge ověřil práci bez sítě a návrat
 po výpadku. Místní přijímač odmítl cizí identitu a chybějící kód, čtenář
 nemá přístup. Původní Serve, proces Camina, konfigurace a autosave shodné.
+
+### 2026-12-30 12:29 CET — Soukromé připojení připravené pro iPhone
+
+**Hotovo**
+Na Macu je otevřená karta s QR kódem pro záznamník. Přenos má vlastní kód
+a prázdný archiv. Cockpit dál běží bez restartu.
+
+**Rozhodnutí**
+Míla přesně potvrdil jedinou privátní trasu 8445 → 8786 na nejvýše 24 hodin.
+ACL, živý archiv, přístupy čtenáře i ostatní trasy zůstaly beze změny.
+
+**Další krok**
+Na iPhonu otevřít QR přes Tailscale, přidat na plochu a zkusit režim bez sítě.
+
+**Navrhované další kroky**
+Přenést zkušební den, ověřit příjem a po ukončení porovnat síť s původním stavem.
+
+**Technický důkaz**
+Po opravě kontroly souběžného startu prošlo 13 testů. HTTPS z Macu pro
+záznamník i Cockpit 200, identita bez kódu 401, čtenář a ostré rozhraní
+na zkušebním portu 404. Dekódovaný QR obsahuje jen adresu. Telefon čeká na přejímku.

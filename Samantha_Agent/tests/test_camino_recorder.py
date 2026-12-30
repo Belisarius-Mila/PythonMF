@@ -178,6 +178,20 @@ class RecorderTests(unittest.TestCase):
         self.assertFalse(trial._ours({**routes, "Foreground": {"a": own, "b": own}}, plan))
         self.assertFalse(trial._ours({**routes, "AllowFunnel": {"host": True}}, plan))
         self.assertFalse(trial._ours(before, plan))
+        with patch.object(trial, "_query", side_effect=[before, routes, routes, routes]) as read:
+            self.assertEqual(trial._routes(starting=plan), routes)
+            self.assertEqual(read.call_count, 4)
+        for samples in (
+            [before, routes, before, before],
+            [before, routes, routes, before],
+            [before, {**routes, "AllowFunnel": {"host": True}}],
+            [before, {**routes, "Web": {}}],
+            [routes, before],
+        ):
+            with patch.object(trial, "_query", side_effect=samples), self.assertRaises(ValueError):
+                trial._routes(starting=plan)
+        with patch.object(trial, "_query", side_effect=[before, routes]), self.assertRaises(ValueError):
+            trial._routes()
         with patch.object(trial, "_query", return_value={"AllowFunnel": {"host": True}}):
             with self.assertRaises(ValueError):
                 trial._routes()

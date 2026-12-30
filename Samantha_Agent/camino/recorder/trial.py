@@ -64,9 +64,22 @@ def _query(*args):
     return json.loads(raw.stdout)
 
 
-def _routes():
+def _routes(*, starting=None):
     s = _query("serve", "status")
     f = _query("funnel", "status")
+    # The foreground CLI can register between the two read-only snapshots.
+    # Only the exact baseline -> owned route transition permits a fresh pair.
+    if (
+        starting is not None
+        and isinstance(s, dict)
+        and isinstance(f, dict)
+        and not _funnel_enabled(s)
+        and not _funnel_enabled(f)
+        and digest(encode(s)) == starting["baseline"]
+        and _ours(f, starting)
+    ):
+        check(_routes() == f, "Unstable Serve session")
+        return f
     check(isinstance(s, dict) and s == f and not _funnel_enabled(s), "Private Serve required")
     return s
 
@@ -166,7 +179,7 @@ def _probe(plan, owner, identity, *, remote):
 
     for name in STATIC:
         status_code, body = read(name)
-        check(status_code == 200 and digest(body) == plan["assets"][name], "Unexpected web shell")
+        check(status_code == 200 and digest(body) == plan["assets"][name], f"web-{status_code}")
     check(read("api/identity")[0] == 401, "Unprotected receiver")
     status_code, body = read("api/identity", True)
     check(status_code == 200 and json.loads(body) == identity, "Wrong archive")
@@ -381,7 +394,7 @@ def _worker(run):
                 for _ in range(30):
                     if proc.poll() is not None or (root / "stop").exists():
                         break
-                    routes = _routes()
+                    routes = _routes(starting=plan)
                     if _ours(routes, plan):
                         break
                     check(digest(encode(routes)) == plan["baseline"], "Unexpected change")
@@ -399,6 +412,19 @@ def _worker(run):
         stage = "stopped"
     except Exception as exc:
         error = type(exc).__name__
+        if type(exc) is ValueError and (
+            str(exc)
+            in (
+                "Unexpected change",
+                "Unverified Serve session",
+                "Unstable Serve session",
+                "Private Serve required",
+                "Unprotected receiver",
+                "Wrong archive",
+            )
+            or re.fullmatch(r"web-[0-9]{3}", str(exc))
+        ):
+            error = str(exc)
     finally:
         lease["enabled"] = False
         lease["until"] = min(lease["until"], time.time())

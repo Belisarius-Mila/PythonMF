@@ -6,9 +6,9 @@ Nazev: Webové Camino na iPhonu — uložení dne a export na Mac
 Pracovni proud: project-camino
 Typ: Project
 Priorita: 1
-Stav: ceka na rozhodnuti
+Stav: ceka na retest
 Pripomenout pri startu: ano
-Datum: 2026-12-30 11:47 CET
+Datum: 2026-12-30 12:29 CET
 ```
 
 **Co se resilo:**
@@ -30,24 +30,26 @@ Míla následně schválil vydání všech pěti commitů do `a9561c00` a potvrd
 i Knihovník. V Komunikaci zmizela stará obrazovka Zpracování e-mailů.
 GitHub a nasazení Cockpitu potvrzuje účtenka `74b7ffb977b82b537047d4dc9474e255`.
 
-Na Mílův pokyn připravený místní běh `iphone-20261230-01`. Při ověření
-byl na 127.0.0.1:8786 prázdný archiv bez cest a dávek. Čekání bez
-aktivace končí 31. 12. 2026 v 11:46 CET. Porty 8443 a 8444 patří jazykům.
-Pro Camino je připravený port 8445 a vstup přes QR na Macu.
+Míla přesnou větou schválil dočasné privátní připojení. Dne 30. 12. ve
+12:29 CET byl běh `iphone-20261230-02` ověřený jako ready do 31. 12. 2026
+12:29 CET. Samostatná trasa 8445 → 8786, vše ostatní v Serve shodné, Funnel
+vypnutý. Stránka i kontrola zdraví Cockpitu přes HTTPS 200, stejný proces.
+Archiv zkoušky při startu prázdný, bez zapisovatele. V Safari na Macu
+otevřena soukromá karta s QR adresou. Kód pro přenos je zvlášť uvnitř karty.
+První běh `iphone-20261230-01` skončil při kontrole Serve před přenosem,
+původní síť byla ověřeně obnovena. Jeho účtenku ani archiv nepoužívat.
 
 **Co neni hotove:**
-Tailscale Serve pro laboratoř zatím nebyl aktivován. Odkaz „Zaznamenávat
-cestu“ je skrytý. Kontroly URL pro port 8445 jsou jen v místním zdroji.
+Odkaz „Zaznamenávat cestu“ je skrytý. Kontroly URL pro port 8445 jsou
+jen v místním zdroji. Pro tuto zkoušku použít přímo QR na Macu.
 Záznamník a přenos na iPhonu, úložiště, kamera, mikrofon, sdílení do Fotek,
 vzdálená síť a Janin přístroj zatím čekají na ověření.
 Živá střižna nečte zkušební data. O přechodu zapisovatele nebylo rozhodnuto.
 
 **Dalsi krok:**
-Nejprve `camino.recorder.trial.status("iphone-20261230-01")`. Po přesné
-větě podle globální brzdy připojit pouze schválenou dočasnou trasu
-8445 → 8786 nejvýše na 24 hodin. Postup a ověření jsou v
-[návodu](../../../camino/recorder/README.md). Po ověření HTTPS vyčistit kartu
-schválení, ukázat místní QR a provést [jednu zkoušku](../../../camino/docs/WEB_RECORDER_IPHONE.md).
+Ověřit `camino.recorder.trial.status("iphone-20261230-02")`. Během platnosti
+zkusit na iPhonu [záznam a přenos](../../../camino/docs/WEB_RECORDER_IPHONE.md).
+Po ukončení ověřit návrat k výchozím trasám podle [návodu](../../../camino/recorder/README.md).
 Při nejistotě číst původní stav. Neopakovat aktivaci ani zakládání archivu naslepo.
 
 **Navrhovane dalsi kroky:**
