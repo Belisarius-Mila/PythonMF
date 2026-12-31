@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rodinná historie · Samantha Cockpit</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at top, #fffcf3, #f3eddf);
+      min-height: 100vh;
+      color: #18493d;
+      font: 16px/1.45 system-ui, sans-serif;
+    }
+    main { width: min(1120px, 94%); margin: auto; padding: 18px 0 42px; }
+    a { color: inherit; text-decoration: none; }
+    a:focus-visible { outline: 3px solid #995122; outline-offset: 4px; }
+    header { position: relative; text-align: center; margin: 12px 0 26px; }
+    header a { position: absolute; left: 0; top: calc(50% - 22px); padding: 11px 6px; font-size: .94rem; font-weight: 600; }
+    header a:hover { text-decoration: underline; }
+    h1 { margin: 0; font: 500 clamp(2.2rem, 5vw, 3.8rem)/1.16 Georgia, serif; }
+    .ornament { display: flex; align-items: center; justify-content: center; gap: 12px; color: #996729; font-size: .85rem; margin-top: 9px; }
+    .ornament::before, .ornament::after { content: ""; height: 1px; width: 82px; background: #c9ab7a; }
+    img {
+      display: block; width: 100%; aspect-ratio: 2.65; object-fit: cover; object-position: center 56%;
+      padding: 6px; border: 1px solid #cfbc96; border-radius: 14px; background: #fffcf3;
+      box-shadow: 0 8px 26px #54390d16;
+    }
+    nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; margin-top: 25px; }
+    nav > * {
+      padding: 25px 6px; border: 1px solid #caba99; border-radius: 12px;
+      text-align: center; font: 500 clamp(1.25rem, 2.05vw, 1.65rem)/1.28 Georgia, serif;
+      color: #635b4b; background: #fffaf0; overflow-wrap: anywhere;
+      box-shadow: inset 0 0 0 4px #fffaf0, inset 0 0 0 5px #e6dac4;
+    }
+    small { display: block; margin-top: 9px; font: 500 .86rem/1.4 system-ui, sans-serif; }
+    nav a {
+      color: #fffaf0; background: #154c43; border-color: #154c43;
+      box-shadow: inset 0 0 0 4px #154c43, inset 0 0 0 5px #c9ae76, 0 6px 12px #253d2718;
+    }
+    nav a small { color: #ffe4a3; }
+    nav a:hover { background: #216052; }
+    button:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
+    .message { grid-column: 1 / -1; margin: 0; font-size: 1.15rem; }
+    @media (max-width: 930px) {
+      nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      nav > * { padding-block: 20px; }
+      img { aspect-ratio: 2; }
+    }
+    @media (max-width: 610px) {
+      main { padding-top: 0; }
+      header { margin: 0 0 14px; }
+      header a { display: block; position: static; text-align: left; }
+      img { aspect-ratio: 1.55; padding: 4px; }
+      nav { margin-top: 15px; gap: 10px; }
+      nav > * { font-size: clamp(1.05rem, 4.65vw, 1.3rem); padding: 19px 6px; }
+      small { font-size: .78rem; }
+    }
+    @media (max-width: 360px) {
+      nav { grid-template-columns: 1fr; }
+      nav > * { display: flex; justify-content: space-between; align-items: center; padding: 17px 14px; }
+      small { margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="/">← Cockpit</a>
+      <h1>Rodinná historie</h1>
+      <div class="ornament" aria-hidden="true">◆</div>
+    </header>
+    <img src="/family-history/harvest.webp" alt="Žně pod horskými stráněmi. Lidé nakládají snopy na koňský povoz před vesnicí s kostelíkem.">
+    <nav aria-label="Rodokmeny">
+      {{BRANCHES}}
+    </nav>
+  </main>
+</body>
+</html>

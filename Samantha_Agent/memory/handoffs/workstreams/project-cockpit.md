@@ -1,5 +1,23 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-31 21:35 CET — Rodinná historie
+
+Vedle Zdraví je místní rozcestník se čtyřmi rody a ilustrací žní.
+Jedna větev otevírá samostatný rodokmen, tři zatím čekají na podklady.
+Přístup odpovídá běžnému Cockpitu. Před nasazením počítat s tím, že
+rodokmen uvidí i další uživatelé s přístupem do tohoto Cockpitu.
+
+Soukromá konfigurace v uživatelském Library/Application Support/SamanthaFamilyHistory/branches.json
+obsahuje čtyři položky s názvem `title` a volitelným `file`. Název souboru
+začíná na Rodokmen, končí .html a označuje samostatný soubor v Dokumentech.
+Server neposílá do prohlížeče cestu. Jména, archiv i snímky přejímky zůstávají
+mimo Git. Pro změnu obsahu není potřeba sestavovat frontend.
+
+Tři HTTP testy a místní Edge na čtyřech šířkách prošly. Přenos zachoval
+kontrolní součet originálu. Po zvlášť schváleném nasazení prověřit čtení
+Dokumentů běžící službou na Macu a přístup z telefonu.
+
+
 ## 30. 12. 2026 — Knihovník, automatické hledání a Recepty
 
 Lokálně je Doma výchozím místem hledání. Když podklady nestačí, Knihovník

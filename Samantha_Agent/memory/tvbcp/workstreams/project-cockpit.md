@@ -1,5 +1,16 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2026-12-31 21:35 CET — Rodinná historie
+
+Vedle Zdraví je místní rozcestník se čtyřmi rody a ilustrací žní.
+Jedna větev otevírá samostatný rodokmen, tři zatím čekají na podklady.
+Přístup odpovídá běžnému Cockpitu. Před nasazením počítat s tím, že
+rodokmen uvidí i další uživatelé s přístupem do tohoto Cockpitu.
+
+Místní HTTP testy a Edge ověřily výběr, otevření a návrat. Nasazení, přístup
+služby k Dokumentům a skutečný telefon čekají na samostatné ověření.
+
+
 ## 30. 12. 2026 — Zkouška Knihovníka v Receptech
 
 Lokálně ověřeno na cvičné knihovně a v prohlížeči na 390 a 1366 px.
@@ -4843,3 +4854,25 @@ Po samostatném schválení vydání ověřit živý průchod na cvičném pří
 navazující dotaz, potvrzení obalu, nový případ, kombinaci i naléhavou větev.
 Skutečný Tesseract na cvičné fotce zaměnil číslici, proto se síla ručně
 opisuje z balení. Model a SÚKL v tomto průchodu zastoupila cvičná data.
+
+## 2026-12-31 21:35 CET — Rodinná historie vedle Zdraví
+
+**Hotovo**
+Samostatná stránka se žněmi a čtyřmi tlačítky. První otevírá rodokmen
+v nové kartě, ostatní tři jsou označeny jako připravované.
+
+**Rozhodnutí**
+Rodinné údaje a názvy větví patří do místních podkladů. Výběr je číselný,
+povoleny jsou jen konkrétně přiřazené místní dokumenty.
+
+**Další krok**
+Po samostatném schválení vydání ověřit přístup služby k Dokumentům
+a průchod ze skutečného telefonu.
+
+**Navrhované další kroky**
+Další tři soubory přiřadit, až budou k dispozici.
+
+**Technický důkaz**
+Tři cílené HTTP testy prošly. Edge na 320, 390, 768 a 1366 px ověřil
+rozložení. Ověřen odkaz z nabídky, shodné bajty HTML, izolovaný původ,
+vyhledávání, navigace na kartu, vložený snímek a návrat do Cockpitu.

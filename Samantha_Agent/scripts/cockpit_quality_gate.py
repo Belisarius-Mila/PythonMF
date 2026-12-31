@@ -513,6 +513,7 @@ TEST_MODULES = (
     "tests.test_cockpit_readonly_routes",
     "tests.test_cockpit_document_routes",
     "tests.test_cockpit_health_records",
+    "tests.test_cockpit_family_history",
     "tests.test_cockpit_email_archive_routes",
     "tests.test_cockpit_server",
     "tests.test_cockpit_status_service",

@@ -96,6 +96,7 @@ from app.camino_project_trash import project_trash_action
 from app.screen_recovery import ScreenRecovery
 from app.cockpit_document_routes import DocumentReadRoutes
 from app.cockpit_health_records import health_records_route
+from app.cockpit_family_history import family_history_route
 from app.cockpit_email_archive_routes import EmailArchiveReadRoutes
 from app.cockpit_readonly_routes import (
     HEALTH_RECOVERY_STATUS_GET_PATHS,
@@ -8971,6 +8972,8 @@ class CockpitServer:
                 self.validate_request_access(require_origin=False)
                 parsed = urlparse(self.path)
                 if health_records_route(parsed, self):
+                    return
+                if family_history_route(parsed, self):
                     return
                 if parsed.path == "/samantha-mail":
                     mail_route(self)
