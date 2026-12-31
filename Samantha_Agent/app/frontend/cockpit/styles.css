@@ -700,3 +700,14 @@
 
 .calendar-agenda-overdue { border-left: 3px solid #ab592f; padding-left: 10px; }
 .calendar-agenda-pending { color: #994d25; font-size: 0.85rem; font-weight: 600; }
+
+    .library-reading-view:not([hidden]) { display: inline-flex; align-items: center; padding: 10px 0; color: #155e54; font-size: 15px; font-weight: 650; text-underline-offset: .2em; }
+    .library-reader-text.library-web-text { font: 18px/1.65 Charter, "Iowan Old Style", Georgia, serif; color: #29261f; background: #fcfaf6; padding: 22px clamp(16px, 3vw, 36px); overflow-wrap: anywhere; }
+    .library-import { margin-block: 14px; padding: 16px; background: #f0f6f4; border: 1px solid #d5e5e0; border-radius: 12px; }
+    .library-import h4 { margin: 0; font-size: 17px; color: #174940; }
+    .library-import p, #libraryLegacyImport p { margin: 8px 0 12px; line-height: 1.5; font-size: 14px; }
+    .library-import .library-field { margin: 12px 0; min-width: 0; }
+    .library-import textarea { box-sizing: border-box; width: 100%; padding: 10px; font-size: 16px; resize: vertical; }
+    #libraryLegacyImport { margin: 12px 0; }
+    #libraryLegacyImport summary { cursor: pointer; font-size: 14px; }
+    #libraryReaderExcerpt { display: block; width: 100%; height: 38vh; margin-bottom: 12px; border: 0; border-radius: 6px; background: #fcfaf6; }

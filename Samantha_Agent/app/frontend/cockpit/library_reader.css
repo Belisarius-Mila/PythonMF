@@ -1,0 +1,63 @@
+:root {
+  color-scheme: light;
+  --paper: #fcfaf6;
+  --ink: #29261f;
+  --muted: #666259;
+  --accent: #13675e;
+  --line: #ded8cb;
+  background: var(--paper);
+  color: var(--ink);
+  font: clamp(19px, 1.25vw + 6px, 23px)/1.62 Charter, "Iowan Old Style", Georgia, serif;
+  -webkit-text-size-adjust: 100%;
+}
+:root:has(#dark:checked) {
+  color-scheme: dark;
+  --paper: #1d2020;
+  --ink: #f0eee7;
+  --muted: #bcbcb5;
+  --accent: #8cd8c8;
+  --line: #414749;
+}
+:root:has(#large:checked) { font-size: clamp(23px, 2vw + 6px, 29px); }
+:root:has(#sans:checked) { font-family: system-ui, sans-serif; }
+body { margin: 0; }
+main { margin: auto; max-width: 32em; padding: 0 max(22px, 5vw, env(safe-area-inset-left)) 12vh; }
+nav, footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75em 1.4em;
+  font: 500 14px/1.5 system-ui, sans-serif;
+  color: var(--muted);
+  padding: 1.3em 0;
+}
+nav { border-bottom: 1px solid var(--line); margin-bottom: clamp(36px, 7vh, 80px); }
+nav label { display: flex; align-items: center; cursor: pointer; gap: .55em; min-height: 28px; }
+input { accent-color: var(--accent); margin: 0; width: 16px; height: 16px; }
+footer { margin-top: 3em; border-top: 1px solid var(--line); }
+article { overflow-wrap: anywhere; }
+.section {
+  color: var(--accent);
+  font: 650 .59rem/1.45 system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .13em;
+  margin: 0 0 1.5em;
+}
+h1, h2, h3, h4, h5, h6 { text-wrap: balance; letter-spacing: -.018em; line-height: 1.24; margin: 1.5em 0 .58em; }
+h1 { font-size: clamp(1.65rem, 3.8vw, 2.13rem); line-height: 1.13; margin: 0 0 .82em; }
+h2 { font-size: 1.35rem; }
+h3, h4, h5, h6 { font-size: 1.14rem; }
+p, ul, pre { margin: 0 0 1.05em; text-wrap: pretty; }
+pre { white-space: pre-wrap; }
+header + p { font-size: 1.08rem; line-height: 1.55; }
+blockquote { border-left: 3px solid var(--accent); margin: 1.4em 0; padding-left: 1.25em; font-style: italic; }
+a { color: var(--accent); text-underline-offset: .17em; text-decoration-thickness: .06em; }
+figure { margin: 1.6em 0; }
+img { display: block; max-width: 100%; max-height: 85vh; width: auto; height: auto; margin: 1.5em auto .6em; }
+figcaption { font: .76rem/1.5 system-ui, sans-serif; color: var(--muted); margin: .4em 0 1.6em; }
+@media print {
+  nav, footer { display: none; }
+  :root { background: white !important; color: black !important; font-size: 12pt !important; }
+  main { padding: 0; max-width: none; }
+  h1, h2, h3, img { break-after: avoid; }
+}

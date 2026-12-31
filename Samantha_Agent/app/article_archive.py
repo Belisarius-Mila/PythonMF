@@ -26,7 +26,7 @@ from urllib.parse import urlparse, urlunparse
 from xml.sax.saxutils import escape
 
 from app.book_taxonomy import SUBJECTS, GROUP_OPTIONS, effective_groups, normalize_classification, normalize_manual_subjects, normalize_manual_groups
-from app.file_persistence import atomic_write_text, exclusive_file_lock
+from app.file_persistence import atomic_create_bytes, atomic_write_text, exclusive_file_lock
 from app.library_images import LIBRARY_PHOTO_STORAGE_POLICY, prepare_library_photo, prepare_library_thumbnail
 
 
@@ -1785,15 +1785,19 @@ def write_article_archive(
     now: datetime,
     category: str,
     tags: list[str],
+    reader: bool = False,
 ) -> dict[str, Any]:
-    item_id = article_id(article.title, article.canonical_url or source_url, now)
+    if reader:
+        # A renamed preview of the same URL must never replace a card or create a second one.
+        item_id = article_id("safari", source_url, now) + "_reader"
+        if find_article(item_id, archive_root=archive_root):
+            raise ValueError("Tento článek už byl dnes uložen. Otevři původní kartu a zkontroluj ji.")
+    else:
+        item_id = article_id(article.title, article.canonical_url or source_url, now)
     item_dir = archive_root / "articles" / item_id
-    item_dir.mkdir(parents=True, exist_ok=True)
     html_path = item_dir / "source.html"
     text_path = item_dir / "article.txt"
     metadata_path = item_dir / "metadata.json"
-    html_path.write_bytes(html_bytes)
-    text_path.write_text(article.text + "\n", encoding="utf-8")
     metadata: dict[str, Any] = {
         "id": item_id,
         "title": article.title,
@@ -1811,8 +1815,41 @@ def write_article_archive(
         "read_state_updated_at": "",
         "attachments": [],
     }
-    metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    update_registry(archive_root / "registry.jsonl", metadata)
+    if reader:
+        metadata["source_label"] = "Čtečka Safari"
+        # Resume an interrupted create only if every existing part is identical.
+        if item_dir.is_symlink() or item_dir.parent.is_symlink():
+            raise ValueError("Cíl článku není bezpečná složka.")
+        item_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if metadata_path.is_file() and not metadata_path.is_symlink():
+            prior = json.loads(metadata_path.read_text(encoding="utf-8"))
+            if isinstance(prior, dict) and isinstance(prior.get("archived_at"), str):
+                metadata["archived_at"] = prior["archived_at"]
+        parts = {
+            html_path: html_bytes,
+            text_path: (article.text + "\n").encode(),
+            metadata_path: (json.dumps(metadata, ensure_ascii=False, indent=2) + "\n").encode(),
+        }
+        for path in item_dir.iterdir():
+            if path not in parts or path.is_symlink() or not path.is_file() or path.read_bytes() != parts[path]:
+                raise ValueError("V archivu je neúplný zápis s jiným obsahem. Nic se nepřepsalo.")
+        for path, content in parts.items():
+            if not path.exists():
+                atomic_create_bytes(path, content)
+        # Keep older rows byte-for-byte, including unknown fields in legacy records.
+        registry = archive_root / "registry.jsonl"
+        if registry.is_symlink():
+            raise ValueError("Registr článků není běžný soubor.")
+        previous = registry.read_bytes().decode("utf-8") if registry.exists() else ""
+        if previous and not previous.endswith("\n"):
+            previous += "\n"
+        atomic_write_text(registry, previous + json.dumps(metadata, ensure_ascii=False) + "\n")
+    else:
+        item_dir.mkdir(parents=True, exist_ok=True)
+        html_path.write_bytes(html_bytes)
+        text_path.write_text(article.text + "\n", encoding="utf-8")
+        metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        update_registry(archive_root / "registry.jsonl", metadata)
     return metadata
 
 

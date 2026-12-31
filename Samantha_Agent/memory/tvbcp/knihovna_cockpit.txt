@@ -1,6 +1,12 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 ## Aktuální stav
 
+### 2026-12-31 11:05 CET — Články ze Safari a čtení na celé stránce
+
+Místně ověřena nová čtecí stránka a náhled z Čtečky nebo webového archivu.
+Starší karty zůstávají nedotčeny. Automatické převzetí pouhé URL přes
+Zkratky a vydání čekají. Podrobnosti jsou v časovaném záznamu na konci.
+
 ### 2026-12-16 21:41 CET — Umístění knihy při skenování ISBN
 
 Rychlé přidání předvolí půdu a pamatuje změnu pro další knihy.
@@ -2027,3 +2033,34 @@ kódů přes čtečku až do testovacího archivu. Ověřena půda, dvakrát
 jídelna, vlastní místo a jeho zachování po obnovení stránky. Testy
 ověřily i obnovu přerušeného zápisu. Fyzická kamera iPhonu zatím
 nebyla vyzkoušena.
+
+## 2026-12-31 11:05 CET — Články ze Safari a čtení na celé stránce
+
+**Hotovo**
+V Knihovně lze vložit článek z Čtečky Safari, otevřít webový archiv nebo
+použít obojí. Náhled ukáže strukturu, odkazy a počet dostupných i chybějících
+fotografií. Zápis nastane teprve volbou Uložit článek do Knihovny.
+Na kartě webového článku je volba Číst na celé stránce, včetně nastavení
+písma a pozadí. Původní web se otevírá s úplnou adresou včetně části za #.
+
+**Rozhodnutí**
+Čtečka je první volba. Původní přímý import zatím zůstává samostatně
+rozbalitelný. Při chybě se sám nespustí. Aktuální text a ruční opravy mají
+přednost před původním HTML. Bez hromadné migrace a bez změn ScienceNews.
+
+**Další krok**
+Pro zkoušku automatického načtení z pouhé adresy čeká podpis a přidání
+Zkratky na samostatné potvrzení. Místní kontrola návrhu XML prošla.
+Automatický import přes Zkratky dosud nebyl vyzkoušen.
+
+**Navrhované další kroky**
+Po ověření náhrady rozhodnout o odebrání přímého importu. Po samostatně
+schváleném vydání ověřit čtení a vložení článku na fyzickém iPhonu.
+
+**Technický důkaz**
+325 cílených testů prošlo. V oddělené Knihovně fungovalo uložení,
+hledání a otevření v Safari. Kopie z Čtečky s webovým archivem zachovala
+pět mezititulků, jedenáct odkazů a čtyři popisky. K dispozici byl soubor
+jediné ze čtyř fotografií. Při šířce 390 px se text vešel bez bočního
+posouvání. Kontrola 35 starších článků jen pro čtení našla v zobrazení
+všechny řádky textu. Otisky registru a souborů zůstaly shodné. Bez vydání.

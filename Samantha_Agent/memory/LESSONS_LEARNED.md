@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-164 — Fotografie při kopírování ze Čtečky Safari
+
+- **Problém.** Čtečka předala u čtyř obrázků adresy a popisy, bez obrazových dat. Webový archiv ze stejné stránky obsahoval jedinou odpovídající fotografii.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 31122026
+- **Řešení.** Pro text využít kopii z Čtečky, pro ilustrace jen skutečné místní zdroje ze stejného článku. Cestu se schématem safari-reader přiřadit podle shodného hostitele. V náhledu počítat až ověřené fotografie a zvlášť uvést chybějící.
+- **Ověření.** Na skutečné stránce zůstal při spojení obou vstupů text stejný. Syntetický test ověřil i odmítnutí archivu s jinou URL a nulové stahování.
+
 ### LL-163 — Zátěž offline úložiště v odděleném profilu
 
 - **Problém.** V anonymním kontextu Edge selhal zápis gigabajtového vzorku na kvótě i při zdánlivě dostatečném odhadu.

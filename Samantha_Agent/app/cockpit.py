@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.interior_mask_store import interior_mask_action
+from app import library_reader
 from app.cockpit_interior import INTERIOR_HTML, InteriorRoutes, interior_atelier_action
 from app.cockpit_calendar import CalendarOverviewRoutes, calendar_overview_action
 from app.cockpit_shared_chat import librarian_get, librarian_action
@@ -878,6 +879,21 @@ def parse_tag_payload(raw_tags: Any) -> list[str]:
 def library_archive_url_action(payload: dict[str, Any]) -> dict[str, Any]:
     tags = parse_tag_payload(payload.get("tags", []))
     try:
+        mode = payload.get("reader", "")
+        if "reader" in payload:
+            if not all(isinstance(payload.get(key, ""), str) for key in ("url", "title", "markup", "webarchive", "plain")):
+                raise ValueError("Chybná data článku ze Čtečky.")
+            url = str(payload.get("url", ""))
+            title = str(payload.get("title", "")).strip()
+            markup = str(payload.get("markup", ""))
+            if mode == "preview":
+                return library_reader.prepare(
+                    url, title=title, markup=markup, plain=str(payload.get("plain", "")),
+                    webarchive=str(payload.get("webarchive", "")),
+                )
+            if mode == "save":
+                return library_reader.save(url, markup, title, str(payload.get("category", "other")), tags)
+            raise ValueError("Neznámý způsob načtení článku.")
         result = archive_url(
             url=str(payload.get("url", "")),
             category=str(payload.get("category", "other")),
@@ -886,8 +902,14 @@ def library_archive_url_action(payload: dict[str, Any]) -> dict[str, Any]:
     except ValueError as exc:
         return {"ok": False, "message": str(exc), "error": "invalid_url"}
     except urllib.error.URLError as exc:
+        if getattr(exc, "code", None) == 403 or "returned error: 403" in str(exc):
+            return {"ok": False, "error": "reader_required",
+                    "message": "Web odmítl automatické stažení (403). Otevři článek v Safari a vlož obsah Čtečky."}
         return {"ok": False, "message": f"URL se nepodařilo stáhnout: {exc}", "error": "fetch_failed"}
-    except OSError as exc:
+    except (FilePersistenceError, OSError) as exc:
+        if "reader" in payload:
+            return {"ok": False, "message": "Zápis se nepodařilo ověřit. Zkontroluj Knihovnu před dalším uložením.",
+                    "error": "archive_failed"}
         return {"ok": False, "message": f"Článek se nepodařilo uložit: {exc}", "error": "archive_failed"}
     return result
 
@@ -9345,6 +9367,14 @@ class CockpitServer:
                     return
                 if parsed.path == "/science-news/translation":
                     self.respond_html(SCIENCE_NEWS_TRANSLATION_HTML)
+                    return
+                if parsed.path == "/library/read":
+                    article_id = parse_qs(parsed.query).get("id", [""])[0]
+                    content = library_reader.page(article_id)
+                    if content is None:
+                        self.respond_html("Článek nebyl nalezen.", HTTPStatus.NOT_FOUND)
+                    else:
+                        self.respond_html(content)
                     return
                 if parsed.path == "/api/library/item":
                     params = parse_qs(parsed.query)

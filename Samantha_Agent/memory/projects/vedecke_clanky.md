@@ -1,5 +1,20 @@
 # Znalostní databáze / Knihovna článků
 
+### 2026-12-31 11:05 CET — Články ze Safari a čtení na celé stránce
+
+Knihovna připraví ze schránky Čtečky Safari nebo souboru Webový archiv
+pasivní náhled bez dalšího síťového načítání. Lze je spojit, přednost má
+vložený článek a fotografie se párují podle adresy. Až potvrzením vznikne
+nová karta s prohledávatelným textem a omezenou podobou HTML. Původní
+webový archiv, skripty a vzdálené obrázky se neukládají. Přímý import
+zůstává jen ruční možností do ověření automatické náhrady.
+
+Čtecí stránka pro starší články přebírá formátování při jednoznačné shodě
+s uloženým textem. U 28 z 35 položek se zobrazily odkazy, u 16 mezititulky.
+Ověřeno bez změny zdrojů. Safari nemusí předat všechny fotografie.
+Automatické načtení z adresy přes Zkratky, fyzický iPhone a vydání dosud
+neověřeny. Viz handoff Knihovny a časovaný záznam v knihovna_cockpit.txt.
+
 ### 2026-11-16 15:12 CET — ScienceNews: obnova a viditelné selhání
 
 Hotovo: místní oprava připravuje ověřitelné převzetí původního výsledku po

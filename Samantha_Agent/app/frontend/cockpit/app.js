@@ -379,6 +379,9 @@
     let libraryEditorDirty = false;
     let libraryItemRequest = 0;
     let libraryListRequest = 0;
+    const libraryReaderMode = LibraryReader.create({
+      document, post: postJson, save: archiveLibraryUrl, open: (...args) => window.open(...args)
+    });
     const libraryTravel = LibraryTravel.create({document, modal: libraryModal, list: libraryList,
       readerTitle: libraryReaderTitle, attachmentUrl: libraryAttachmentUrl, openImage: openLibraryAttachmentViewer,
       beforeBack: () => closeLibraryEditor(),
@@ -4012,6 +4015,7 @@ Soubor nebude trvale smazán.`);
     function updateLibraryReadStateButtons(item) {
       currentLibrarySelectedItem = item || null;
       const selected = Boolean(currentLibrarySelectedId);
+      libraryReaderMode.show(selected ? item : null);
       const state = selected && item ? String(item.read_state || "normal") : "normal";
       libraryToReadBtn.disabled = !selected || state === "to_read";
       libraryDoneBtn.disabled = !selected || state === "done";
@@ -4035,14 +4039,7 @@ Soubor nebude trvale smazán.`);
     }
 
     function librarySourceUrl(item) {
-      const url = String((item && (item.canonical_url || item.source_url)) || "").trim();
-      if (!url) return "";
-      try {
-        const parsed = new URL(url);
-        return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : "";
-      } catch (_err) {
-        return "";
-      }
+      return LibraryReader.source(item);
     }
 
     function markLibraryEditorDirty() {
@@ -4231,11 +4228,7 @@ Soubor nebude trvale smazán.`);
         libraryStatus.textContent = "Vybraná položka nemá původní webovou URL.";
         return;
       }
-      const opened = window.open(currentLibrarySourceUrl, "_blank", "noopener");
-      if (!opened) {
-        libraryStatus.textContent = `Prohlížeč zablokoval nové okno. Otevři ručně: ${currentLibrarySourceUrl}`;
-        return;
-      }
+      window.open(currentLibrarySourceUrl, "_blank", "noopener,noreferrer");
       libraryStatus.textContent = "Otevírám původní článek na webu.";
     }
 
@@ -4488,7 +4481,8 @@ Soubor nebude trvale smazán.`);
       }
     }
 
-    async function archiveLibraryUrl() {
+    async function archiveLibraryUrl(reader = {}) {
+      if (libraryReaderMode.busy()) return;
       const url = libraryArchiveUrlInput.value.trim();
       if (!url) {
         libraryArchiveStatus.textContent = "Vlož URL článku.";
@@ -4500,10 +4494,10 @@ Soubor nebude trvale smazán.`);
       const category = libraryArchiveCategory.value || currentLibraryCategory || "other";
       const tags = libraryArchiveTagsInput.value.trim();
       const photos = libraryPhotos.pending("url");
-      libraryArchiveBtn.disabled = true;
-      libraryArchiveStatus.textContent = "Stahuji a ukládám článek do soukromé knihovny...";
+      libraryReaderMode.lock(true);
+      libraryArchiveStatus.textContent = "Ukládám článek do soukromé knihovny…";
       try {
-        const data = await postJson("/api/library/archive", {url, category, tags});
+        const data = await postJson("/api/library/archive", {url, category, tags, ...reader});
         if (!data.ok) {
           libraryArchiveStatus.textContent = data.message || "Článek se nepodařilo uložit.";
           return;
@@ -4515,6 +4509,7 @@ Soubor nebude trvale smazán.`);
         libraryArchiveStatus.textContent = savedMessage;
         libraryArchiveUrlInput.value = "";
         libraryArchiveTagsInput.value = "";
+        libraryReaderMode.reset();
         setLibraryAddMode("");
         currentLibraryCategory = item.category || category;
         await loadLibraryCategory(currentLibraryCategory, "");
@@ -4531,7 +4526,7 @@ Soubor nebude trvale smazán.`);
         recordFrontendError(err);
         libraryArchiveStatus.textContent = `Chyba uložení URL: ${err}`;
       } finally {
-        libraryArchiveBtn.disabled = false;
+        libraryReaderMode.lock(false);
       }
     }
 
@@ -7071,7 +7066,7 @@ ${item.context || ""}`);
     document.addEventListener("library-inventory-opening", () => setLibraryAddMode(""));
     document.addEventListener("library-inventory-saved", () => { if (currentLibraryCategory === "books") loadLibraryCategory("books"); });
     document.addEventListener("library-inventory-open", event => { if (event.detail && event.detail.id) loadLibraryItem(event.detail.id, true); });
-    libraryArchiveBtn.addEventListener("click", archiveLibraryUrl);
+    libraryArchiveBtn.addEventListener("click", () => archiveLibraryUrl());
     libraryTextSaveBtn.addEventListener("click", saveLibraryText);
     libraryBookCoverInput.addEventListener("change", previewSelectedLibraryBookCover);
     libraryBookCoverDraftBtn.addEventListener("click", recognizeLibraryBookCover);
@@ -7146,7 +7141,7 @@ ${item.context || ""}`);
     libraryArchiveUrlInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
-        archiveLibraryUrl();
+        libraryReaderMode.enter();
       }
     });
     librarySearchBtn.addEventListener("click", searchLibrary);
@@ -7225,6 +7220,7 @@ ${item.context || ""}`);
       const libraryDirty = !libraryEditPanel.classList.contains("hidden") && libraryEditorDirty;
       const creationDraft = [
         libraryArchiveUrlInput, libraryArchiveTagsInput,
+        document.getElementById("libraryReaderPaste"), document.getElementById("libraryReaderFile"),
         libraryTextTitleInput, libraryTextBodyInput, libraryTextSourceInput, libraryTextSourceNoteInput, libraryTextTagsInput,
         libraryBookTitleInput, libraryBookAuthorInput, libraryBookPublicationYearInput, libraryBookIsbnInput, libraryBookSummaryInput,
         libraryBookSourceInput, libraryBookOcrTextPreview, familyCalendarRecipientOne, familyCalendarRecipientTwo,
