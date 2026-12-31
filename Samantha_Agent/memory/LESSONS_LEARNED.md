@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-165 — Předání článku z macOS Zkratek do Knihovny
+
+- **Problém.** Při zadání výstupního souboru a typu skončil první pokus bez souboru i po zobrazení výsledku v macOS.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 31122026
+- **Řešení.** Přesný název porovnat po normalizaci Unicode NFC, použít jediný odpovídající identifikátor. Adresu předat přes standardní vstup, výsledek přečíst ze standardního výstupu. Zkontrolovat návratový kód i obsah. Po chybě neopakovat automaticky.
+- **Ověření.** Shodný výstup při předání adresy souborem i přes standardní vstup. Izolovaná zkouška zahrnula náhled, potvrzení, hledání i čtení.
+
 ### LL-164 — Fotografie při kopírování ze Čtečky Safari
 
 - **Problém.** Čtečka předala u čtyř obrázků adresy a popisy, bez obrazových dat. Webový archiv ze stejné stránky obsahoval jedinou odpovídající fotografii.

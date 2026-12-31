@@ -26,10 +26,11 @@
     const url = field("ArchiveUrlInput"), status = field("ArchiveStatus");
     const paste = field("ReaderPaste"), file = field("ReaderFile");
     const panel = field("ReaderPreview"), preview = field("ReaderPreviewBtn");
+    const fetchButton = field("ArchiveBtn"), manual = field("ReaderManual");
     const confirm = field("ReaderSaveBtn"), title = field("ReaderNewTitle");
     const full = field("ReadingView"), inline = field("ReaderText");
     const controls = [url, paste, file, preview, confirm, title, field("ArchiveCategory"),
-      field("ArchiveTagsInput"), field("ArchiveBtn"), field("ArchivePhotosInput")];
+      field("ArchiveTagsInput"), fetchButton, field("ArchivePhotosInput")];
     let draft = null, rich = "", generation = 0, saving = false;
 
     function clear() {
@@ -38,13 +39,13 @@
       panel.hidden = true;
       field("ReaderExcerpt").removeAttribute("srcdoc");
       title.value = "";
-      preview.disabled = saving;
+      preview.disabled = fetchButton.disabled = saving;
     }
 
     function reset() {
       clear();
       file.value = paste.value = rich = "";
-      field("LegacyImport").open = false;
+      manual.open = false;
     }
 
     function lock(value) {
@@ -60,7 +61,10 @@
       inline.classList.toggle("library-web-text", enabled);
     }
 
-    url.addEventListener("input", clear);
+    url.addEventListener("input", () => {
+      clear();
+      status.textContent = "Načtením v Safari připravíš nový náhled.";
+    });
     paste.addEventListener("paste", event => {
       const data = event.clipboardData;
       if (!data) return;
@@ -84,23 +88,27 @@
       else status.textContent = "Zadej úplnou webovou adresu článku.";
     }
     field("VisitArticleBtn").addEventListener("click", visit);
-    async function prepare() {
+    async function prepare(automatic = false) {
       if (saving || preview.disabled) return;
       clear();
       const request = generation;
       const address = url.value.trim();
-      if ((address || !file.files.length) && !source({source_url: address})) {
+      if ((automatic || address || !file.files.length) && !source({source_url: address})) {
         status.textContent = "Zadej úplnou adresu článku včetně https://.";
         url.focus();
         return;
       }
-      preview.disabled = true;
-      status.textContent = "Připravuji náhled bez zápisu do Knihovny…";
+      preview.disabled = fetchButton.disabled = true;
+      status.textContent = automatic
+        ? "Načítám v Čtečce Safari. Na Macu může být potřeba potvrdit přístup k webu."
+        : "Připravuji náhled bez zápisu do Knihovny…";
       try {
-        const data = {reader: "preview", url: address};
-        if (file.files.length) data.webarchive = await archiveFile(file.files[0]);
-        if (rich) data.markup = rich;
-        else data.plain = paste.value;
+        const data = {reader: automatic ? "safari" : "preview", url: address};
+        if (!automatic) {
+          if (file.files.length) data.webarchive = await archiveFile(file.files[0]);
+          if (rich) data.markup = rich;
+          else data.plain = paste.value;
+        }
         if (new Blob([JSON.stringify(data)]).size > 10 * 1024 * 1024) {
           throw new Error("Vlož jen obsah Čtečky nebo menší archiv.");
         }
@@ -108,16 +116,18 @@
         const result = await post("/api/library/archive", data);
         if (request !== generation) return;
         if (!result.ok) {
+          if (automatic) manual.open = true;
           status.textContent = result.message || "Náhled se nepodařilo připravit.";
           return;
         }
         draft = result;
+        if (automatic) manual.open = false;
         url.value = result.url;
         title.value = result.title;
         field("ReaderStats").textContent = result.text.length.toLocaleString("cs-CZ")
           + " znaků · Odkazy: " + result.links + " · Fotografie: " + result.images
           + (result.missing ? " · Chybějící fotografie: " + result.missing
-            + (data.webarchive ? ". Můžeš je přidat zvlášť." : ". Přilož webový archiv nebo přidej fotografie zvlášť.") : "");
+            + (automatic || data.webarchive ? ". Můžeš je přidat zvlášť." : ". Přilož webový archiv nebo přidej fotografie zvlášť.") : "");
         // Only the server's passive snapshot enters this sandbox. Never use clipboard HTML.
         field("ReaderExcerpt").srcdoc = '<!doctype html><meta charset="utf-8">'
           + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'">'
@@ -128,20 +138,23 @@
         status.textContent = "Zkontroluj název, obsah a počet fotografií. Článek ještě není uložen.";
         panel.scrollIntoView({block: "nearest"});
       } catch (error) {
-        if (request === generation) status.textContent = "Náhled se nepodařilo připravit. " + error.message;
+        if (request === generation) {
+          if (automatic) manual.open = true;
+          status.textContent = "Náhled se nepodařilo připravit. " + error.message;
+        }
       } finally {
-        if (request === generation) preview.disabled = false;
+        if (request === generation) preview.disabled = fetchButton.disabled = false;
       }
     }
-    preview.addEventListener("click", prepare);
+    preview.addEventListener("click", () => prepare());
+    fetchButton.addEventListener("click", () => prepare(true));
     confirm.addEventListener("click", () => {
       if (saving || !draft || draft.url !== url.value.trim()) return;
       if (!title.value.trim()) { title.focus(); return; }
       save({reader: "save", markup: draft.markup, title: title.value.trim()});
     });
     function enter() {
-      if (!saving && !file.files.length && !paste.value.trim()) visit();
-      else prepare();
+      return prepare(!manual.open || (!file.files.length && !paste.value.trim()));
     }
     return {clear, reset, lock, show, enter, prepare, busy: () => saving};
   }

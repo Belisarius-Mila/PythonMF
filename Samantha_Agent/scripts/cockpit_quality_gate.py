@@ -175,6 +175,7 @@ COMPILE_PATHS = (
     "app/cockpit_frontend.py",
     "app/library_images.py",
     "app/library_reader.py",
+    "app/library_safari.py",
     "app/library_photo_compaction.py",
     "app/article_archive.py",
     "app/cockpit_readonly_routes.py",

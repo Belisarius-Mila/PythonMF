@@ -13,7 +13,6 @@ import tempfile
 import threading
 import unittest
 from unittest.mock import patch
-from urllib.error import URLError
 
 from PIL import Image
 
@@ -49,7 +48,7 @@ class ReaderTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        guard = patch.object(archive, "fetch_url", side_effect=AssertionError("unexpected network request"))
+        guard = patch("app.library_safari.preview", side_effect=AssertionError("unexpected network request"))
         guard.start()
         self.addCleanup(guard.stop)
 
@@ -160,11 +159,8 @@ class ReaderTests(unittest.TestCase):
         ):
             self.assertFalse(cockpit.library_archive_url_action({"url": URL, **data})["ok"])
         self.assertEqual(self.files(), {})
-        with patch.object(
-            cockpit, "archive_url", side_effect=URLError("curl: (56) The requested URL returned error: 403")
-        ):
-            result = cockpit.library_archive_url_action({"url": URL})
-            self.assertEqual(result["error"], "reader_required")
+        # Older clients must never trigger network access or an unreviewed archive write.
+        self.assertFalse(cockpit.library_archive_url_action({"url": URL})["ok"])
         for bad in (
             "file:///tmp/secret",
             "https://user@domain.test/path",
@@ -302,3 +298,109 @@ class ReaderTests(unittest.TestCase):
             timeout=30,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class SafariShortcutTests(unittest.TestCase):
+    shortcut_id = "77B534DE-7132-47FE-8F51-6AC33C6A7E9A"
+
+    def setUp(self):
+        from app import library_safari
+
+        self.safari = library_safari
+        self.resolve = self.enterContext(
+            patch.object(
+                library_safari.socket, "getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 443))]
+            )
+        )
+        self.run = self.enterContext(patch.object(library_safari.subprocess, "run"))
+        self.save = self.enterContext(
+            patch.object(reader, "save", side_effect=AssertionError("unexpected archive write"))
+        )
+        name = library_safari.SHORTCUT_NAME
+        import unicodedata
+
+        self.identity = (unicodedata.normalize("NFD", name) + " (" + self.shortcut_id + ")\n").encode()
+        self.listing = self.response(self.identity)
+        self.article = self.response(("Pokus\n" + RICH).encode())
+
+    def response(self, data):
+        return subprocess.CompletedProcess(args=[], returncode=0, stdout=data)
+
+    def invoke(self, **kwargs):
+        return cockpit.library_archive_url_action({"url": URL, "reader": "safari", **kwargs})
+
+    def test_exact_shortcut_only_stdin_stdout_and_sanitized_preview(self):
+        self.run.side_effect = [self.listing, self.article]
+        preview = self.invoke()
+        self.assertTrue(preview["ok"])
+        self.assertEqual(preview["title"], "Pokus")
+        self.assertEqual(preview["url"], URL)
+        self.assertIn(TEXT, preview["text"])
+        self.assertEqual(preview["links"], 1)
+        self.assertEqual(preview["missing"], 1)
+        self.assertIn("<h2>Výsledky</h2>", preview["markup"])
+        self.assertNotIn("<img", preview["markup"])
+        listing, execution = self.run.call_args_list
+        self.assertEqual(listing.args[0], ["/usr/bin/shortcuts", "list", "--show-identifiers"])
+        self.assertEqual(execution.args[0], ["/usr/bin/shortcuts", "run", self.shortcut_id])
+        self.assertEqual(execution.kwargs["input"], URL.encode())
+        self.assertTrue(execution.kwargs["check"])
+        self.assertEqual(execution.kwargs["stderr"], subprocess.DEVNULL)
+        self.assertNotIn("shell", execution.kwargs)
+        self.save.assert_not_called()
+
+    def test_only_one_url_no_local_sources_or_user_defined_command(self):
+        for url in [
+            "file:///etc/hosts",
+            "https://127.0.0.1/",
+            "https://[::1]/",
+            "http://example.test/",
+            "https://local.home.arpa/",
+            "https://example.test:444/",
+            "https://a:b@example.test/",
+            URL + "\nhttps://second.test/",
+            "https://a.test/ a",
+        ]:
+            with self.subTest(url=url):
+                self.assertFalse(self.invoke(url=url)["ok"])
+        for key in ["shortcut", "title", "markup", "plain", "webarchive", "category", "tags"]:
+            self.assertFalse(self.invoke(**{key: "other"})["ok"])
+        self.resolve.assert_not_called()
+        self.resolve.return_value.append((2, 1, 6, "", ("192.168.0.1", 443)))
+        self.assertFalse(self.invoke()["ok"])
+        self.resolve.side_effect = OSError("private")
+        self.assertNotIn("private", self.invoke()["message"])
+        self.run.assert_not_called()
+
+    def test_absent_ambiguous_or_unavailable_shortcut_never_dispatched(self):
+        for answer in (
+            self.response(b""),
+            self.response(self.identity * 2),
+            self.response(b"other " + self.identity),
+            FileNotFoundError("private"),
+        ):
+            self.run.reset_mock()
+            self.run.side_effect = [answer]
+            result = self.invoke()
+            self.assertFalse(result["ok"])
+            self.assertNotIn("private", result["message"])
+            self.assertEqual(self.run.call_count, 1)
+
+    def test_error_cancel_timeout_or_bogus_output_never_retried(self):
+        for failure in (
+            subprocess.TimeoutExpired("private", 1),
+            subprocess.CalledProcessError(1, "private"),
+            self.response(b""),
+            self.response(b"\xff"),
+            self.response(b"private\nno html"),
+            self.response(("Just a moment...\n" + RICH).encode()),
+        ):
+            self.run.reset_mock()
+            self.run.side_effect = [self.listing, failure]
+            result = self.invoke()
+            self.assertFalse(result["ok"])
+            self.assertNotIn("private", str(result))
+            self.assertEqual(self.run.call_count, 2)
+        with self.safari.RUNNING:
+            self.assertIn("pracuje", self.invoke()["message"])
+        self.save.assert_not_called()

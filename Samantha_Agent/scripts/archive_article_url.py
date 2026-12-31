@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Archive a web article URL as private searchable plain text."""
+"""Archive a web article from Safari Reader or a local HTML file."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from app.article_archive import (
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Archive one article URL as private searchable text.")
+    parser = argparse.ArgumentParser(description="Archive one article using Safari Reader on the Mac.")
     parser.add_argument("url", nargs="?", help="Article URL to fetch.")
     parser.add_argument("--html-file", type=Path, help="Use an already downloaded HTML file instead of fetching URL.")
     parser.add_argument("--archive-root", type=Path, default=DEFAULT_ARCHIVE_ROOT)
@@ -31,7 +31,7 @@ def main() -> int:
         help="Article category: recipes, science, health_info, ai_tools, travel_places, or other.",
     )
     parser.add_argument("--tag", action="append", default=[], help="Optional tag. Can be used repeatedly.")
-    parser.add_argument("--timeout", type=float, default=25.0)
+    parser.add_argument("--timeout", type=float, default=120.0)
     args = parser.parse_args()
 
     tags = [str(tag).strip() for tag in args.tag if str(tag).strip()]

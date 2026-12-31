@@ -1,6 +1,12 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 ## Aktuální stav
 
+### 2026-12-31 12:17 CET — Načtení článku z adresy přes Čtečku Safari
+
+Zkratka je přidaná na Macu. Z adresy připravila náhled se stejným textem
+jako ruční kopie. Vydání a fyzická zkouška na iPhonu čekají. Podrobnosti
+jsou v časovaném záznamu na konci.
+
 ### 2026-12-31 11:05 CET — Články ze Safari a čtení na celé stránce
 
 Místně ověřena nová čtecí stránka a náhled z Čtečky nebo webového archivu.
@@ -2064,3 +2070,33 @@ pět mezititulků, jedenáct odkazů a čtyři popisky. K dispozici byl soubor
 jediné ze čtyř fotografií. Při šířce 390 px se text vešel bez bočního
 posouvání. Kontrola 35 starších článků jen pro čtení našla v zobrazení
 všechny řádky textu. Otisky registru a souborů zůstaly shodné. Bez vydání.
+
+## 2026-12-31 12:17 CET — Načtení článku z adresy přes Čtečku Safari
+
+**Hotovo**
+Po vložení veřejné HTTPS adresy otevře tlačítko Načíst v Safari nebo
+Enter náhled článku. Název lze upravit. Uložení vyžaduje samostatnou
+volbu. Pokud web nelze přečíst, Knihovna nabídne ruční vložení obsahu
+Čtečky nebo webového archivu.
+
+**Rozhodnutí**
+Míla schválil podpis, přidání Zkratky na Mac a zkoušku na veřejném článku.
+Po ověření náhrady je původní přímé stahování z Knihovny odstraněné.
+Starší zdroje, místní HTML a extrakce pro ScienceNews zůstávají dostupné.
+
+**Další krok**
+Samostatně schválit vydání Knihovny. Provoz bez potvrzování na Macu není
+dosud ověřený.
+
+**Navrhované další kroky**
+Po vydání ověřit na iPhonu jeden celý postup od vložení adresy po přečtení.
+Při neúplných fotografiích použít webový archiv nebo samostatné přílohy.
+
+**Technický důkaz**
+Podepsaná Zkratka Knihovna – Čtečka Safari je na Macu nainstalovaná.
+Ověřený přenos používá standardní vstup a výstup v paměti. Při zkoušce
+v izolovaném Cockpitu se shodovalo všech 9 349 znaků s ruční kopií,
+5 mezititulků a 11 odkazů. Nadpis ze Zkratky se lišil. U čtyř fotek
+byly dostupné popisky bez obrazových dat. Náhled nezapsal žádný soubor,
+po potvrzení prošlo uložení, vyhledání a otevření v oddělené Knihovně.
+348 cílených testů prošlo. Bez změny živého archivu a bez vydání.

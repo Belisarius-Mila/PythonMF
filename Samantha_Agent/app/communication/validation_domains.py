@@ -65,6 +65,7 @@ SOURCES = {
                  "tests/*calendar*frontend.test.cjs", "tests/calendar_actions_frontend.test.cjs",
                  "memory/technical/calendar_all_day_boundaries.md"),
     "library": ("app/book_*.py", "app/library_*.py", "app/cockpit_book_*.py", "app/article_archive.py",
+                "scripts/archive_article_url.py",
                 "app/frontend/cockpit/library_*.js", "app/frontend/cockpit/library_*.css",
                 "tests/book_*.test.cjs", "tests/library_reader*.test.cjs"),
     "health_records": ("app/health_records.py", "app/cockpit_health_records.py",

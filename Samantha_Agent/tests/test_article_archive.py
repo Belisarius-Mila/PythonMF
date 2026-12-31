@@ -3,10 +3,7 @@ from __future__ import annotations
 import gzip
 import json
 import re
-import ssl
-import subprocess
 import tempfile
-import urllib.error
 import unittest
 from datetime import datetime, timezone
 from email import message_from_bytes
@@ -33,7 +30,6 @@ from app.article_archive import (
     decompress_http_body,
     delete_article,
     extract_article,
-    fetch_url,
     get_article,
     get_article_attachment,
     library_export_confirmation_text,
@@ -289,110 +285,39 @@ class ArticleArchiveTests(unittest.TestCase):
         self.assertTrue(article["ok"])
         self.assertIn("Jablečný koláč", article["text"])
 
-    def test_archive_url_fetches_and_writes_private_text(self) -> None:
-        html = b"""<!doctype html>
-<html><head><title>Test clanek | Web</title><link rel="canonical" href="https://example.test/clanek"></head>
-<body><nav>Menu</nav><main><h1>Test clanek</h1><p>Prvni odstavec o lepeni dreva.</p></main></body></html>"""
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            archive_root = Path(temp_dir)
-            with patch("app.article_archive.fetch_url", return_value=html):
-                result = archive_url(
-                    url="https://example.test/clanek?utm_source=test",
-                    category="science",
-                    tags=["test"],
-                    archive_root=archive_root,
-                )
+    def test_archive_url_uses_safari_and_keeps_source_url(self) -> None:
+        from app.library_reader import prepare
 
-            listed = list_articles(category="science", archive_root=archive_root)
+        url = "https://example.test/clanek?utm_source=test#cast"
+        draft = prepare(url, markup="<h1>Nadpis</h1><p>První dostatečně dlouhý odstavec o lepení a zpracování dřeva.</p>")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            with patch("app.library_safari.preview", return_value=draft) as preview:
+                result = archive_url(url=url, category="science", tags=["test"], archive_root=root, timeout=30)
+            preview.assert_called_once_with(url, timeout=30)
+            listed = list_articles(category="science", archive_root=root)
+            self.assertTrue(result["ok"])
+            self.assertEqual(listed["count"], 1)
+            self.assertEqual(listed["items"][0]["source_url"], url)
+            self.assertEqual(listed["items"][0]["source_label"], "Čtečka Safari")
+            self.assertIn("lepení", next(root.rglob("article.txt")).read_text())
 
-        self.assertTrue(result["ok"])
-        self.assertEqual(result["item"]["category"], "science")
-        self.assertEqual(listed["count"], 1)
-        self.assertEqual(listed["items"][0]["canonical_url"], "https://example.test/clanek")
+    def test_legacy_http_iso_8859_2_charset_without_meta_tag(self) -> None:
+        html = """<html><head><title>Český vědecký článek</title></head>
+        <body><main><p>Příliš žluťoučký kůň úpěl ďábelské ódy.</p></main></body></html>""".encode("iso-8859-2")
+        article = extract_article(html, "https://example.test/veda", http_encoding="ISO-8859-2")
+        self.assertEqual(article.title, "Český vědecký článek")
+        self.assertEqual(article.text, "Příliš žluťoučký kůň úpěl ďábelské ódy.")
 
-    def test_archive_url_respects_http_iso_8859_2_charset_without_meta_tag(self) -> None:
-        html = """<!doctype html>
-<html>
-<head><title>Český vědecký článek</title></head>
-<body><main><p>Příliš žluťoučký kůň úpěl ďábelské ódy.</p></main></body>
-</html>""".encode("iso-8859-2")
-
-        class FakeResponse:
-            headers = {"Content-Type": "text/html; charset=ISO-8859-2"}
-
-            def __enter__(self) -> "FakeResponse":
-                return self
-
-            def __exit__(self, *_args: object) -> None:
-                return None
-
-            def read(self) -> bytes:
-                return html
-
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            archive_root = Path(temp_dir)
-            with patch("urllib.request.urlopen", return_value=FakeResponse()):
-                result = archive_url(
-                    url="https://example.test/veda",
-                    category="science",
-                    archive_root=archive_root,
-                )
-            article = get_article(
-                article_id=result["item"]["id"],
-                archive_root=archive_root,
-                max_chars=0,
-            )
-
-        self.assertEqual(result["item"]["title"], "Český vědecký článek")
-        self.assertEqual(article["text"], "Příliš žluťoučký kůň úpěl ďábelské ódy.")
-
-    def test_archive_url_decompresses_gzip_before_utf8_decoding_and_saves_html(self) -> None:
-        html = """<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Český gzip článek</title></head>
-<body><main><p>Příliš žluťoučký kůň zůstal po rozbalení čitelný.</p></main></body>
-</html>""".encode("utf-8")
-        compressed_html = gzip.compress(html)
-
-        class FakeResponse:
-            headers = {
-                "Content-Type": "text/html",
-                "Content-Encoding": "gzip",
-            }
-
-            def __enter__(self) -> "FakeResponse":
-                return self
-
-            def __exit__(self, *_args: object) -> None:
-                return None
-
-            def read(self) -> bytes:
-                return compressed_html
-
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as temp_dir:
-            archive_root = Path(temp_dir)
-            with patch("urllib.request.urlopen", return_value=FakeResponse()):
-                result = archive_url(
-                    url="https://example.test/gzip-veda",
-                    category="science",
-                    archive_root=archive_root,
-                )
-            article_id = result["item"]["id"]
-            article = get_article(
-                article_id=article_id,
-                archive_root=archive_root,
-                max_chars=0,
-            )
-            saved_source = (
-                archive_root / "articles" / article_id / "source.html"
-            ).read_bytes()
-
-        self.assertEqual(saved_source, html)
-        self.assertEqual(result["item"]["title"], "Český gzip článek")
-        self.assertEqual(
-            article["text"],
-            "Příliš žluťoučký kůň zůstal po rozbalení čitelný.",
-        )
+    def test_legacy_compressed_source_keeps_utf8_and_canonical_address(self) -> None:
+        html = """<html><head><meta charset="utf-8"><title>Český gzip článek</title>
+        <link rel="canonical" href="https://example.test/clanek"></head>
+        <body><main><p>Příliš žluťoučký kůň zůstal po rozbalení čitelný.</p></main></body></html>""".encode()
+        self.assertEqual(decompress_http_body(gzip.compress(html), content_encoding="gzip"), html)
+        article = extract_article(gzip.compress(html), "https://example.test/clanek?utm_source=test")
+        self.assertEqual(article.title, "Český gzip článek")
+        self.assertEqual(article.canonical_url, "https://example.test/clanek")
+        self.assertEqual(article.text, "Příliš žluťoučký kůň zůstal po rozbalení čitelný.")
 
     def test_extract_article_reads_legacy_gzip_source_and_enforces_size_limit(self) -> None:
         html = """<!doctype html>
@@ -447,7 +372,9 @@ class ArticleArchiveTests(unittest.TestCase):
                 html = ('<html><head><title>Chybějící článek</title></head><body>'
                         '<div id="clanek_detail_popis">Samotný úvod nestačí.</div>' + body +
                         '<div id="clanky_diskuse"><article>Komentář čtenáře.</article></div></body></html>')
-                with patch("app.article_archive.fetch_url", return_value=html.encode()):
+                with self.assertRaisesRegex(ValueError, "tělo článku"):
+                    extract_article(html.encode(), "https://www.osel.cz/synthetic.html")
+                with patch("app.library_safari.preview", side_effect=ValueError("Chybí tělo článku.")):
                     with self.assertRaisesRegex(ValueError, "tělo článku"):
                         archive_url(url="https://www.osel.cz/synthetic.html", archive_root=root)
                 after = {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()}
@@ -1536,49 +1463,6 @@ class ArticleArchiveTests(unittest.TestCase):
         self.assertEqual(metadata["status"], "sent")
         self.assertEqual(metadata["delivery_status"], "smtp_sent")
         self.assertEqual(metadata["sent_copy_status"], "saved")
-
-    def test_fetch_url_falls_back_to_curl_for_certificate_chain_failure(self) -> None:
-        cert_error = ssl.SSLCertVerificationError("certificate verify failed")
-        html = "<html><title>Český článek</title></html>".encode("iso-8859-2")
-        compressed_html = gzip.compress(html)
-        curl_result = subprocess.CompletedProcess(
-            args=["curl"],
-            returncode=0,
-            stdout=(
-                b"HTTP/1.1 200 OK\r\n"
-                b"Content-Type: text/html; charset=ISO-8859-2\r\n"
-                b"Content-Encoding: gzip\r\n"
-                b"\r\n"
-                + compressed_html
-            ),
-            stderr=b"",
-        )
-        response_metadata: dict[str, str] = {}
-
-        with patch("urllib.request.urlopen", side_effect=urllib.error.URLError(cert_error)):
-            with patch("subprocess.run", return_value=curl_result) as run:
-                fetched = fetch_url(
-                    "https://example.test/clanek",
-                    timeout=5,
-                    response_metadata=response_metadata,
-                )
-
-        self.assertEqual(fetched, html)
-        self.assertEqual(response_metadata["charset"], "ISO-8859-2")
-        self.assertEqual(response_metadata["content_encoding"], "gzip")
-        curl_args = run.call_args.args[0]
-        self.assertIn("--fail", curl_args)
-        self.assertIn("--dump-header", curl_args)
-        self.assertNotIn("--insecure", curl_args)
-        self.assertNotIn("-k", curl_args)
-
-    def test_fetch_url_keeps_non_certificate_errors_without_curl_fallback(self) -> None:
-        with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("network down")):
-            with patch("subprocess.run") as run:
-                with self.assertRaises(urllib.error.URLError):
-                    fetch_url("https://example.test/clanek", timeout=5)
-
-        run.assert_not_called()
 
 
 class _FakeSMTP:

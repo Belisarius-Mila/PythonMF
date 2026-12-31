@@ -6,12 +6,8 @@ import html
 import json
 import re
 import shutil
-import ssl
-import subprocess
 import threading
 import unicodedata
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email import message_from_bytes
@@ -492,34 +488,15 @@ def archive_url(
     category: str = "other",
     tags: list[str] | None = None,
     archive_root: Path = DEFAULT_ARCHIVE_ROOT,
-    timeout: float = 25.0,
+    timeout: float = 120.0,
 ) -> dict[str, Any]:
-    normalized_url = validate_archive_url(url)
-    response_metadata: dict[str, str] = {}
-    html_bytes = fetch_url(
-        normalized_url,
-        timeout=timeout,
-        response_metadata=response_metadata,
+    """Explicit CLI archive. Cockpit requests a preview and confirms it separately."""
+    from app import library_reader, library_safari
+
+    draft = library_safari.preview(url, timeout=timeout)
+    return library_reader.save(
+        draft["url"], draft["markup"], draft["title"], category, tags or [], archive_root=archive_root,
     )
-    article = extract_article(
-        html_bytes,
-        normalized_url,
-        http_encoding=response_metadata.get("charset", ""),
-    )
-    metadata = write_article_archive(
-        source_url=normalized_url,
-        html_bytes=html_bytes,
-        article=article,
-        archive_root=archive_root,
-        now=datetime.now(timezone.utc).replace(microsecond=0),
-        category=category,
-        tags=tags or [],
-    )
-    return {
-        "ok": True,
-        "message": "Článek uložen do soukromé knihovny.",
-        "item": article_item_from_raw(metadata).to_summary(),
-    }
 
 
 def archive_text_entry(
@@ -1244,142 +1221,6 @@ def append_attachment_metadata(
     atomic_write_text(metadata_path, json.dumps(metadata, ensure_ascii=False, indent=2) + "\n")
     update_registry(archive_root / "registry.jsonl", metadata)
     return metadata
-
-
-def validate_archive_url(url: str) -> str:
-    value = str(url or "").strip()
-    parsed = urlparse(value)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError("Zadej platnou http/https URL.")
-    return value
-
-
-def fetch_url(
-    url: str,
-    timeout: float = 25.0,
-    *,
-    response_metadata: dict[str, str] | None = None,
-) -> bytes:
-    request = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "SamanthaAgentArticleArchive/1.0 (+local personal archive)",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        },
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            content_type = str(response.headers.get("Content-Type", "") or "")
-            content_encoding = str(response.headers.get("Content-Encoding", "") or "")
-            record_http_content_type(response_metadata, content_type)
-            record_http_content_encoding(response_metadata, content_encoding)
-            return decompress_http_body(
-                response.read(),
-                content_encoding=content_encoding,
-            )
-    except urllib.error.URLError as exc:
-        if not is_certificate_verify_failure(exc):
-            raise
-        return fetch_url_with_curl(
-            url,
-            timeout=timeout,
-            response_metadata=response_metadata,
-        )
-
-
-def is_certificate_verify_failure(exc: urllib.error.URLError) -> bool:
-    reason = getattr(exc, "reason", None)
-    return isinstance(reason, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in str(exc)
-
-
-def fetch_url_with_curl(
-    url: str,
-    timeout: float = 25.0,
-    *,
-    response_metadata: dict[str, str] | None = None,
-) -> bytes:
-    completed = subprocess.run(
-        [
-            "curl",
-            "--fail",
-            "--location",
-            "--silent",
-            "--show-error",
-            "--max-time",
-            str(max(1, int(timeout))),
-            "--dump-header",
-            "-",
-            url,
-        ],
-        capture_output=True,
-        check=False,
-    )
-    if completed.returncode:
-        message = completed.stderr.decode("utf-8", errors="replace").strip()
-        raise urllib.error.URLError(message or f"curl failed with exit {completed.returncode}")
-    html_bytes, content_type, content_encoding = split_curl_headers(completed.stdout)
-    record_http_content_type(response_metadata, content_type)
-    record_http_content_encoding(response_metadata, content_encoding)
-    return decompress_http_body(
-        html_bytes,
-        content_encoding=content_encoding,
-    )
-
-
-def record_http_content_type(
-    response_metadata: dict[str, str] | None,
-    content_type: str,
-) -> None:
-    if response_metadata is None:
-        return
-    clean_content_type = str(content_type or "").strip()
-    if clean_content_type:
-        response_metadata["content_type"] = clean_content_type
-    match = re.search(
-        r"(?:^|;)\s*charset\s*=\s*[\"']?([a-zA-Z0-9._:-]+)",
-        clean_content_type,
-        flags=re.I,
-    )
-    if match:
-        response_metadata["charset"] = match.group(1).strip()
-
-
-def record_http_content_encoding(
-    response_metadata: dict[str, str] | None,
-    content_encoding: str,
-) -> None:
-    if response_metadata is None:
-        return
-    clean_content_encoding = str(content_encoding or "").strip()
-    if clean_content_encoding:
-        response_metadata["content_encoding"] = clean_content_encoding
-
-
-def split_curl_headers(payload: bytes) -> tuple[bytes, str, str]:
-    body = payload
-    content_type = ""
-    content_encoding = ""
-    while body.startswith(b"HTTP/"):
-        separator = re.search(br"\r?\n\r?\n", body)
-        if separator is None:
-            break
-        header_block = body[: separator.start()]
-        body = body[separator.end() :]
-        block_content_type = ""
-        block_content_encoding = ""
-        for line in header_block.splitlines()[1:]:
-            name, separator_byte, value = line.partition(b":")
-            if not separator_byte:
-                continue
-            normalized_name = name.strip().lower()
-            decoded_value = value.decode("latin-1", errors="replace").strip()
-            if normalized_name == b"content-type":
-                block_content_type = decoded_value
-            elif normalized_name == b"content-encoding":
-                block_content_encoding = decoded_value
-        content_type = block_content_type
-        content_encoding = block_content_encoding
-    return body, content_type, content_encoding
 
 
 def decompress_http_body(

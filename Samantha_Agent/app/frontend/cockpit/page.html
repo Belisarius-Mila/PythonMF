@@ -926,19 +926,23 @@
               <input id="libraryArchiveTagsInput" type="text" placeholder="např. zdraví, studie">
               <span class="library-field-hint">Více tagů odděluj čárkou.</span>
             </label>
-            <button class="secondary library-field-button" id="libraryVisitArticleBtn" type="button">Otevřít web ↗</button>
+            <button class="primary library-field-button" id="libraryArchiveBtn" type="button">Načíst v Safari</button>
           </div>
+          <div id="libraryArchiveStatus" class="status-line" role="status">Vlož adresu a stiskni Enter. Čtečka na Macu připraví náhled před uložením.</div>
           <section class="library-import" aria-label="Čtečka Safari">
-            <h4>Čtečka Safari</h4>
-            <p>V Safari vyber Zobrazit čtečku a vlož sem celý článek včetně nadpisu. Můžeš také vybrat soubor z nabídky Soubor → Uložit jako → Webový archiv. Z něj doplním adresu i dostupné fotografie.</p>
-            <label class="library-field">Obsah Čtečky
-              <textarea rows="4" id="libraryReaderPaste" placeholder="Vlož text článku ze Safari…"></textarea>
-            </label>
-            <label class="library-field">Webový archiv ze Safari (do 7 MiB)
-              <input type="file" id="libraryReaderFile" accept=".webarchive,application/x-webarchive">
-              <span class="library-field-hint">Když vložíš i text, archiv poslouží jen pro adresu a obrázky. Pro samotný archiv vyprázdni pole s textem.</span>
-            </label>
-            <button class="primary" type="button" id="libraryReaderPreviewBtn">Připravit náhled</button>
+            <details id="libraryReaderManual">
+              <summary>Vložit obsah Čtečky nebo webový archiv ručně</summary>
+              <p>V Safari vyber Zobrazit čtečku a vlož sem celý článek včetně nadpisu. Můžeš také vybrat soubor z nabídky Soubor → Uložit jako → Webový archiv. Z něj doplním adresu i dostupné fotografie.</p>
+              <button class="secondary" id="libraryVisitArticleBtn" type="button">Otevřít web ↗</button>
+              <label class="library-field">Obsah Čtečky
+                <textarea rows="4" id="libraryReaderPaste" placeholder="Vlož text článku ze Safari…"></textarea>
+              </label>
+              <label class="library-field">Webový archiv ze Safari (do 7 MiB)
+                <input type="file" id="libraryReaderFile" accept=".webarchive,application/x-webarchive">
+                <span class="library-field-hint">Když vložíš i text, archiv poslouží jen pro adresu a obrázky. Pro samotný archiv vyprázdni pole s textem.</span>
+              </label>
+              <button class="secondary" type="button" id="libraryReaderPreviewBtn">Připravit náhled z vloženého obsahu</button>
+            </details>
             <section id="libraryReaderPreview" hidden>
               <label class="library-field">Název článku
                 <input id="libraryReaderNewTitle" type="text" maxlength="500">
@@ -948,17 +952,11 @@
               <button class="primary" id="libraryReaderSaveBtn" type="button">Uložit článek do Knihovny</button>
             </section>
           </section>
-          <details id="libraryLegacyImport">
-            <summary>Původní import z URL</summary>
-            <p>Stáhne běžnou stránku bez použití Čtečky. Použij jen pro weby, které přímé načtení dovolují.</p>
-            <button class="secondary" id="libraryArchiveBtn" type="button">Uložit URL</button>
-          </details>
           <label class="library-field">
             <span class="library-field-label">Fotografie k příspěvku (volitelné)</span>
             <input id="libraryArchivePhotosInput" type="file" accept="image/*" multiple>
             <span class="library-field-hint">Připraví se na pozadí do 0,3 MiB. Připojí se až po uložení příspěvku.</span>
           </label>
-          <div id="libraryArchiveStatus" class="status-line" role="status">Vlož adresu článku a vyber kategorii.</div>
         </div>
         <div id="libraryTextPanel" class="library-add-panel hidden">
           <h3 class="library-add-title">Přidat vlastní text</h3>

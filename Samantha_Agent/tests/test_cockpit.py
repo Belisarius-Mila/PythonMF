@@ -593,11 +593,14 @@ class CockpitTests(unittest.TestCase):
         self.assertFalse(any(path.startswith("/api/appserver-remote") for path in registered_paths))
 
     def test_library_archive_url_action_passes_url_category_and_tags(self) -> None:
-        with patch("app.cockpit.archive_url") as archive_mock:
+        with patch("app.cockpit.library_reader.save") as archive_mock:
             archive_mock.return_value = {"ok": True, "item": {"id": "article-1"}}
 
             result = library_archive_url_action(
                 {
+                    "reader": "save",
+                    "markup": "sanitized snapshot",
+                    "title": "Článek",
                     "url": "https://example.test/clanek",
                     "category": "recipes",
                     "tags": "kolac, rychle",
@@ -606,9 +609,7 @@ class CockpitTests(unittest.TestCase):
 
         self.assertTrue(result["ok"])
         archive_mock.assert_called_once_with(
-            url="https://example.test/clanek",
-            category="recipes",
-            tags=["kolac", "rychle"],
+            "https://example.test/clanek", "sanitized snapshot", "Článek", "recipes", ["kolac", "rychle"],
         )
 
     def test_library_archive_text_action_passes_manual_text_metadata(self) -> None:

@@ -75,7 +75,6 @@
     const libraryArchiveUrlInput = document.getElementById("libraryArchiveUrlInput");
     const libraryArchiveCategory = document.getElementById("libraryArchiveCategory");
     const libraryArchiveTagsInput = document.getElementById("libraryArchiveTagsInput");
-    const libraryArchiveBtn = document.getElementById("libraryArchiveBtn");
     const libraryArchiveStatus = document.getElementById("libraryArchiveStatus");
     const libraryTextTitleInput = document.getElementById("libraryTextTitleInput");
     const libraryTextCategory = document.getElementById("libraryTextCategory");
@@ -4481,8 +4480,8 @@ Soubor nebude trvale smazán.`);
       }
     }
 
-    async function archiveLibraryUrl(reader = {}) {
-      if (libraryReaderMode.busy()) return;
+    async function archiveLibraryUrl(reader) {
+      if (libraryReaderMode.busy() || reader?.reader !== "save") return;
       const url = libraryArchiveUrlInput.value.trim();
       if (!url) {
         libraryArchiveStatus.textContent = "Vlož URL článku.";
@@ -7066,7 +7065,6 @@ ${item.context || ""}`);
     document.addEventListener("library-inventory-opening", () => setLibraryAddMode(""));
     document.addEventListener("library-inventory-saved", () => { if (currentLibraryCategory === "books") loadLibraryCategory("books"); });
     document.addEventListener("library-inventory-open", event => { if (event.detail && event.detail.id) loadLibraryItem(event.detail.id, true); });
-    libraryArchiveBtn.addEventListener("click", () => archiveLibraryUrl());
     libraryTextSaveBtn.addEventListener("click", saveLibraryText);
     libraryBookCoverInput.addEventListener("change", previewSelectedLibraryBookCover);
     libraryBookCoverDraftBtn.addEventListener("click", recognizeLibraryBookCover);

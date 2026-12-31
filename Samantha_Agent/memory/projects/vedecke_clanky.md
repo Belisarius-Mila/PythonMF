@@ -1,5 +1,19 @@
 # Znalostní databáze / Knihovna článků
 
+### 2026-12-31 12:17 CET — Načtení článku z adresy přes Čtečku Safari
+
+Na Macu je podepsaná a přidaná Zkratka Knihovna – Čtečka Safari.
+Zdrojový postup i podepsaný soubor jsou v Shortcuts Playground mimo Git.
+Knihovna vyžádá z jediné zadané veřejné HTTPS adresy náhled, který
+projde stejnou kontrolou jako ručně vložený článek. V Cockpitu se ukládá
+až po potvrzení. Přímý import přes urllib a curl je odebrán i pro CLI,
+volba místního souboru zůstává. Zpracování pro ScienceNews beze změny.
+
+Ověřený příklad v izolované Knihovně zachoval celý text a odkazy, vlastní
+nadpis lze opravit. Čtečka předala u čtyř fotografií jen adresy a popisy.
+Mac si vyžádal potvrzení. Neúspěšné načtení se samo neopakuje.
+Před provozem zbývá samostatné vydání a zkouška z iPhonu.
+
 ### 2026-12-31 11:05 CET — Články ze Safari a čtení na celé stránce
 
 Knihovna připraví ze schránky Čtečky Safari nebo souboru Webový archiv

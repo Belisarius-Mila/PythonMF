@@ -2085,6 +2085,14 @@ CAPABILITIES: tuple[CapabilityRecord, ...] = (
         notes="Preview only; apply_zmenseni_obrazku remains the confirmed overwrite step with backups.",
     ),
     CapabilityRecord(
+        capability_id="library_safari_preview", label="Načíst článek z veřejné URL přes Čtečku Safari",
+        risk=RiskLevel.READ_ONLY, reads=("one explicitly submitted public HTTPS article via macOS Shortcuts",),
+        writes=(), tool="app.library_safari.preview", requires_confirmation=True,
+        confirmation_policy=ConfirmationPolicy.SUMMARY_BEFORE_ACTION, audit=AuditPolicy.REDACTED,
+        voice_allowed=VoicePolicy.BLOCKED, mobile_allowed=MobilePolicy.ALLOWED,
+        notes="Explicit URL and preview action. No archive writes, raw content logging or automatic retries.",
+    ),
+    CapabilityRecord(
         capability_id="library_reader_preview", label="Připravit náhled z Čtečky Safari",
         risk=RiskLevel.READ_ONLY, reads=("user-provided article or Safari archive in memory",), writes=(),
         tool="app.library_reader.prepare", requires_confirmation=False, audit=AuditPolicy.REDACTED,
