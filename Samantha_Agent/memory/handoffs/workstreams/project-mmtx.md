@@ -1,6 +1,16 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 ## Aktuální stav
 
+- 31. 12. 2026 — Na žádost o webový odkaz připravený samostatný
+  rozcestník `docs/studentky/` pro Matýsek MMTX, Colors and Numbers
+  a Vocabulary EN. Původní weby zůstávají beze změny. Tři křestní jména
+  doplňuje v prohlížeči fragment odkazu. Bez něj se zobrazí jen nadpis.
+  Kdo obdrží celý odkaz, uvidí i oslovení. Do repozitáře patří jen obecná
+  stránka. Místní HTTP test ověřil šest rozměrů, tři cíle, chybné vstupy
+  a absenci oslovení v síťových požadavcích. Veřejné vydání ověřit podle
+  účtenky Pages pro tento commit a živou cestou `/PythonMF/studentky/`.
+  Fyzické ověření v Safari na iPhonu zbývá.
+
 - 2026-11-15: Místně připraven samostatný rozcestník Matýsek angličtina se třemi velkými dlaždicemi MMTX / Colors and Numbers / Vocabulary EN a přenosným HTML v Downloads. HTTP15/15 PASS; GUI/PC přejímka a nové Pages p+n otevřené. Podrobnosti v závěrečném záznamu níže.
 
 - 2026-11-11 20:46 CET: Přátelé1–4 s jednotným ovládáním jsou na Pages2106bead nezávisle potvrzené: workflow43090037585 success, deployment7719962425 success, veřejné HTML/JS/CSS/player4/4 HTTP200 a byte/SHA exact (168015 B). Terra jobae8ee174 potvrdil push a plnou bránu3487 PASS /639,7 s, ale předčasně skončil attention s deployment_state=uncertain; účtenka zůstává nezměněná. Žádná další publikace, pouze čtecí dokončení již spuštěného workflow. Main/origin čisté/aligned, 0 pending, oba profily aligned. Data závěrečný receipt je místní; hlasová a iPhone přejímka otevřená.
