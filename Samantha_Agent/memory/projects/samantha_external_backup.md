@@ -1,5 +1,22 @@
 # Samantha external backup
 
+## 2026-12-28 19:10 CET — Recovery záloha Samantha SDK ověřena
+
+Snímek `20261228_181132` vznikl v šifrovaném obrazu
+SamanthaSecureBackup na disku Falta. Profil recovery zahrnul PythonMF
+a vybraná data Codexu. Živý archiv Camina byl mimo rozsah.
+Prošlo 294 894 souborových položek, z toho 5 012 nových kopií,
+289 673 pevných odkazů a 209 symbolických odkazů. Přeskočeno 0.
+Nově bylo zkopírováno 1 206 081 684 B. Běh trval 59 min 1 s.
+
+Předchozí snímek 20261215_135802 neměl index. Nový index má
+18 859 840 B a jeho SHA-256 odpovídá manifestu. Následující přírůstek
+s hotovým indexem dosud nebyl měřen. Obnova šesti souborů do dočasné
+složky prošla kontrolou SHA-256. Manifest, průvodce obnovou a nová
+provozní evidence zálohy jsou přítomné. Přihlašovací soubor Codexu
+a nouzový autosave byly vynechány. Soukromá účtenka je v
+`data/private/samantha_recovery_20261228/verification.json`.
+
 ## 2026-12-15 17:51 CET — Dvě ověřené zálohy po úklidu na Faltě
 
 Míla zvolil dvě poslední dokončené zálohy a přesnou globální větou
