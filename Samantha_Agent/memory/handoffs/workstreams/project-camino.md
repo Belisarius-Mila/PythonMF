@@ -7,14 +7,14 @@ Pracovni proud: project-camino
 Typ: Project
 Priorita: 1
 Stav: ceka na retest
-Pripomenout pri startu: ano
-Datum: 2026-12-30 20:13 CET
+Pripomenout pri startu: ne
+Datum: 2027-01-01 10:33 CET
 ```
 
 **Co se resilo:**
-Po obnovení předání z 09:48 Míla zadal samostatný místní vývoj obou celků.
-Výchozí 8cffb48e je předkem lokálního main 7fe5eddf. Čtyři další commity
-Camino nezměnily. Prosincové pozastavení provozu a živého archivu platí dál.
+Míla 1. 1. odložil webové Camino kvůli novému tématu. Pokračovat na jeho
+pokyn od zkoušky na iPhonu. Plán z 30. 12. a výsledky obou celků jsou níže.
+Živý archiv zůstává mimo zkoušku.
 
 **Co je hotove:**
 Mobilní záznamník, místní fronta, export a obnova dne. Druhý celek přenáší
@@ -43,25 +43,37 @@ Při večerním pokusu na iPhonu správná adresa ohlásila `ERR_FAILED`.
 Běh 02 skončil ve 13:45 ve fázi active. Příčina nedoložena. Před obnovou
 ověřen původní stav sítě, ukončený proces a prázdná laboratoř bez zapisovatele.
 Ve 20:13 ověřen nový prázdný běh `iphone-20261230-03` na stejné adrese,
-nejdéle do původních 12:29 CET 31. 12. Platí jen kód z nově otevřené karty.
+nejdéle do původních 12:29 CET 31. 12. Kód platil jen pro tento běh.
 Cockpit i záznamník z Macu HTTPS 200. Původní služby a ostatní trasy zachované.
 
+Také běh 03 skončil předčasně, 30. 12. ve 20:32 CET. Dne 1. 1. potvrdil
+`camino.recorder.trial.status("iphone-20261230-03")` stav `failed` ve fázi
+`active` s hlášením `Serve stopped`. Původní trasy jsou obnovené
+(`baseline=true`), `loopback`, `route_verified` a `card_ready` jsou `false`.
+Příčina ukončení Serve není doložena. Starý QR a kód už nepoužívat.
+
 **Co neni hotove:**
-Odkaz „Zaznamenávat cestu“ je skrytý. Kontroly URL pro port 8445 jsou
-jen v místním zdroji. Pro tuto zkoušku použít přímo QR na Macu.
+Čtyři potvrzené kontroly Cockpitu nepokrývají záznam ani příjem dne.
 Záznamník a přenos na iPhonu, úložiště, kamera, mikrofon, sdílení do Fotek,
 vzdálená síť a Janin přístroj zatím čekají na ověření.
 Živá střižna nečte zkušební data. O přechodu zapisovatele nebylo rozhodnuto.
 
 **Dalsi krok:**
-Ověřit `camino.recorder.trial.status("iphone-20261230-03")`. Během platnosti
-zkusit na iPhonu [záznam a přenos](../../../camino/docs/WEB_RECORDER_IPHONE.md).
-Po ukončení ověřit návrat k výchozím trasám podle [návodu](../../../camino/recorder/README.md).
-Při nejistotě číst původní stav. Neopakovat aktivaci ani zakládání archivu naslepo.
+Po Mílově návratu nejprve prověřit, proč dočasné soukromé připojení dvakrát
+skončilo před limitem. Porovnat časy obou výpadků s dostupnými provozními
+záznamy a zkontrolovat případná data v oddělené laboratoři. Staré běhy
+neobnovovat. Prosincové povolení dočasné trasy vypršelo.
 
 **Navrhovane dalsi kroky:**
-1. Při chybě zopakovat jen dotčený krok, zachovat původní ID dávky.
-2. Teprve podle výsledku řešit případné převzetí zápisu, frontu, zálohu a návrat.
+1. Po novém souhlasu připravit [izolovanou zkoušku](../../../camino/recorder/README.md).
+   Před předáním QR ověřit stabilitu připojení, platnou kartu a dostupnost Cockpitu.
+2. S Mílou udělat [jednu zkoušku na iPhonu](../../../camino/docs/WEB_RECORDER_IPHONE.md).
+   Bez sítě pořídit fotky, video, hlas a text. Znovu otevřít den, vyzkoušet
+   export a obnovu. Na odemčeném telefonu ručně odeslat den na Mac, přerušit
+   přenos a pokračovat se stejným ID dávky.
+3. Na Macu ověřit úplnost bez duplicit, pořadí a vazby. Oddělit příjem od
+   zálohy i uzavření dne pro film. Po zkoušce ověřit původní síťové trasy.
+4. Teprve podle výsledku rozhodnout o případném převzetí zápisu, frontě a návratu.
 
 **Zmenene nebo relevantni soubory:**
 `camino/recorder/`, `WEB_RECORDER_IPHONE.md`, podmíněný odkaz v Cockpitu,

@@ -1,9 +1,16 @@
 # Camino
 
-Aktualizováno: 2026-12-30 20:13 CET — obnovené soukromé připojení pro zkoušku na iPhonu
+Aktualizováno: 2027-01-01 10:33 CET — zkouška přerušena, pokračování na Mílův pokyn
 Pracovní proud: `project-camino` · typ Project · režim paused · priorita 1.
 
 ## Aktuální stav
+
+- 1. 1. 2027 — Běh 03 skončil 30. 12. ve 20:32 CET (`Serve stopped`).
+  Původní trasy ověřeny, starý QR už nepoužívat. Po návratu prověřit oba
+  předčasné výpadky. Po novém souhlasu ověřit stabilní izolované připojení
+  a s Mílou vyzkoušet celý den na iPhonu včetně obnovy a přenosu na Mac.
+  Viz [předání](../handoffs/workstreams/project-camino.md). Živý archiv
+  a fronta nativní aplikace zůstávají mimo zkoušku.
 
 - 30. 12. 2026 20:13 CET — První fyzické načtení QR narazilo na výpadek
   běhu 02 ve 13:45. Po ověření původních tras a prázdné laboratoře běží

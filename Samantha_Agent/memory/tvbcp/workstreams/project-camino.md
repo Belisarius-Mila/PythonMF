@@ -1,11 +1,10 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 ## Aktuální stav
 
-- 30. 12. 2026 — [Webové Camino](../../handoffs/workstreams/project-camino.md)
-  lokálně propojené od záznamu přes export až po ověření na zkušebním Macu.
-  Po vydání Cockpitu Míla potvrdil čtyři kontroly na iPhonu. Záznamník
-  a přenos mají po výpadku samostatnou dočasnou adresu znovu ověřenou z Macu.
-  Na iPhonu zbývá opakovat načtení pro běh `iphone-20261230-03` do 31. 12. 12:29 CET.
+- 1. 1. 2027 — [Webové Camino](../../handoffs/workstreams/project-camino.md)
+  čeká na Mílův návrat. Oba celky prošly místní zkouškou. Soukromé připojení
+  dvakrát předčasně skončilo, původní trasy jsou zpět. Před jedinou společnou
+  zkouškou záznamu a přenosu na iPhonu prověřit výpadky. Starý QR už neplatí.
 
 - 2026-11-04 20:20 CET: Lokální testová oprava Terry odstraňuje závislost
   čistého stdin kontraktu na FFmpeg a doplňuje samostatný Orus kontrakt
@@ -5563,3 +5562,25 @@ Při přenosu použít kód z nové karty. Po ukončení ověřit návrat k pův
 14 testů záznamníku prošlo. Z Macu ověřena stejná adresa v QR, záznamník
 i Cockpit HTTPS 200, bez kódu identita 401, čtenář a živé API na 8445 vracejí
 404. Původní proces Cockpitu i jeho trasy zachované. Funnel vypnutý.
+
+### 2027-01-01 10:33 CET — Předání po ukončení zkoušky
+
+**Hotovo**
+Oba celky jsou připravené pro společnou zkoušku. Čtyři kontroly Cockpitu
+na iPhonu prošly. Záznam dne na telefonu a jeho přenos zatím čekají.
+
+**Rozhodnutí**
+Míla odložil Camino kvůli novému tématu. Pokračovat na jeho pokyn.
+
+**Další krok**
+Prověřit předčasné ukončení soukromého připojení u běhů 02 a 03.
+
+**Navrhované další kroky**
+Po novém souhlasu ověřit stabilitu oddělené zkoušky. Na iPhonu projít
+offline záznam, obnovu dne a ručně zahájený přenos s přerušením.
+Na Macu ověřit úplnost a vazby bez zásahu do živého archivu.
+
+**Technický důkaz**
+Běh `iphone-20261230-03` skončil 30. 12. ve 20:32 CET ve fázi `active`
+s hlášením `Serve stopped`. Čtecí kontrola 1. 1. potvrdila `baseline=true`,
+`loopback=false` a `card_ready=false`. Příčina výpadku zatím není známá.
