@@ -1,3 +1,5 @@
+- 1. 1. 2027 — Genealogie, nový rod a postup ověřování příbuzenství. `technical/genealogie.md`, `LESSONS_LEARNED.md` (LL-166). Skutečná rodinná data zůstávají mimo Git.
+- 1. 1. 2027 — Rodinná historie v Cockpitu. Vydání 5b13dcd8 a shoda místního dokumentu se službou ověřeny. `handoffs/workstreams/project-cockpit.md`, `tvbcp/workstreams/project-cockpit.md`.
 - 27. 12. 2026 — Vývojové prostředí s agentem vývojářem a nezávislým kontrolorem je odložené. Návrh `Samantha_navrh_vyvojoveho_prostredi_2026-12-27.txt` je ve Stažených. K tématu se vrátit na pokyn Míly. Pokud se otevře znovu, začít čtecím pilotem nad čtyřmi existujícími změnami a porovnat zachycené vady s časem navíc a čerpáním modelové kvóty. Pilot zatím neproběhl.
 - 27. 12. 2026 — Zdravotní poradce ve Zdraví pro dva profily. Kontrola vybraných výňatků, domácí lékárna, příbalové informace SÚKL a místní nasměrování při akutních potížích. `projects/samantha_health.md`.
 - 27. 12. 2026 — Knihovník přímo v Knihovně nad knihami i články, Zdraví navrhuje a upravuje názvy z přepisu. Živé místní ověření. `technical/shared_chat.md`, `projects/samantha_health.md`, `handoffs/workstreams/project-cockpit.md`.

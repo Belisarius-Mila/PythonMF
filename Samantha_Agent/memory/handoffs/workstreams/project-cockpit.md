@@ -1,5 +1,28 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2027-01-01 10:32 CET — Rodinná historie po vydání
+
+Nazev: Rodinná historie v Cockpitu
+Priorita: 1
+Stav: hotovo
+Pripomenout pri startu: ne
+Datum: 2027-01-01 10:32 CET
+
+- Co se resilo: Soukromý rozcestník vedle Zdraví a otevření místního HTML.
+- Co je hotove: P+n 31. 12. 2026 dokončeno. Oba commity b1d88972 a 5b13dcd8 jsou vydané.
+  Účtenka 17ae5c925be17596526edd6bf562cbdc potvrzuje push, nasazení, 1 128 testů,
+  pět provozních kontrol a zachované chráněné služby. Nahrazuje první neúspěšný pokus.
+  Dne 1. 1. odpovídal otisk služby účtence. HTML z Cockpitu, Dokumentů i archivu bylo totožné.
+- Co neni hotove: Fyzická zkouška na iPhonu nebyla potvrzena. Další tři větve čekají na podklady.
+- Dalsi krok: Dokončené vydání neopakovat. Při další práci vycházet z aktuálních místních podkladů.
+- Navrhovane dalsi kroky: Podle Mílova zadání doplnit další rod nebo ověřit čtení na iPhonu.
+- Zmenene nebo relevantni soubory: cockpit_family_history.py, family_history.html, page.html,
+  harvest.webp a soukromý katalog popsaný níže. Přidání samostatného HTML a přiřazení v katalogu
+  se projeví při dalším načtení.
+- Bezpecnost / neukladat: Rodinná jména, HTML, snímky a místní katalog ponechat mimo Git.
+  Číst může každý, kdo má přístup do Cockpitu.
+
+
 ## 2026-12-31 21:35 CET — Rodinná historie
 
 Vedle Zdraví je místní rozcestník se čtyřmi rody a ilustrací žní.

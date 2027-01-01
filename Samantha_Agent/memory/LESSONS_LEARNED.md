@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-166 — Genealogie a rozlišení jmenovců v matrikách
+
+- **Problém.** Shoda jména, obce a roku může přiřadit nesprávný křest. Rejstřík může vynechat dítě i pozdější opravu zápisu.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 31122026
+- **Řešení.** Od známé osoby postupovat po jednotlivých vazbách. Porovnat snímky matrik se sčítáním, rodiče, rodná příjmení, partnera, dům a přesná data. Uchovat rozpory, sourozence, povolání s rokem a odkaz na řádek. Plná čára vyžaduje doloženou vazbu, přerušovaná značí pravděpodobnost. Samotné jmenovce nespojovat. [Postup pro nový rod a vzor deníku](technical/genealogie.md).
+- **Ověření.** Dva jmenovce rozlišil přesný den ve sčítání a rodné jméno matky v zápisech další generace. Porovnání narozených se zemřelými doplnilo mladšího sourozence chybějícího v prvním přehledu.
+
 ### LL-165 — Předání článku z macOS Zkratek do Knihovny
 
 - **Problém.** Při zadání výstupního souboru a typu skončil první pokus bez souboru i po zobrazení výsledku v macOS.

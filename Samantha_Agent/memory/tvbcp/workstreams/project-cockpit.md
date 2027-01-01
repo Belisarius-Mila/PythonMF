@@ -1,5 +1,11 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2027-01-01 10:32 CET — Stav Rodinné historie
+
+Vydáno v 5b13dcd8. Rozcestník i soubor ověřeny v běžící službě. Fyzický iPhone zbývá.
+Podrobnosti v závěrečném záznamu tohoto dokumentu.
+
+
 ## 2026-12-31 21:35 CET — Rodinná historie
 
 Vedle Zdraví je místní rozcestník se čtyřmi rody a ilustrací žní.
@@ -4876,3 +4882,23 @@ Další tři soubory přiřadit, až budou k dispozici.
 Tři cílené HTTP testy prošly. Edge na 320, 390, 768 a 1366 px ověřil
 rozložení. Ověřen odkaz z nabídky, shodné bajty HTML, izolovaný původ,
 vyhledávání, navigace na kartu, vložený snímek a návrat do Cockpitu.
+
+## 2027-01-01 10:32 CET — Ověřené vydání Rodinné historie
+
+**Hotovo**
+Rozcestník je v běžícím Cockpitu. První tlačítko načítá místní dokument.
+
+**Rozhodnutí**
+Míla zadal vydat všechny čekající změny. Vydání zahrnulo dva commity.
+Soukromý obsah zůstal mimo Git.
+
+**Další krok**
+Vydání je uzavřené. Při návratu neopakovat původní p+n.
+
+**Navrhované další kroky**
+Zkouška na skutečném iPhonu a doplnění tří rodů, až budou podklady.
+
+**Technický důkaz**
+Účtenka 17ae5c925be17596526edd6bf562cbdc, 5b13dcd8, push a nasazení potvrzeny.
+1 128 testů a pět provozních kontrol. Při ověření 1. 1. 2027 odpověděly nabídka
+i první dokument HTTP 200. Obsah dokumentu se shoduje s místní a archivní kopií.
