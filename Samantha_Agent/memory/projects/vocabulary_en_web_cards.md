@@ -2166,3 +2166,25 @@ Zesílené české robotické hlášky z místního eSpeak NG zazní až po doč
 druhé karty, bez čekání v herní logice. Při odchodu se čekající zvuk ruší.
 Důkaz vydání je v soukromé účtence `vocabulary_memory_robot_20261228`.
 Samostatný poslech na uživatelově zařízení zůstává k ověření.
+
+## 2027-01-01 11:26 CET — Zvířátka ve Vocabulary EN
+
+Samostatný český režim bez skóre, časového limitu a mikrofonu používá
+obrázky a českou výslovnost ze stávajících karet. Řazení od známých
+zvířat po méně obvyklé je v `vocabulary-en-animals.json`. Obsahuje 40
+konkrétních karet z aktivního tématu `topic-06`. Obecné názvy „zvíře“
+a „malá zvířátka“ zůstávají v běžné galerii. Režim má vlastní výběr
+nezávislý na filtrech a profilech A–D.
+
+Při doplnění karty ověřit UID a český název. V `animal-sounds` patří
+k UID otázka `-ask.mp3` (Vlasta) a skutečná nahrávka `-call.mp3`.
+Zvuk zvířete negenerovat. Zkontrolovat druh, poslechnout vybraný úsek
+a uložit zdroj, autora, licenci, začátek a délku. Odkazy v přehledu
+zdrojů slouží k doložení původu. Přehrávač načítá pouze místní soubory.
+Web Audio plánuje dvakrát název, otázku, dvě sekundy ticha a hlas zvířete.
+Změna karty, skupiny, zastavení, skrytí stránky i odchod ruší starou
+sekvenci včetně opožděného načtení.
+
+Lokálně prošlo 136 testů Node včetně návratu k filtrům a opakování po
+chybě. Všech 120 zvuků se dekóduje. Fyzický poslech na iPhonu a veřejné
+vydání zůstávají samostatné kroky.

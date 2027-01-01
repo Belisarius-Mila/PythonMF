@@ -13,11 +13,12 @@ const sentencePictureManifest=JSON.parse(fs.readFileSync(path.join(root,"data/vo
 const sentenceAudio={kind:"sentences",items:Object.fromEntries(vocabulary.items.map(i=>[i.uid,{uid:i.uid,sourceEn:i.en,sourceCz:i.cz,sourceSentenceEn:i.sentenceEn,sourceSentenceCz:i.sentenceCz,en:`assets/sentence-en/${i.uid}.mp3`,cz:`assets/sentence-cz/${i.uid}.mp3`}]))};
 const html=fs.readFileSync(path.join(root,"vocabulary-en/index.html"),"utf8");
 const source=fs.readFileSync(path.join(root,"vocabulary-en/gallery.js"),"utf8");
+const animalData=JSON.parse(fs.readFileSync(path.join(root,"data/vocabulary-en-animals.json"),"utf8"));
 class Element {
   constructor(tag="div",doc){this.tagName=tag;this.doc=doc;this.children=[];this.dataset={};this.listeners={};this.attributes={};this.className="";this.hidden=false;this.value="";this._text="";
     this.classList={toggle:(name,on)=>{const parts=new Set(this.className.split(/\s+/).filter(Boolean));const add=on===undefined ? !parts.has(name) : on;add ? parts.add(name) : parts.delete(name);this.className=[...parts].join(" ");},add:name=>this.classList.toggle(name,true),remove:name=>this.classList.toggle(name,false),contains:name=>this.className.split(/\s+/).includes(name)};}
   set textContent(value){this._text=String(value);this.children=[];} get textContent(){return this._text+this.children.map(child=>child.textContent).join("");}
-  append(...nodes){for(const node of nodes){if(node.tagName==="fragment"){this.append(...node.children);continue;}if(node.parentNode)node.remove();this.children.push(node);node.parentNode=this;}}
+  append(...nodes){for(let node of nodes){if(typeof node==="string"){const text=new Element("#text",this.doc);text.textContent=node;node=text;}if(node.tagName==="fragment"){this.append(...node.children);continue;}if(node.parentNode)node.remove();this.children.push(node);node.parentNode=this;}}
   replaceChildren(...nodes){for(const child of this.children)child.parentNode=null;this.children=[];this._text="";this.append(...nodes);}
   remove(){if(this.parentNode)this.parentNode.children=this.parentNode.children.filter(child=>child!==this);this.parentNode=null;}
   addEventListener(name,handler){(this.listeners[name]??=[]).push(handler);} removeEventListener(name,handler){this.listeners[name]=(this.listeners[name]||[]).filter(fn=>fn!==handler);}
@@ -57,13 +58,13 @@ async function app({items=vocabulary.items,url="https://example.test/PythonMF/vo
     play(){this.played=true;this.paused=false;this.ended=false;this.playCount++;return Promise.resolve();}
   }
   const data={...vocabulary,items};
-  const ctx=vm.createContext({document:doc,window:win,URL,URLSearchParams,TextEncoder,Audio:AudioFixture,console,fetch:async url=>{if(url.includes("sentence-pictures.json")){if(pictureManifest===null)throw Error("pictures unavailable");return {ok:true,json:async()=>pictureDeferred?await pictureDeferred:pictureManifest};}if(url.includes("-quiz.json")){if(failQuiz)throw Error("quiz unavailable");return {ok:true,json:async()=>quizManifest};}if(slowAudio && url.includes("audio"))return new Promise(()=>{});if(failData && !url.includes("audio"))throw Error("offline");const selected=url.includes("sentence-audio")?sentenceManifest:manifest;if(selected===null && url.includes("audio"))throw Error("audio unavailable");return {ok:true,json:async()=>url.includes("audio")?selected:data};}});
+  const ctx=vm.createContext({document:doc,window:win,URL,URLSearchParams,TextEncoder,Audio:AudioFixture,console,fetch:async url=>{if(url.includes("-animals.json"))return {ok:true,json:async()=>animalData};if(url.includes("sentence-pictures.json")){if(pictureManifest===null)throw Error("pictures unavailable");return {ok:true,json:async()=>pictureDeferred?await pictureDeferred:pictureManifest};}if(url.includes("-quiz.json")){if(failQuiz)throw Error("quiz unavailable");return {ok:true,json:async()=>quizManifest};}if(slowAudio && url.includes("audio"))return new Promise(()=>{});if(failData && !url.includes("audio"))throw Error("offline");const selected=url.includes("sentence-audio")?sentenceManifest:manifest;if(selected===null && url.includes("audio"))throw Error("audio unavailable");return {ok:true,json:async()=>url.includes("audio")?selected:data};}});
   vm.runInContext(fs.readFileSync(path.join(root,"vocabulary-en/model.js"),"utf8"),ctx);
   if(memoryEffects){
     win.Audio=AudioFixture;
     vm.runInContext(fs.readFileSync(path.join(root,'vocabulary-en/memory-sounds.js'),'utf8'),ctx);
   }
-  for(const name of ['learners.js','learner-ui.js','quiz.js','memory.js'])vm.runInContext(fs.readFileSync(path.join(root,'vocabulary-en',name),'utf8'),ctx);
+  for(const name of ['learners.js','learner-ui.js','quiz.js','memory.js','animals.js'])vm.runInContext(fs.readFileSync(path.join(root,'vocabulary-en',name),'utf8'),ctx);
   vm.runInContext(source.replace('void init();','globalThis.ready=init();')+'\nglobalThis.api={state,context,buildSelection,orderedSelection,openStudy,moveStudy,newRandomRound,returnToGallery,renderGallery,selectionChanged,applyRoute,speakPrompt,speakAnswer,stopAudioPlayback,setPracticeMode};',ctx);
   await ctx.ready;
   return {...ctx.api,doc,win,emit,advance,players,session,local,historyEntries,element:id=>doc.getElementById(id),directions:doc.querySelectorAll("[data-direction]"),labels:doc.querySelectorAll("[data-label]"),practices:doc.querySelectorAll("[data-practice]"),galleryModes:doc.querySelectorAll("[data-gallery-mode]")};
@@ -1167,4 +1168,101 @@ test('memory finished collection replays Czech then English without changing the
  const button=v.element('memoryCollections').querySelector('button'),item=vocabulary.items.find(i=>button.textContent===`${i.en} · ${i.cz}`),saved=checkpoint(v);
  button.click();const player=activePlayer(v);assert.equal(player.url,wordUrl(v,item,'cz'));player.ended=true;player.handlers.ended();await sleep(0);assert.equal(player.url,wordUrl(v,item,'en'));
  player.ended=true;player.handlers.ended();await sleep(0);assert.deepEqual(checkpoint(v),saved);
+});
+
+function animalAudio(view) {
+  const starts=[], requests=[];
+  view.win.fetch=async url=>{
+    assert.equal(url.origin,"https://example.test");
+    requests.push(url.pathname);
+    return {ok:true,arrayBuffer:async()=>url.pathname};
+  };
+  view.win.AudioContext=class {
+    currentTime=1;
+    resume(){return Promise.resolve();}
+    async decodeAudioData(url){return {duration:1,url};}
+    createBufferSource(){return {connect(){},disconnect(){},stop(){this.stopped=true;},
+      start(time){this.time=time;starts.push(this);}};}
+  };
+  return {starts,requests};
+}
+test('Zvířátka have a local picture, Czech speech, distinct question and credited real sound',()=>{
+  const all=animalData.groups.flatMap(group=>group.cards);
+  const known=vocabulary.items.filter(item=>item.active&&item.topicIds.includes('topic-06')&&!['ven-0003','ven-0290'].includes(item.uid));
+  assert.deepEqual(all.map(c=>c.uid).sort(),known.map(i=>i.uid).sort());
+  assert.deepEqual(animalData.groups[0].cards.map(c=>c.cz),['pes','kočka','kráva','ovce','kachna','kůň']);
+  assert.ok(animalData.groups.every(g=>g.cards.length>0&&g.cards.length<=6));
+  for (const entry of all) {
+    const item=known.find(i=>i.uid===entry.uid);
+    assert.equal(entry.cz,item.cz);
+    assert.ok(entry.author&&entry.license&&entry.title&&entry.url.startsWith('https://'));
+    if(entry.license.startsWith("CC"))assert.match(entry.licenseUrl,/^https:\/\/creativecommons.org\//);
+    for(const file of [item.image,model.audioRecord(item,audio).cz,...['ask','call'].map(part=>'vocabulary-en/animal-sounds/'+item.uid+'-'+part+'.mp3')])
+      assert.ok(fs.statSync(path.join(root,file)).size>1000,file);
+  }
+});
+test('Zvířátka schedule two Czech names, a question and a two-second turn before the call',async()=>{
+  const view=await app({url:"https://example.test/PythonMF/vocabulary-en/#game=animals"});
+  const {starts,requests}=animalAudio(view),cards=view.element("animalCards");
+  await until(()=>cards.children.length===6);
+  assert.equal(starts.length,0);
+  assert.equal(view.state.view,'animals');
+  assert.equal(cards.children[0].textContent,'pes');
+  cards.children[0].click();
+  await until(()=>starts.length===4);
+  assert.equal(requests.length,3);
+  assert.equal(starts[0].buffer.url,'/PythonMF/'+audio.items['27'].cz);
+  assert.equal(starts[1].buffer,starts[0].buffer);
+  assert.match(starts[2].buffer.url,/ven-0027-ask\.mp3$/);
+  assert.match(starts[3].buffer.url,/ven-0027-call\.mp3$/);
+  assert.ok(Math.abs(starts[3].time-starts[2].time-3)<0.001);
+  cards.children[1].click();
+  assert.ok(starts.every(p=>p.stopped));
+  await until(()=>starts.length===8);
+  assert.match(starts[7].buffer.url,/ven-0020-call\.mp3$/);
+  view.element("animalsNext").click();
+  assert.ok(starts.every(p=>p.stopped));
+  assert.equal(cards.children[0].textContent,'prase');
+  view.element("animalsPrev").click();
+  cards.children[0].click();
+  await until(()=>starts.length===12);
+  view.doc.hidden=true;
+  view.doc.emit('visibilitychange');
+  assert.ok(starts.every(p=>p.stopped));
+  assert.ok(view.element("animalsStop").disabled);
+});
+test('Zvířátka cancel stale downloads and keep prior gallery filters',async()=>{
+  const view=await app(), {starts}=animalAudio(view);
+  view.state.query="cat";
+  view.selectionChanged();
+  view.element("animalsTab").click();
+  const cards=view.element("animalCards");
+  await until(()=>cards.children.length===6);
+  cards.children[0].click();
+  view.element('galleryTab').click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(starts.length,0);
+  assert.equal(view.state.view,'gallery');
+  assert.equal(view.state.query,'cat');
+  view.element("animalsTab").click();
+  cards.children[0].click();
+  await until(()=>starts.length===4);
+  view.win.history.back();
+  assert.ok(starts.every(p=>p.stopped));
+  assert.equal(view.state.view,'gallery');
+});
+test('Zvířátka show a recoverable failure and stop on request',async()=>{
+  const view=await app(),{starts}=animalAudio(view),normal=view.win.fetch;
+  view.element("animalsTab").click();
+  const cards=view.element("animalCards");
+  await until(()=>cards.children.length===6);
+  view.win.fetch=async()=>({ok:false,status:404});
+  cards.children[0].click();
+  await until(()=>view.element('animalsStatus').textContent.includes('nepodařilo'));
+  assert.equal(starts.length,0);
+  view.win.fetch=normal;
+  cards.children[0].click();
+  await until(()=>starts.length===4);
+  view.element('animalsStop').click();
+  assert.ok(starts.every(p=>p.stopped));
 });

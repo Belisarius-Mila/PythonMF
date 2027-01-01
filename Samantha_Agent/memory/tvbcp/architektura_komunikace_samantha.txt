@@ -6168,3 +6168,25 @@ Zesílené české robotické hlášky z místního eSpeak NG zazní až po doč
 druhé karty, bez čekání v herní logice. Při odchodu se čekající zvuk ruší.
 Důkaz vydání je v soukromé účtence `vocabulary_memory_robot_20261228`.
 Samostatný poslech na uživatelově zařízení zůstává k ověření.
+
+## 2027-01-01 11:26 CET — Vocabulary EN, Zvířátka
+
+**Hotovo**
+V místním režimu Zvířátka lze opakovaně přehrát 40 českých karet.
+Po názvu zopakovaném dvakrát přijde otázka, krátká pauza a skutečný
+hlas zvířete. První stránka ukazuje psa, kočku, krávu, ovci, kachnu a koně.
+
+**Rozhodnutí**
+Začínat známými zvířaty. Pro jejich hlasy použít skutečné nahrávky
+z internetu a uchovat je u aplikace.
+
+**Další krok**
+Vyzkoušet první skupinu a délku pauzy na používaném zařízení.
+
+**Navrhované další kroky**
+Další změny zatím nejsou domluvené.
+
+**Technický důkaz**
+136 testů Node prošlo. Ověřeno 40 obrázků, dekódování 120 zvuků, poslech
+otázek a nahrávek i sedm skupin na dvou mobilních šířkách v Edge.
+Veřejná verze se tímto krokem nemění.

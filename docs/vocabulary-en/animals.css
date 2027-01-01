@@ -1,0 +1,78 @@
+#animalsView {
+  max-width: 990px;
+  margin: 0 auto;
+}
+.animal-toolbar, .animal-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.animal-toolbar {text-align: center}
+.animal-toolbar button {
+  font-size: 1.65rem;
+  padding: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border-color: var(--green);
+  color: var(--green);
+}
+#animalsCount {
+  font-size: .85rem;
+  font-weight: 650;
+  color: var(--green);
+  letter-spacing: .04em;
+  margin: 0 0 3px;
+}
+#animalsTitle {font-size: clamp(1.45rem, 4vw, 2.45rem);margin: 0}
+.animal-controls {margin: 12px 0}
+#animalsStatus {margin: 0; font-size: clamp(1rem, 2.4vw, 1.22rem);font-weight: 600}
+#animalsStop {min-height: 44px; padding: 6px 12px}
+#animalCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 2vw, 22px);
+}
+.animal-card {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  border-radius: 23px;
+  padding: 10px 10px 13px;
+  font-size: clamp(1.25rem, 2.7vw, 1.75rem);
+  box-shadow: var(--shadow);
+  touch-action: manipulation;
+  background: white;
+}
+.animal-card img {
+  width: 100%;
+  height: clamp(140px, 25vh, 275px);
+  object-fit: contain;
+  border-radius: 15px;
+  background: white;
+}
+.animal-card.is-sounding {
+  outline: 4px solid var(--green);
+  background: var(--mint);
+  color: var(--green);
+}
+.animal-credits {margin: 26px 0 0; font-size: .9rem; color: var(--muted);overflow-wrap: anywhere}
+.animal-credits summary {width: fit-content; padding: 8px 0}
+.animal-credits a {color: var(--green)}
+.animal-credits li {margin-bottom: 10px}
+@media (max-width: 650px) {
+  .page-shell:has(#animalsView:not([hidden])) {padding-top: 12px}
+  .app-navigation:has(#animalsTab[aria-pressed="true"]) {margin-bottom: 8px}
+  .app-navigation:has(#animalsTab[aria-pressed="true"]) button:not(#galleryTab, #animalsTab) {display: none}
+  #animalCards {grid-template-columns: repeat(2, minmax(0, 1fr))}
+  .animal-card {min-width: 0; padding: 5px 5px 6px; gap: 3px; border-radius: 17px; overflow-wrap: anywhere}
+  .animal-card img {height: clamp(94px, calc((100svh - 336px) / 3), 165px)}
+  .animal-toolbar button {height: 48px; width: 48px; flex-shrink: 0}
+  .animal-controls {margin: 6px 0}
+  #animalsTitle {font-size: clamp(1.15rem, 6vw, 1.5rem)}
+  .app-navigation {gap: 6px}
+  .app-navigation button {padding: 6px 10px; font-size: .94rem}
+  #quizTab {flex-basis: auto}
+}

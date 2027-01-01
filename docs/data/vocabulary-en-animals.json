@@ -1,0 +1,479 @@
+{
+  "groups": [
+    {
+      "title": "První zvířátka",
+      "cards": [
+        {
+          "uid": "ven-0027",
+          "cz": "pes",
+          "title": "Barking of a dog 2.ogg",
+          "author": "Amada44",
+          "url": "https://commons.wikimedia.org/wiki/File:Barking_of_a_dog_2.ogg",
+          "license": "CC BY-SA 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "start": 2.25,
+          "duration": 1.66
+        },
+        {
+          "uid": "ven-0020",
+          "cz": "kočka",
+          "title": "Meow.ogg",
+          "author": "Dan Crosby (Dcrosby)",
+          "url": "https://commons.wikimedia.org/wiki/File:Meow.ogg",
+          "license": "CC BY-SA 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "start": 0,
+          "duration": 0.78
+        },
+        {
+          "uid": "ven-0024",
+          "cz": "kráva",
+          "title": "Single Cow Moo.ogg",
+          "author": "MichaeltheFox8621",
+          "url": "https://commons.wikimedia.org/wiki/File:Single_Cow_Moo.ogg",
+          "license": "CC BY-SA 4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "start": 0,
+          "duration": 3.1
+        },
+        {
+          "uid": "ven-0087",
+          "cz": "ovce",
+          "title": "Sheep bleating.ogg",
+          "author": "earthcalling",
+          "url": "https://commons.wikimedia.org/wiki/File:Sheep_bleating.ogg",
+          "license": "Public domain",
+          "licenseUrl": "",
+          "start": 0.28,
+          "duration": 1.73
+        },
+        {
+          "uid": "ven-0032",
+          "cz": "kachna",
+          "title": "Anas platyrhynchos - Mallard - XC62258.ogg",
+          "author": "Jonathon Jongsma",
+          "url": "https://commons.wikimedia.org/wiki/File:Anas_platyrhynchos_-_Mallard_-_XC62258.ogg",
+          "license": "CC BY-SA 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "start": 0.96,
+          "duration": 1.8
+        },
+        {
+          "uid": "ven-0060",
+          "cz": "kůň",
+          "title": "Wiehern.ogg",
+          "author": "Hü",
+          "url": "https://commons.wikimedia.org/wiki/File:Wiehern.ogg",
+          "license": "Public domain",
+          "licenseUrl": "",
+          "start": 0,
+          "duration": 2.26
+        }
+      ]
+    },
+    {
+      "title": "Na dvorku",
+      "cards": [
+        {
+          "uid": "ven-0182",
+          "cz": "prase",
+          "title": "Sus scrofa · TSA:2500_Sus_scrofa_call",
+          "author": "Tembrock, Günter, Tierstimmenarchiv, Museum für Naturkunde Berlin",
+          "url": "https://suche.tierstimmenarchiv.de/search/showdetails.html?unique_identifier=TSA:2500_Sus_scrofa_call",
+          "license": "CC BY-SA 3.0 DE",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+          "start": 8.35,
+          "duration": 1.94
+        },
+        {
+          "uid": "ven-0048",
+          "cz": "koza",
+          "title": "Herd of goats bleating.ogg",
+          "author": "stephan",
+          "url": "https://commons.wikimedia.org/wiki/File:Herd_of_goats_bleating.ogg",
+          "license": "Public domain",
+          "licenseUrl": "",
+          "start": 0.02,
+          "duration": 2.4
+        },
+        {
+          "uid": "ven-0431",
+          "cz": "slepice",
+          "title": "Hen cluck.ogg",
+          "author": "Edo.pt2",
+          "url": "https://commons.wikimedia.org/wiki/File:Hen_cluck.ogg",
+          "license": "CC0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "start": 0,
+          "duration": 2.25
+        },
+        {
+          "uid": "ven-0178",
+          "cz": "husa",
+          "title": "Geese Honking (loud).ogg",
+          "author": "U.S. Fish and Wildlife Service",
+          "url": "https://commons.wikimedia.org/wiki/File:Geese_Honking_(loud).ogg",
+          "license": "Public domain",
+          "licenseUrl": "",
+          "start": 0.32,
+          "duration": 2.44
+        },
+        {
+          "uid": "ven-0185",
+          "cz": "krocan",
+          "title": "Gobbler.ogg",
+          "author": "bod",
+          "url": "https://commons.wikimedia.org/wiki/File:Gobbler.ogg",
+          "license": "Public domain",
+          "licenseUrl": "",
+          "start": 0,
+          "duration": 2.13
+        },
+        {
+          "uid": "ven-0083",
+          "cz": "králík",
+          "title": "Oryctolagus cuniculus · TSA:0656_Kaninchen_Abwehrlaut",
+          "author": "Frommolt, Karl-Heinz, Tierstimmenarchiv, Museum für Naturkunde Berlin",
+          "url": "https://suche.tierstimmenarchiv.de/search/showdetails.html?unique_identifier=TSA:0656_Kaninchen_Abwehrlaut",
+          "license": "CC BY-SA 3.0 DE",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+          "start": 2.95,
+          "duration": 2.34
+        }
+      ]
+    },
+    {
+      "title": "Ptáci",
+      "cards": [
+        {
+          "uid": "ven-0008",
+          "cz": "pták",
+          "title": "House Sparrows chirping.ogg",
+          "author": "QWerk",
+          "url": "https://commons.wikimedia.org/wiki/File:House_Sparrows_chirping.ogg",
+          "license": "CC BY-SA 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "start": 1.08,
+          "duration": 2.05
+        },
+        {
+          "uid": "ven-0181",
+          "cz": "papoušek",
+          "title": "Australian Ringneck Parrot.ogg",
+          "author": "Mpadros",
+          "url": "https://commons.wikimedia.org/wiki/File:Australian_Ringneck_Parrot.ogg",
+          "license": "CC BY-SA 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "start": 0.1,
+          "duration": 3.09
+        },
+        {
+          "uid": "ven-0266",
+          "cz": "havran",
+          "title": "Corvus frugilegus.ogg",
+          "author": "Vladimir Yu. Arkhipov, Arkhivov",
+          "url": "https://commons.wikimedia.org/wiki/File:Corvus_frugilegus.ogg",
+          "license": "CC BY-SA 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "start": 0.02,
+          "duration": 2.8
+        },
+        {
+          "uid": "ven-0456",
+          "cz": "datel",
+          "title": "Dryocopus martius · TSA:1227_Schwarzspecht_Rufe",
+          "author": "Tembrock, Günter, Tierstimmenarchiv, Museum für Naturkunde Berlin",
+          "url": "https://suche.tierstimmenarchiv.de/search/showdetails.html?unique_identifier=TSA:1227_Schwarzspecht_Rufe",
+          "license": "CC BY-SA 3.0 DE",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+          "start": 0.57,
+          "duration": 2.83
+        },
+        {
+          "uid": "ven-0176",
+          "cz": "orel",
+          "title": "Bald Eagle Yellowstone National Park.ogg",
+          "author": "National Park Service",
+          "url": "https://commons.wikimedia.org/wiki/File:Bald_Eagle_Yellowstone_National_Park.ogg",
+          "license": "Public domain",
+          "licenseUrl": "",
+          "start": 0,
+          "duration": 2.43
+        }
+      ]
+    },
+    {
+      "title": "V lese",
+      "cards": [
+        {
+          "uid": "ven-0180",
+          "cz": "myš",
+          "title": "Mus musculus · TSA:1728_Hausmaus_singend",
+          "author": "Tembrock, Günter, Tierstimmenarchiv, Museum für Naturkunde Berlin",
+          "url": "https://suche.tierstimmenarchiv.de/search/showdetails.html?unique_identifier=TSA:1728_Hausmaus_singend",
+          "license": "CC BY-SA 3.0 DE",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+          "start": 9.76,
+          "duration": 2.27
+        },
+        {
+          "uid": "ven-0296",
+          "cz": "veverka",
+          "title": "Three Squirrels chirping.ogg",
+          "author": "Jidanni",
+          "url": "https://commons.wikimedia.org/wiki/File:Three_Squirrels_chirping.ogg",
+          "license": "CC BY-SA 4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "start": 0.11,
+          "duration": 2.76
+        },
+        {
+          "uid": "ven-0177",
+          "cz": "liška",
+          "title": "Vulpes vulpes · TSA:1068_Rotfuchs_Ruede_Bellserie",
+          "author": "Tembrock, Günter, Tierstimmenarchiv, Museum für Naturkunde Berlin",
+          "url": "https://suche.tierstimmenarchiv.de/search/showdetails.html?unique_identifier=TSA:1068_Rotfuchs_Ruede_Bellserie",
+          "license": "CC BY-SA 3.0 DE",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+          "start": 0.18,
+          "duration": 1.51
+        },
+        {
+          "uid": "ven-0175",
+          "cz": "jelen",
+          "title": "Hirsch roehrt.ogg",
+          "author": "Jugrü",
+          "url": "https://commons.wikimedia.org/wiki/File:Hirsch_roehrt.ogg",
+          "license": "CC BY-SA 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "start": 0.59,
+          "duration": 2.64
+        },
+        {
+          "uid": "ven-0301",
+          "cz": "jezevec",
+          "title": "European Badger (Meles meles) (W1CDR0001490 BD4).ogg",
+          "author": "Aubrey John Williams, © The British Library Board",
+          "url": "https://commons.wikimedia.org/wiki/File:European_Badger_(Meles_meles)_(W1CDR0001490_BD4).ogg",
+          "license": "CC BY-SA 4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "start": 4.59,
+          "duration": 2.61
+        },
+        {
+          "uid": "ven-0186",
+          "cz": "vlk",
+          "title": "Canis lupus · TSA:1564_Wolf_Chorheulen",
+          "author": "Frommolt, Karl-Heinz, Tierstimmenarchiv, Museum für Naturkunde Berlin",
+          "url": "https://suche.tierstimmenarchiv.de/search/showdetails.html?unique_identifier=TSA:1564_Wolf_Chorheulen",
+          "license": "CC BY-SA 3.0 DE",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+          "start": 1.8,
+          "duration": 4.6
+        }
+      ]
+    },
+    {
+      "title": "U vody",
+      "cards": [
+        {
+          "uid": "ven-0454",
+          "cz": "žába",
+          "title": "Hyla arborea · TSA:0778_Laubfrosch_Rufe",
+          "author": "Tembrock, Günter, Tierstimmenarchiv, Museum für Naturkunde Berlin",
+          "url": "https://suche.tierstimmenarchiv.de/search/showdetails.html?unique_identifier=TSA:0778_Laubfrosch_Rufe",
+          "license": "CC BY-SA 3.0 DE",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+          "start": 0.08,
+          "duration": 1.96
+        },
+        {
+          "uid": "ven-0042",
+          "cz": "ryba",
+          "title": "Treska jednoskvrnná · Haddock",
+          "author": "NOAA Fisheries, Passive Acoustics Group",
+          "url": "https://www.fisheries.noaa.gov/national/science-data/sounds-ocean-fish-and-invertebrates",
+          "license": "Public domain (USA)",
+          "licenseUrl": "https://library.noaa.gov/blogs/news-research-highlights/question-of-the-quarter-noaacopyright",
+          "start": 0.52,
+          "duration": 2.78
+        },
+        {
+          "uid": "ven-0455",
+          "cz": "bobr",
+          "title": "Castor fiber · TSA:Castor_fiber_DIG_104_23_1",
+          "author": "Frommolt, Karl-Heinz, Tierstimmenarchiv, Museum für Naturkunde Berlin",
+          "url": "https://suche.tierstimmenarchiv.de/search/showdetails.html?unique_identifier=TSA:Castor_fiber_DIG_104_23_1",
+          "license": "CC BY-SA 3.0 DE",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+          "start": 124.25,
+          "duration": 1.07
+        },
+        {
+          "uid": "ven-0183",
+          "cz": "had",
+          "title": "Boa Constrictor.wav",
+          "author": "Kjell Persson",
+          "url": "https://freesound.org/people/Kjell%20Persson/sounds/33458/",
+          "license": "CC BY 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+          "start": 1.29,
+          "duration": 3.98
+        },
+        {
+          "uid": "ven-0184",
+          "cz": "želva",
+          "title": "Kožnatka čínská · Pelodiscus sinensis, ukázka H",
+          "author": "Lu Zhou, Jinhong Lei, Xiaofei Zhai, Ningning Lu, Haitao Shi a Jichao Wang (2023)",
+          "url": "https://doi.org/10.3390/ani13050812",
+          "license": "CC BY 4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "start": 0.27,
+          "duration": 1.06
+        },
+        {
+          "uid": "ven-0025",
+          "cz": "krokodýl",
+          "title": "Tiny Croc Chirp",
+          "author": "iwanPlays",
+          "url": "https://freesound.org/people/iwanPlays/sounds/511430/",
+          "license": "CC0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "start": 0,
+          "duration": 1.75
+        }
+      ]
+    },
+    {
+      "title": "V zoo",
+      "cards": [
+        {
+          "uid": "ven-0068",
+          "cz": "lev",
+          "title": "Lion raring-sound1TamilNadu178.ogg",
+          "author": "த*உழவன்",
+          "url": "https://commons.wikimedia.org/wiki/File:Lion_raring-sound1TamilNadu178.ogg",
+          "license": "Public domain",
+          "licenseUrl": "",
+          "start": 0.21,
+          "duration": 2.32
+        },
+        {
+          "uid": "ven-0073",
+          "cz": "opice",
+          "title": "Howler monkey.ogg",
+          "author": "David O'Hara",
+          "url": "https://commons.wikimedia.org/wiki/File:Howler_monkey.ogg",
+          "license": "CC BY 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+          "start": 0.65,
+          "duration": 2.8
+        },
+        {
+          "uid": "ven-0033",
+          "cz": "slon",
+          "title": "Elephant voice - trumpeting.ogg",
+          "author": "தகவலுழவன்",
+          "url": "https://commons.wikimedia.org/wiki/File:Elephant_voice_-_trumpeting.ogg",
+          "license": "CC0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "start": 0,
+          "duration": 1.43
+        },
+        {
+          "uid": "ven-0004",
+          "cz": "slůně",
+          "title": "Elephas maximus · TSA:0043_Asiatischer_Elefant",
+          "author": "Tembrock, Günter, Tierstimmenarchiv, Museum für Naturkunde Berlin",
+          "url": "https://suche.tierstimmenarchiv.de/search/showdetails.html?unique_identifier=TSA:0043_Asiatischer_Elefant",
+          "license": "CC BY-SA 3.0 DE",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+          "start": 0.25,
+          "duration": 2.53
+        },
+        {
+          "uid": "ven-0047",
+          "cz": "žirafa",
+          "title": "Giraffe Hum.oga",
+          "author": "Anton Baotic, Florian Sicks and Angela S. Stoeger",
+          "url": "https://commons.wikimedia.org/wiki/File:Giraffe_Hum.oga",
+          "license": "CC BY-SA 4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "start": 2.23,
+          "duration": 3.75
+        },
+        {
+          "uid": "ven-0102",
+          "cz": "zebra",
+          "title": "Equus burchellii · TSA:0187_Chapman_Zebra_Maennchen",
+          "author": "Tembrock, Günter, Tierstimmenarchiv, Museum für Naturkunde Berlin",
+          "url": "https://suche.tierstimmenarchiv.de/search/showdetails.html?unique_identifier=TSA:0187_Chapman_Zebra_Maennchen",
+          "license": "CC BY-SA 3.0 DE",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+          "start": 0.06,
+          "duration": 2.72
+        }
+      ]
+    },
+    {
+      "title": "Hluboké hlasy",
+      "cards": [
+        {
+          "uid": "ven-0173",
+          "cz": "medvěd",
+          "title": "Bear growl.ogg",
+          "author": "Shizhao",
+          "url": "https://commons.wikimedia.org/wiki/File:Bear_growl.ogg",
+          "license": "CC BY 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+          "start": 0.04,
+          "duration": 0.99
+        },
+        {
+          "uid": "ven-0174",
+          "cz": "velbloud",
+          "title": "Cri du chameau.ogg",
+          "author": "J.P Longre. S. Mercier. M.Harry. P. Louisons. C. Ferry. G. Muys. K. Lens. B. Picard. V. Sandrilli. H. Van Hoeven. L. Rodriguez. B. Couderc",
+          "url": "https://commons.wikimedia.org/wiki/File:Cri_du_chameau.ogg",
+          "license": "CC BY-SA 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "start": 0.02,
+          "duration": 2.67
+        },
+        {
+          "uid": "ven-0085",
+          "cz": "nosorožec",
+          "title": "Diceros bicornis · TSA:1299_Spitzmaulnashorn_Rufe",
+          "author": "Tembrock, Günter, Tierstimmenarchiv, Museum für Naturkunde Berlin",
+          "url": "https://suche.tierstimmenarchiv.de/search/showdetails.html?unique_identifier=TSA:1299_Spitzmaulnashorn_Rufe",
+          "license": "CC BY-SA 3.0 DE",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+          "start": 0.01,
+          "duration": 2.42
+        },
+        {
+          "uid": "ven-0179",
+          "cz": "hroch",
+          "title": "Hippopotamus amphibius · TSA:0437_Grosses_Flusspferd_Stimmfuehlungslaute",
+          "author": "Tembrock, Günter, Tierstimmenarchiv, Museum für Naturkunde Berlin",
+          "url": "https://suche.tierstimmenarchiv.de/search/showdetails.html?unique_identifier=TSA:0437_Grosses_Flusspferd_Stimmfuehlungslaute",
+          "license": "CC BY-SA 3.0 DE",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+          "start": 0.02,
+          "duration": 2.88
+        },
+        {
+          "uid": "ven-0521",
+          "cz": "jelení samec",
+          "title": "Red Deer (Cervus elaphus) (W1CDR0001424 BD3).ogg",
+          "author": "Lawrence Shove, © The British Library Board",
+          "url": "https://commons.wikimedia.org/wiki/File:Red_Deer_(Cervus_elaphus)_(W1CDR0001424_BD3).ogg",
+          "license": "CC BY-SA 4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "start": 11.38,
+          "duration": 2.46
+        }
+      ]
+    }
+  ]
+}

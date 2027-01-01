@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-167 — Ověření úzkého mobilního rozložení v prohlížeči
+
+- **Problém.** Při snímání v Edge bez okna se na obrázku širokém 390 px ořízl pravý sloupec. Šířka snímku sama nedokládá šířku, pro kterou prohlížeč stránku rozvrhl.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 01012027
+- **Řešení.** Pro místní kontrolu vložit stránku do rámce přesné velikosti ve větším okně. Porovnat `innerWidth` rámce, `scrollWidth` dokumentu a okraje jednotlivých ovládacích prvků. Zkontrolovat také dolní okraj obsahu. Fyzickou zkoušku na telefonu vést samostatně.
+- **Ověření.** Všech sedm skupin Zvířátek se vešlo na šířku 320 i 390 px. Měření výšky navíc odhalilo, že na menší obrazovce je potřeba zkrátit navigaci, aby byla vidět i třetí řada.
+
 ### LL-166 — Genealogie a rozlišení jmenovců v matrikách
 
 - **Problém.** Shoda jména, obce a roku může přiřadit nesprávný křest. Rejstřík může vynechat dítě i pozdější opravu zápisu.

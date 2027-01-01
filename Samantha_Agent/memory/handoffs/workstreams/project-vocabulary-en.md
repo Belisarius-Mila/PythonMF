@@ -1753,3 +1753,17 @@ Zesílené české robotické hlášky z místního eSpeak NG zazní až po doč
 druhé karty, bez čekání v herní logice. Při odchodu se čekající zvuk ruší.
 Důkaz vydání je v soukromé účtence `vocabulary_memory_robot_20261228`.
 Samostatný poslech na uživatelově zařízení zůstává k ověření.
+
+## 2027-01-01 11:26 CET — Zvířátka
+
+Místní verze přidává záložku Zvířátka a přímý odkaz `#game=animals`.
+Začíná šesticí pes, kočka, kráva, ovce, kachna a kůň. Šipky procházejí
+sedm skupin se 40 kartami. Po ťuknutí zazní dvakrát český název, otázka
+„Jak dělá …?“, dvě sekundy na odpověď a nahrávka zvířete. Další ťuknutí
+předchozí poslech zruší. Stávající slovník a osobní výběry zůstávají stejné.
+
+Prošlo 136 testů Node, kontrola 167 souborů přes místní HTTP a dekódování
+120 MP3. Poslechem ověřeno 40 otázek a 40 hlasů. V Edge všech sedm skupin
+na 320 × 650 a 390 × 844 px, u psa ověřeno pořadí zvuků. U králíka a bobra
+je slyšet i okolí. Bez zveřejnění. Další krok je poslech první šestice
+na používaném zařízení a ověření, zda vyhovuje čas na odpověď.

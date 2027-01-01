@@ -7,17 +7,39 @@
   <meta name="description" content="Obrázková angličtina: vyber si téma, poslouchej a uč se po jednom slovíčku.">
   <title>Vocabulary EN · Slovíčka v obrázcích</title>
   <link rel="stylesheet" href="gallery.css?v=20261130-memory-art1">
+  <link rel="stylesheet" href="animals.css?v=20270101">
   <script src="model.js" defer></script>
   <script src="learners.js" defer></script>
   <script src="learner-ui.js?v=20261204-image-recovery" defer></script>
   <script src="quiz.js?v=20261204-cz-en" defer></script>
   <script src="memory-sounds.js?v=20261228-robot" defer></script>
   <script src="memory.js?v=20261228-robot" defer></script>
-  <script src="gallery.js?v=20261205-memory-cz-en" defer></script>
+  <script src="animals.js?v=20270101" defer></script>
+  <script src="gallery.js?v=20270101-animals" defer></script>
 </head>
 <body>
   <main class="page-shell" data-json-url="../data/vocabulary-en.json" data-audio-url="../data/vocabulary-en-audio.json">
-    <nav class="app-navigation" aria-label="Část aplikace"><button id="galleryTab" type="button" aria-pressed="true">Přehled</button><button id="quizTab" type="button" aria-pressed="false" disabled>Poslechni a vyber obrázek</button><button id="memoryTab" type="button" aria-pressed="false" disabled>Pexeso</button><button id="settingsTab" type="button" aria-pressed="false">Nastavení</button></nav>
+    <nav class="app-navigation" aria-label="Část aplikace"><button id="galleryTab" type="button" aria-pressed="true">Přehled</button><button id="quizTab" type="button" aria-pressed="false" disabled>Poslechni a vyber obrázek</button><button id="memoryTab" type="button" aria-pressed="false" disabled>Pexeso</button><button id="animalsTab" type="button" aria-pressed="false" disabled>Zvířátka</button><button id="settingsTab" type="button" aria-pressed="false">Nastavení</button></nav>
+    <section id="animalsView" aria-labelledby="animalsTitle" hidden>
+      <header class="animal-toolbar">
+        <button id="animalsPrev" type="button" aria-label="Předchozí skupina">←</button>
+        <div>
+          <p id="animalsCount"></p>
+          <h1 id="animalsTitle">Zvířátka</h1>
+        </div>
+        <button id="animalsNext" type="button" aria-label="Další skupina">→</button>
+      </header>
+      <div class="animal-controls">
+        <p id="animalsStatus" role="status" aria-live="polite"></p>
+        <button id="animalsStop" type="button" disabled>Zastavit</button>
+      </div>
+      <div id="animalCards"></div>
+      <details class="animal-credits">
+        <summary>Odkud jsou hlasy zvířat</summary>
+        <p>Ukázky jsou vystřižené z původních nahrávek. Upravili jsme hlasitost a převedli zvuk do MP3. Uvedené licence platí i pro příslušné ukázky.</p>
+        <ul id="animalsSources"></ul>
+      </details>
+    </section>
     <section id="galleryView" aria-label="Přehled slovíček">
       <header class="hero">
         <div><p class="eyebrow">Vocabulary EN</p><h1>Slovíčka v obrázcích</h1><p class="intro">Vyber si obrázek. Uč se vlastním tempem.</p></div>

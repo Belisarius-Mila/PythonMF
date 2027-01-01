@@ -19,7 +19,7 @@ const studyLoop={mode:"words",gap:2000,active:false,running:false,phase:"words",
 let loopAudio=null;
 let galleryTranslation=null;
 let learnerUI=null;
-let quizUI=null,quizCatalog=null,memoryUI=null;
+let quizUI=null,quizCatalog=null,memoryUI=null,animalsUI=null;
 const learnerSelect=document.getElementById("learnerSelect"),learnerHardFilter=document.getElementById("learnerHardFilter"),editLearnerHard=document.getElementById("editLearnerHard");
 const STORAGE_KEY="vocabulary-en.navigation.v1", LAST_KEY="vocabulary-en.last-card.v1";
 function context() { return Object.fromEntries(Object.keys(defaults()).map(key => [key,Array.isArray(state[key]) ? [...state[key]] : state[key]])); }
@@ -47,6 +47,7 @@ function routeUrl(kind,uid="") {
   const params=new URLSearchParams(), current=context();
   if(kind==="quiz")params.set("game","listen-pictures");
   if(kind==="memory")params.set("game","memory-pairs");
+  if(kind==="animals")params.set("game","animals");
   if(uid)params.set(kind==="study" ? "card" : "last",uid);
   for(const key of Object.keys(defaults())) {
     const value=current[key], fallback=defaults()[key];
@@ -62,7 +63,7 @@ function route() {
   const params=new URLSearchParams(new URL(window.location.href).hash.slice(1));
   const raw={};
   for(const key of Object.keys(defaults()))if(params.has(key))raw[key]=Array.isArray(defaults()[key]) ? params.get(key).split(",") : ["large","onlyLearnerHard"].includes(key) ? params.get(key)==="true" : params.get(key);
-  return {hasContext:Object.keys(raw).length>0,context:sanitizeContext(raw),card:params.get("card") || "",last:params.get("last") || "",game:params.get("game")==="listen-pictures",memory:params.get("game")==="memory-pairs"};
+  return {hasContext:Object.keys(raw).length>0,context:sanitizeContext(raw),card:params.get("card") || "",last:params.get("last") || "",game:params.get("game")==="listen-pictures",memory:params.get("game")==="memory-pairs",animals:params.get("game")==="animals"};
 }
 function personalItems(){return learnerUI?learnerUI.filter(state.items,state.learner,state.onlyLearnerHard):state.items;}
 function buildSelection(){return M.select(personalItems(),context(),state.items);}
@@ -189,6 +190,9 @@ function resetFilters(){Object.assign(state,{filter:"all",teachingType:"all",que
 function switchView(kind){
   if(kind!=="quiz")quizUI?.leave();
   if(kind!=="memory")memoryUI?.leave();
+  if(kind!=="animals")animalsUI?.leave();
+  document.getElementById("animalsView").hidden=kind!=="animals";
+  document.getElementById("animalsTab").setAttribute("aria-pressed",String(kind==="animals"));
   state.view=kind;ui.galleryView.hidden=kind!=="gallery";ui.studyView.hidden=kind!=="study";
   document.getElementById("quizView").hidden=kind!=="quiz";
   document.getElementById("quizTab").setAttribute("aria-pressed",String(kind==="quiz"));
@@ -198,6 +202,18 @@ function switchView(kind){
   document.getElementById("settingsTab").setAttribute("aria-pressed",String(kind==="settings"));
   document.getElementById("galleryTab").setAttribute("aria-pressed",String(kind==="gallery"||kind==="study"));
   document.title=kind==="study" && state.currentItem ? `${state.currentItem.en} · Vocabulary EN` : "Vocabulary EN · Slovíčka v obrázcích";
+}
+function openAnimals({fromHistory=false}={}){
+  if(!animalsUI || state.view==="animals")return;
+  if(state.view==="memory"&&!memoryUI?.canLeave())return;
+  if(state.view==="settings"&&!learnerUI?.close())return;
+  stopAudioPlayback();
+  persist();
+  switchView("animals");
+  document.title="Zvířátka · Vocabulary EN";
+  window.scrollTo({top:0});
+  animalsUI.open();
+  if(!fromHistory)writeHistory("animals","pushState");
 }
 function openQuiz({fromHistory=false}={}){
   if(!quizUI)return;
@@ -443,6 +459,7 @@ function applyRoute({initial=false}={}){
   stopAudioPlayback();
   if(initial)Object.assign(state,current.hasContext ? current.context : sanitizeContext(saved?.context || last?.context || {}));
   if(!learnerUI?.available){state.learner="all";state.onlyLearnerHard=false;}
+  if(current.animals&&animalsUI){openAnimals({fromHistory:true});return;}
   if(current.game&&quizUI){openQuiz({fromHistory:true});return;}
   if(current.memory&&memoryUI){openMemory({fromHistory:true});return;}
   if(current.card){
@@ -651,8 +668,9 @@ function bindEvents(){
     studyLoop.gap=gap;syncStudyLoopControls();
   });
   document.getElementById("settingsTab").addEventListener("click",()=>{if(state.view!=="memory"||memoryUI?.canLeave())learnerUI?.open(state.learner);});
-  document.getElementById("galleryTab").addEventListener("click",()=>{if(state.view==="settings")learnerUI?.close();else if(state.view==="study")returnToGallery();else if(state.view==="quiz")quizUI?.close();else if(state.view==="memory")memoryUI?.close();});
+  document.getElementById("galleryTab").addEventListener("click",()=>{if(state.view==="settings")learnerUI?.close();else if(state.view==="study")returnToGallery();else if(state.view==="quiz")quizUI?.close();else if(state.view==="memory")memoryUI?.close();else if(state.view==="animals")showGallery({render:true});});
   document.getElementById("quizTab").addEventListener("click",()=>{if(state.view!=="quiz")openQuiz();});
+  document.getElementById("animalsTab").addEventListener("click",()=>openAnimals());
   document.getElementById("memoryTab").addEventListener("click",()=>{if(state.view!=="memory")openMemory();});
   const recentInput=document.getElementById("recentCount"),recentOnly=document.getElementById("recentOnly");
   function changeRecent(){
@@ -679,10 +697,10 @@ function bindEvents(){
   ui.revealButton.addEventListener("click",()=>{if(!state.currentItem || !M.studyPrompt(state.currentItem,context()).available)return;state.revealed=true;renderCurrentItem();});
   ui.speakPromptButton.addEventListener("click",speakPrompt);ui.wordImage.addEventListener("click",speakPrompt);ui.speakAnswerButton.addEventListener("click",speakAnswer);
   ui.wordImage.addEventListener("error",()=>{ui.wordImage.hidden=true;ui.pictureFallback.hidden=false;});
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"){if(state.view==="study"){event.preventDefault();returnToGallery();}else if(state.view==="quiz"){event.preventDefault();quizUI?.close();}else if(state.view==="memory"){event.preventDefault();memoryUI?.close();}}});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"){if(state.view==="animals"){event.preventDefault();showGallery({render:true});}else if(state.view==="study"){event.preventDefault();returnToGallery();}else if(state.view==="quiz"){event.preventDefault();quizUI?.close();}else if(state.view==="memory"){event.preventDefault();memoryUI?.close();}}});
   window.addEventListener("popstate",()=>{stopAudioPlayback();applyRoute();});
-  window.addEventListener("hashchange",()=>{const current=route();if(current.game||current.memory||state.view==="quiz"||state.view==="memory"||current.card && (state.view!=="study" || M.key(state.currentItem)!==current.card))applyRoute();});
-  window.addEventListener("pagehide",()=>{persist();quizUI?.leave();memoryUI?.leave();stopAudioPlayback();});
+  window.addEventListener("hashchange",()=>{const current=route();if(current.game||current.memory||current.animals||state.view==="animals"||state.view==="quiz"||state.view==="memory"||current.card && (state.view!=="study" || M.key(state.currentItem)!==current.card))applyRoute();});
+  window.addEventListener("pagehide",()=>{persist();quizUI?.leave();memoryUI?.leave();animalsUI?.stop();stopAudioPlayback();});
   window.addEventListener("pageshow",event=>{if(event.persisted){stopAudioPlayback();if(state.view==="gallery")focusLast();else if(state.view==="study")renderCurrentItem();else if(state.view==="memory")memoryUI?.open();}});
 }
 async function readJson(url){const response=await fetch(url,{cache:"no-store"});if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json();}
@@ -724,6 +742,11 @@ async function init(){
     onOpen:()=>{stopAudioPlayback();switchView("memory");document.title="Pexeso · Vocabulary EN";window.scrollTo({top:0});},onClose:returnFromMemory,
     play:playMemoryWord,stop:stopAudioPlayback});
   document.getElementById("memoryTab").disabled=!memoryUI;
+  if(globalThis.VocabularyAnimals)animalsUI=globalThis.VocabularyAnimals.create({
+    doc:document,win:window,items:state.items,wordAudio:item=>M.audioRecord(item,state.audioManifest)?.cz,
+    load:()=>readJson("../data/vocabulary-en-animals.json")
+  });
+  document.getElementById("animalsTab").disabled=!animalsUI;
   buildFilterControls();renderGallery();applyRoute({initial:true});
 }
 void init();
