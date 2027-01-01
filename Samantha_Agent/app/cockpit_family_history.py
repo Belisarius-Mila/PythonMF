@@ -1,18 +1,20 @@
-"""Private family albums. Only locally selected Documents files are served."""
+"""Serve only catalogued, self-contained albums from ~/Cockpit/Genealogie."""
 
+from contextlib import ExitStack, contextmanager
 import html
 import json
 import os
 import re
-import shutil
 import stat
+import sys
 from http import HTTPStatus
 from pathlib import Path
 
 
 _ASSETS = Path(__file__).parent / "frontend" / "cockpit"
 _CATALOG = Path.home() / "Library/Application Support/SamanthaFamilyHistory/branches.json"
-_DOCUMENTS = Path.home() / "Documents"
+_COCKPIT_ROOT = Path.home() / "Cockpit"
+_DATALESS = getattr(stat, "SF_DATALESS", 0x40000000) if sys.platform == "darwin" else 0
 _BASE = "/family-history/"
 # The album contains scripts and data images. Give it an opaque origin, with
 # no access to the parent Cockpit, while permitting links to archive scans.
@@ -35,16 +37,48 @@ def _branches():
         if not isinstance(row, dict) or not isinstance(row.get("title"), str) or not row["title"].strip():
             return []
         name = row.get("file")
-        path = None
-        if isinstance(name, str) and re.fullmatch(r"Rodokmen[\w -]+\.html", name):
-            candidate = _DOCUMENTS / name
-            try:
-                if stat.S_ISREG(candidate.lstat().st_mode):
-                    path = candidate
-            except OSError:
-                pass
-        branches.append((html.escape(row["title"]), path, bool(name)))
+        valid = isinstance(name, str) and re.fullmatch(r"Rodokmen[\w -]+\.html", name)
+        branches.append((html.escape(row["title"]), name if valid else None, bool(name)))
     return branches
+
+
+@contextmanager
+def _album(name):
+    # Pin both directories. A Finder alias or symlink must never redirect the server.
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    with ExitStack() as stack:
+        root = os.open(_COCKPIT_ROOT, flags)
+        stack.callback(os.close, root)
+        folder = os.open("Genealogie", flags, dir_fd=root)
+        stack.callback(os.close, folder)
+        info = os.stat(name, dir_fd=folder, follow_symlinks=False)
+        if not stat.S_ISREG(info.st_mode) or getattr(info, "st_flags", 0) & _DATALESS:
+            raise FileNotFoundError
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+        with os.fdopen(fd, "rb") as stream:
+            if not os.path.samestat(info, os.fstat(fd)):
+                raise FileNotFoundError
+            yield stream, info
+
+
+def _available(name):
+    try:
+        with _album(name):
+            return True
+    except OSError:
+        return False
+
+
+def _read_album(name):
+    # A placeholder can advertise the full size even when the first read fails.
+    # Finish the read before committing HTTP 200 and Content-Length.
+    with _album(name) as (stream, info):
+        body = stream.read()
+        after = os.fstat(stream.fileno())
+        if (not body or len(body) != info.st_size or after.st_size != info.st_size
+                or after.st_mtime_ns != info.st_mtime_ns):
+            raise OSError("Incomplete album")
+        return body
 
 
 def _send(handler, source, mime, *, status=HTTPStatus.OK, policy=None):
@@ -56,13 +90,9 @@ def _send(handler, source, mime, *, status=HTTPStatus.OK, policy=None):
     handler.send_header("Cross-Origin-Resource-Policy", "same-origin")
     if policy:
         handler.send_header("Content-Security-Policy", policy)
-    size = len(source) if isinstance(source, bytes) else os.fstat(source.fileno()).st_size
-    handler.send_header("Content-Length", str(size))
+    handler.send_header("Content-Length", str(len(source)))
     handler.end_headers()
-    if isinstance(source, bytes):
-        handler.wfile.write(source)
-    else:
-        shutil.copyfileobj(source, handler.wfile, length=256 * 1024)
+    handler.wfile.write(source)
 
 
 def _page(handler, text, status=HTTPStatus.OK):
@@ -83,8 +113,8 @@ def family_history_route(parsed, handler):
     branches = _branches()
     if parsed.path == _BASE and branches:
         buttons = []
-        for number, (title, path, configured) in enumerate(branches, 1):
-            if path:
+        for number, (title, name, configured) in enumerate(branches, 1):
+            if name and _available(name):
                 buttons.append(f'<a href="{_BASE}{number}" target="_blank" rel="noopener noreferrer">'
                                f'{title}<small>Otevřít rodokmen ↗</small></a>')
             else:
@@ -95,15 +125,19 @@ def family_history_route(parsed, handler):
 
     match = re.fullmatch(r"/family-history/([1-4])", parsed.path)
     if match and branches:
-        path = branches[int(match[1]) - 1][1]
-        if path:
+        name = branches[int(match[1]) - 1][1]
+        if name:
             try:
-                album = open(path, "rb", opener=lambda name, flags: os.open(name, flags | os.O_NOFOLLOW))
-            except OSError:
+                body = _read_album(name)
+            except (FileNotFoundError, NotADirectoryError):
                 pass
+            except OSError:
+                _page(handler, '<p class="message">Rodokmen se nepodařilo načíst. '
+                               '<a href="/family-history/">Zpět na výběr rodů</a></p>',
+                      HTTPStatus.SERVICE_UNAVAILABLE)
+                return True
             else:
-                with album:
-                    _send(handler, album, "text/html; charset=utf-8", policy=_ALBUM_POLICY)
+                _send(handler, body, "text/html; charset=utf-8", policy=_ALBUM_POLICY)
                 return True
 
     _page(handler, '<p class="message">Rodokmen není dostupný. '

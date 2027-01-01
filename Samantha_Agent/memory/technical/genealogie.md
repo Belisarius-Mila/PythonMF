@@ -1,5 +1,16 @@
 # Rodinná historie • Jak zkoumat další rod
 
+## Uložení genealogie • dohoda z 1. ledna 2027
+
+**Wille, bádání je pozastavené.** Až Míla dá pokyn k pokračování, ověř připojení a odemčení disku KINGSTON a začni v `Genealogie/START.md`. Pokud disk chybí, vyčkej. Do Stažených souborů už nové výsledky neukládej.
+
+- **Externí šifrovaný disk KINGSTON** je hlavním pracovním archivem pro všechny rody. Patří sem originály matrik, výřezy, soupisy pramenů, deníky, rozpracované stromy, kroniky i hotová vydání. Zachovej vzájemnou polohu složek kvůli relativním odkazům. Před použitím starších skriptů ověř, kam zapisují.
+- **Interní SSD Macu mimo iCloud** obsahuje v domovské složce `Cockpit/Genealogie` samostatné HTML pro čtení. Na Ploše je jen zástupce složky Cockpit. Složka je také v Oblíbených ve Finderu. Sem patří pouze hotová vydání schválená ke čtení všemi uživateli Cockpitu. Před zařazením porovnej otisk s archivem. Název souboru musí odpovídat soukromému katalogu `branches.json`.
+
+První vydání je připravené. Místní zkouška načetla celý rodokmen bez přístupu k Dokumentům i externímu disku. Nasazení změny čtení do běžící služby ověř podle aktuálního předání projektu Cockpit.
+
+Kopie z 1. ledna 2027 je ověřená. Počty i otisky SHA-256 všech souborů souhlasí. Kontrola odkazů neodhalila žádnou novou závadu. Podrobnosti jsou v `Genealogie/_Overeni/2027-01-01/Kontrola.md` na KINGSTONu. Původní soubory ponech až do ověření druhé nezávislé zálohy a potvrzení jejich odstranění podle globální brzdy.
+
 ## Pokyn do nového chatu
 
 > Wille, začínáme výzkum rodu [příjmení]. Výchozí osoba nebo manželský pár je [jména], místo [obec, případně čp.], událost [narození, sňatek nebo úmrtí] kolem roku [rok]. Podklady jsou v [složka]. Načti tento návod a začni první sondou. Soustřeď se na důkaz nejbližší nejasné vazby, u novějších generací také na sourozence a povolání. Průběžné nálezy ukládej soukromě. Na konci mi řekni, co se potvrdilo, co zůstává otevřené a který doklad má největší cenu hledat dál.

@@ -29,6 +29,14 @@ nebo jejichž princip lze znovu použít v jiné části projektu.
 
 ## Záznamy
 
+### LL-168 — Odložený dokument může mít správnou velikost a přesto nejde přečíst
+
+- **Problém.** Po odložení souboru na iCloud ohlásila služba HTTP 200 a plnou délku. Čtení selhalo až po odeslání hlaviček.
+- **Typ.** Opakující se.
+- **Řešení nalezeno.** 01012027
+- **Řešení.** Samostatné HTML pro trvalé čtení držet mimo synchronizované složky. Před otevřením vyloučit `SF_DATALESS`, před odpovědí ověřit úplné načtení. Při chybě poslat celou chybovou stránku.
+- **Ověření.** Test odloženého souboru, chyby i zkráceného čtení a místní HTTP přenos se shodou SHA-256 bez přístupu k Dokumentům a archivu.
+
 ### LL-167 — Ověření úzkého mobilního rozložení v prohlížeči
 
 - **Problém.** Při snímání v Edge bez okna se na obrázku širokém 390 px ořízl pravý sloupec. Šířka snímku sama nedokládá šířku, pro kterou prohlížeč stránku rozvrhl.

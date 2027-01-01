@@ -1,5 +1,25 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2027-01-01 19:25 CET — Rodinná historie na interním SSD
+
+Nazev: Rodinná historie v Cockpitu
+Priorita: 1
+Stav: místně ověřeno, nasazení ověřit podle účtenky
+Pripomenout pri startu: ne
+Datum: 2027-01-01 19:25 CET
+
+- Co se resilo: Odložený dokument na iCloudu přerušil přenos po odeslání HTTP 200.
+- Co je hotove: První samostatné HTML je v domovské složce `Cockpit/Genealogie`.
+  Odtud ho čte upravená služba. Na Ploše je pouze zástupce. Katalog `branches.json`
+  a číselné adresy zůstávají stejné. Starší pokyn o Dokumentech už pro novou verzi neplatí.
+- Ověření: Sedm testů včetně nedostupného obsahu. Místní server s blokovaným přístupem
+  k archivu i Dokumentům doručil stejné SHA-256 jako archiv. Edge načetl strom a vyhledávání.
+- Co neni hotove: V okamžiku zápisu nebylo nové čtení ověřeno v běžící službě ani u dalších klientů.
+- Dalsi krok: Před případným vydáním ověř účtenku, aby se neopakovalo. Po nasazení porovnej
+  úplnou odpověď z běžící služby s místním HTML. Další větve zatím neměň.
+- Bezpecnost / neukladat: Přístup mají uživatelé Cockpitu. Katalog, soukromý obsah
+  a jména vždy ponech mimo Git. Zdroje i samostatnou kopii v Dokumentech ponechat.
+
 ## 2027-01-01 10:32 CET — Rodinná historie po vydání
 
 Nazev: Rodinná historie v Cockpitu

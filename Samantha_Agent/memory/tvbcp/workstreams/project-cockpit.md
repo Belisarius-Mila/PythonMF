@@ -1,5 +1,10 @@
 <!-- SAMANTHA_CURRENT_STATUS_START -->
 
+## 2027-01-01 19:25 CET — Rodinná historie na interním SSD
+
+Nová verze načítá první dokument z místní složky mimo iCloud. Místní ověření prošlo.
+Stav nasazení ověř podle účtenky za tuto změnu.
+
 ## 2027-01-01 10:32 CET — Stav Rodinné historie
 
 Vydáno v 5b13dcd8. Rozcestník i soubor ověřeny v běžící službě. Fyzický iPhone zbývá.
@@ -4902,3 +4907,24 @@ Zkouška na skutečném iPhonu a doplnění tří rodů, až budou podklady.
 Účtenka 17ae5c925be17596526edd6bf562cbdc, 5b13dcd8, push a nasazení potvrzeny.
 1 128 testů a pět provozních kontrol. Při ověření 1. 1. 2027 odpověděly nabídka
 i první dokument HTTP 200. Obsah dokumentu se shoduje s místní a archivní kopií.
+
+## 2027-01-01 19:25 CET — Čtení rodokmenů bez závislosti na iCloudu
+
+**Hotovo**
+Místní Cockpit otevřel celý první rodokmen. Pokud čtení selže, zobrazí zprávu s návratem
+na výběr rodů. Původní dokumenty zůstaly zachované.
+
+**Rozhodnutí**
+Pracovní archiv patří na externí disk. Hotová vydání pro Cockpit jsou v domovské složce
+`Cockpit/Genealogie`. Zástupce na Ploše vede do místní složky Cockpit. Stejný okruh
+čtenářů i soukromý katalog zůstávají zachované.
+
+**Další krok**
+Po schváleném nasazení ověřit úplnost přenosu z běžící služby.
+
+**Navrhované další kroky**
+Potvrdit otevření na původních zařízeních. S dalšími větvemi počkat na Mílu.
+
+**Technický důkaz**
+Sedm HTTP testů. I při zablokovaném přístupu testovací služby k Dokumentům a archivu
+souhlasil otisk celého HTML. Edge načetl strom, vyhledávání i vložené snímky.
