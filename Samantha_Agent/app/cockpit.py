@@ -7869,6 +7869,7 @@ COCKPIT_POST_ACTIONS: tuple[dict[str, str], ...] = (
     {'path': '/api/photos/review-decision', 'label': 'Soukromé fotografie: uložit volbu u náhledu', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/review-verify', 'label': 'Soukromé fotografie: porovnat místní soubory originálů', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/review-delete-prepare', 'label': 'Soukromé fotografie: připravit potvrzení označených originálů', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
+    {'path': '/api/photos/review-delete', 'label': 'Soukromé fotografie: smazat označené originály při třídění', 'risk': 'delete_or_purge', 'confirmation': 'explicit_click_on_marked_review_selection', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/authorize', 'label': 'Soukromé fotografie: authorize', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/search-control', 'label': 'Soukromé fotografie: ovládání hledání', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
     {'path': '/api/photos/search', 'label': 'Soukromé fotografie: search', 'risk': 'private_write', 'confirmation': 'explicit_action', 'handler_name': 'photo_post_route', 'test_level': 'direct'},
@@ -9501,6 +9502,9 @@ class CockpitServer:
                     photo_post_route(parsed, self)
                     return
                 if parsed.path == "/api/photos/review-delete-prepare":
+                    photo_post_route(parsed, self)
+                    return
+                if parsed.path == "/api/photos/review-delete":
                     photo_post_route(parsed, self)
                     return
                 if parsed.path == "/api/photos/authorize":

@@ -44,7 +44,7 @@ class PhotoHttpTests(unittest.TestCase):
     def test_review_entry_points_registered_and_guarded(self):
         from app.cockpit import COCKPIT_POST_ACTIONS
         registered={row['path'] for row in COCKPIT_POST_ACTIONS}
-        for path in ('review-start','review-retry','review-decision','review-verify','review-delete-prepare'):
+        for path in ('review-start','review-retry','review-decision','review-verify','review-delete-prepare','review-delete'):
             route='/api/photos/'+path
             self.assertIn(route,registered)
             self.assertEqual(self.call(route,{})[0],400)
@@ -88,7 +88,7 @@ class PhotoHttpTests(unittest.TestCase):
             self.assertEqual(json.loads(raw)['batch'], number)
         self.assertEqual(self.call('/api/photos/review/3')[0], 400)
 
-    def test_returned_review_selection_requires_a_new_exact_confirmation(self):
+    def test_returned_review_selection_requires_a_fresh_click_on_exact_versions(self):
         from uuid import uuid4
         from app.photo_library import BRAKE
         svc=self.service
@@ -122,8 +122,29 @@ class PhotoHttpTests(unittest.TestCase):
         fresh=action('review-delete-prepare',selected)
         self.assertNotEqual(ticket['approval_id'],fresh['approval_id'])
         self.assertEqual([card['id'] for card in fresh['photos']],ids[:1])
-        action('delete-confirm',dict(request_id=str(uuid4()),approval_id=fresh['approval_id'],confirmation=BRAKE))
+        click={'review_ids':ids[:1],'review_versions':[version]}
+        body=dict(request_id=str(uuid4()),approval_id=fresh['approval_id'],**selected)
+        route='/api/photos/review-delete'
+        self.assertEqual(self.call(route,body,Origin='https://other.invalid')[0],401)
+        for invalid in [dict(ids=ids[1:]),dict(versions=['b'*64]),dict(versions=None),
+                        dict(extra=True),dict(ids=ids),dict(confirmation=BRAKE)]:
+            self.assertEqual(self.call(route,dict(body,**invalid))[0],400)
+        generic=dict(request_id=body['request_id'],approval_id=body['approval_id'],confirmation=click)
+        self.assertEqual(self.call('/api/photos/delete-confirm',generic)[0],400)
+        svc.review.decide(ids[:1],[version],'keep')
+        self.assertEqual(self.call(route,body)[0],400)
+        self.assertEqual(self.call('/api/photos/review-delete-prepare',selected)[0],400)
+        svc.review.decide(ids[:1],[version],'remove')
+        self.assertEqual(bridge.calls,[])
+        other=action('review-delete-prepare',selected)
+        queued=action('review-delete',body)
+        self.assertEqual(queued['status'],'queued')
+        self.assertEqual(action('review-delete',body)['id'],queued['id'])
+        for approval in (fresh,other):
+            self.assertEqual(self.call(route,dict(body,request_id=str(uuid4()),approval_id=approval['approval_id']))[0],400)
         svc.drain()
+        self.assertEqual(action('review-delete',body)['status'],'done')
+        self.assertEqual(bridge.calls[0][2]['confirmation'],click)
         self.assertEqual([(op,[v['asset_id'] for v in data['items']]) for op,_,data in bridge.calls],[('delete',ids[:1])])
 
     def test_cockpit_access_needs_no_photo_pairing(self):
@@ -157,6 +178,12 @@ class PhotoHttpTests(unittest.TestCase):
         ticket=json.loads(raw)
         status,_,_=self.call('/api/photos/delete-confirm',{'request_id':str(uuid4()),'approval_id':ticket['approval_id'],'confirmation':'ano'})
         self.assertEqual(status,400);self.assertFalse(any(x[0]=='delete' for x in self.service.bridge.calls))
+        for kind in ('icloud','copies'):
+            ticket=self.service.prepare_delete(kind,[pid])
+            body={'request_id':str(uuid4()),'approval_id':ticket['approval_id'],
+                  'ids':[pid],'versions':[self.service.bridge.snapshot['fingerprint']]}
+            self.assertEqual(self.call('/api/photos/review-delete',body)[0],400)
+        self.assertFalse(any(x[0]=='delete' for x in self.service.bridge.calls))
     def test_whole_leap_month_uses_exclusive_next_month_native_boundary(self):
         from uuid import uuid4
         status,_,_=self.call('/api/photos/search',{'request_id':str(uuid4()),'query':'fixture','start':'2000-01-01','end':'2024-02-29','offset':0})

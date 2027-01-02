@@ -77,9 +77,14 @@ func validate(_ r: [String: Any]) throws {
         guard let v = r["variant"] as? String, ["working", "original"].contains(v) else { throw Failure.invalid }
         _ = try integer(r["byte_budget"], range: 1...(500 * 1024 * 1024))
     case "delete":
-        fields.formUnion(["items", "approval_id", "confirmation"]); _ = try items(r, deleting: true)
-        guard r["confirmation"] as? String == brake, let id = r["approval_id"] as? String,
-              UUID(uuidString: id) != nil else { throw Failure.invalid }
+        fields.formUnion(["items", "approval_id", "confirmation"])
+        let selection = try items(r, deleting: true)
+        guard let id = r["approval_id"] as? String, UUID(uuidString: id) != nil else { throw Failure.invalid }
+        if let review = r["confirmation"] as? [String: [String]] {
+            guard review.count == 2, let ids = review["review_ids"], ids.count == selection.count,
+                  Set(ids).count == ids.count, ids.allSatisfy({ UUID(uuidString: $0) != nil }),
+                  review["review_versions"] == selection.compactMap({ $0["fingerprint"] }) else { throw Failure.invalid }
+        } else if r["confirmation"] as? String != brake { throw Failure.invalid }
     case "verify_delete":
         fields.formUnion(["source_request_id"])
         guard let id = r["source_request_id"] as? String, UUID(uuidString: id) != nil else { throw Failure.invalid }

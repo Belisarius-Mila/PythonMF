@@ -39,7 +39,7 @@ function message(value) { $('message').textContent = value; }
 async function api(path, data) {
   const response = await fetch('/api/photos/' + path, {method:data === undefined ? 'GET':'POST',credentials:'same-origin',cache:'no-store',headers:data === undefined ? {}:{'Content-Type':'application/json'},body:data === undefined ? undefined:JSON.stringify(data)});
   const value = await response.json();
-  if (!response.ok) { throw new Error(value.message || 'Požadavek se nedokončil.'); }
+  if (!response.ok) { throw Object.assign(new Error(value.message || 'Požadavek se nedokončil.'),{status:response.status}); }
   return value;
 }
 function list() { return tab === 'tray' ? tray : results; }
@@ -129,7 +129,7 @@ async function refresh() {
       }
     }
     render();
-    if (tab === 'review' && !reviewBusy && !ticket) {
+    if (tab === 'review' && !reviewBusy && !reviewPreparing && !ticket) {
       const stamp = JSON.stringify(state.jobs.filter(j => ['review','review_retry','review_verify','delete','verify_delete'].includes(j.kind)));
       if (stamp !== reviewStamp) { await loadReview(); reviewStamp = stamp; }
     }
@@ -153,7 +153,11 @@ async function recover(pending) {
 async function startJob(action,data,id = crypto.randomUUID()) {
   sessionStorage.setItem('samanthaPhotosPending',JSON.stringify({id}));
   try { const r = await api(action,{...data,request_id:id}); sessionStorage.removeItem('samanthaPhotosPending'); return r; }
-  catch (e) { message('Výsledek původního požadavku zatím není potvrzený. Ověř průběh. ' + e.message); throw e; }
+  catch (e) {
+    if (action === 'review-delete' && [400,401].includes(e.status)) sessionStorage.removeItem('samanthaPhotosPending');
+    else message('Výsledek původního požadavku zatím není potvrzený. Ověř průběh. ' + e.message);
+    throw e;
+  }
 }
 async function search(append = false) {
   const data = append && query ? query.data : {query:$('query').value.trim(),...periodBounds($('startMonth').value,$('startYear').value,$('endMonth').value,$('endYear').value),offset:0};
@@ -194,15 +198,14 @@ async function prepareShare() {
   $('shareInfo').textContent = supported ? files.length + ' souborů připravených. V nabídce vyber WhatsApp, pokud ho systém nabízí.':'Tento prohlížeč neumí systémové sdílení souborů. Stáhni ZIP, rozbal fotografie a přilož je do WhatsAppu.';
   $('sharePanel').scrollIntoView({behavior:'smooth',block:'center'});
 }
-async function prepareDelete(kind, reviewCards = null) {
-  const ids = reviewCards ? reviewCards.map(c => c.id) : selection.snapshot();
+async function prepareDelete(kind) {
+  const ids = selection.snapshot();
   if (!ids.length) return;
-  const approved = reviewCards ? await api('review-delete-prepare',{ids,versions:reviewCards.map(c => c.version)})
-                               : await api('delete-prepare',{kind,ids});
+  const approved = await api('delete-prepare',{kind,ids});
   ticket = approved; deleteRequest = crypto.randomUUID();
   $('deleteTitle').textContent = kind === 'icloud' ? 'Smazat ' + approved.photos.length + ' originálů z iCloudu?' : 'Smazat ' + approved.photos.length + ' pracovních kopií?';
   $('deleteWarning').textContent = kind === 'icloud' ? 'Originály zmizí z knihovny Fotek a z iCloudu na všech synchronizovaných zařízeních. Apple je obvykle uchovává 30 dní v Nedávno smazaných; potom budou trvale ztracené. Pracovní kopie ve schránce zůstanou. Smazání Live Photo odstraní i jeho pohybovou část; zdejší exporty uchovávají pouze fotografii. macOS může vyžádat ještě vlastní potvrzení na Macu.':'Smažou se jen vybrané soubory připravené Samanthou: pracovní JPEG, náhledy a případně stažené originály. Zmizí také ze schránky Cockpitu. Originály v iCloudu a Fotkách zůstanou.';
-  $('deletePreview').replaceChildren(...approved.photos.filter(x => x.ready || x.review_version).map(x => x.review_version ? reviewImage(x.id,x.review_version) : thumb(x))); $('brakeText').textContent = approved.brake; $('confirmation').value = ''; $('confirmDelete').disabled = true;
+  $('deletePreview').replaceChildren(...approved.photos.filter(x => x.ready).map(thumb)); $('brakeText').textContent = approved.brake; $('confirmation').value = ''; $('confirmDelete').disabled = true;
   $('deleteDialog').showModal(); $('cancelDelete').focus();
 }
 const reviewStorage = window.localStorage || sessionStorage;
@@ -281,6 +284,7 @@ function showReview() {
     $('reviewProgress').textContent += ' ' + retry.message;
   }
   if (job && job.status === 'done' && reviewData.left === 0) $('reviewProgress').textContent += ' V katalogu už nezbývají další snímky.';
+  $('reviewDeleteHint').hidden = true;
   if (markedMode) { showMarked(marked); return; }
   if (!group) return;
   reviewStorage.setItem(reviewPositionKey(reviewData), String(reviewPage));
@@ -292,8 +296,7 @@ function showReview() {
   $('reviewPrev').disabled = reviewPage === 0;
   $('reviewNext').disabled = reviewPage === groups.length-1;
   const removable = group.cards.filter(c => c.decision === 'remove' && c.can_delete && !c.delete_status);
-  $('reviewDelete').disabled = !removable.length;
-  $('reviewDelete').onclick = () => guard(() => prepareReviewBatch(removable));
+  bindReviewDelete($('reviewDelete'),removable,'Smazat označené z iCloudu');
   $('reviewKeep').disabled = !group.cards.some(c => !c.delete_status);
   $('reviewCards').replaceChildren(...group.cards.map(c => reviewCard(c,group.suggested === c.id,false)));
 }
@@ -339,8 +342,8 @@ function showMarked(marked) {
   markedPage = Math.max(0,Math.min(markedPage,pages-1));
   const start = markedPage*reviewBatchSize, batch = ready.slice(start,start+reviewBatchSize);
   $('markedStatus').textContent = ready.length
-    ? (returnedOnly ? 'Vrácené k potvrzení: ' : 'Ke smazání ze všech skupin: ') + ready.length + '. Zobrazené snímky ' + (start+1) + '–' + (start+batch.length) + '.'
-    : (returnedOnly || pending.length ? 'Žádné další snímky k potvrzení.' : 'Zatím nemáš žádné snímky označené ke smazání.');
+    ? (returnedOnly ? 'Vrácené ke smazání: ' : 'Ke smazání ze všech skupin: ') + ready.length + '. Zobrazené snímky ' + (start+1) + '–' + (start+batch.length) + '.'
+    : (returnedOnly || pending.length ? 'Žádné další snímky ke smazání.' : 'Zatím nemáš žádné snímky označené ke smazání.');
   $('markedPaging').hidden = pages <= 1;
   $('markedPrev').disabled = markedPage === 0;
   $('markedNext').disabled = markedPage+1 >= pages;
@@ -363,15 +366,40 @@ function showMarked(marked) {
     return element;
   }));
   $('markedDelete').hidden = !batch.length;
-  $('markedDelete').textContent = 'Smazat dávku z iCloudu (' + batch.length + ')…';
-  $('markedDelete').onclick = () => guard(() => prepareReviewBatch(batch));
+  bindReviewDelete($('markedDelete'),batch,'Smazat dávku z iCloudu');
 }
-async function prepareReviewBatch(cards) {
-  if (reviewBusy || reviewPreparing || ticket || !cards.length) return;
-  reviewPreparing = true;
-  try { await prepareDelete('icloud',cards); }
-  catch (error) { await loadReview(); throw error; }
-  finally { reviewPreparing = false; }
+function bindReviewDelete(button,cards,label) {
+  $('reviewDeleteHint').hidden = !cards.length;
+  button.textContent = label + ' (' + cards.length + ')';
+  button.disabled = reviewPreparing || reviewBusy || !cards.length || cards.length > reviewBatchSize;
+  button.onkeydown = e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); };
+  button.onclick = async function removeMarked(event) {
+    if (event?.detail > 1 || button.disabled || reviewPreparing || reviewBusy || ticket || tab !== 'review') return;
+    const ids = cards.map(c => c.id), versions = cards.map(c => c.version), epoch = reviewEpoch;
+    const status = $('reviewDeleteStatus');
+    reviewPreparing = true;
+    button.disabled = true;
+    status.textContent = 'Kontroluji označené snímky…';
+    try {
+      const approval = await api('review-delete-prepare',{ids,versions});
+      if (button.onclick !== removeMarked || epoch !== reviewEpoch || reviewBusy || tab !== 'review' || ticket ||
+          markedMode !== (button === $('markedDelete')) || approval.kind !== 'icloud' ||
+          approval.photos.length !== ids.length ||
+          approval.photos.some((p,i) => p.id !== ids[i] || p.review_version !== versions[i])) {
+        throw new Error('Výběr se změnil. Zkontroluj označené snímky.');
+      }
+      await startJob('review-delete',{approval_id:approval.approval_id,ids,versions});
+      status.textContent = 'Mazání předáno na Mac. Výsledek najdeš v části Průběh.';
+    } catch (error) {
+      status.textContent = sessionStorage.getItem('samanthaPhotosPending')
+        ? 'Výsledek není jistý. Ověř průběh a smazání znovu nezadávej.' : error.message;
+    } finally {
+      // Re-enable only from a new server view, including the pending/uncertain rows.
+      reviewStamp = '';
+      reviewPreparing = false;
+      await refresh();
+    }
+  };
 }
 async function saveReview(cards, decision) {
   reviewBusy = true;

@@ -53,5 +53,20 @@ do {
     try expectRefusal(contractRequest,"authorized",[])
     try guardedDelete(contractRequest,authorization:"authorized",actual:[contractActual]) { mutations += 1 }
     guard mutations == 1, refusals == 19 else { throw Failure.source }
-    print("native_delete_contract_passed refusals=19 synthetic_mutations=1 library_accessed=false")
+    let version = contractItem["fingerprint"]!
+    var review = contractRequest
+    for bad in [["review_ids":[contractID]], ["review_ids":["bad"],"review_versions":[version]],
+                ["review_ids":[contractID],"review_versions":["stale"]],
+                ["review_ids":[contractID],"review_versions":[version],"extra":[version]]] {
+        review["confirmation"] = bad
+        try expectRefusal(review)
+    }
+    review["confirmation"] = ["review_ids":[contractID],"review_versions":[version]]
+    let submitted = try JSONSerialization.data(withJSONObject:review)
+    guard let decoded = try JSONSerialization.jsonObject(with:submitted) as? [String:Any] else { throw Failure.source }
+    try expectRefusal(decoded,"limited")
+    try expectRefusal(decoded,"authorized",[])
+    try guardedDelete(decoded,authorization:"authorized",actual:[contractActual]) { mutations += 1 }
+    guard mutations == 2, refusals == 25 else { throw Failure.source }
+    print("native_delete_contract_passed refusals=25 synthetic_mutations=2 library_accessed=false")
 } catch { print("native_contract_failed \(error)"); exit(2) }

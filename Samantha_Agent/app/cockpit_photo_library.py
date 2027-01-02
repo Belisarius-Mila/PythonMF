@@ -77,7 +77,9 @@ def photo_post_route(parsed,handler,*,service=None):
         if not isinstance(data,dict): raise PhotoError('Neplatný požadavek.')
         svc=service or library(); action=parsed.path.removeprefix('/api/photos/')
         allowed={'review-start':{'request_id'},'review-retry':{'request_id','batch'},'review-decision':{'ids','versions','decision'},
-                 'review-verify':{'request_id','ids','versions'},'review-delete-prepare':{'ids','versions'},'search-control':{'request_id','action','quote'},'authorize':{'request_id'},
+                 'review-verify':{'request_id','ids','versions'},'review-delete-prepare':{'ids','versions'},
+                 'review-delete':{'request_id','approval_id','ids','versions'},
+                 'search-control':{'request_id','action','quote'},'authorize':{'request_id'},
                  'search':{'request_id','query','start','end','offset'},'original':{'request_id','ids'},'tray':{'ids'},
                  'delete-prepare':{'kind','ids'},'delete-confirm':{'request_id','approval_id','confirmation'},
                  'verify':{'source_request_id'},'archive':{'ids','variant'}}
@@ -92,6 +94,8 @@ def photo_post_route(parsed,handler,*,service=None):
         elif action=='review-delete-prepare':
             if not isinstance(data['versions'],list): raise PhotoError('Chybí verze vybraných náhledů.')
             result=svc.prepare_delete('icloud',data['ids'],review_versions=data['versions'])
+        elif action=='review-delete':
+            result=svc.delete_marked(data['request_id'],data['approval_id'],data['ids'],data['versions'])
         elif action=='search-control':
             request_id=data['request_id']
             from app.photo_library_native import request_id as validate_id

@@ -3,7 +3,7 @@
 
 ID: project-photo-library
 Priorita:1
-Stav: nezahájené dávky vráceny k potvrzení, oprava fronty lokálně ověřena
+Stav: mazání při třídění jedním kliknutím ověřeno místně, bez nasazení
 Pripomenout pri startu: ano
 Kanonický handoff: memory/handoffs/workstreams/project-photo-library.md
 Projektová paměť: memory/projects/photo_library.md
@@ -153,3 +153,30 @@ Schválené p+n a ověření obnovy u dotčených sad.
 Živý čtecí audit našel všech 390 dříve nedostupných fotografií. Prošlo
 17 cílených testů a Node, včetně verzí, kolize požadavků, přerušeného
 běhu a zachování ručních rozhodnutí.
+
+## 2027-01-02 05:34 CET — Mazání označených snímků jedním kliknutím
+
+**Hotovo**
+
+V záložce Ke kontrole lze u skupiny nebo právě zobrazené dávky kliknout na
+Smazat bez opisování věty. Tlačítko ukazuje počet a upozorňuje na iCloud.
+
+**Rozhodnutí**
+
+Míla požádal o odstranění opakovaného potvrzování při mazání fotek.
+Výjimka se týká označených originálů při třídění. Každý uživatel
+Cockpitu je může odebrat ze všech synchronizovaných zařízení.
+
+**Další krok**
+
+Po souhlasu vydat změnu včetně odpovídajícího pomocníka na Macu.
+
+**Navrhované další kroky**
+
+Ověřit ovládání v Mintu. Systémový souhlas macOS může zůstat nutný.
+
+**Technický důkaz**
+
+82 testů prošlo včetně dvojkliku, rozdílné verze, změněného označení,
+odmítnutí jiných výběrů a výpadku odpovědi. Nativní simulace proběhla
+bez skutečného mazání.

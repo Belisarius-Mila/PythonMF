@@ -134,10 +134,22 @@ zůstává uchována. Limit prototypu se nemění, jeho soukromé kopie se nepř
 
 ## Mazání
 
-Dva oddělené scope: pracovní soubory Samanthy a originály v iCloudu/Fotkách.
-Dialog ukáže přesný počet/náhledy, dopad, výchozí Zrušit a vyžádá přesnou větu:
+Výjimka z 2. 1. 2027 platí jen v Cockpitu pod **Ke kontrole**. Kliknutí
+na Smazat u skupiny nebo zobrazené dávky spustí mazání bez dalšího dialogu
+Cockpitu. Samotné označení nic nemaže. Platí pro každého s přístupem do
+Cockpitu. Originály zmizí i z ostatních zařízení připojených k iCloudu.
+
+`review-delete-prepare` připne až 20 označených originálů. `review-delete`
+vyžaduje právě jejich ID a verze v původním pořadí. Pod zámkem se znovu
+ověří označení, stav mazání a nezměněný výběr. Nativní pomocník pro tento
+případ přijímá záznam výběru místo věty. Při vydání musí sestavení
+`photo_library_build` odpovídat nasazenému zdroji Swift.
+
+Ve výsledcích a schránce zůstávají oddělené pracovní soubory a originály.
+Původní `delete-confirm` včetně použití agentem dále vyžaduje přesnou větu.
+Dialog ukáže počet, náhledy a dopad. Výchozí volbou je Zrušit.
 Potvrzuji globální brzdu: rozumím riziku a chci pokračovat.
-Enter nepotvrzuje. Ticket trvá5min a váže neměnný výběr, snapshot a jednu operaci.
+Enter nepotvrzuje. Obě cesty vážou neměnný výběr na pět minut a jednu operaci.
 
 Pracovní úklid smaže pouze konkrétní vlastněné JPEG/náhledy/stažené originály,
 odpojí je od schránky, nesahá do PhotoKit. Předem kontroluje cestu, inode,

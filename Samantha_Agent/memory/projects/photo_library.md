@@ -25,8 +25,9 @@ Hlavní ovládání Mac/Linux Mint. Prohlédnout dostupné snímky ve zvoleném
 období, nabídnout nejvýše50 relevantních zmenšených náhledů. PhotoKit čte
 metadata a obrazy; obsahové hledání Apple se nepoužívá. Zachovat výběr,
 pracovní schránku/kopie, kopírování a stahování, WhatsApp podle možností
-prohlížeče nebo ruční přiložení. Samostatná potvrzení mazání kopií a iCloud
-originálů. Přístup stejný jako Cockpit, bez vlastního párovacího kódu;
+prohlížeče nebo ruční přiložení. V části Ke kontrole stačí u označených
+originálů kliknout na Smazat. Jinde platí samostatná potvrzení mazání kopií
+a originálů. Přístup stejný jako Cockpit, bez vlastního párovacího kódu;
 systémové oprávnění Macu zůstává.
 
 ## Současná implementace
@@ -186,3 +187,13 @@ jen dosud nedostupné položky.
 
 Ověřený živý rozsah před obnovou je 390 snímků v sadách 13, 15, 18 a 19.
 P+n vede registrovaná účtenka pracovního proudu project-photo-library.
+
+## 2027-01-02 — Jedno kliknutí při třídění
+
+V místní verzi je volba Smazat u skupiny i zobrazené dávky konečným
+pokynem pro označené originály. Tlačítko ukazuje počet a iCloud. Samotné
+označení lze dál změnit. Další dávka čeká na vlastní kliknutí.
+Nadále platí limit 20, shoda verzí, kontrola nativní identity a zákaz
+automatického opakování. macOS může zobrazit vlastní dotaz. Výsledky,
+schránka i příkazy agenta dál vyžadují původní potvrzení. Místní ověření
+použilo syntetická data. Nasazení Cockpitu a sestavení pomocníka čekají.

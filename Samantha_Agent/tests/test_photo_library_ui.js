@@ -23,6 +23,7 @@ let secondReviewGroups=Array.from({length:16},(_,i)=>({kind:'other',cards:[{...r
 secondReviewGroups[0].cards.push({...reviewed,id:'second-photo-in-first-group'});
 let currentSet=1, finishNext, firstUnavailable=0, retryJob=null;
 let calls=[],confirmResolve,latestSearch=null,stateJobs=[],jobPhotos=[card],jobStatus='done';const documentListeners={};
+let changePreview=false,holdDelete=false,loseReply=false;
 const document={getElementById:$,createElement:()=>new El(),addEventListener(k,fn){documentListeners[k]=fn;},hidden:false};
 const session=new Map();const context={document,navigator:{},window:{},console,Date,Map,Set,JSON,Promise,Error,setTimeout,URL,
   crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000099'},setInterval(){},sessionStorage:{getItem:k=>session.get(k)||null,setItem:(k,v)=>session.set(k,v),removeItem:k=>session.delete(k)},
@@ -46,8 +47,12 @@ const session=new Map();const context={document,navigator:{},window:{},console,D
       stateJobs=[retryJob];value=retryJob;
     }
     if(path==='review-decision')for (const c of [...reviewGroups,...secondReviewGroups].flatMap(g=>g.cards)) if(body.ids.includes(c.id)) c.decision=body.decision;
-    if(path==='review-delete-prepare')value={approval_id:'review-ticket',photos:body.ids.map((id,i)=>({id,ready:false,review_version:body.versions[i]})),brake:'exact'};
-    if(path==='delete-confirm')await new Promise(r=>{confirmResolve=r;});
+    if(path==='review-delete-prepare')value={approval_id:'review-ticket',kind:'icloud',
+      photos:body.ids.map((id,i)=>({id,ready:false,review_version:changePreview?'changed':body.versions[i]}))};
+    if(path==='review-delete'||path==='delete-confirm'){
+      if(loseReply)throw Error('offline');
+      if(holdDelete||path==='delete-confirm')await new Promise(r=>{confirmResolve=r;});
+    }
     return {ok:true,status:200,json:async()=>value};
   }};
 vm.runInNewContext(fs.readFileSync('app/frontend/photo_library/app.js','utf8'),context);
@@ -95,12 +100,21 @@ const tick=()=>new Promise(r=>setImmediate(r));
   reviewItem.children[0].onclick();assert($('reviewZoom').open);$('reviewClose').onclick();
   const reviewBox=reviewItem.children[2].children[0];reviewBox.checked=true;reviewBox.onchange();await tick();await tick();
   assert(!$('reviewDelete').disabled);
-  $('reviewDelete').onclick();await tick();await tick();
-  assert($('deleteDialog').open);assert($('confirmDelete').disabled);
-  assert($('deletePreview').children[0].src.includes('/review-image/'+card.id+'/'));
+  const reviewDeletes=()=>calls.filter(x=>x.path==='review-delete');
+  assert.equal(reviewDeletes().length,0);
+  assert($('reviewDelete').textContent.includes('iCloudu (1)'));
+  changePreview=true;
+  await $('reviewDelete').onclick();
+  assert.equal(reviewDeletes().length,0);
+  assert($('reviewDeleteStatus').textContent.includes('změnil'));
+  changePreview=false;
+  const click=$('reviewDelete').onclick();
+  assert($('reviewDelete').disabled);
+  await $('reviewDelete').onclick();await click;
+  assert(!$('deleteDialog').open);
   assert.deepEqual(calls.find(x=>x.path==='review-delete-prepare').body,{ids:[card.id],versions:[reviewed.version]});
-  $('cancelDelete').onclick();
-  assert.equal(calls.filter(x=>x.path==='delete-confirm').length,1);
+  assert.equal(reviewDeletes().length,1);
+  assert.deepEqual(reviewDeletes()[0].body,{request_id:context.crypto.randomUUID(),approval_id:'review-ticket',ids:[card.id],versions:[reviewed.version]});
   $('reviewKeep').onclick();await tick();await tick();assert($('reviewDelete').disabled);
   // Previously saved marks from multiple groups are one queue, including after re-opening.
   const cards=Array.from({length:24},(_,i)=>({...reviewed,id:'marked-'+i,created:i,version:'version-'+i,decision:'remove'}));
@@ -118,12 +132,15 @@ const tick=()=>new Promise(r=>setImmediate(r));
   const expected=cards.slice(2,22);
   const lastPrepare=calls.filter(x=>x.path==='review-delete-prepare').at(-1).body;
   assert.deepEqual(lastPrepare,{ids:expected.map(c=>c.id),versions:expected.map(c=>c.version)});
-  assert.equal($('deletePreview').children.length,20);assert($('confirmDelete').disabled);
-  $('cancelDelete').onclick();assert.equal(calls.filter(x=>x.path==='delete-confirm').length,1);
+  assert(!$('deleteDialog').open);
+  assert.deepEqual(reviewDeletes().at(-1).body,{request_id:context.crypto.randomUUID(),approval_id:'review-ticket',...lastPrepare});
+  assert.equal(reviewDeletes().length,2);
   $('markedNext').onclick();assert.equal($('markedCards').children.length,1);
+  await $('markedDelete').onclick({detail:2});
+  assert.equal(reviewDeletes().length,2);
   await $('markedDelete').onclick();await tick();
   assert.deepEqual(calls.filter(x=>x.path==='review-delete-prepare').at(-1).body.ids,[cards[22].id]);
-  $('cancelDelete').onclick();
+  assert.equal(reviewDeletes().length,3);
   for(const c of cards) c.decision='keep';
   $('reviewGroupsMode').onclick();await $('reviewMarkedMode').onclick();await tick();
   assert($('markedDelete').hidden);assert($('markedPending').hidden);assert($('markedPaging').hidden);
@@ -148,13 +165,14 @@ const tick=()=>new Promise(r=>setImmediate(r));
   // After deletion the grouping is rebuilt. The surviving first card can move to the last group.
   const secondBox=$('reviewCards').children[1].children[2].children[0];
   secondBox.checked=true;await secondBox.onchange();
-  await $('reviewDelete').onclick();
-  $('confirmation').value='exact';$('confirmation').oninput();
-  const deleting=$('confirmDelete').onclick();await tick();
+  holdDelete=true;
+  const deleting=$('reviewDelete').onclick();await tick();
+  assert($('reviewDelete').disabled);
+  await $('reviewDelete').onclick();assert.equal(reviewDeletes().length,4);
   const firstCard=secondReviewGroups[0].cards[0];
   secondReviewGroups=[...secondReviewGroups.slice(1),{kind:'other',cards:[firstCard]}];
   stateJobs=[{id:'review-deletion',kind:'delete',status:'done'}];
-  confirmResolve();await deleting;
+  confirmResolve();await deleting;holdDelete=false;
   assert.equal($('reviewPage').textContent,'Skupina 1 z 16');
   assert($('reviewCards').children[0].children[0].children[0].src.includes('/new-photo-1/'));
   $('reviewNext').onclick();assert.equal($('reviewPage').textContent,'Skupina 2 z 16');
@@ -168,9 +186,13 @@ const tick=()=>new Promise(r=>setImmediate(r));
   assert(!$('returnedFilter').hidden);
   $('returnedOnly').checked=true;$('returnedOnly').onchange();
   assert.equal($('markedCards').children.length,1);
-  await $('markedDelete').onclick();await tick();
+  loseReply=true;
+  await $('markedDelete').onclick();await tick();loseReply=false;
+  assert($('reviewDeleteStatus').textContent.includes('Výsledek není jistý'));
   assert.deepEqual(calls.filter(x=>x.path==='review-delete-prepare').at(-1).body.ids,[cards[2].id]);
-  $('cancelDelete').onclick();
+  assert.equal(reviewDeletes().length,5);
+  await refreshView();assert.equal(reviewDeletes().length,5);
+  assert(!$('deleteDialog').open);
   cards[2].decision='keep';await $('reviewMarkedMode').onclick();await tick();
   assert($('markedDelete').hidden);assert.equal($('markedCards').children.length,0);
   firstUnavailable=2;

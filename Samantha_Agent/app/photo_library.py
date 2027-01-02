@@ -220,14 +220,25 @@ class PhotoLibrary:
         return {'approval_id':ident,'kind':kind,'photos':photos,'brake':BRAKE,'expires_in':300}
 
     def confirm_delete(self,ident,approval,phrase):
-        request_id(ident); request_id(approval)
         if phrase!=BRAKE: raise PhotoError('Přepiš přesnou potvrzovací větu.')
+        return self._commit_delete(ident,approval,phrase)
+
+    def delete_marked(self,ident,approval,ids,versions):
+        """One explicit Cockpit click on the visible review selection."""
+        return self._commit_delete(ident,approval,{'review_ids':ids,'review_versions':versions})
+
+    def _commit_delete(self,ident,approval,confirmation):
+        request_id(ident); request_id(approval)
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             ticket=db.execute('SELECT * FROM approvals WHERE id=?',(approval,)).fetchone()
             if not ticket: raise PhotoError('Potvrzení neexistuje.')
             rows=json.loads(ticket['selection']); ids=[r['id'] for r in rows]
-            data={'ids':ids,'items':self.snapshots(rows),'approval_id':approval,'confirmation':phrase,'rows':rows}
+            if confirmation != BRAKE:
+                if (ticket['kind'] != 'icloud' or not all('_review_version' in r for r in rows)
+                        or confirmation != {'review_ids':ids,'review_versions':[r['_review_version'] for r in rows]}):
+                    raise PhotoError('Označené snímky nesouhlasí s výběrem. Obnov přehled.')
+            data={'ids':ids,'items':self.snapshots(rows),'approval_id':approval,'confirmation':confirmation,'rows':rows}
             kind='delete_copies' if ticket['kind']=='copies' else 'delete'
             if ticket['used_job']:
                 if ticket['used_job']!=ident: raise PhotoError('Tento výběr už má původní operaci. Ověř její stav.')

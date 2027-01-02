@@ -5,14 +5,15 @@ Nazev: Knihovna fotografií
 Pracovni proud: project-photo-library
 Typ: Project
 Priorita:1
-Stav: rozpracováno. Probíhá třídění, pilot popisů čeká na označené rodinné reference.
+Stav: mazání při třídění jedním kliknutím ověřeno místně, čeká na vydání.
 Pripomenout pri startu: ano
-Datum: 2026-12-09
+Datum: 2027-01-02
 
-Co je hotove: třídění po sadách až 400 fotek a potvrzené mazání přes PhotoKit. Nativní účtenky a stav synchronizace byly znovu porovnány 9. 12.
+Co je hotove: v záložce Ke kontrole stačí kliknout na Smazat u označených snímků ve skupině nebo u zobrazené dávky do 20 originálů. Ostatní potvrzení zachována.
 Co neni hotove: rozpoznávání rodiny ani plošný popis knihovny. Do každého budoucího textového popisu patří datum pořízení, GPS a spolehlivě identifikovaná jména.
-Dalsi krok: pokračovat v třídění a po dodání označených referencí ověřit malý vzorek. Jméno se zavádí podle reference označené Mílou.
-Zmenene nebo relevantni soubory: soukromé předávací TXT Knihovna_fotografii_predani_2026-12-09.txt v Downloads.
+Dalsi krok: po samostatném schválení vydat Cockpit spolu s odpovídajícím sestavením pomocníka přes photo_library_build a ověřit stav na Macu i ovládání v Mintu.
+Riziko: každý uživatel Cockpitu může jedním kliknutím odebrat označené originály na všech synchronizovaných zařízeních. macOS může vyžádat vlastní potvrzení. Neopakovat nejistou dávku.
+Zmenene nebo relevantni soubory: app/frontend/photo_library, cockpit_photo_library.py, photo_library.py, photo_library_bridge.swift a technical/photo_library.md.
 [PRIPOMENOUT] Převzít označené rodinné reference pro pilot popisů.
 <!-- SAMANTHA_CURRENT_STATUS_END -->
 
@@ -110,3 +111,9 @@ Apple Fotky při živém auditu potvrdily přítomnost všech 390 dříve
 nedostupných snímků, včetně 233 ze sady 18 a 154 ze sady 19. Regrese
 pokrývají starší sadu, novou verzi snímku, opakovaný požadavek a restart.
 Míla zadal vývoj a p+n. Provozní výsledek vede účtenka project-photo-library.
+
+## 2027-01-02 05:34 CET — Mazání při třídění
+
+Ověřeno 82 testy včetně rozhraní, serveru a nativní simulace. Oddělené
+sestavení prošlo vlastní kontrolou bez přístupu ke knihovně. Zachován
+jednorázový výběr i ověření výsledku. Žádné skutečné mazání ani nasazení.

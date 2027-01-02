@@ -70,7 +70,7 @@ class NativePhotoBridge:
             info.write_bytes(plistlib.dumps({'CFBundleIdentifier': BUNDLE, 'CFBundleName': 'Samantha Fotografie',
                 'CFBundleExecutable': binary.name, 'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1',
                 'LSUIElement': True, 'LSMinimumSystemVersion': '14.0', 'SamanthaPhotoRoot': str(self.root),
-                'NSPhotoLibraryUsageDescription': 'Samantha vyhledá a připraví vybrané fotografie. Mazání originálů vyžaduje samostatné potvrzení konkrétního výběru.',
+                'NSPhotoLibraryUsageDescription': 'Samantha vyhledá a připraví vybrané fotografie. V záložce Ke kontrole smaže označené originály po stisku tlačítka Smazat z iCloudu.',
                 'NSAppleEventsUsageDescription': 'Samantha připraví aplikaci Fotky a použije její vyhledávání na tvůj dotaz.'}))
             ent = self.safe(self.root/'entitlements.plist')
             ent.write_bytes(plistlib.dumps({'com.apple.security.personal-information.photos-library': True,
